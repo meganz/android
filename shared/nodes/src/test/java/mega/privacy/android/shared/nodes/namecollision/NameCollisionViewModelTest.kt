@@ -73,6 +73,7 @@ import org.mockito.kotlin.stub
 import org.mockito.kotlin.times
 import org.mockito.kotlin.verify
 import org.mockito.kotlin.verifyNoInteractions
+import org.mockito.kotlin.verifyNoMoreInteractions
 import org.mockito.kotlin.whenever
 
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -190,12 +191,16 @@ internal class NameCollisionViewModelTest {
             }
         }
 
-    private fun copyCollision(parentHandle: Long = 2L, isFile: Boolean = false) =
-        mock<NodeNameCollision.Default> {
-            on { this.parentHandle } doReturn parentHandle
-            on { type } doReturn NodeNameCollisionType.COPY
-            on { this.isFile } doReturn isFile
-        }
+    private fun copyCollision(
+        parentHandle: Long = 2L,
+        isFile: Boolean = false,
+        renameName: String? = null,
+    ) = mock<NodeNameCollision.Default> {
+        on { this.parentHandle } doReturn parentHandle
+        on { type } doReturn NodeNameCollisionType.COPY
+        on { this.isFile } doReturn isFile
+        on { this.renameName } doReturn renameName
+    }
 
     private fun uploadCollision(
         path: String,
@@ -1037,6 +1042,80 @@ internal class NameCollisionViewModelTest {
                 assertThat(state.pendingFileCollisions).isEqualTo(0)
                 assertThat(state.pendingFolderCollisions).isEqualTo(1)
                 assertThat(state.hasPendingCollisions).isTrue()
+                assertThat(state.outcome).isEqualTo(consumed())
+                assertThat(state.dismissEvent).isEqualTo(consumed)
+            }
+        }
+
+    @Test
+    fun `test that replaceUpdateOrMerge presents the folder when the batched files leave one folder pending`() =
+        runTest {
+            val (file1, file2) = List(2) { copyCollision(isFile = true) }
+            val folder = copyCollision(isFile = false)
+            stubQueue(listOf(file1, file2, folder))
+            whenever(copyCollidedNodesUseCase(listOf(file1, file2), false)) doReturn
+                    MoveRequestResult.Copy(2, 0)
+
+            initUnderTest(multipleArgs(listOf(file1, folder, file2)))
+            advanceUntilIdle()
+            underTest.replaceUpdateOrMerge(applyOnNext = true)
+            advanceUntilIdle()
+
+            verify(copyCollidedNodesUseCase).invoke(listOf(file1, file2), false)
+            verifyNoMoreInteractions(copyCollidedNodesUseCase)
+            underTest.uiState.test {
+                val state = expectMostRecentItem()
+                assertThat(state.currentCollision?.nameCollision).isEqualTo(folder)
+                assertThat(state.hasPendingCollisions).isFalse()
+                assertThat(state.outcome).isEqualTo(consumed())
+                assertThat(state.dismissEvent).isEqualTo(consumed)
+            }
+        }
+
+    @Test
+    fun `test that rename presents the folder when the renamed files leave one folder pending`() =
+        runTest {
+            val file1 = copyCollision(isFile = true, renameName = "file1 (1)")
+            val file2 = copyCollision(isFile = true, renameName = "file2 (1)")
+            val folder = copyCollision(isFile = false, renameName = "folder (1)")
+            stubQueue(listOf(file1, file2, folder))
+            whenever(updateNodeNameCollisionsResultUseCase(any(), any(), any())) doReturn
+                    (listOf(file2, folder).map { NodeNameCollisionResult(nameCollision = it) } to
+                            listOf("file1 (1)", "file2 (1)", "folder (1)"))
+            whenever(copyCollidedNodesUseCase(listOf(file1, file2), true)) doReturn
+                    MoveRequestResult.Copy(2, 0)
+
+            initUnderTest(multipleArgs(listOf(file1, folder, file2)))
+            advanceUntilIdle()
+            underTest.rename(applyOnNext = true)
+            advanceUntilIdle()
+
+            verify(copyCollidedNodesUseCase).invoke(listOf(file1, file2), true)
+            verifyNoMoreInteractions(copyCollidedNodesUseCase)
+            underTest.uiState.test {
+                val state = expectMostRecentItem()
+                assertThat(state.currentCollision?.nameCollision).isEqualTo(folder)
+                assertThat(state.outcome).isEqualTo(consumed())
+            }
+        }
+
+    @Test
+    fun `test that cancel presents the folder when the skipped files leave one folder pending`() =
+        runTest {
+            val file1 = uploadCollision(path = "path1", name = "name1")
+            val file2 = uploadCollision(path = "path2", name = "name2")
+            val folder = uploadCollision(path = "folder", name = "folder", isFile = false)
+            stubQueue(listOf(file1, file2, folder))
+
+            initUnderTest(multipleArgs(listOf(file1, folder, file2)))
+            advanceUntilIdle()
+            underTest.cancel(applyOnNext = true)
+            advanceUntilIdle()
+
+            underTest.uiState.test {
+                val state = expectMostRecentItem()
+                assertThat(state.currentCollision?.nameCollision).isEqualTo(folder)
+                assertThat(state.hasPendingCollisions).isFalse()
                 assertThat(state.outcome).isEqualTo(consumed())
                 assertThat(state.dismissEvent).isEqualTo(consumed)
             }

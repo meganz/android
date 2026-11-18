@@ -78,6 +78,19 @@ internal object NameCollisionFixtures {
         isFolderUploadContext = false,
     )
 
+    /**
+     * Two files and exactly one folder. The pending folder count leaves out the first folder, so
+     * this batch has a pending folder count of 0 while a folder still waits behind the files.
+     */
+    fun filesWithOneFolderBatch() = NameCollisionArgs.Multiple(
+        collisions = listOf(
+            REPORT.collision(),
+            PHOTOS.collision(),
+            NOTES.collision(),
+        ),
+        isFolderUploadContext = false,
+    )
+
     fun seedNodeTree(fakeMegaApi: FakeMegaApiGateway) {
         val rootHandle = fakeMegaApi.nodeTree.rootNode.handle
         fakeMegaApi.nodeTree.addNode(

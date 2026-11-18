@@ -144,8 +144,6 @@ class NameCollisionViewModel @AssistedInject constructor(
     )
 
     private val isCopyToOrigin: Boolean get() = progress.value.isCopyToOrigin
-    private val pendingFileCollisions: Int get() = progress.value.pendingFileCollisions
-    private val pendingFolderCollisions: Int get() = progress.value.pendingFolderCollisions
     private val pendingCollisions: List<NodeNameCollisionResult>
         get() = progress.value.pendingCollisions
     private val resolvedCollisions: List<NodeNameCollisionResult>
@@ -159,6 +157,15 @@ class NameCollisionViewModel @AssistedInject constructor(
      */
     private val isQueueDrained: Boolean
         get() = progress.value.currentCollision == null && pendingCollisions.isEmpty()
+
+    /**
+     * True when the current collision is a file and a folder collision waits in the queue. "Apply to
+     * all" on a file then covers only the files, so that each folder gets a choice of its own. The
+     * queue is read instead of the pending counts, because the counts leave out the first folder.
+     */
+    private val hasFoldersBehindCurrentFile: Boolean
+        get() = currentCollision()?.nameCollision?.isFile == true &&
+                pendingCollisions.any { !it.nameCollision.isFile }
 
     /**
      * Immutable UI state.
@@ -499,8 +506,7 @@ class NameCollisionViewModel @AssistedInject constructor(
         deleteCacheFilesForPendingFileCollisions(applyOnNext)
         if (applyOnNext) rememberFileApplyToAllChoice(NameCollisionChoice.CANCEL)
         when {
-            applyOnNext && pendingFileCollisions > 0 && pendingFolderCollisions > 0 ->
-                skipAllFiles()
+            applyOnNext && hasFoldersBehindCurrentFile -> skipAllFiles()
 
             applyOnNext -> cancelAll()
             else -> {
@@ -596,7 +602,7 @@ class NameCollisionViewModel @AssistedInject constructor(
         val collisionType = getCollisionType()
         if (applyOnNext) rememberFileApplyToAllChoice(choiceFor(rename))
         when {
-            applyOnNext && pendingFileCollisions > 0 && pendingFolderCollisions > 0 ->
+            applyOnNext && hasFoldersBehindCurrentFile ->
                 proceedWithAll(collisionType, proceedWithAllFiles(), rename)
 
             applyOnNext -> proceedWithAll(collisionType, getAllPendingCollisions(), rename)

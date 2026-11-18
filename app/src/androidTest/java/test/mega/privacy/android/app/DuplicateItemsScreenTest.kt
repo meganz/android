@@ -238,6 +238,58 @@ class DuplicateItemsScreenTest {
     }
 
     @Test
+    fun applyToAllReplaceCopiesTheFilesThenPresentsTheOneFolder() {
+        launchScreen(NameCollisionFixtures.filesWithOneFolderBatch())
+
+        awaitCollisionPresented(REPORT)
+        device.scrollUntilObject(applyToAllRow(count = 2), "apply-to-all-two-files")
+        device.findObject(By.res(DUPLICATE_ITEMS_APPLY_TO_ALL_CHECKBOX_TAG)).click()
+        device.findObject(By.res(DUPLICATE_ITEMS_OPTION_REPLACE_TAG)).click()
+        clickPrimary(sharedR.string.general_copy)
+
+        fakeMegaApi.awaitCopy(REPORT, newName = null)
+        fakeMegaApi.awaitCopy(NOTES, newName = null)
+
+        // The single folder still gets a choice of its own; it is not copied with the files.
+        awaitCollisionPresented(PHOTOS)
+        assertThat(fakeMegaApi.invocations.count { it.methodName == "copyNode" }).isEqualTo(2)
+        assertThat(navigationResultManager.currentOutcome()).isNull()
+    }
+
+    @Test
+    fun applyToAllKeepBothRenamesTheFilesThenPresentsTheOneFolder() {
+        launchScreen(NameCollisionFixtures.filesWithOneFolderBatch())
+
+        awaitCollisionPresented(REPORT)
+        device.scrollUntilObject(applyToAllRow(count = 2), "apply-to-all-two-files")
+        device.findObject(By.res(DUPLICATE_ITEMS_APPLY_TO_ALL_CHECKBOX_TAG)).click()
+        device.findObject(By.res(DUPLICATE_ITEMS_OPTION_KEEP_BOTH_TAG)).click()
+        clickPrimary(sharedR.string.general_copy)
+
+        fakeMegaApi.awaitCopy(REPORT, newName = REPORT.renameName)
+        fakeMegaApi.awaitCopy(NOTES, newName = NOTES.renameName)
+
+        awaitCollisionPresented(PHOTOS)
+        assertThat(fakeMegaApi.invocations.count { it.methodName == "copyNode" }).isEqualTo(2)
+        assertThat(navigationResultManager.currentOutcome()).isNull()
+    }
+
+    @Test
+    fun applyToAllSkipLeavesTheOneFolderToResolve() {
+        launchScreen(NameCollisionFixtures.filesWithOneFolderBatch())
+
+        awaitCollisionPresented(REPORT)
+        device.scrollUntilObject(applyToAllRow(count = 2), "apply-to-all-two-files")
+        device.findObject(By.res(DUPLICATE_ITEMS_APPLY_TO_ALL_CHECKBOX_TAG)).click()
+        device.findObject(By.res(DUPLICATE_ITEMS_OPTION_SKIP_TAG)).click()
+        clickPrimary(sharedR.string.general_copy)
+
+        awaitCollisionPresented(PHOTOS)
+        assertThat(fakeMegaApi.invocations.map { it.methodName }).doesNotContain("copyNode")
+        assertThat(navigationResultManager.currentOutcome()).isNull()
+    }
+
+    @Test
     fun mergingTheFoldersOneByOneCompletesAfterTheLastOne() {
         launchScreen(
             NameCollisionArgs.Multiple(
