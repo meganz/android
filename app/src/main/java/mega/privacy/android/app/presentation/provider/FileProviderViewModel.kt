@@ -5,6 +5,7 @@ import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
 import de.palm.composestateevents.consumed
 import de.palm.composestateevents.triggered
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
@@ -14,9 +15,11 @@ import mega.privacy.android.domain.entity.StorageState
 import mega.privacy.android.domain.entity.camerauploads.CameraUploadsRestartMode
 import mega.privacy.android.domain.entity.node.NodeId
 import mega.privacy.android.domain.entity.transfer.event.TransferTriggerEvent
+import mega.privacy.android.domain.qualifier.ApplicationScope
 import mega.privacy.android.domain.usecase.GetNodeByIdUseCase
 import mega.privacy.android.domain.usecase.GetRootNodeIdUseCase
 import mega.privacy.android.domain.usecase.account.MonitorStorageStateEventUseCase
+import mega.privacy.android.domain.usecase.account.SetUserHasLoggedInUseCase
 import mega.privacy.android.domain.usecase.network.IsConnectedToInternetUseCase
 import mega.privacy.android.domain.usecase.workers.StopCameraUploadsUseCase
 import nz.mega.sdk.MegaApiJava.INVALID_HANDLE
@@ -33,6 +36,8 @@ class FileProviderViewModel @Inject constructor(
     private val stopCameraUploadsUseCase: StopCameraUploadsUseCase,
     private val getNodeByIdUseCase: GetNodeByIdUseCase,
     private val getRootNodeIdUseCase: GetRootNodeIdUseCase,
+    private val setUserHasLoggedInUseCase: SetUserHasLoggedInUseCase,
+    @ApplicationScope private val applicationScope: CoroutineScope,
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(FileProviderUiState())
@@ -67,6 +72,17 @@ class FileProviderViewModel @Inject constructor(
     fun stopCameraUploads() = viewModelScope.launch {
         runCatching { stopCameraUploadsUseCase(CameraUploadsRestartMode.StopAndDisable) }
             .onFailure { Timber.d(it) }
+    }
+
+    /**
+     * Save that the user has logged in, so that the first launch flow does not show again.
+     *
+     * Uses [applicationScope], because the caller deletes the legacy preferences first, and the
+     * write must complete also when the Activity closes.
+     */
+    fun setUserHasLoggedIn() = applicationScope.launch {
+        runCatching { setUserHasLoggedInUseCase() }
+            .onFailure { Timber.e(it, "Failed to save that the user has logged in") }
     }
 
     /**

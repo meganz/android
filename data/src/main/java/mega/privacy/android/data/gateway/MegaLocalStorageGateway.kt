@@ -85,12 +85,6 @@ interface MegaLocalStorageGateway {
     suspend fun getContactByEmail(email: String?): Contact?
 
     /**
-     * Set first time
-     *
-     */
-    suspend fun setUserHasLoggedIn()
-
-    /**
      * Get the download location, as stored in the legacy database.
      *
      * Only read to migrate the value to
@@ -133,12 +127,12 @@ interface MegaLocalStorageGateway {
     suspend fun clearPreferences()
 
     /**
-     * Sets first time.
-     */
-    suspend fun setFirstTime(firstTime: Boolean)
-
-    /**
-     * Get first time
+     * Get the first launch flag, as stored in the legacy database.
+     *
+     * Legacy, only read to migrate the value to
+     * [mega.privacy.android.data.gateway.preferences.AppPreferencesGateway].
+     *
+     * @return the first launch flag, or null if it is not set
      */
     suspend fun getFirstTime(): Boolean?
 

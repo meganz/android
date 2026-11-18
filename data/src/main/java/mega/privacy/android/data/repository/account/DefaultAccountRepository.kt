@@ -36,6 +36,7 @@ import mega.privacy.android.data.gateway.api.MegaApiFolderGateway
 import mega.privacy.android.data.gateway.api.MegaApiGateway
 import mega.privacy.android.data.gateway.api.MegaChatApiGateway
 import mega.privacy.android.data.gateway.preferences.AccountPreferencesGateway
+import mega.privacy.android.data.gateway.preferences.AppPreferencesGateway
 import mega.privacy.android.data.gateway.preferences.CallsPreferencesGateway
 import mega.privacy.android.data.gateway.preferences.CameraUploadsSettingsPreferenceGateway
 import mega.privacy.android.data.gateway.preferences.ChatPreferencesGateway
@@ -66,6 +67,7 @@ import mega.privacy.android.data.mapper.settings.CookieSettingsIntMapper
 import mega.privacy.android.data.mapper.settings.CookieSettingsMapper
 import mega.privacy.android.data.model.GlobalUpdate
 import mega.privacy.android.data.qualifier.ExcludeFileName
+import mega.privacy.android.data.repository.FIRST_LAUNCH_KEY
 import mega.privacy.android.domain.entity.AccountType
 import mega.privacy.android.domain.entity.MyAccountUpdate
 import mega.privacy.android.domain.entity.MyAccountUpdate.Action
@@ -150,6 +152,7 @@ import kotlin.time.Duration.Companion.milliseconds
  * @property storageStateMapper           [StorageStateMapper]
  * @property uiPreferencesGateway         [UIPreferencesGateway]
  * @property userLoginPreferenceGateway   [UserLoginPreferenceGateway]
+ * @property appPreferencesGateway        [AppPreferencesGateway]
  */
 @ExperimentalContracts
 internal class DefaultAccountRepository @Inject constructor(
@@ -190,6 +193,7 @@ internal class DefaultAccountRepository @Inject constructor(
     private val getDomainNameUseCase: GetDomainNameUseCase,
     private val eventMapper: EventMapper,
     private val accountInactivityMapper: AccountInactivityMapper,
+    private val appPreferencesGateway: AppPreferencesGateway,
 ) : AccountRepository, LogoutTask {
     private val accountDetail = MutableStateFlow(AccountDetail())
     private val suppressedPurgeTimestamp = MutableStateFlow<Long?>(null)
@@ -226,7 +230,16 @@ internal class DefaultAccountRepository @Inject constructor(
     }
 
     override suspend fun setUserHasLoggedIn() = withContext(ioDispatcher) {
-        localStorageGateway.setUserHasLoggedIn()
+        saveFirstLaunchDone()
+    }
+
+    /**
+     * Logs a failure instead of throwing it, so that a DataStore error does not stop the caller
+     * (for example the logout cleanup in [clearAccountPreferences]).
+     */
+    private suspend fun saveFirstLaunchDone() {
+        runCatching { appPreferencesGateway.putBoolean(FIRST_LAUNCH_KEY, false) }
+            .onFailure { Timber.e(it, "Failed to save the first launch flag") }
     }
 
     override fun isMultiFactorAuthAvailable(): Boolean = megaApiGateway.multiFactorAuthAvailable()
@@ -806,9 +819,9 @@ internal class DefaultAccountRepository @Inject constructor(
     }
 
     override suspend fun clearAccountPreferences() = withContext(ioDispatcher) {
+        localStorageGateway.clearPreferences()
+        saveFirstLaunchDone()
         with(localStorageGateway) {
-            clearPreferences()
-            setFirstTime(false)
             clearContacts()
             clearNonContacts()
             clearChatItems()

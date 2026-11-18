@@ -1355,7 +1355,7 @@ class FileProviderActivity : AppCompatActivity(), MegaRequestListenerInterface,
                 }
                 if (dbH.preferences != null) {
                     dbH.clearPreferences()
-                    dbH.setFirstTime(false)
+                    viewModel.setUserHasLoggedIn()
                     viewModel.stopCameraUploads()
                 }
             } else {

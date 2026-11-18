@@ -251,6 +251,62 @@ internal class DefaultSettingsRepositoryTest {
             assertThat(underTest.isShouldPromptToSaveDestination()).isFalse()
         }
 
+    @Test
+    fun `test that getIsFirstLaunch returns false without a legacy read when DataStore has false`() =
+        runTest {
+            whenever(appPreferencesGateway.monitorBoolean(FIRST_LAUNCH_KEY, true))
+                .thenReturn(flowOf(false))
+
+            assertThat(underTest.getIsFirstLaunch()).isFalse()
+            verify(megaLocalStorageGateway, never()).getFirstTime()
+            verify(appPreferencesGateway, never()).putBoolean(any(), any())
+        }
+
+    @Test
+    fun `test that getIsFirstLaunch returns and saves false when DataStore has no value and legacy is false`() =
+        runTest {
+            whenever(appPreferencesGateway.monitorBoolean(FIRST_LAUNCH_KEY, true))
+                .thenReturn(flowOf(true))
+            whenever(megaLocalStorageGateway.getFirstTime()).thenReturn(false)
+
+            assertThat(underTest.getIsFirstLaunch()).isFalse()
+            verify(appPreferencesGateway).putBoolean(FIRST_LAUNCH_KEY, false)
+        }
+
+    @Test
+    fun `test that getIsFirstLaunch returns true and saves nothing when legacy is true`() =
+        runTest {
+            whenever(appPreferencesGateway.monitorBoolean(FIRST_LAUNCH_KEY, true))
+                .thenReturn(flowOf(true))
+            whenever(megaLocalStorageGateway.getFirstTime()).thenReturn(true)
+
+            assertThat(underTest.getIsFirstLaunch()).isTrue()
+            verify(appPreferencesGateway, never()).putBoolean(any(), any())
+        }
+
+    @Test
+    fun `test that getIsFirstLaunch returns null and saves nothing when legacy is null`() =
+        runTest {
+            whenever(appPreferencesGateway.monitorBoolean(FIRST_LAUNCH_KEY, true))
+                .thenReturn(flowOf(true))
+            whenever(megaLocalStorageGateway.getFirstTime()).thenReturn(null)
+
+            assertThat(underTest.getIsFirstLaunch()).isNull()
+            verify(appPreferencesGateway, never()).putBoolean(any(), any())
+        }
+
+    @Test
+    fun `test that getIsFirstLaunch returns false when saving the legacy value fails`() =
+        runTest {
+            whenever(appPreferencesGateway.monitorBoolean(FIRST_LAUNCH_KEY, true))
+                .thenReturn(flowOf(true))
+            whenever(megaLocalStorageGateway.getFirstTime()).thenReturn(false)
+            whenever(appPreferencesGateway.putBoolean(FIRST_LAUNCH_KEY, false))
+                .thenAnswer { throw IOException() }
+
+            assertThat(underTest.getIsFirstLaunch()).isFalse()
+        }
+
     @ParameterizedTest(name = "expected: {0}")
     @ValueSource(booleans = [true, false])
     fun `test that setShouldPromptToSaveDestination saves the value in account preferences only`(

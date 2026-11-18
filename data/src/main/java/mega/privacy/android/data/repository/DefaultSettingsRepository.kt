@@ -7,6 +7,7 @@ import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.emptyFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.firstOrNull
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
@@ -547,8 +548,16 @@ internal class DefaultSettingsRepository @Inject constructor(
         isShowHiddenNodesPopulated = false
     }
 
-    override suspend fun getIsFirstLaunch() = withContext(ioDispatcher) {
-        megaLocalStorageGateway.getFirstTime()
+    override suspend fun getIsFirstLaunch(): Boolean? = withContext(ioDispatcher) {
+        if (!appPreferencesGateway.monitorBoolean(FIRST_LAUNCH_KEY, true).first()) {
+            return@withContext false
+        }
+        megaLocalStorageGateway.getFirstTime().also { legacy ->
+            if (legacy == false) {
+                runCatching { appPreferencesGateway.putBoolean(FIRST_LAUNCH_KEY, false) }
+                    .onFailure { Timber.w(it, "Failed to migrate the first launch flag to DataStore") }
+            }
+        }
     }
 
     private suspend fun getShowHiddenNodesPreference() = withContext(ioDispatcher) {
@@ -836,3 +845,9 @@ internal class DefaultSettingsRepository @Inject constructor(
         private const val NO_DOWNLOAD_LOCATION = ""
     }
 }
+
+/**
+ * DataStore key of the first launch flag. The flag only changes from true to false, so a missing
+ * key and true have the same meaning.
+ */
+internal const val FIRST_LAUNCH_KEY = "first_launch"

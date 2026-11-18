@@ -16,6 +16,7 @@ import mega.privacy.android.data.gateway.api.MegaApiFolderGateway
 import mega.privacy.android.data.gateway.api.MegaApiGateway
 import mega.privacy.android.data.gateway.api.MegaChatApiGateway
 import mega.privacy.android.data.gateway.preferences.AccountPreferencesGateway
+import mega.privacy.android.data.gateway.preferences.AppPreferencesGateway
 import mega.privacy.android.data.gateway.preferences.CallsPreferencesGateway
 import mega.privacy.android.data.gateway.preferences.CameraUploadsSettingsPreferenceGateway
 import mega.privacy.android.data.gateway.preferences.ChatPreferencesGateway
@@ -107,6 +108,7 @@ import org.mockito.kotlin.anyOrNull
 import org.mockito.kotlin.argumentCaptor
 import org.mockito.kotlin.doReturn
 import org.mockito.kotlin.eq
+import org.mockito.kotlin.inOrder
 import org.mockito.kotlin.mock
 import org.mockito.kotlin.never
 import org.mockito.kotlin.reset
@@ -164,6 +166,7 @@ class DefaultAccountRepositoryTest {
     private val storageStateMapper = mock<StorageStateMapper>()
     private val eventMapper = mock<EventMapper>()
     private val accountInactivityMapper = mock<AccountInactivityMapper>()
+    private val appPreferencesGateway = mock<AppPreferencesGateway>()
 
     private val pricing = mock<MegaPricing> {
         on { numProducts }.thenReturn(1)
@@ -231,6 +234,7 @@ class DefaultAccountRepositoryTest {
             uiPreferencesGateway,
             getDomainNameUseCase,
             accountInactivityMapper,
+            appPreferencesGateway,
         )
         whenever(
             accountDetailMapper(any(), any(), anyOrNull(), anyOrNull(), anyOrNull())
@@ -279,6 +283,7 @@ class DefaultAccountRepositoryTest {
             getDomainNameUseCase = getDomainNameUseCase,
             eventMapper = eventMapper,
             accountInactivityMapper = accountInactivityMapper,
+            appPreferencesGateway = appPreferencesGateway,
         )
 
     }
@@ -1238,7 +1243,6 @@ class DefaultAccountRepositoryTest {
             underTest.clearAccountPreferences()
             verify(credentialsPreferencesGateway).clear()
             verify(localStorageGateway).clearPreferences()
-            verify(localStorageGateway).setFirstTime(false)
             verify(megaLocalRoomGateway).clearOffline()
             verify(localStorageGateway).clearContacts()
             verify(localStorageGateway).clearNonContacts()
@@ -1248,6 +1252,56 @@ class DefaultAccountRepositoryTest {
             verify(chatSettingsPreferenceGateway).clearPreferences()
             verify(megaLocalRoomGateway).deleteAllBackups()
             verify(cameraUploadsSettingsPreferenceGateway).clearPreferences()
+        }
+
+    @Test
+    fun `test that clearAccountPreferences saves false as the first launch flag after clearPreferences`() =
+        runTest {
+            underTest.clearAccountPreferences()
+
+            inOrder(localStorageGateway, appPreferencesGateway) {
+                verify(localStorageGateway).clearPreferences()
+                verify(appPreferencesGateway).putBoolean(FIRST_LAUNCH_KEY, false)
+            }
+        }
+
+    @Test
+    fun `test that clearAccountPreferences clears the remaining preferences when saving the first launch flag fails`() =
+        runTest {
+            whenever(appPreferencesGateway.putBoolean(FIRST_LAUNCH_KEY, false))
+                .thenAnswer { throw IOException() }
+
+            underTest.clearAccountPreferences()
+
+            verify(credentialsPreferencesGateway).clear()
+            verify(megaLocalRoomGateway).clearOffline()
+            verify(uiPreferencesGateway).clearSerialisedNavigationItemsPreference()
+        }
+
+    @Test
+    fun `test that clearAccountPreferences saves the first launch flag when a later cleanup step fails`() =
+        runTest {
+            whenever(localStorageGateway.clearNonContacts()).thenAnswer { throw RuntimeException() }
+
+            runCatching { underTest.clearAccountPreferences() }
+
+            verify(appPreferencesGateway).putBoolean(FIRST_LAUNCH_KEY, false)
+        }
+
+    @Test
+    fun `test that setUserHasLoggedIn saves false as the first launch flag`() = runTest {
+        underTest.setUserHasLoggedIn()
+
+        verify(appPreferencesGateway).putBoolean(FIRST_LAUNCH_KEY, false)
+    }
+
+    @Test
+    fun `test that setUserHasLoggedIn does not throw when saving the first launch flag fails`() =
+        runTest {
+            whenever(appPreferencesGateway.putBoolean(FIRST_LAUNCH_KEY, false))
+                .thenAnswer { throw IOException() }
+
+            assertDoesNotThrow { underTest.setUserHasLoggedIn() }
         }
 
     @Test

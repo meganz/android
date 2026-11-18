@@ -57,10 +57,6 @@ internal class MegaLocalStorageFacade @Inject constructor(
         dbHandler.get().findContactByEmail(email)
     }
 
-    override suspend fun setUserHasLoggedIn() = withContext(databaseDispatcher) {
-        dbHandler.get().setFirstTime(false)
-    }
-
     override suspend fun getDownloadLocation(): String? = withContext(databaseDispatcher) {
         dbHandler.get().preferences?.storageDownloadLocation
     }
@@ -80,10 +76,6 @@ internal class MegaLocalStorageFacade @Inject constructor(
 
     override suspend fun clearPreferences() = withContext(databaseDispatcher) {
         dbHandler.get().clearPreferences()
-    }
-
-    override suspend fun setFirstTime(firstTime: Boolean) = withContext(databaseDispatcher) {
-        dbHandler.get().setFirstTime(firstTime)
     }
 
     override suspend fun getFirstTime(): Boolean? = withContext(databaseDispatcher) {

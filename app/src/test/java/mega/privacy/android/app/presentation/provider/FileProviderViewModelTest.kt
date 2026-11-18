@@ -5,6 +5,7 @@ import com.google.common.truth.Truth.assertThat
 import de.palm.composestateevents.StateEventWithContentTriggered
 import de.palm.composestateevents.consumed
 import de.palm.composestateevents.triggered
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
@@ -17,6 +18,7 @@ import mega.privacy.android.domain.entity.transfer.event.TransferTriggerEvent
 import mega.privacy.android.domain.usecase.GetNodeByIdUseCase
 import mega.privacy.android.domain.usecase.GetRootNodeIdUseCase
 import mega.privacy.android.domain.usecase.account.MonitorStorageStateEventUseCase
+import mega.privacy.android.domain.usecase.account.SetUserHasLoggedInUseCase
 import mega.privacy.android.domain.usecase.network.IsConnectedToInternetUseCase
 import mega.privacy.android.domain.usecase.workers.StopCameraUploadsUseCase
 import org.junit.jupiter.api.BeforeAll
@@ -41,6 +43,8 @@ class FileProviderViewModelTest {
     private val stopCameraUploadsUseCase: StopCameraUploadsUseCase = mock()
     private val getNodeByIdUseCase = mock<GetNodeByIdUseCase>()
     private val getRootNodeIdUseCase = mock<GetRootNodeIdUseCase>()
+    private val setUserHasLoggedInUseCase = mock<SetUserHasLoggedInUseCase>()
+    private val applicationScope = CoroutineScope(UnconfinedTestDispatcher())
 
     @BeforeAll
     fun setUp() {
@@ -51,6 +55,8 @@ class FileProviderViewModelTest {
             stopCameraUploadsUseCase = stopCameraUploadsUseCase,
             getNodeByIdUseCase = getNodeByIdUseCase,
             getRootNodeIdUseCase = getRootNodeIdUseCase,
+            setUserHasLoggedInUseCase = setUserHasLoggedInUseCase,
+            applicationScope = applicationScope,
         )
     }
 
@@ -61,6 +67,7 @@ class FileProviderViewModelTest {
             isConnectedToInternetUseCase,
             stopCameraUploadsUseCase,
             getRootNodeIdUseCase,
+            setUserHasLoggedInUseCase,
         )
     }
 
@@ -78,6 +85,21 @@ class FileProviderViewModelTest {
                 .thenThrow(RuntimeException::class.java)
 
             assertDoesNotThrow { underTest.stopCameraUploads() }
+        }
+
+    @Test
+    fun `test that setUserHasLoggedIn calls setUserHasLoggedInUseCase`() = runTest {
+        underTest.setUserHasLoggedIn()
+
+        verify(setUserHasLoggedInUseCase).invoke()
+    }
+
+    @Test
+    fun `test that setUserHasLoggedIn does not throw when setUserHasLoggedInUseCase throws`() =
+        runTest {
+            whenever(setUserHasLoggedInUseCase()).thenThrow(RuntimeException::class.java)
+
+            assertDoesNotThrow { underTest.setUserHasLoggedIn() }
         }
 
     @Test
@@ -108,6 +130,8 @@ class FileProviderViewModelTest {
             stopCameraUploadsUseCase = stopCameraUploadsUseCase,
             getNodeByIdUseCase = getNodeByIdUseCase,
             getRootNodeIdUseCase = getRootNodeIdUseCase,
+            setUserHasLoggedInUseCase = setUserHasLoggedInUseCase,
+            applicationScope = applicationScope,
         )
 
         assertThat(viewModel.getCloudRootHandle()).isEqualTo(rootHandle)

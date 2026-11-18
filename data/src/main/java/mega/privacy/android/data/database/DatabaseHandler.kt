@@ -80,7 +80,6 @@ interface DatabaseHandler {
 
     @Deprecated("Should be removed when OfflineUtils is removed")
     fun exists(handle: Long): Boolean
-    fun setFirstTime(firstTime: Boolean)
     fun clearCredentials()
 
     @Deprecated("Call to ClearEphemeralCredentialsUseCase instead")
