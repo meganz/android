@@ -16,9 +16,11 @@ import mega.privacy.android.app.presentation.meeting.chat.model.EXTRA_LINK
 import mega.privacy.android.app.utils.Constants
 import mega.privacy.android.domain.featuretoggle.ApiFeatures
 import mega.privacy.android.feature.chat.navigation.ChatRoomEntry
+import mega.privacy.android.feature.chat.navigation.chatRoomAttachDestinations
 import mega.privacy.android.feature.chat.navigation.chatRoomDialogDestinations
 import mega.privacy.android.feature.chat.room.view.ChatMessageActionTexts
 import mega.privacy.android.feature.chat.room.view.ChatRoomAppBarTexts
+import mega.privacy.android.feature.chat.room.view.ChatRoomAttachTexts
 import mega.privacy.android.feature.chat.room.view.ChatRoomBottomBarTexts
 import mega.privacy.android.feature.chat.room.view.ChatRoomCallTexts
 import mega.privacy.android.feature.chat.room.view.ChatRoomDialogTexts
@@ -68,6 +70,7 @@ fun EntryProviderScope<NavKey>.chatLegacyDestination(
                     // No destination opens the waiting room from a chat id.
                     onOpenWaitingRoom = {},
                     messageListTexts = rememberChatMessageListTexts(),
+                    attachTexts = rememberChatRoomAttachTexts(),
                     messageActionTexts = rememberChatMessageActionTexts(),
                     onBack = navigationHandler::back,
                 )
@@ -115,6 +118,7 @@ fun EntryProviderScope<NavKey>.showChatMessagesDestination(
                     // No destination opens the waiting room from a chat id.
                     onOpenWaitingRoom = {},
                     messageListTexts = rememberChatMessageListTexts(),
+                    attachTexts = rememberChatRoomAttachTexts(),
                     messageActionTexts = rememberChatMessageActionTexts(),
                     onBack = navigationHandler::back,
                 )
@@ -124,8 +128,8 @@ fun EntryProviderScope<NavKey>.showChatMessagesDestination(
 }
 
 /**
- * Destinations for the dialogs of the chat room that [ChatRoomEntry] opens. The texts that only
- * exist in the app module are supplied here.
+ * Destinations for the dialogs and the attach sheets of the chat room that [ChatRoomEntry] opens.
+ * The texts that only exist in the app module are supplied here.
  *
  * @param navigationHandler
  */
@@ -133,6 +137,10 @@ fun EntryProviderScope<NavKey>.chatRoomDialogsDestination(navigationHandler: Nav
     chatRoomDialogDestinations(
         navigationHandler = navigationHandler,
         texts = { rememberChatRoomDialogTexts() },
+    )
+    chatRoomAttachDestinations(
+        navigationHandler = navigationHandler,
+        texts = { rememberChatRoomAttachTexts() },
     )
 }
 
@@ -254,6 +262,36 @@ private fun rememberChatMessageListTexts(): ChatMessageListTexts {
     return remember(resources) {
         ChatMessageListTexts(
             voiceClipUnavailable = resources.getString(R.string.error_message_voice_clip),
+        )
+    }
+}
+
+/**
+ * The chat room attach texts that only exist in the app module.
+ */
+@Composable
+private fun rememberChatRoomAttachTexts(): ChatRoomAttachTexts {
+    val resources = LocalResources.current
+    return remember(resources) {
+        ChatRoomAttachTexts(
+            gallery = resources.getString(R.string.chat_attach_panel_gallery),
+            file = resources.getQuantityString(R.plurals.general_num_files, 1),
+            gif = resources.getString(R.string.chat_room_toolbar_gif_option),
+            scan = resources.getString(R.string.chat_room_toolbar_scan_option),
+            location = resources.getString(R.string.chat_room_toolbar_location_option),
+            contact = resources.getString(R.string.attachment_upload_panel_contact),
+            allowGalleryAccessTitle = resources.getString(
+                R.string.chat_toolbar_bottom_sheet_allow_gallery_access_title
+            ),
+            allowGalleryAccessAction = resources.getString(
+                R.string.chat_toolbar_bottom_sheet_grant_gallery_access_button
+            ),
+            send = resources.getString(R.string.context_send),
+            fromCloudDrive = resources.getString(R.string.attachment_upload_panel_from_cloud),
+            noContacts = resources.getString(R.string.no_contacts_invite),
+            filesNotSent = resources.getString(R.string.files_send_to_chat_error),
+            allow = resources.getString(R.string.general_allow),
+            cameraTitle = { title -> resources.getString(R.string.camera_send_to, title) },
         )
     }
 }

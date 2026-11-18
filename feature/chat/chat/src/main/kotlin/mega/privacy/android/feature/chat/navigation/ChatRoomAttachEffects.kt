@@ -1,0 +1,209 @@
+package mega.privacy.android.feature.chat.navigation
+
+import android.Manifest
+import android.content.Context
+import android.content.Intent
+import android.net.Uri
+import androidx.activity.result.contract.ActivityResultContract
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.PickVisualMediaRequest
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import de.palm.composestateevents.EventEffect
+import kotlinx.coroutines.flow.filter
+import kotlinx.coroutines.flow.filterNotNull
+import kotlinx.coroutines.launch
+import mega.android.core.ui.components.LocalSnackBarHostState
+import mega.android.core.ui.extensions.showAutoDurationSnackbar
+import mega.privacy.android.core.sharedcomponents.handler.rememberAppSettingsHandler
+import mega.privacy.android.domain.entity.node.NodeId
+import mega.privacy.android.domain.entity.pitag.PitagTrigger
+import mega.privacy.android.domain.entity.uri.UriPath
+import mega.privacy.android.feature.chat.room.attachment.ChatRoomAttachmentViewModel
+import mega.privacy.android.feature.chat.room.view.ChatRoomAttachOption
+import mega.privacy.android.feature.chat.room.view.ChatRoomAttachTexts
+import mega.privacy.android.navigation.camera.CameraArg
+import mega.privacy.android.navigation.contract.NavigationHandler
+import mega.privacy.android.navigation.contract.TransferHandler
+import mega.privacy.android.navigation.destination.AddContactsNavKey
+import mega.privacy.android.navigation.destination.ShareFilesToChatNavKey
+import mega.privacy.android.navigation.megaActivityResultContract
+import mega.privacy.android.shared.resources.R as sharedR
+
+/**
+ * Runs the actions that the chat room attach sheets return, and sends what the pickers return
+ * through [viewModel].
+ *
+ * The pickers are launched here and not in the sheets, because a sheet closes when it returns its
+ * result and the picker result must still reach the chat room.
+ *
+ * @param navigationHandler Opens the attach sheets and the pickers, and returns their results.
+ * @param transferHandler Uploads the device files, so that the upload continues after the chat
+ * room closes.
+ * @param chatId Id of the chat room.
+ * @param chatTitle Title of the chat room, which the in-app camera shows.
+ * @param hasAnyContact Whether the user has contacts to send.
+ * @param texts Texts that the caller supplies.
+ * @param viewModel Sends the attachments to the chat room.
+ */
+@Composable
+internal fun ChatRoomAttachEffects(
+    navigationHandler: NavigationHandler,
+    transferHandler: TransferHandler,
+    chatId: Long,
+    chatTitle: String,
+    hasAnyContact: Boolean,
+    texts: ChatRoomAttachTexts,
+    viewModel: ChatRoomAttachmentViewModel,
+) {
+    val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+    val snackbarHostState = LocalSnackBarHostState.current
+    val coroutineScope = rememberCoroutineScope()
+    val cameraArg by rememberUpdatedState(
+        CameraArg(title = texts.cameraTitle(chatTitle), buttonText = texts.send)
+    )
+    val currentHasAnyContact by rememberUpdatedState(hasAnyContact)
+    val noContacts by rememberUpdatedState(texts.noContacts)
+
+    val galleryLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.PickMultipleVisualMedia()
+    ) { uris -> viewModel.onGalleryFilesPicked(uris.map { UriPath(it.toString()) }) }
+    // The system file picker grants a persistable read permission, which the upload needs
+    // because it continues after the chat room closes.
+    val deviceFilesLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.OpenMultipleDocuments()
+    ) { uris -> viewModel.onGalleryFilesPicked(uris.map { UriPath(it.toString()) }) }
+    val context = LocalContext.current
+    val cameraContract = remember(context) { InAppCameraContract(context.applicationContext) }
+    val cameraLauncher = rememberLauncherForActivityResult(cameraContract) { uri ->
+        uri?.let {
+            viewModel.onAttachFiles(listOf(UriPath(it.toString())), PitagTrigger.CameraCapture)
+        }
+    }
+    val cameraSettingsHandler = rememberAppSettingsHandler(
+        message = stringResource(sharedR.string.camera_denied_info_message),
+        actionLabel = texts.allow,
+        Manifest.permission.CAMERA,
+        onPermissionsGranted = { cameraLauncher.launch(cameraArg) },
+    )
+    val cameraPermissionLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestMultiplePermissions()
+    ) { results ->
+        if (results[Manifest.permission.CAMERA] == true) {
+            cameraLauncher.launch(cameraArg)
+        } else {
+            cameraSettingsHandler.onPermissionDenied()
+        }
+    }
+
+    LaunchedEffect(navigationHandler, chatId) {
+        navigationHandler.monitorResult<ChatRoomAttachResult>(ChatRoomAttachResult.KEY)
+            .filter { it?.chatId == chatId }
+            .collect {
+                val result = navigationHandler
+                    .takeResult<ChatRoomAttachResult>(ChatRoomAttachResult.KEY)
+                    ?.takeIf { it.chatId == chatId }
+                when (result) {
+                    is ChatRoomAttachResult.GalleryItem -> viewModel.onAttachFiles(
+                        listOf(UriPath(result.uri)),
+                        PitagTrigger.Picker,
+                    )
+
+                    is ChatRoomAttachResult.TakePicture -> cameraPermissionLauncher.launch(
+                        arrayOf(Manifest.permission.CAMERA, Manifest.permission.RECORD_AUDIO)
+                    )
+
+                    is ChatRoomAttachResult.CloudDriveFiles ->
+                        navigationHandler.navigate(ShareFilesToChatNavKey(chatId = chatId))
+
+                    is ChatRoomAttachResult.DeviceFiles ->
+                        deviceFilesLauncher.launch(arrayOf("*/*"))
+
+                    is ChatRoomAttachResult.Option -> when (result.option) {
+                        ChatRoomAttachOption.Gallery ->
+                            galleryLauncher.launch(PickVisualMediaRequest())
+
+                        ChatRoomAttachOption.File ->
+                            navigationHandler.navigate(ChatRoomAttachFileSheetNavKey(chatId))
+
+                        ChatRoomAttachOption.Contact -> if (currentHasAnyContact) {
+                            navigationHandler.navigate(
+                                AddContactsNavKey(preselectedHandles = emptyList())
+                            )
+                        } else {
+                            coroutineScope.launch {
+                                snackbarHostState?.showAutoDurationSnackbar(noContacts)
+                            }
+                        }
+
+                        // The GIF picker, the document scanner and the location picker have no
+                        // destination in the single-activity app yet.
+                        ChatRoomAttachOption.Gif,
+                        ChatRoomAttachOption.Scan,
+                        ChatRoomAttachOption.Location,
+                            -> Unit
+                    }
+
+                    null -> Unit
+                }
+            }
+    }
+
+    LaunchedEffect(navigationHandler) {
+        navigationHandler.monitorResult<List<NodeId>>(ShareFilesToChatNavKey.RESULT)
+            .filterNotNull()
+            .collect {
+                navigationHandler.takeResult<List<NodeId>>(ShareFilesToChatNavKey.RESULT)
+                    ?.let(viewModel::onAttachNodes)
+            }
+    }
+
+    LaunchedEffect(navigationHandler) {
+        navigationHandler.monitorResult<List<String>>(AddContactsNavKey.KEY)
+            .filterNotNull()
+            .collect {
+                navigationHandler.takeResult<List<String>>(AddContactsNavKey.KEY)
+                    ?.let(viewModel::onAttachContacts)
+            }
+    }
+
+    EventEffect(
+        event = uiState.transferEvent,
+        onConsumed = viewModel::onTransferEventConsumed,
+        action = transferHandler::setTransferEvent,
+    )
+
+    EventEffect(
+        event = uiState.attachNodesFailedEvent,
+        onConsumed = viewModel::onAttachNodesFailedEventConsumed,
+    ) {
+        snackbarHostState?.showAutoDurationSnackbar(texts.filesNotSent)
+    }
+}
+
+/**
+ * The in-app camera of the app. The app supplies the camera through a Hilt entry point, so the
+ * contract is read only when the camera opens.
+ */
+private class InAppCameraContract(
+    private val applicationContext: Context,
+) : ActivityResultContract<CameraArg, Uri?>() {
+
+    private val delegate by lazy {
+        applicationContext.megaActivityResultContract.inAppCameraResultContract
+    }
+
+    override fun createIntent(context: Context, input: CameraArg): Intent =
+        delegate.createIntent(context, input)
+
+    override fun parseResult(resultCode: Int, intent: Intent?): Uri? =
+        delegate.parseResult(resultCode, intent)
+}

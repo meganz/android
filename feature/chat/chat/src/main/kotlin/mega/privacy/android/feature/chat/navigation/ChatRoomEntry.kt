@@ -34,6 +34,7 @@ import mega.privacy.android.feature.chat.room.actions.model.ChatRoomActionEvent
 import mega.privacy.android.feature.chat.room.actions.model.ChatRoomActionsUiState
 import mega.privacy.android.feature.chat.room.actions.model.MessageAction
 import mega.privacy.android.feature.chat.room.actions.rememberChatMessageSelectionState
+import mega.privacy.android.feature.chat.room.attachment.ChatRoomAttachmentViewModel
 import mega.privacy.android.feature.chat.room.composer.ChatComposerViewModel
 import mega.privacy.android.feature.chat.room.info.ChatRoomInfoViewModel
 import mega.privacy.android.feature.chat.room.info.model.CallToOpen
@@ -50,6 +51,7 @@ import mega.privacy.android.feature.chat.room.view.list.ChatMessageRowActions
 import mega.privacy.android.feature.chat.room.view.row.ChatMessageRowCallbacks
 import mega.privacy.android.feature.chat.room.voiceclip.ChatVoiceClipViewModel
 import mega.privacy.android.feature.chat.room.view.ChatRoomAppBarTexts
+import mega.privacy.android.feature.chat.room.view.ChatRoomAttachTexts
 import mega.privacy.android.feature.chat.room.view.ChatRoomBottomBar
 import mega.privacy.android.feature.chat.room.view.ChatRoomBottomBarTexts
 import mega.privacy.android.feature.chat.room.view.ChatRoomCallAction
@@ -96,7 +98,8 @@ import mega.privacy.android.shared.resources.R as sharedR
  * Hosted by the app module's gated `ChatNavKey` and `ShowChatMessagesNavKey` destinations. It
  * hosts [ChatRoomInfoViewModel] and opens the call, the waiting room, the contact info and the
  * chat room close from its events. It opens the dialogs of
- * [chatRoomDialogDestinations] and runs the actions that they return.
+ * [chatRoomDialogDestinations] and runs the actions that they return. It opens the attach sheets of
+ * [chatRoomAttachDestinations] and sends what the user picks.
  *
  * @param navigationHandler Opens the destinations of the chat room.
  * @param transferHandler Starts the transfers of the chat room, for example the upload of a voice
@@ -111,6 +114,8 @@ import mega.privacy.android.shared.resources.R as sharedR
  * @param onOpenWaitingRoom Opens the waiting room of the meeting of the chat room, because only a
  * host can start or join the meeting directly. It receives the id of the chat room.
  * @param messageListTexts Texts of the message list that the app module supplies.
+ * @param attachTexts Texts of the attach sheets and the attach actions that the app module
+ * supplies.
  * @param messageActionTexts Texts of the message actions and of select mode that the app module
  * supplies.
  * @param onBack Leaves the chat room.
@@ -129,6 +134,7 @@ fun ChatRoomEntry(
     callTexts: ChatRoomCallTexts,
     onOpenWaitingRoom: (chatId: Long) -> Unit,
     messageListTexts: ChatMessageListTexts,
+    attachTexts: ChatRoomAttachTexts,
     messageActionTexts: ChatMessageActionTexts,
     onBack: () -> Unit,
 ) {
@@ -186,6 +192,10 @@ fun ChatRoomEntry(
             participants = participantsUiState,
         )
     }
+    val attachmentViewModel =
+        hiltViewModel<ChatRoomAttachmentViewModel, ChatRoomAttachmentViewModel.Factory> { factory ->
+            factory.create(chatId)
+        }
     val pdfViewerNavKeyMapper = remember { ChatPdfViewerNavKeyMapper() }
     val noteToSelfTitle = stringResource(sharedR.string.chat_note_to_self_chat_title)
     var callAfterPermission by rememberSaveable { mutableStateOf(CallAfterPermission.AudioCall) }
@@ -278,6 +288,21 @@ fun ChatRoomEntry(
 
         ChatRoomInfoUiState.Loading -> Unit
     }
+
+    val chatRoom = (uiState as? ChatRoomInfoUiState.Data)?.chatRoom
+    ChatRoomAttachEffects(
+        navigationHandler = navigationHandler,
+        transferHandler = transferHandler,
+        chatId = chatId,
+        chatTitle = if (chatRoom?.isNoteToSelf == true) {
+            noteToSelfTitle
+        } else {
+            chatRoom?.title.orEmpty()
+        },
+        hasAnyContact = (uiState as? ChatRoomInfoUiState.Data)?.hasAnyContact == true,
+        texts = attachTexts,
+        viewModel = attachmentViewModel,
+    )
 
     (actionsUiState as? ChatRoomActionsUiState.Data)?.let { state ->
         EventEffect(
@@ -443,8 +468,9 @@ fun ChatRoomEntry(
                 onSaveDraft = composerViewModel::onSaveDraft,
                 onTextToApplyEventConsumed = composerViewModel::onTextToApplyEventConsumed,
                 onVoiceClipEvent = composerViewModel::onVoiceClipRecordEvent,
-                // The attachment sheet is not a destination of the chat room yet.
-                onAttachmentClick = {},
+                onAttachmentClick = {
+                    navigationHandler.navigate(ChatRoomAttachSheetNavKey(chatId))
+                },
                 onJoin = viewModel::onJoinChat,
                 onTransferEvent = transferHandler::setTransferEvent,
                 onTransferEventConsumed = composerViewModel::onTransferEventConsumed,

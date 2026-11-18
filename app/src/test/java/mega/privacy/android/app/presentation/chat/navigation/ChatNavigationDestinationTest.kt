@@ -19,6 +19,7 @@ import androidx.paging.PagingData
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.google.common.truth.Truth.assertThat
+import de.palm.composestateevents.consumed
 import kotlinx.collections.immutable.persistentMapOf
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.emptyFlow
@@ -32,6 +33,8 @@ import mega.privacy.android.domain.featuretoggle.ApiFeatures
 import mega.privacy.android.feature.chat.navigation.CHAT_ROOM_ENTRY_TAG
 import mega.privacy.android.feature.chat.room.actions.ChatRoomActionsViewModel
 import mega.privacy.android.feature.chat.room.actions.model.ChatRoomActionsUiState
+import mega.privacy.android.feature.chat.room.attachment.ChatRoomAttachmentViewModel
+import mega.privacy.android.feature.chat.room.attachment.model.ChatRoomAttachmentUiState
 import mega.privacy.android.feature.chat.room.composer.ChatComposerViewModel
 import mega.privacy.android.feature.chat.room.composer.model.ChatComposerUiState
 import mega.privacy.android.feature.chat.room.info.ChatRoomInfoViewModel
@@ -96,6 +99,11 @@ class ChatNavigationDestinationTest {
     }
     private val chatRoomParticipantsViewModel = mock<ChatRoomParticipantsViewModel> {
         on { uiState } doReturn MutableStateFlow(ChatRoomParticipantsUiState(persistentMapOf()))
+    }
+    private val chatRoomAttachmentViewModel = mock<ChatRoomAttachmentViewModel> {
+        on { uiState } doReturn MutableStateFlow(
+            ChatRoomAttachmentUiState(transferEvent = consumed(), attachNodesFailedEvent = consumed)
+        )
     }
 
     private val underTest: (NavKey) -> NavEntry<NavKey> = entryProvider {
@@ -207,6 +215,7 @@ class ChatNavigationDestinationTest {
                 chatComposerViewModel,
                 chatLinkContentViewModel,
                 chatRoomParticipantsViewModel,
+                chatRoomAttachmentViewModel,
             )
             val provider = ViewModelProvider.create(
                 store = store,
@@ -225,6 +234,7 @@ class ChatNavigationDestinationTest {
             provider[ChatComposerViewModel::class]
             provider[ChatLinkContentViewModel::class]
             provider[ChatRoomParticipantsViewModel::class]
+            provider[ChatRoomAttachmentViewModel::class]
         }
     }
 
