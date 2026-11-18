@@ -122,6 +122,18 @@ class SlideshowVideoContentTest {
     }
 
     @Test
+    fun `test that the poster is shown again when the video in front loses its first frame`() {
+        setContent(isInFront = true, isFirstFrameRendered = false)
+        showFirstFrame()
+
+        isFirstFrameRendered = false
+        composeRule.waitForIdle()
+
+        composeRule.onNodeWithTag(SLIDESHOW_VIDEO_POSTER_TAG, useUnmergedTree = true)
+            .assertExists()
+    }
+
+    @Test
     fun `test that the poster stays when the video leaves the front before it drew a frame`() {
         setContent(isInFront = true, isFirstFrameRendered = false)
 

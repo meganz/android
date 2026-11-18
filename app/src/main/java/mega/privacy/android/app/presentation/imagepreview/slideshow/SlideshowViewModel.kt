@@ -10,6 +10,7 @@ import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
 import de.palm.composestateevents.consumed
 import de.palm.composestateevents.triggered
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
@@ -60,6 +61,7 @@ import mega.privacy.android.domain.usecase.imagepreview.GetImageFromFileUseCase
 import mega.privacy.android.domain.usecase.imagepreview.MonitorImageResultUseCase
 import mega.privacy.android.domain.usecase.node.hiddennode.MonitorHiddenNodesEnabledUseCase
 import mega.privacy.android.domain.usecase.setting.MonitorShowHiddenItemsUseCase
+import mega.privacy.android.domain.usecase.slideshow.IsSlideshowVideoPreloadLimitedUseCase
 import mega.privacy.android.domain.usecase.slideshow.MonitorSecureSlideshowTutorialShownUseCase
 import mega.privacy.android.domain.usecase.slideshow.SetSecureSlideshowTutorialShownUseCase
 import timber.log.Timber
@@ -86,6 +88,7 @@ class SlideshowViewModel @Inject constructor(
     private val getFeatureFlagValueUseCase: GetFeatureFlagValueUseCase,
     private val monitorSlideshowVideoSoundSettingUseCase: MonitorSlideshowVideoSoundSettingUseCase,
     private val saveSlideshowVideoSoundSettingUseCase: SaveSlideshowVideoSoundSettingUseCase,
+    private val isSlideshowVideoPreloadLimitedUseCase: IsSlideshowVideoPreloadLimitedUseCase,
     private val videoPlayer: SlideshowVideoPlayer,
 ) : ViewModel() {
     private val imagePreviewFetcherSource: ImagePreviewFetcherSource
@@ -421,8 +424,7 @@ class SlideshowViewModel @Inject constructor(
             val upcoming = upcomingVideos(
                 nodes = input.nodes,
                 currentIndex = input.index,
-                // A paused slideshow keeps only the video on screen; it must not stream ahead.
-                lookahead = if (input.isPlaying) VIDEO_LOOKAHEAD_SLIDES else 0,
+                lookahead = videoLookahead(input.isPlaying),
                 wrapAround = input.repeat,
             )
             videoPlayer.setUpcoming(upcoming, imagePreviewFetcherSource)
@@ -433,6 +435,22 @@ class SlideshowViewModel @Inject constructor(
             if (shouldPlay) videoPlayer.play(current.id) else videoPlayer.pause()
         }
     }
+
+    /**
+     * Returns how many slides after the current one the player can load a video for. A paused
+     * slideshow keeps only the video on screen; it must not stream ahead. A slideshow on a
+     * metered connection, without mobile data allowed, loads only the video on the next slide.
+     */
+    private suspend fun videoLookahead(isPlaying: Boolean): Int = when {
+        !isPlaying -> 0
+        isVideoPreloadLimited() -> VIDEO_LOOKAHEAD_SLIDES_LIMITED
+        else -> VIDEO_LOOKAHEAD_SLIDES
+    }
+
+    private suspend fun isVideoPreloadLimited(): Boolean =
+        runCatching { isSlideshowVideoPreloadLimitedUseCase() }
+            .onFailure { if (it is CancellationException) throw it else Timber.e(it) }
+            .getOrDefault(false)
 
     private fun monitorAdvance() = viewModelScope.launch {
         combine(
@@ -619,3 +637,4 @@ class SlideshowViewModel @Inject constructor(
 
 private const val NO_PAGE = -1
 private const val VIDEO_LOOKAHEAD_SLIDES = 3
+private const val VIDEO_LOOKAHEAD_SLIDES_LIMITED = 1

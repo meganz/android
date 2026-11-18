@@ -514,6 +514,26 @@ class SlideshowVideoPlayerTest {
         }
 
     @Test
+    fun `test that state resets the first frame when the surface is destroyed`() = runTest {
+        val listener = prepareAndGetListener(video1)
+        listener.onRenderedFirstFrame()
+
+        listener.onSurfaceSizeChanged(0, 0)
+
+        assertThat(underTest.state.value.isFirstFrameRendered).isFalse()
+    }
+
+    @Test
+    fun `test that state keeps the first frame when the surface changes size`() = runTest {
+        val listener = prepareAndGetListener(video1)
+        listener.onRenderedFirstFrame()
+
+        listener.onSurfaceSizeChanged(1080, 1920)
+
+        assertThat(underTest.state.value.isFirstFrameRendered).isTrue()
+    }
+
+    @Test
     fun `test that attachSurface resets the first frame and binds the surface`() = runTest {
         val listener = prepareAndGetListener(video1)
         listener.onRenderedFirstFrame()

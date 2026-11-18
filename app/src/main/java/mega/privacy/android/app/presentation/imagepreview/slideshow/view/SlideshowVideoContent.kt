@@ -2,6 +2,7 @@ package mega.privacy.android.app.presentation.imagepreview.slideshow.view
 
 import android.view.TextureView
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -64,8 +65,12 @@ internal fun SlideshowVideoContent(
     LaunchedEffect(aspectRatio) {
         if (aspectRatio != null) shownAspectRatio = aspectRatio
     }
-    LaunchedEffect(isFirstFrameRendered) {
-        if (isFirstFrameRendered) isVideoVisible = true
+    LaunchedEffect(isInFront, isFirstFrameRendered) {
+        when {
+            isFirstFrameRendered -> isVideoVisible = true
+            // The surface of the video in front was replaced and is empty until the next frame.
+            isInFront -> isVideoVisible = false
+        }
     }
 
     DisposableEffect(isInFront, textureView) {
@@ -79,7 +84,8 @@ internal fun SlideshowVideoContent(
 
     val posterAlpha by animateFloatAsState(
         targetValue = if (isVideoVisible) 0f else 1f,
-        animationSpec = tween(POSTER_FADE_DURATION_MS),
+        // The poster fades out over the video, but it must cover an empty surface at once.
+        animationSpec = if (isVideoVisible) tween(POSTER_FADE_DURATION_MS) else snap(),
         label = "slideshow video poster",
     )
     val isPosterShown by remember { derivedStateOf { posterAlpha > 0f } }

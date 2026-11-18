@@ -104,6 +104,14 @@ class SlideshowVideoPlayer @Inject constructor(
             _state.update { it.copy(isFirstFrameRendered = true) }
         }
 
+        override fun onSurfaceSizeChanged(width: Int, height: Int) {
+            // The player reports an empty size when the surface is destroyed, for example when
+            // the app goes to the background. The surface that replaces it starts empty.
+            if (width == 0 && height == 0) {
+                _state.update { it.copy(isFirstFrameRendered = false) }
+            }
+        }
+
         override fun onPlayerError(error: PlaybackException) {
             Timber.e(error, "Slideshow video failed to play")
             player?.currentMediaItem?.nodeId?.let(::markFailed)

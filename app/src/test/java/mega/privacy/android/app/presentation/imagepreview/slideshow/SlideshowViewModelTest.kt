@@ -46,6 +46,7 @@ import mega.privacy.android.domain.usecase.imagepreview.GetImageFromFileUseCase
 import mega.privacy.android.domain.usecase.imagepreview.MonitorImageResultUseCase
 import mega.privacy.android.domain.usecase.node.hiddennode.MonitorHiddenNodesEnabledUseCase
 import mega.privacy.android.domain.usecase.setting.MonitorShowHiddenItemsUseCase
+import mega.privacy.android.domain.usecase.slideshow.IsSlideshowVideoPreloadLimitedUseCase
 import mega.privacy.android.domain.usecase.slideshow.MonitorSecureSlideshowTutorialShownUseCase
 import mega.privacy.android.domain.usecase.slideshow.SetSecureSlideshowTutorialShownUseCase
 import org.junit.jupiter.api.BeforeEach
@@ -93,6 +94,8 @@ class SlideshowViewModelTest {
         mock()
     private val saveSlideshowVideoSoundSettingUseCase: SaveSlideshowVideoSoundSettingUseCase =
         mock()
+    private val isSlideshowVideoPreloadLimitedUseCase: IsSlideshowVideoPreloadLimitedUseCase =
+        mock()
     private val videoPlayer: SlideshowVideoPlayer = mock()
     private val videoState = MutableStateFlow(SlideshowVideoPlaybackState())
 
@@ -110,6 +113,7 @@ class SlideshowViewModelTest {
             getFeatureFlagValueUseCase,
             monitorSlideshowVideoSoundSettingUseCase,
             saveSlideshowVideoSoundSettingUseCase,
+            isSlideshowVideoPreloadLimitedUseCase,
             videoPlayer,
         )
         stubVideos(isFeatureEnabled = false, videosSetting = flowOf(null))
@@ -137,6 +141,7 @@ class SlideshowViewModelTest {
         getFeatureFlagValueUseCase = getFeatureFlagValueUseCase,
         monitorSlideshowVideoSoundSettingUseCase = monitorSlideshowVideoSoundSettingUseCase,
         saveSlideshowVideoSoundSettingUseCase = saveSlideshowVideoSoundSettingUseCase,
+        isSlideshowVideoPreloadLimitedUseCase = isSlideshowVideoPreloadLimitedUseCase,
         videoPlayer = videoPlayer,
     )
 
@@ -590,6 +595,48 @@ class SlideshowViewModelTest {
         }
 
     @Test
+    fun `test that the player holds a video two slides ahead when the preload is not limited`() =
+        runTest {
+            val video = stubTwoImagesThenVideoSlideshow()
+
+            initViewModel()
+            advanceUntilIdle()
+
+            verify(videoPlayer, atLeastOnce())
+                .setUpcoming(listOf(video), ImagePreviewFetcherSource.DEFAULT)
+        }
+
+    @Test
+    fun `test that the player does not hold a video two slides ahead when the preload is limited`() =
+        runTest {
+            val video = stubTwoImagesThenVideoSlideshow()
+            isSlideshowVideoPreloadLimitedUseCase.stub { onBlocking { invoke() } doReturn true }
+
+            initViewModel()
+            advanceUntilIdle()
+
+            verify(videoPlayer, never())
+                .setUpcoming(listOf(video), ImagePreviewFetcherSource.DEFAULT)
+            verify(videoPlayer, atLeastOnce())
+                .setUpcoming(emptyList(), ImagePreviewFetcherSource.DEFAULT)
+        }
+
+    @Test
+    fun `test that the player holds a video two slides ahead when reading the preload limit fails`() =
+        runTest {
+            val video = stubTwoImagesThenVideoSlideshow()
+            isSlideshowVideoPreloadLimitedUseCase.stub {
+                onBlocking { invoke() } doThrow RuntimeException()
+            }
+
+            initViewModel()
+            advanceUntilIdle()
+
+            verify(videoPlayer, atLeastOnce())
+                .setUpcoming(listOf(video), ImagePreviewFetcherSource.DEFAULT)
+        }
+
+    @Test
     fun `test that the video is not played before its page settles`() = runTest {
         stubVideoThenImageSlideshow()
 
@@ -898,6 +945,15 @@ class SlideshowViewModelTest {
         val video = videoNode(id = 1L, modificationTime = 200L)
         val image = imageNode(id = 2L, modificationTime = 100L)
         stubHiddenNodeSlideshow(listOf(video, image))
+        stubVideos(isFeatureEnabled = true, videosSetting = flowOf(true))
+        return video
+    }
+
+    private fun stubTwoImagesThenVideoSlideshow(): ImageNode {
+        val image1 = imageNode(id = 1L, modificationTime = 300L)
+        val image2 = imageNode(id = 2L, modificationTime = 200L)
+        val video = videoNode(id = 3L, modificationTime = 100L)
+        stubHiddenNodeSlideshow(listOf(image1, image2, video))
         stubVideos(isFeatureEnabled = true, videosSetting = flowOf(true))
         return video
     }
