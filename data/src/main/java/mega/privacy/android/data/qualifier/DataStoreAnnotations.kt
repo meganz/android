@@ -36,3 +36,10 @@ internal annotation class PaymentPreference
 @Retention(AnnotationRetention.RUNTIME)
 @Qualifier
 internal annotation class PushesPreference
+
+/**
+ * Annotation for BackgroundWorkRunTimingPreferenceDataStore
+ */
+@Retention(AnnotationRetention.RUNTIME)
+@Qualifier
+internal annotation class BackgroundWorkRunTimingPreference

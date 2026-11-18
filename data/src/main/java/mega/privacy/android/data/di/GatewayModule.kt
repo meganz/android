@@ -86,6 +86,7 @@ import mega.privacy.android.data.gateway.contact.ContactGatewayImpl
 import mega.privacy.android.data.gateway.preferences.AccountPreferencesGateway
 import mega.privacy.android.data.gateway.preferences.AdPreferencesGateway
 import mega.privacy.android.data.gateway.preferences.AppPreferencesGateway
+import mega.privacy.android.data.gateway.preferences.BackgroundWorkRunTimingPreferenceGateway
 import mega.privacy.android.data.gateway.preferences.CallsPreferencesGateway
 import mega.privacy.android.data.gateway.preferences.CameraUploadsSettingsPreferenceGateway
 import mega.privacy.android.data.gateway.preferences.ChatPreferencesGateway
@@ -110,6 +111,7 @@ import mega.privacy.android.data.gateway.zipremote.RemoteArchiveUrlGatewayImpl
 import mega.privacy.android.data.preferences.AccountPreferencesDataStore
 import mega.privacy.android.data.preferences.AdPreferencesDataStore
 import mega.privacy.android.data.preferences.AppPreferencesDatastore
+import mega.privacy.android.data.preferences.BackgroundWorkRunTimingPreferenceDataStore
 import mega.privacy.android.data.preferences.CallsPreferencesDataStore
 import mega.privacy.android.data.preferences.CameraUploadsSettingsPreferenceDataStore
 import mega.privacy.android.data.preferences.ChatPreferencesDataStore
@@ -380,6 +382,10 @@ internal abstract class GatewayModule {
     @Binds
     @Singleton
     abstract fun bindMediaTimelinePreferencesGateway(implementation: MediaTimelinePreferencesDataStore): MediaTimelinePreferencesGateway
+
+    @Binds
+    @Singleton
+    abstract fun bindBackgroundWorkRunTimingPreferenceGateway(implementation: BackgroundWorkRunTimingPreferenceDataStore): BackgroundWorkRunTimingPreferenceGateway
 
     @Binds
     @Singleton

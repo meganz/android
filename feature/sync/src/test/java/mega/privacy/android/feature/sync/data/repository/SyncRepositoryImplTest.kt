@@ -14,9 +14,11 @@ import kotlinx.coroutines.test.currentTime
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import mega.privacy.android.data.gateway.api.MegaApiGateway
+import mega.privacy.android.data.gateway.preferences.BackgroundWorkRunTimingPreferenceGateway
 import mega.privacy.android.data.mapper.backup.SyncErrorMapper
 import mega.privacy.android.data.mapper.sync.SyncTypeMapper
 import mega.privacy.android.data.model.GlobalUpdate
+import mega.privacy.android.domain.entity.backgroundwork.BackgroundWorkKind
 import mega.privacy.android.domain.entity.node.NodeId
 import mega.privacy.android.domain.entity.sync.SyncError
 import mega.privacy.android.domain.entity.sync.SyncType
@@ -42,13 +44,17 @@ import org.junit.jupiter.api.assertAll
 import org.junit.jupiter.params.ParameterizedTest
 import org.junit.jupiter.params.provider.Arguments
 import org.junit.jupiter.params.provider.MethodSource
+import org.mockito.kotlin.any
 import org.mockito.kotlin.doReturn
 import org.mockito.kotlin.doSuspendableAnswer
+import org.mockito.kotlin.inOrder
 import org.mockito.kotlin.mock
 import org.mockito.kotlin.reset
 import org.mockito.kotlin.verify
 import org.mockito.kotlin.whenever
 import java.util.stream.Stream
+import kotlin.time.Duration
+import kotlin.time.Duration.Companion.minutes
 
 @OptIn(ExperimentalCoroutinesApi::class)
 @TestInstance(TestInstance.Lifecycle.PER_CLASS)
@@ -72,6 +78,8 @@ internal class SyncRepositoryImplTest {
     private val unconfinedTestDispatcher = UnconfinedTestDispatcher(scheduler)
     private val testScope = CoroutineScope(unconfinedTestDispatcher)
     private val syncByWifiToNetworkTypeMapper: SyncByWifiToNetworkTypeMapper = mock()
+    private val backgroundWorkRunTimingPreferenceGateway: BackgroundWorkRunTimingPreferenceGateway =
+        mock()
 
 
     @BeforeAll
@@ -90,6 +98,7 @@ internal class SyncRepositoryImplTest {
             syncWorkManagerGateway = syncWorkManagerGateway,
             syncByWifiToNetworkTypeMapper = syncByWifiToNetworkTypeMapper,
             appScope = testScope,
+            backgroundWorkRunTimingPreferenceGateway = backgroundWorkRunTimingPreferenceGateway,
         )
     }
 
@@ -99,6 +108,8 @@ internal class SyncRepositoryImplTest {
             megaApiGateway,
             syncGateway,
             syncStatsCacheGateway,
+            syncWorkManagerGateway,
+            backgroundWorkRunTimingPreferenceGateway,
         )
     }
 
@@ -201,6 +212,44 @@ internal class SyncRepositoryImplTest {
         underTest.stopSyncWorker()
         verify(syncWorkManagerGateway).cancelSyncWorkerRequest()
     }
+
+    @Test
+    fun `test that startSyncWorker records the schedule with the frequency`() = runTest {
+        whenever(syncByWifiToNetworkTypeMapper(false)).thenReturn(NetworkType.CONNECTED)
+
+        underTest.startSyncWorker(frequencyInMinutes = 30, wifiOnly = false)
+
+        val inOrder = inOrder(syncWorkManagerGateway, backgroundWorkRunTimingPreferenceGateway)
+        inOrder.verify(syncWorkManagerGateway).enqueueSyncWorkerRequest(30, NetworkType.CONNECTED)
+        inOrder.verify(backgroundWorkRunTimingPreferenceGateway).recordScheduled(
+            kind = BackgroundWorkKind.Sync,
+            firstRunDelay = Duration.ZERO,
+            interval = 30.minutes,
+        )
+    }
+
+    @Test
+    fun `test that stopSyncWorker records the cancel`() = runTest {
+        underTest.stopSyncWorker()
+
+        val inOrder = inOrder(syncWorkManagerGateway, backgroundWorkRunTimingPreferenceGateway)
+        inOrder.verify(syncWorkManagerGateway).cancelSyncWorkerRequest()
+        inOrder.verify(backgroundWorkRunTimingPreferenceGateway)
+            .recordCancelled(BackgroundWorkKind.Sync)
+    }
+
+    @Test
+    fun `test that startSyncWorker does not throw when the schedule cannot be recorded`() =
+        runTest {
+            whenever(syncByWifiToNetworkTypeMapper(false)).thenReturn(NetworkType.CONNECTED)
+            whenever(
+                backgroundWorkRunTimingPreferenceGateway.recordScheduled(any(), any(), any())
+            ).thenThrow(RuntimeException("disk full"))
+
+            underTest.startSyncWorker(frequencyInMinutes = 30, wifiOnly = false)
+
+            verify(syncWorkManagerGateway).enqueueSyncWorkerRequest(30, NetworkType.CONNECTED)
+        }
 
     @Test
     fun `test that changeSyncLocalRoot calls changeSyncLocalRoot on MegaApi`() = runTest {
@@ -314,6 +363,7 @@ internal class SyncRepositoryImplTest {
         syncByWifiToNetworkTypeMapper = syncByWifiToNetworkTypeMapper,
         ioDispatcher = ioDispatcher,
         appScope = appScope,
+        backgroundWorkRunTimingPreferenceGateway = backgroundWorkRunTimingPreferenceGateway,
     )
 
     private suspend fun stubSyncEventSources(): MutableSharedFlow<MegaSyncListenerEvent> {

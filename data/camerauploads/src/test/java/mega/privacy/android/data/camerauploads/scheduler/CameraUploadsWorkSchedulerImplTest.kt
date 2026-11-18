@@ -136,6 +136,43 @@ class CameraUploadsWorkSchedulerImplTest {
         }
 
     @Test
+    fun `test that scheduleCameraUploads returns true only when it enqueues a new periodic request`() =
+        runTest {
+            whenever(workerClassGateway.cameraUploadsWorkerClass)
+                .thenReturn(fakeWorker)
+            whenever(workerClassGateway.syncHeartbeatCameraUploadWorkerClass)
+                .thenReturn(fakeWorker)
+
+            val first = underTest.scheduleCameraUploads()
+            val second = underTest.scheduleCameraUploads()
+
+            assertThat(first).isTrue()
+            assertThat(second).isFalse()
+        }
+
+    @Test
+    fun `test that scheduleCameraUploads returns true after the periodic request was cancelled`() =
+        runTest {
+            whenever(workerClassGateway.cameraUploadsWorkerClass)
+                .thenReturn(fakeWorker)
+            whenever(workerClassGateway.syncHeartbeatCameraUploadWorkerClass)
+                .thenReturn(fakeWorker)
+            underTest.scheduleCameraUploads()
+            underTest.stopCameraUploads()
+
+            assertThat(underTest.scheduleCameraUploads()).isTrue()
+        }
+
+    @Test
+    fun `test that startCameraUploads returns true when it enqueues the one time request`() =
+        runTest {
+            whenever(workerClassGateway.cameraUploadsWorkerClass)
+                .thenReturn(fakeWorker)
+
+            assertThat(underTest.startCameraUploads()).isTrue()
+        }
+
+    @Test
     fun `test that periodic camera uploads worker will run after interval`() =
         runTest {
             val tag = "CAMERA_UPLOAD_TAG"

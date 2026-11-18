@@ -83,6 +83,7 @@ internal class SyncRepositoryImplEngineSignalsTest {
         syncByWifiToNetworkTypeMapper = mock(),
         ioDispatcher = MarkingDispatcher(StandardTestDispatcher(testScheduler), onIoDispatcher),
         appScope = backgroundScope,
+        backgroundWorkRunTimingPreferenceGateway = mock(),
     )
 
     @Test

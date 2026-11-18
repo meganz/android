@@ -18,6 +18,7 @@ import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import mega.privacy.android.data.preferences.PushesPreferencesDataStore.Companion.PUSH_TOKEN_FILE
 import mega.privacy.android.data.preferences.RequestPhoneNumberPreferencesDataStore.Companion.REQUEST_PHONE_NUMBER_FILE
+import mega.privacy.android.data.preferences.backgroundWorkRunTimingPreferenceFileName
 import mega.privacy.android.data.preferences.base.createEncrypted
 import mega.privacy.android.data.preferences.cameraUploadsSettingsPreferenceDataStoreName
 import mega.privacy.android.data.preferences.chatSettingsPreferenceDataStoreName
@@ -32,6 +33,7 @@ import mega.privacy.android.data.preferences.qaAccountCacheDataStoreName
 import mega.privacy.android.data.preferences.security.PasscodeDatastoreV1ToV2Migration
 import mega.privacy.android.data.preferences.security.passcodeDatastoreName
 import mega.privacy.android.data.preferences.viewedLinksSortPreferenceFileName
+import mega.privacy.android.data.qualifier.BackgroundWorkRunTimingPreference
 import mega.privacy.android.data.qualifier.ContinueWhereLeftOffSortPreference
 import mega.privacy.android.data.qualifier.MediaTimelinePreferenceDataStore
 import mega.privacy.android.data.qualifier.PaymentPreference
@@ -258,5 +260,19 @@ internal object DataStoreModule {
         ),
         scope = CoroutineScope(ioDispatcher),
         produceFile = { context.preferencesDataStoreFile(viewedLinksSortPreferenceFileName) }
+    )
+
+    @Provides
+    @Singleton
+    @BackgroundWorkRunTimingPreference
+    internal fun provideBackgroundWorkRunTimingPreferenceDataStore(
+        @ApplicationContext context: Context,
+        @IoDispatcher ioDispatcher: CoroutineDispatcher,
+    ): DataStore<Preferences> = PreferenceDataStoreFactory.create(
+        corruptionHandler = ReplaceFileCorruptionHandler(
+            produceNewData = { emptyPreferences() }
+        ),
+        scope = CoroutineScope(ioDispatcher),
+        produceFile = { context.preferencesDataStoreFile(backgroundWorkRunTimingPreferenceFileName) }
     )
 }

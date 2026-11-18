@@ -3,13 +3,17 @@ package mega.privacy.android.domain.usecase.camerauploads
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.runTest
 import mega.privacy.android.domain.entity.BackupState
+import mega.privacy.android.domain.entity.backgroundwork.BackgroundWorkKind
 import mega.privacy.android.domain.entity.camerauploads.CameraUploadFolderType
 import mega.privacy.android.domain.repository.CameraUploadsRepository
+import mega.privacy.android.domain.usecase.backgroundwork.ClearBackgroundWorkRunTimingUseCase
 import org.junit.jupiter.api.BeforeAll
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.TestInstance
 import org.junit.jupiter.params.ParameterizedTest
+import org.junit.jupiter.params.provider.Arguments
+import org.junit.jupiter.params.provider.MethodSource
 import org.junit.jupiter.params.provider.ValueSource
 import org.mockito.kotlin.any
 import org.mockito.kotlin.mock
@@ -17,6 +21,7 @@ import org.mockito.kotlin.never
 import org.mockito.kotlin.reset
 import org.mockito.kotlin.verify
 import org.mockito.kotlin.whenever
+import java.util.stream.Stream
 
 /**
  * Test class for [SetupCameraUploadsSettingUseCase]
@@ -30,6 +35,7 @@ class SetupCameraUploadsSettingUseCaseTest {
     private val cameraUploadsRepository: CameraUploadsRepository = mock()
     private val updateBackupStateUseCase: UpdateBackupStateUseCase = mock()
     private val setUploadFileNamesKeptUseCase: SetUploadFileNamesKeptUseCase = mock()
+    private val clearBackgroundWorkRunTimingUseCase: ClearBackgroundWorkRunTimingUseCase = mock()
 
     @BeforeAll
     fun setUp() {
@@ -37,6 +43,7 @@ class SetupCameraUploadsSettingUseCaseTest {
             cameraUploadsRepository = cameraUploadsRepository,
             updateBackupStateUseCase = updateBackupStateUseCase,
             setUploadFileNamesKeptUseCase = setUploadFileNamesKeptUseCase,
+            clearBackgroundWorkRunTimingUseCase = clearBackgroundWorkRunTimingUseCase,
         )
     }
 
@@ -46,6 +53,7 @@ class SetupCameraUploadsSettingUseCaseTest {
             cameraUploadsRepository,
             updateBackupStateUseCase,
             setUploadFileNamesKeptUseCase,
+            clearBackgroundWorkRunTimingUseCase,
         )
     }
 
@@ -94,4 +102,42 @@ class SetupCameraUploadsSettingUseCaseTest {
         underTest(false)
         verify(setUploadFileNamesKeptUseCase, never()).invoke(any())
     }
+
+    @ParameterizedTest(name = "from {0} to {1}")
+    @MethodSource("provideChangedEnabledValues")
+    fun `test that the camera uploads record is cleared when the enabled value changes`(
+        currentValue: Boolean?,
+        isEnabled: Boolean,
+    ) = runTest {
+        whenever(cameraUploadsRepository.isCameraUploadsEnabled()).thenReturn(currentValue)
+
+        underTest(isEnabled)
+
+        verify(clearBackgroundWorkRunTimingUseCase).invoke(BackgroundWorkKind.CameraUploads)
+    }
+
+    @ParameterizedTest(name = "from {0} to {1}")
+    @MethodSource("provideUnchangedEnabledValues")
+    fun `test that the record is kept when the enabled value is unchanged`(
+        currentValue: Boolean?,
+        isEnabled: Boolean,
+    ) = runTest {
+        whenever(cameraUploadsRepository.isCameraUploadsEnabled()).thenReturn(currentValue)
+
+        underTest(isEnabled)
+
+        verify(clearBackgroundWorkRunTimingUseCase, never()).invoke(any())
+    }
+
+    private fun provideChangedEnabledValues() = Stream.of(
+        Arguments.of(null, true),
+        Arguments.of(false, true),
+        Arguments.of(true, false),
+    )
+
+    private fun provideUnchangedEnabledValues() = Stream.of(
+        Arguments.of(null, false),
+        Arguments.of(false, false),
+        Arguments.of(true, true),
+    )
 }

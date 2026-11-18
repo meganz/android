@@ -1,8 +1,10 @@
 package mega.privacy.android.domain.usecase.camerauploads
 
 import mega.privacy.android.domain.entity.BackupState
+import mega.privacy.android.domain.entity.backgroundwork.BackgroundWorkKind
 import mega.privacy.android.domain.entity.camerauploads.CameraUploadFolderType
 import mega.privacy.android.domain.repository.CameraUploadsRepository
+import mega.privacy.android.domain.usecase.backgroundwork.ClearBackgroundWorkRunTimingUseCase
 import javax.inject.Inject
 
 /**
@@ -11,11 +13,13 @@ import javax.inject.Inject
  * @property cameraUploadsRepository [CameraUploadsRepository]
  * @property updateBackupStateUseCase [UpdateBackupStateUseCase]
  * @property setUploadFileNamesKeptUseCase [SetUploadFileNamesKeptUseCase]
+ * @property clearBackgroundWorkRunTimingUseCase [ClearBackgroundWorkRunTimingUseCase]
  */
 class SetupCameraUploadsSettingUseCase @Inject constructor(
     private val cameraUploadsRepository: CameraUploadsRepository,
     private val updateBackupStateUseCase: UpdateBackupStateUseCase,
     private val setUploadFileNamesKeptUseCase: SetUploadFileNamesKeptUseCase,
+    private val clearBackgroundWorkRunTimingUseCase: ClearBackgroundWorkRunTimingUseCase,
 ) {
 
     /**
@@ -24,7 +28,8 @@ class SetupCameraUploadsSettingUseCase @Inject constructor(
      * @param isEnabled [Boolean]
      */
     suspend operator fun invoke(isEnabled: Boolean) {
-        if (isEnabled && cameraUploadsRepository.isCameraUploadsEnabled() == null) {
+        val currentValue = cameraUploadsRepository.isCameraUploadsEnabled()
+        if (isEnabled && currentValue == null) {
             setUploadFileNamesKeptUseCase(true)
         }
         cameraUploadsRepository.setCameraUploadsEnabled(isEnabled)
@@ -33,6 +38,10 @@ class SetupCameraUploadsSettingUseCase @Inject constructor(
                 backupId = backupId,
                 backupState = if (isEnabled) BackupState.ACTIVE else BackupState.DISABLED
             )
+        }
+        // A run before the change must not be the reference for the first run after it.
+        if ((currentValue == true) != isEnabled) {
+            clearBackgroundWorkRunTimingUseCase(BackgroundWorkKind.CameraUploads)
         }
     }
 }

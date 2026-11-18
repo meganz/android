@@ -22,6 +22,7 @@ import mega.privacy.android.data.gateway.MegaLocalStorageGateway
 import mega.privacy.android.data.gateway.VideoCompressorGateway
 import mega.privacy.android.data.gateway.CameraUploadsWorkScheduler
 import mega.privacy.android.data.gateway.api.MegaApiGateway
+import mega.privacy.android.data.gateway.preferences.BackgroundWorkRunTimingPreferenceGateway
 import mega.privacy.android.data.gateway.preferences.CameraUploadsSettingsPreferenceGateway
 import mega.privacy.android.data.listener.OptionalMegaRequestListenerInterface
 import mega.privacy.android.data.mapper.MediaStoreFileTypeUriMapper
@@ -38,6 +39,7 @@ import mega.privacy.android.data.mapper.camerauploads.UploadOptionMapper
 import mega.privacy.android.data.mapper.transfer.InProgressTransferMapper
 import mega.privacy.android.domain.entity.MediaStoreFileType
 import mega.privacy.android.domain.entity.VideoQuality
+import mega.privacy.android.domain.entity.backgroundwork.BackgroundWorkKind
 import mega.privacy.android.domain.entity.camerauploads.CameraUploadsMedia
 import mega.privacy.android.domain.entity.camerauploads.CameraUploadsRecord
 import mega.privacy.android.domain.entity.camerauploads.CameraUploadsStatusInfo
@@ -63,13 +65,17 @@ import org.junit.jupiter.params.provider.ValueSource
 import org.mockito.kotlin.any
 import org.mockito.kotlin.anyOrNull
 import org.mockito.kotlin.doReturn
+import org.mockito.kotlin.inOrder
 import org.mockito.kotlin.mock
 import org.mockito.kotlin.reset
 import org.mockito.kotlin.verify
+import org.mockito.kotlin.verifyNoInteractions
 import org.mockito.kotlin.whenever
 import java.util.LinkedList
 import kotlin.contracts.ExperimentalContracts
 import kotlin.test.assertFailsWith
+import kotlin.time.Duration
+import kotlin.time.Duration.Companion.minutes
 
 /**
  * Test class for [CameraUploadsRepositoryImpl]
@@ -104,6 +110,8 @@ class CameraUploadsRepositoryImplTest {
     private val inProgressTransferMapper: InProgressTransferMapper = mock()
     private val cameraUploadsCopyInProgressTransferMapper: CameraUploadsCopyInProgressTransferMapper =
         mock()
+    private val backgroundWorkRunTimingPreferenceGateway =
+        mock<BackgroundWorkRunTimingPreferenceGateway>()
 
     private var monitorCameraUploadsEnabled = MutableStateFlow(false)
 
@@ -135,6 +143,7 @@ class CameraUploadsRepositoryImplTest {
             cameraUploadsStatusInfoMapper = cameraUploadsStatusInfoMapper,
             inProgressTransferMapper = inProgressTransferMapper,
             cameraUploadsCopyInProgressTransferMapper = cameraUploadsCopyInProgressTransferMapper,
+            backgroundWorkRunTimingPreferenceGateway = backgroundWorkRunTimingPreferenceGateway,
         )
     }
 
@@ -158,7 +167,8 @@ class CameraUploadsRepositoryImplTest {
             uploadOptionIntMapper,
             cameraUploadsSettingsPreferenceGateway,
             cameraUploadsStatusInfoMapper,
-            inProgressTransferMapper
+            inProgressTransferMapper,
+            backgroundWorkRunTimingPreferenceGateway,
         )
     }
 
@@ -679,6 +689,7 @@ class CameraUploadsRepositoryImplTest {
     inner class CameraUploadsOperationTest {
         @Test
         fun `test that the worker is called to start camera uploads`() = runTest {
+            whenever(cameraUploadsWorkScheduler.startCameraUploads()).thenReturn(true)
             underTest.startCameraUploads()
             verify(cameraUploadsWorkScheduler).startCameraUploads()
         }
@@ -691,6 +702,7 @@ class CameraUploadsRepositoryImplTest {
 
         @Test
         fun `test that the worker is called to schedule camera uploads`() = runTest {
+            whenever(cameraUploadsWorkScheduler.scheduleCameraUploads()).thenReturn(true)
             underTest.scheduleCameraUploads()
             verify(cameraUploadsWorkScheduler).scheduleCameraUploads()
         }
@@ -700,6 +712,85 @@ class CameraUploadsRepositoryImplTest {
             underTest.stopCameraUploadsAndBackupHeartbeat()
             verify(cameraUploadsWorkScheduler).cancelCameraUploadsAndHeartbeatWorkRequest()
         }
+
+        @Test
+        fun `test that scheduleCameraUploads records a new periodic request`() = runTest {
+            whenever(cameraUploadsWorkScheduler.scheduleCameraUploads()).thenReturn(true)
+
+            underTest.scheduleCameraUploads()
+
+            verify(backgroundWorkRunTimingPreferenceGateway).recordScheduled(
+                kind = BackgroundWorkKind.CameraUploads,
+                firstRunDelay = 115.minutes,
+                interval = 60.minutes,
+            )
+        }
+
+        @Test
+        fun `test that scheduleCameraUploads does not record when a periodic request is already enqueued`() =
+            runTest {
+                whenever(cameraUploadsWorkScheduler.scheduleCameraUploads()).thenReturn(false)
+
+                underTest.scheduleCameraUploads()
+
+                verifyNoInteractions(backgroundWorkRunTimingPreferenceGateway)
+            }
+
+        @Test
+        fun `test that startCameraUploads records a one-time request`() = runTest {
+            whenever(cameraUploadsWorkScheduler.startCameraUploads()).thenReturn(true)
+
+            underTest.startCameraUploads()
+
+            verify(backgroundWorkRunTimingPreferenceGateway).recordScheduled(
+                kind = BackgroundWorkKind.CameraUploads,
+                firstRunDelay = Duration.ZERO,
+                interval = 60.minutes,
+            )
+        }
+
+        @Test
+        fun `test that startCameraUploads does not record when a periodic run is running`() =
+            runTest {
+                whenever(cameraUploadsWorkScheduler.startCameraUploads()).thenReturn(false)
+
+                underTest.startCameraUploads()
+
+                verifyNoInteractions(backgroundWorkRunTimingPreferenceGateway)
+            }
+
+        @Test
+        fun `test that stopCameraUploads records the cancel`() = runTest {
+            underTest.stopCameraUploads()
+
+            val inOrder = inOrder(cameraUploadsWorkScheduler, backgroundWorkRunTimingPreferenceGateway)
+            inOrder.verify(cameraUploadsWorkScheduler).stopCameraUploads()
+            inOrder.verify(backgroundWorkRunTimingPreferenceGateway)
+                .recordCancelled(BackgroundWorkKind.CameraUploads)
+        }
+
+        @Test
+        fun `test that stopCameraUploadsAndBackupHeartbeat records the cancel`() = runTest {
+            underTest.stopCameraUploadsAndBackupHeartbeat()
+
+            val inOrder = inOrder(cameraUploadsWorkScheduler, backgroundWorkRunTimingPreferenceGateway)
+            inOrder.verify(cameraUploadsWorkScheduler).cancelCameraUploadsAndHeartbeatWorkRequest()
+            inOrder.verify(backgroundWorkRunTimingPreferenceGateway)
+                .recordCancelled(BackgroundWorkKind.CameraUploads)
+        }
+
+        @Test
+        fun `test that scheduleCameraUploads does not throw when the schedule cannot be recorded`() =
+            runTest {
+                whenever(cameraUploadsWorkScheduler.scheduleCameraUploads()).thenReturn(true)
+                whenever(
+                    backgroundWorkRunTimingPreferenceGateway.recordScheduled(any(), any(), any())
+                ).thenThrow(RuntimeException("disk full"))
+
+                underTest.scheduleCameraUploads()
+
+                verify(cameraUploadsWorkScheduler).scheduleCameraUploads()
+            }
 
         @Test
         fun `test that the camera uploads status info is being observed`() {

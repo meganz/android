@@ -4,6 +4,7 @@ import dagger.Module
 import dagger.Provides
 import dagger.hilt.migration.DisableInstallInCheck
 import dagger.multibindings.IntoSet
+import mega.privacy.android.domain.usecase.logout.ClearBackgroundWorkRunTimingLogoutTask
 import mega.privacy.android.domain.usecase.logout.ClearContinueWhereLeftOffDataLogoutTask
 import mega.privacy.android.domain.usecase.logout.ClearPasscodeDataLogoutTask
 import mega.privacy.android.domain.usecase.logout.ClearPersistedFeatureFlagsLogoutTask
@@ -51,5 +52,11 @@ internal abstract class InternalLogoutModule {
         @IntoSet
         fun provideClearRestoreDataLogoutTask(task: ClearRestoreDataLogoutTask): LogoutTask =
             task
+
+        @Provides
+        @IntoSet
+        fun provideClearBackgroundWorkRunTimingLogoutTask(
+            task: ClearBackgroundWorkRunTimingLogoutTask,
+        ): LogoutTask = task
     }
 }

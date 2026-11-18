@@ -22,8 +22,10 @@ interface CameraUploadsWorkScheduler {
     /**
      * Queue a one time work request of camera upload to upload immediately.
      * The worker will not be queued if a camera uploads worker is already running
+     *
+     * @return True if the one time work request was enqueued, or an enqueued one was kept
      */
-    suspend fun startCameraUploads()
+    suspend fun startCameraUploads(): Boolean
 
     /**
      * Cancel all camera uploads workers
@@ -32,8 +34,11 @@ interface CameraUploadsWorkScheduler {
 
     /**
      * Schedule the camera uploads worker
+     *
+     * @return True if a new periodic work request was enqueued, false if an enqueued or running
+     * request was kept
      */
-    suspend fun scheduleCameraUploads()
+    suspend fun scheduleCameraUploads(): Boolean
 
     /**
      * Cancel all camera uploads workers.

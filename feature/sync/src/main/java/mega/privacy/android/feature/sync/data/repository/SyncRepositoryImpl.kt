@@ -1,5 +1,6 @@
 package mega.privacy.android.feature.sync.data.repository
 
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.delay
@@ -19,9 +20,11 @@ import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.flow.shareIn
 import kotlinx.coroutines.withContext
 import mega.privacy.android.data.gateway.api.MegaApiGateway
+import mega.privacy.android.data.gateway.preferences.BackgroundWorkRunTimingPreferenceGateway
 import mega.privacy.android.data.mapper.backup.SyncErrorMapper
 import mega.privacy.android.data.mapper.sync.SyncTypeMapper
 import mega.privacy.android.data.model.GlobalUpdate
+import mega.privacy.android.domain.entity.backgroundwork.BackgroundWorkKind
 import mega.privacy.android.domain.entity.node.NodeId
 import mega.privacy.android.domain.entity.sync.SyncType
 import mega.privacy.android.domain.exception.MegaSyncException
@@ -42,7 +45,9 @@ import nz.mega.sdk.MegaError
 import nz.mega.sdk.MegaSyncList
 import timber.log.Timber
 import javax.inject.Inject
+import kotlin.time.Duration
 import kotlin.time.Duration.Companion.milliseconds
+import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Duration.Companion.seconds
 
 internal class SyncRepositoryImpl @Inject constructor(
@@ -57,6 +62,7 @@ internal class SyncRepositoryImpl @Inject constructor(
     private val syncByWifiToNetworkTypeMapper: SyncByWifiToNetworkTypeMapper,
     @IoDispatcher private val ioDispatcher: CoroutineDispatcher,
     @ApplicationScope private val appScope: CoroutineScope,
+    private val backgroundWorkRunTimingPreferenceGateway: BackgroundWorkRunTimingPreferenceGateway,
 ) : SyncRepository {
 
     private val _refreshShow = MutableSharedFlow<Unit>()
@@ -201,10 +207,34 @@ internal class SyncRepositoryImpl @Inject constructor(
     override suspend fun startSyncWorker(frequencyInMinutes: Int, wifiOnly: Boolean) {
         val networkType = syncByWifiToNetworkTypeMapper(wifiOnly)
         syncWorkManagerGateway.enqueueSyncWorkerRequest(frequencyInMinutes, networkType)
+        recordRunTiming {
+            recordScheduled(
+                kind = BackgroundWorkKind.Sync,
+                firstRunDelay = Duration.ZERO,
+                interval = frequencyInMinutes.minutes,
+            )
+        }
     }
 
     override suspend fun stopSyncWorker() {
         syncWorkManagerGateway.cancelSyncWorkerRequest()
+        recordRunTiming { recordCancelled(BackgroundWorkKind.Sync) }
+    }
+
+    /**
+     * Writes the run timing and logs a failure instead of throwing it, because the timing is only
+     * measured and must not change the result of the scheduling call.
+     */
+    private suspend fun recordRunTiming(
+        block: suspend BackgroundWorkRunTimingPreferenceGateway.() -> Unit,
+    ) {
+        try {
+            backgroundWorkRunTimingPreferenceGateway.block()
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            Timber.w(e, "Sync run timing was not recorded")
+        }
     }
 
     override suspend fun changeSyncLocalRoot(

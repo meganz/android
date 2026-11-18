@@ -4,6 +4,7 @@ import android.content.Context
 import android.os.Build
 import androidx.work.WorkInfo
 import dagger.hilt.android.qualifiers.ApplicationContext
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -23,6 +24,7 @@ import mega.privacy.android.data.gateway.MegaLocalRoomGateway
 import mega.privacy.android.data.gateway.MegaLocalStorageGateway
 import mega.privacy.android.data.gateway.CameraUploadsWorkScheduler
 import mega.privacy.android.data.gateway.api.MegaApiGateway
+import mega.privacy.android.data.gateway.preferences.BackgroundWorkRunTimingPreferenceGateway
 import mega.privacy.android.data.gateway.preferences.CameraUploadsSettingsPreferenceGateway
 import mega.privacy.android.data.listener.OptionalMegaRequestListenerInterface
 import mega.privacy.android.data.mapper.MediaStoreFileTypeUriMapper
@@ -42,6 +44,7 @@ import mega.privacy.android.domain.entity.CameraUploadsFolderDestinationUpdate
 import mega.privacy.android.domain.entity.CameraUploadsRecordType
 import mega.privacy.android.domain.entity.MediaStoreFileType
 import mega.privacy.android.domain.entity.VideoQuality
+import mega.privacy.android.domain.entity.backgroundwork.BackgroundWorkKind
 import mega.privacy.android.domain.entity.backup.Backup
 import mega.privacy.android.domain.entity.backup.BackupRemovalStatus
 import mega.privacy.android.domain.entity.camerauploads.CameraUploadFolderType
@@ -64,6 +67,8 @@ import timber.log.Timber
 import javax.inject.Inject
 import javax.inject.Singleton
 import kotlin.coroutines.Continuation
+import kotlin.time.Duration
+import kotlin.time.Duration.Companion.minutes
 
 /**
  * Implementation of [CameraUploadsRepository]
@@ -92,6 +97,7 @@ internal class CameraUploadsRepositoryImpl @Inject constructor(
     private val cameraUploadsStatusInfoMapper: CameraUploadsStatusInfoMapper,
     private val inProgressTransferMapper: InProgressTransferMapper,
     private val cameraUploadsCopyInProgressTransferMapper: CameraUploadsCopyInProgressTransferMapper,
+    private val backgroundWorkRunTimingPreferenceGateway: BackgroundWorkRunTimingPreferenceGateway,
 ) : CameraUploadsRepository {
 
     /**
@@ -370,19 +376,54 @@ internal class CameraUploadsRepositoryImpl @Inject constructor(
         }
 
     override suspend fun startCameraUploads() = withContext(ioDispatcher) {
-        cameraUploadsWorkScheduler.startCameraUploads()
+        if (cameraUploadsWorkScheduler.startCameraUploads()) {
+            recordRunTiming {
+                recordScheduled(
+                    kind = BackgroundWorkKind.CameraUploads,
+                    firstRunDelay = Duration.ZERO,
+                    interval = CAMERA_UPLOADS_INTERVAL,
+                )
+            }
+        }
     }
 
     override suspend fun stopCameraUploads() = withContext(ioDispatcher) {
         cameraUploadsWorkScheduler.stopCameraUploads()
+        recordRunTiming { recordCancelled(BackgroundWorkKind.CameraUploads) }
     }
 
     override suspend fun scheduleCameraUploads() = withContext(ioDispatcher) {
-        cameraUploadsWorkScheduler.scheduleCameraUploads()
+        // Each run ends with this call, but only a new request moves the due time of the next run.
+        if (cameraUploadsWorkScheduler.scheduleCameraUploads()) {
+            recordRunTiming {
+                recordScheduled(
+                    kind = BackgroundWorkKind.CameraUploads,
+                    firstRunDelay = CAMERA_UPLOADS_PERIODIC_FIRST_RUN_DELAY,
+                    interval = CAMERA_UPLOADS_INTERVAL,
+                )
+            }
+        }
     }
 
     override suspend fun stopCameraUploadsAndBackupHeartbeat() = withContext(ioDispatcher) {
         cameraUploadsWorkScheduler.cancelCameraUploadsAndHeartbeatWorkRequest()
+        recordRunTiming { recordCancelled(BackgroundWorkKind.CameraUploads) }
+    }
+
+    /**
+     * Writes the run timing and logs a failure instead of throwing it, because the timing is only
+     * measured and must not change the result of the scheduling call.
+     */
+    private suspend fun recordRunTiming(
+        block: suspend BackgroundWorkRunTimingPreferenceGateway.() -> Unit,
+    ) {
+        try {
+            backgroundWorkRunTimingPreferenceGateway.block()
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            Timber.w(e, "Camera uploads run timing was not recorded")
+        }
     }
 
     override suspend fun listenToNewMedia(forceEnqueue: Boolean) = withContext(ioDispatcher) {
@@ -676,6 +717,11 @@ internal class CameraUploadsRepositoryImpl @Inject constructor(
             .flowOn(ioDispatcher)
 
     private companion object {
+        private val CAMERA_UPLOADS_INTERVAL = 60.minutes
+
+        // The first run of a new periodic request is due after the initial delay plus the
+        // interval minus the flex: 60 + (60 - 5) minutes.
+        private val CAMERA_UPLOADS_PERIODIC_FIRST_RUN_DELAY = 115.minutes
         private const val SUB_STATE_NO_CHANGE = -1
         private const val TARGET_NODE_NO_CHANGE = -1L
         private const val SUCCESS_RESPONSE = 0

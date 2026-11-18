@@ -99,9 +99,9 @@ internal class CameraUploadsWorkSchedulerImpl @Inject constructor(
         }
     }
 
-    override suspend fun startCameraUploads() {
+    override suspend fun startCameraUploads(): Boolean {
         // Check if CU periodic worker is working. If yes, then don't start a single one
-        if (!isWorkerRunning(CAMERA_UPLOAD_TAG)) {
+        return if (!isWorkerRunning(CAMERA_UPLOAD_TAG)) {
             workManager.get().debugWorkInfo(crashReporter)
 
             Timber.d("No CU periodic process currently running, proceed with one time request")
@@ -125,8 +125,10 @@ internal class CameraUploadsWorkSchedulerImpl @Inject constructor(
             // If no CU periodic worker are currently running, cancel the worker
             // It will be rescheduled at the end of the one time request
             cancelPeriodicCameraUploadWorkRequest()
+            true
         } else {
             Timber.d("CU periodic process currently running, cannot proceed with one time request")
+            false
         }
     }
 
@@ -135,7 +137,7 @@ internal class CameraUploadsWorkSchedulerImpl @Inject constructor(
         cancelPeriodicCameraUploadWorkRequest()
     }
 
-    override suspend fun scheduleCameraUploads() {
+    override suspend fun scheduleCameraUploads(): Boolean {
         scheduleCameraUploadSyncActiveHeartbeat()
 
         workManager.get().debugWorkInfo(crashReporter)
@@ -149,6 +151,8 @@ internal class CameraUploadsWorkSchedulerImpl @Inject constructor(
             .addTag(CAMERA_UPLOAD_TAG)
             .setInitialDelay(duration = CU_SCHEDULER_INTERVAL.toJavaDuration())
             .build()
+        // KEEP ignores the new request when one is enqueued or running.
+        val isAlreadyScheduled = isWorkerEnqueuedOrRunning(CAMERA_UPLOAD_TAG)
         workManager.get()
             .enqueueUniquePeriodicWork(
                 CAMERA_UPLOAD_TAG,
@@ -156,6 +160,7 @@ internal class CameraUploadsWorkSchedulerImpl @Inject constructor(
                 cameraUploadWorkRequest
             ).await()
         Timber.d("CameraUploads Periodic Work enqueued")
+        return !isAlreadyScheduled
     }
 
     /**
