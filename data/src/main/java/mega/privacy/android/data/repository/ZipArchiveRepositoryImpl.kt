@@ -137,8 +137,10 @@ internal class ZipArchiveRepositoryImpl @Inject constructor(
             val file = File(state.absolutePath)
             zipExtractionCache.touch(file)
             // The entry just extracted is what the user is waiting for, so it survives this pass
-            // even if it alone puts the cache over its cap.
-            zipExtractionCache.prune(exclude = setOf(file.absolutePath))
+            // even if it alone puts the cache over its cap. An archive that was listed in this
+            // process also survives, because a nested archive is a file in the cache, and the
+            // screens that browse it must still be able to read it.
+            zipExtractionCache.prune(exclude = setOf(file.absolutePath) + indexes.keys)
         }
     }.endingInFailed(entryPath).flowOn(ioDispatcher)
 

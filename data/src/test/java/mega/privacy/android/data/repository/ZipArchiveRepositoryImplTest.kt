@@ -24,6 +24,7 @@ import org.junit.jupiter.api.TestInstance
 import org.junit.jupiter.api.assertThrows
 import org.junit.jupiter.api.io.TempDir
 import org.mockito.kotlin.any
+import org.mockito.kotlin.argThat
 import org.mockito.kotlin.doAnswer
 import org.mockito.kotlin.doReturn
 import org.mockito.kotlin.mock
@@ -257,7 +258,23 @@ class ZipArchiveRepositoryImplTest {
 
         underTest.extractEntry(archive, ENTRY).toList()
 
-        verify(zipExtractionCache).prune(setOf(File(archiveFolder, ENTRY).absolutePath))
+        verify(zipExtractionCache).prune(argThat { contains(File(archiveFolder, ENTRY).absolutePath) })
+    }
+
+    @Test
+    fun `test that extractEntry keeps an archive that was listed when it prunes the cache`(
+        @TempDir dir: File,
+    ) = runTest {
+        val archive = archive(dir).absolutePath
+        val archiveFolder = linkedFolder(dir, "archive-folder")
+        stubMiss(archive, archiveFolder)
+        underTest.getArchiveIndex(archive)
+
+        underTest.extractEntry(archive, ENTRY).toList()
+
+        verify(zipExtractionCache).prune(
+            argThat { containsAll(listOf(File(archiveFolder, ENTRY).absolutePath, archive)) }
+        )
     }
 
     @Test
