@@ -5276,4 +5276,16 @@
     <string name="text_editor_rtf_not_valid_warning">This file is not a valid RTF document. It opens as plain text.</string>
     <!-- Placeholder text shown inside an RTF (Rich Text Format) document in the text editor, in the place of a picture whose image format the app cannot show -->
     <string name="text_editor_rtf_image_not_supported">Image not supported</string>
+    <!-- Batch rename: message after the items are renamed. It is also the first part of batch_rename_partial_failure_message. The placeholder and the quantity are the number of renamed items -->
+    <plurals name="batch_rename_success_message">
+        <item quantity="one">%1$d item renamed</item>
+        <item quantity="other">%1$d items renamed</item>
+    </plurals>
+    <!-- Batch rename: number of items that are not renamed. It is the second part of batch_rename_partial_failure_message. The placeholder and the quantity are the number of items that are not renamed -->
+    <plurals name="batch_rename_failed_count">
+        <item quantity="one">%1$d item failed</item>
+        <item quantity="other">%1$d items failed</item>
+    </plurals>
+    <!-- Batch rename: message when some items are not renamed. %1$s is the number of renamed items, already written out, for example "10 items renamed". %2$s is the number of items that are not renamed, already written out, for example "2 items failed" -->
+    <string name="batch_rename_partial_failure_message">%1$s, %2$s</string>
 </resources>
