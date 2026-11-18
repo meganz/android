@@ -16,6 +16,7 @@ import org.mockito.kotlin.stub
 import org.mockito.kotlin.verify
 import java.nio.charset.Charset
 import java.util.IdentityHashMap
+import java.util.Locale
 
 @TestInstance(TestInstance.Lifecycle.PER_CLASS)
 class ZipEntryNameDecoderTest {
@@ -42,7 +43,10 @@ class ZipEntryNameDecoderTest {
     fun tearDown() {
         reset(zipArchiveGateway)
         rawNames.clear()
+        Locale.setDefault(defaultLocale)
     }
+
+    private val defaultLocale = Locale.getDefault()
 
     @Test
     fun `test that decode leaves a name with the UTF-8 flag as it is`() {
@@ -93,6 +97,56 @@ class ZipEntryNameDecoderTest {
         underTest.decode(ARCHIVE, listOf(header))
 
         assertThat(header.fileName).isEqualTo(String(bytes, GBK))
+    }
+
+    @Test
+    fun `test that decode reads unflagged names with kana as Shift_JIS`() {
+        Locale.setDefault(Locale.ENGLISH)
+        val header = unflagged("ファイル.txt".toByteArray(SHIFT_JIS))
+
+        underTest.decode(ARCHIVE, listOf(header))
+
+        assertThat(header.fileName).isEqualTo("ファイル.txt")
+    }
+
+    @Test
+    fun `test that decode reads unflagged names as Shift_JIS when the device language is Japanese`() {
+        Locale.setDefault(Locale.JAPANESE)
+        val header = unflagged("説明書.txt".toByteArray(SHIFT_JIS))
+
+        underTest.decode(ARCHIVE, listOf(header))
+
+        assertThat(header.fileName).isEqualTo("説明書.txt")
+    }
+
+    @Test
+    fun `test that decode reads unflagged names as EUC-KR when the device language is Korean`() {
+        Locale.setDefault(Locale.KOREAN)
+        val header = unflagged("한국어.txt".toByteArray(EUC_KR))
+
+        underTest.decode(ARCHIVE, listOf(header))
+
+        assertThat(header.fileName).isEqualTo("한국어.txt")
+    }
+
+    @Test
+    fun `test that decode reads unflagged names as Big5 when the device language is Traditional Chinese`() {
+        Locale.setDefault(Locale.TRADITIONAL_CHINESE)
+        val header = unflagged("電腦.txt".toByteArray(BIG5))
+
+        underTest.decode(ARCHIVE, listOf(header))
+
+        assertThat(header.fileName).isEqualTo("電腦.txt")
+    }
+
+    @Test
+    fun `test that decode reads unflagged names as GBK when the device language is not Korean`() {
+        Locale.setDefault(Locale.ENGLISH)
+        val header = unflagged("高清.txt".toByteArray(GBK))
+
+        underTest.decode(ARCHIVE, listOf(header))
+
+        assertThat(header.fileName).isEqualTo("高清.txt")
     }
 
     @Test
@@ -156,5 +210,8 @@ class ZipEntryNameDecoderTest {
         const val OTHER_ARCHIVE = "/storage/other.zip"
         val GBK: Charset = Charset.forName("GBK")
         val CP437: Charset = Charset.forName("Cp437")
+        val BIG5: Charset = Charset.forName("Big5")
+        val SHIFT_JIS: Charset = Charset.forName("Shift_JIS")
+        val EUC_KR: Charset = Charset.forName("EUC-KR")
     }
 }

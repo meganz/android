@@ -17,9 +17,13 @@ internal class ZipArchiveIndexMapper @Inject constructor(
         // The index becomes the entry's node id, which lists use as their item key, so it must
         // stay unique even when folders are synthesised or a path appears twice.
         var nextIndex = 0
+        val declaredPaths = HashSet<String>(headers.size * 2)
         headers.forEach { header ->
             val entry = zipArchiveEntryMapper(header, 0)
             if (entry.path.isEmpty()) return@forEach
+            // Extraction reads the first record of a path that appears twice, as zip4j does, so
+            // the listing must show the size and the date of that record too.
+            if (!declaredPaths.add(entry.path)) return@forEach
             addMissingAncestors(entries, entry.parentPath) { nextIndex++ }
             // A declared folder can arrive after a child already synthesised it; the declared
             // record carries the real timestamp, so it wins.

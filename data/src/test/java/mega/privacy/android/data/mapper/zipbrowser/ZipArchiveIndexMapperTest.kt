@@ -54,7 +54,7 @@ class ZipArchiveIndexMapperTest {
     }
 
     @Test
-    fun `test that invoke keeps one entry with its first index when a path appears twice`() {
+    fun `test that invoke keeps the first record of a path that appears twice`() {
         val actual = underTest(
             ARCHIVE,
             listOf(header("a.txt", size = 1L), header("b.txt"), header("a.txt", size = 2L)),
@@ -63,7 +63,7 @@ class ZipArchiveIndexMapperTest {
         val entry = actual.entries.getValue("a.txt")
         assertThat(actual.entries.keys).containsExactly("a.txt", "b.txt")
         assertThat(entry.index).isEqualTo(0)
-        assertThat(entry.size).isEqualTo(2L)
+        assertThat(entry.size).isEqualTo(1L)
     }
 
     @Test

@@ -3,6 +3,7 @@ package mega.privacy.android.data.mapper.zipbrowser
 import mega.privacy.android.data.gateway.ZipArchiveGateway
 import net.lingala.zip4j.model.FileHeader
 import java.nio.charset.Charset
+import java.util.Locale
 import java.util.concurrent.ConcurrentHashMap
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -13,10 +14,19 @@ import javax.inject.Singleton
  *
  * Names are decoded by this rule:
  * - An entry with the UTF-8 flag (general purpose bit 11) is always UTF-8.
- * - The names without the flag share one charset, picked from those names alone: the first of
- *   UTF-8, GBK and Cp437 that decodes every one of them without a replacement or control
- *   character. Most archives declare nothing, and these are the encodings Chinese and Windows
- *   tooling actually write.
+ * - The names without the flag share one charset, picked from those names alone: the first
+ *   candidate that decodes every one of them without a replacement or control character. Most
+ *   archives declare nothing, and the candidates are the encodings that Windows tooling writes in
+ *   each language.
+ * - The candidates are tried in this order:
+ *   1. UTF-8.
+ *   2. The charset of the device language when it is Japanese (Shift_JIS), Korean (EUC-KR) or
+ *      Traditional Chinese (Big5). The bytes of these charsets are also valid GBK in most names,
+ *      so only the device language can tell them apart.
+ *   3. Shift_JIS when a name has a full-width kana character in it. GBK and EUC-KR names give
+ *      almost no kana in Shift_JIS, so a kana character identifies a Japanese name.
+ *   4. GBK, then Big5, Shift_JIS and EUC-KR.
+ *   5. Cp437.
  * - Cp437 maps every byte to a character, so it only loses when a name holds control bytes.
  *   When no candidate is clean the unflagged names are read as UTF-8, and the replacement
  *   characters that leaves mark those entries undecodable while the archive still opens.
@@ -56,19 +66,47 @@ internal class ZipEntryNameDecoder @Inject constructor(
         }
     }
 
-    private fun detectCharset(rawNames: List<ByteArray>): Charset =
-        CHARSET_FALLBACKS.firstOrNull { charset ->
-            rawNames.all { String(it, charset).isCleanName() }
-        } ?: Charsets.UTF_8
+    private fun detectCharset(rawNames: List<ByteArray>): Charset {
+        fun Charset.decodesCleanly() = rawNames.all { String(it, this).isCleanName() }
+        if (Charsets.UTF_8.decodesCleanly()) return Charsets.UTF_8
+        deviceLanguageCharset()?.takeIf { it.decodesCleanly() }?.let { return it }
+        if (SHIFT_JIS.decodesCleanly() && rawNames.any { String(it, SHIFT_JIS).hasKana() }) {
+            return SHIFT_JIS
+        }
+        return CHARSET_FALLBACKS.firstOrNull { it.decodesCleanly() } ?: Charsets.UTF_8
+    }
+
+    private fun deviceLanguageCharset(): Charset? {
+        val locale = Locale.getDefault()
+        return when (locale.language) {
+            "ja" -> SHIFT_JIS
+            "ko" -> EUC_KR
+            "zh" -> BIG5.takeIf { locale.isTraditionalChinese() }
+            else -> null
+        }
+    }
+
+    private fun Locale.isTraditionalChinese() =
+        script == "Hant" || (script.isEmpty() && country in TRADITIONAL_CHINESE_REGIONS)
 
     private fun String.isCleanName() = none { it == REPLACEMENT_CHAR || it.isISOControl() }
 
+    private fun String.hasKana() = any { it in KANA }
+
     private companion object {
         const val REPLACEMENT_CHAR = '\uFFFD'
+        val KANA = '\u3040'..'\u30FF'
+        val TRADITIONAL_CHINESE_REGIONS = setOf("TW", "HK", "MO")
+
+        val SHIFT_JIS: Charset = Charset.forName("Shift_JIS")
+        val EUC_KR: Charset = Charset.forName("EUC-KR")
+        val BIG5: Charset = Charset.forName("Big5")
 
         val CHARSET_FALLBACKS: List<Charset> = listOf(
-            Charsets.UTF_8,
             Charset.forName("GBK"),
+            BIG5,
+            SHIFT_JIS,
+            EUC_KR,
             Charset.forName("Cp437"),
         )
     }
