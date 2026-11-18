@@ -467,6 +467,149 @@ class LinkSettingsViewModelTest {
         }
 
     @Test
+    fun `test that Save stays disabled until the password being typed is graded`() =
+        runTest(extension.testDispatcher) {
+            stubNode()
+            whenever(getPasswordStrengthUseCase(PASSWORD)).thenReturn(PasswordStrength.STRONG)
+            val underTest = createUnderTest()
+            advanceUntilIdle()
+
+            underTest.onPasswordEnabled(true)
+            underTest.onPasswordChanged(PASSWORD)
+
+            advanceTimeBy(HALF_OF_STRENGTH_DEBOUNCE)
+            assertThat(underTest.uiState.value.isSaveEnabled).isFalse()
+
+            advanceUntilIdle()
+            assertThat(underTest.uiState.value.isSaveEnabled).isTrue()
+        }
+
+    @Test
+    fun `test that Save stays disabled until a replacement for an existing password is graded`() =
+        runTest(extension.testDispatcher) {
+            // The grade of the password the link already carries must not vouch for the new one.
+            stubNode()
+            stubExistingPassword()
+            whenever(getPasswordStrengthUseCase(OLD_PASSWORD))
+                .thenReturn(PasswordStrength.STRONG)
+            whenever(getPasswordStrengthUseCase(PASSWORD)).thenReturn(PasswordStrength.STRONG)
+            val underTest = createUnderTest()
+            advanceUntilIdle()
+
+            underTest.onPasswordChanged(PASSWORD)
+
+            advanceTimeBy(HALF_OF_STRENGTH_DEBOUNCE)
+            assertThat(underTest.uiState.value.isSaveEnabled).isFalse()
+
+            advanceUntilIdle()
+            assertThat(underTest.uiState.value.isSaveEnabled).isTrue()
+        }
+
+    @Test
+    fun `test that Save stays enabled while a password already graded is regraded`() =
+        runTest(extension.testDispatcher) {
+            stubNode()
+            whenever(getPasswordStrengthUseCase(PASSWORD)).thenReturn(PasswordStrength.STRONG)
+            whenever(getPasswordStrengthUseCase(LONGER_PASSWORD))
+                .thenReturn(PasswordStrength.STRONG)
+            val underTest = createUnderTest()
+            advanceUntilIdle()
+
+            underTest.onPasswordEnabled(true)
+            underTest.onPasswordChanged(PASSWORD)
+            advanceUntilIdle()
+            assertThat(underTest.uiState.value.isSaveEnabled).isTrue()
+
+            underTest.onPasswordChanged(LONGER_PASSWORD)
+            advanceTimeBy(HALF_OF_STRENGTH_DEBOUNCE)
+            assertThat(underTest.uiState.value.isSaveEnabled).isTrue()
+
+            advanceUntilIdle()
+            assertThat(underTest.uiState.value.isSaveEnabled).isTrue()
+        }
+
+    @Test
+    fun `test that replacing an existing password keeps showing the grade it had`() =
+        runTest(extension.testDispatcher) {
+            // Only Save waits for the new grade; the strength label keeps what it had, as before.
+            stubNode()
+            stubExistingPassword()
+            whenever(getPasswordStrengthUseCase(OLD_PASSWORD))
+                .thenReturn(PasswordStrength.STRONG)
+            whenever(getPasswordStrengthUseCase(VERY_WEAK_PASSWORD))
+                .thenReturn(PasswordStrength.VERY_WEAK)
+            val underTest = createUnderTest()
+            advanceUntilIdle()
+
+            underTest.onPasswordChanged(VERY_WEAK_PASSWORD)
+
+            advanceTimeBy(HALF_OF_STRENGTH_DEBOUNCE)
+            assertThat(underTest.uiState.value.passwordStrength)
+                .isEqualTo(PasswordStrength.STRONG)
+        }
+
+    @Test
+    fun `test that Save stays disabled until typing into an emptied field is graded`() =
+        runTest(extension.testDispatcher) {
+            stubNode()
+            whenever(getPasswordStrengthUseCase(VERY_WEAK_PASSWORD))
+                .thenReturn(PasswordStrength.VERY_WEAK)
+            whenever(getPasswordStrengthUseCase(PASSWORD)).thenReturn(PasswordStrength.STRONG)
+            val underTest = createUnderTest()
+            advanceUntilIdle()
+
+            underTest.onPasswordEnabled(true)
+            underTest.onPasswordChanged(VERY_WEAK_PASSWORD)
+            advanceUntilIdle()
+            // Grading an empty field returns nothing, which must not pass for a grade.
+            underTest.onPasswordChanged("")
+            advanceUntilIdle()
+
+            underTest.onPasswordChanged(PASSWORD)
+
+            advanceTimeBy(HALF_OF_STRENGTH_DEBOUNCE)
+            assertThat(underTest.uiState.value.isSaveEnabled).isFalse()
+
+            advanceUntilIdle()
+            assertThat(underTest.uiState.value.isSaveEnabled).isTrue()
+        }
+
+    @Test
+    fun `test that a grading owed does not land on a password the separate key discarded`() =
+        runTest(extension.testDispatcher) {
+            stubNode()
+            whenever(getPasswordStrengthUseCase(PASSWORD)).thenReturn(PasswordStrength.STRONG)
+            val underTest = createUnderTest()
+            advanceUntilIdle()
+
+            underTest.onPasswordEnabled(true)
+            underTest.onPasswordChanged(PASSWORD)
+            // Separate key and password are mutually exclusive, so this drops the password.
+            underTest.onSeparateKeyEnabled(true)
+
+            advanceUntilIdle()
+            assertThat(underTest.uiState.value.passwordStrength).isNull()
+        }
+
+    @Test
+    fun `test that a grading owed does not land on a discarded password`() =
+        runTest(extension.testDispatcher) {
+            stubNode()
+            whenever(getPasswordStrengthUseCase(PASSWORD)).thenReturn(PasswordStrength.STRONG)
+            val underTest = createUnderTest()
+            advanceUntilIdle()
+
+            underTest.onPasswordEnabled(true)
+            underTest.onPasswordChanged(PASSWORD)
+            // Turning the row off inside the debounce leaves that grading owed.
+            underTest.onPasswordEnabled(false)
+
+            // The owed grading would land here and put a grade back on a discarded password.
+            advanceUntilIdle()
+            assertThat(underTest.uiState.value.passwordStrength).isNull()
+        }
+
+    @Test
     fun `test that a grading already running is cancelled when the password changes again`() =
         runTest(extension.testDispatcher) {
             // Past the debounce, so the SDK call is genuinely in flight when the next change lands.
@@ -1821,6 +1964,7 @@ class LinkSettingsViewModelTest {
         const val ALBUM_LINK_WITH_KEY = "$ALBUM_LINK#albumKey"
         const val ENCRYPTED_LINK = "https://mega.nz/#P!encrypted"
         const val PASSWORD = "Str0ngP@ss"
+        const val LONGER_PASSWORD = "${PASSWORD}X"
         const val OLD_PASSWORD = "0ldP@ssw0rd"
 
         // The SDK grades anything shorter than eight characters as VERY_WEAK, whatever it contains.

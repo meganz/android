@@ -18,6 +18,8 @@ import mega.privacy.android.domain.entity.changepassword.PasswordStrength
  * so the password toggle starts on and Save only enables on an actual change or removal.
  * @property initialPassword The existing plaintext password pre-filled for change/remove, used as
  * the baseline for detecting an actual change; null when no password was set.
+ * @property isGradingPassword Whether the password being edited is still waiting for its first
+ * grade. [passwordStrength] may hold the grade of the password this one replaces until then.
  * @property initialSeparateKeyEnabled The "separate link and key" preference when the screen
  * opened, used as the baseline for detecting an actual change.
  * @property isFolder Whether the node being edited is a folder, selecting the file/folder variant
@@ -45,6 +47,7 @@ data class LinkSettingsUiState(
     val initialPassword: String? = null,
     val password: String? = null,
     val passwordStrength: PasswordStrength? = null,
+    val isGradingPassword: Boolean = false,
     val accountType: AccountType? = null,
     val hasUnsavedChanges: Boolean = false,
     val isSaveEnabled: Boolean = false,

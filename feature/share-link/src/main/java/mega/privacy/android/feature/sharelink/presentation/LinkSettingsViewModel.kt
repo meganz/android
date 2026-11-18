@@ -98,16 +98,20 @@ class LinkSettingsViewModel @AssistedInject constructor(
      * [LinkSettingsUiState.isSeparateKeyEnabled] and [LinkSettingsUiState.isPasswordEnabled] is
      * ever true.
      */
-    fun onSeparateKeyEnabled(enabled: Boolean) = update {
-        if (enabled) {
-            it.copy(
-                isSeparateKeyEnabled = true,
-                isPasswordEnabled = false,
-                password = null,
-                passwordStrength = null,
-            )
-        } else {
-            it.copy(isSeparateKeyEnabled = false)
+    fun onSeparateKeyEnabled(enabled: Boolean) {
+        if (enabled) cancelGrading()
+        update {
+            if (enabled) {
+                it.copy(
+                    isSeparateKeyEnabled = true,
+                    isPasswordEnabled = false,
+                    password = null,
+                    passwordStrength = null,
+                    isGradingPassword = false,
+                )
+            } else {
+                it.copy(isSeparateKeyEnabled = false)
+            }
         }
     }
 
@@ -129,24 +133,33 @@ class LinkSettingsViewModel @AssistedInject constructor(
     }
 
     /** @see onSeparateKeyEnabled for the invariant this upholds from the other side. */
-    fun onPasswordEnabled(enabled: Boolean) = updateUnlessAlbum {
-        if (enabled) {
-            it.copy(
-                isSeparateKeyEnabled = false,
-                isPasswordEnabled = true,
-            )
-        } else {
-            it.copy(
-                isPasswordEnabled = false,
-                password = null,
-                passwordStrength = null,
-            )
+    fun onPasswordEnabled(enabled: Boolean) {
+        if (!enabled && !isAlbum) cancelGrading()
+        updateUnlessAlbum {
+            if (enabled) {
+                it.copy(
+                    isSeparateKeyEnabled = false,
+                    isPasswordEnabled = true,
+                )
+            } else {
+                it.copy(
+                    isPasswordEnabled = false,
+                    password = null,
+                    passwordStrength = null,
+                    isGradingPassword = false,
+                )
+            }
         }
     }
 
     fun onPasswordChanged(password: String) {
         if (isAlbum) return
-        update { it.copy(password = password) }
+        update {
+            it.copy(
+                password = password,
+                isGradingPassword = it.isGradingPassword || it.isAtStartOfPasswordEdit,
+            )
+        }
         computeStrength(password)
     }
 
@@ -165,8 +178,14 @@ class LinkSettingsViewModel @AssistedInject constructor(
             // runCatching below swallows the CancellationException, so without this a job
             // cancelled while the SDK was grading would still write its result.
             ensureActive()
-            update { it.copy(passwordStrength = strength) }
+            update { it.copy(passwordStrength = strength, isGradingPassword = false) }
         }
+    }
+
+    /** Drops a grading owed for a password the user has just discarded. */
+    private fun cancelGrading() {
+        strengthJob?.cancel()
+        strengthJob = null
     }
 
     /** Null for an empty password, or when the SDK cannot grade it. */
@@ -215,8 +234,10 @@ class LinkSettingsViewModel @AssistedInject constructor(
         val password = password
             ?.takeIf { isPasswordEnabled && isPasswordDirty && it.isNotEmpty() }
             ?: return this
-        strengthJob?.cancel()
-        return copy(passwordStrength = gradePassword(password))
+        cancelGrading()
+        // Nothing is left to clear the flag once the owed grading is cancelled.
+        update { it.copy(isGradingPassword = false) }
+        return copy(passwordStrength = gradePassword(password), isGradingPassword = false)
     }
 
     fun onSavedEventConsumed() = update { it.copy(savedEvent = consumed, savedLink = null) }
@@ -377,7 +398,25 @@ class LinkSettingsViewModel @AssistedInject constructor(
     }
 
     private fun LinkSettingsUiState.withComputedFlags() =
-        copy(hasUnsavedChanges = isDirty, isSaveEnabled = isDirty && isValid && !isSaving)
+        copy(
+            hasUnsavedChanges = isDirty,
+            isSaveEnabled = isDirty && isValid && !isSaving && !isPasswordGradePending,
+        )
+
+    /** An edit starts from the password the link already carries, and again from an empty field. */
+    private val LinkSettingsUiState.isAtStartOfPasswordEdit: Boolean
+        get() = !isPasswordDirty || password.isNullOrEmpty()
+
+    /**
+     * Whether Save waits for the first grade of the password being set. Only the button waits:
+     * [onSave] grades what it is about to save, so a save is still refused on the fresh grade.
+     *
+     * Only the first grade of an edit is waited for. Replacing the text again once a grade is in
+     * leaves Save on that grade until the next one lands, because waiting on every keystroke is
+     * the flicker this avoids.
+     */
+    private val LinkSettingsUiState.isPasswordGradePending: Boolean
+        get() = isPasswordEnabled && isPasswordDirty && isGradingPassword
 
     private val LinkSettingsUiState.isDirty: Boolean
         get() = isSeparateKeyDirty || isExpiryDirty || isPasswordDirty
