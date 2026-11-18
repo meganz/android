@@ -293,4 +293,4 @@ private fun handleOtherFiles(
 }
 
 internal const val REMOTE_ZIP_PREPARING_DIALOG_TAG = "base_handle_node_action:remote_zip_preparing"
-private val REMOTE_ZIP_PREPARING_DIALOG_DELAY = 300.milliseconds
+internal val REMOTE_ZIP_PREPARING_DIALOG_DELAY = 300.milliseconds
