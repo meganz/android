@@ -1,14 +1,14 @@
 # Screenshot Test Conventions
 
 Compose screenshot tests live in `src/screenshotTest/kotlin/` and their reference images in
-`src/screenshotTestDebug/reference/`. A test is a `@PreviewTest @CombinedThemePreviews @Composable`
-function; each one produces two goldens, light and dark.
+`src/screenshotTestDebug/reference/`. A test is a `@PreviewTest @CombinedThemeScreenshotPreviews
+@Composable` function; each one produces two goldens, light and dark.
 
 ```kotlin
 class SyncCardScreenshotTest {
 
     @PreviewTest
-    @CombinedThemePreviews
+    @CombinedThemeScreenshotPreviews
     @Composable
     fun SyncCardPausedReasons() {
         AndroidThemeForPreviews {
@@ -17,6 +17,12 @@ class SyncCardScreenshotTest {
     }
 }
 ```
+
+New tests must use `CombinedThemeScreenshotPreviews` (or `CombinedThemeScreenshotPreviewsTablet`)
+from core-ui, not `CombinedThemePreviews`. The preview name is part of the golden file name, and the
+GitLab diff viewer cannot show an image whose file name contains a space. `CombinedThemePreviews`
+uses "1-Dark theme", so its goldens show as broken images in the MR diff. Do not change the
+annotation of an existing test only for this reason, because that renames all of its goldens.
 
 Use `AndroidThemeForPreviews`, never `OriginalTheme(isDark = false)` — a hardcoded flag renders the
 "dark" golden on a light background, which makes the dark image worthless.
