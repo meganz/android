@@ -5,7 +5,9 @@ import mega.privacy.android.domain.entity.AppInfo
 import mega.privacy.android.domain.entity.AppVersion
 import mega.privacy.android.domain.entity.BatteryInfo
 import mega.privacy.android.domain.entity.DeviceInfo
+import mega.privacy.android.domain.entity.environment.BackgroundExecutionState
 import mega.privacy.android.domain.entity.environment.DevicePowerConnectionState
+import mega.privacy.android.domain.entity.environment.ProcessExitReason
 import mega.privacy.android.domain.entity.environment.ScreenLockState
 import mega.privacy.android.domain.entity.environment.ThermalState
 import java.util.Locale
@@ -136,6 +138,31 @@ interface EnvironmentRepository {
      * Get historical process exit reasons and log to Timber
      */
     suspend fun getHistoricalProcessExitReasons()
+
+    /**
+     * Get the system state that decides whether background work can run on time
+     */
+    suspend fun getBackgroundExecutionState(): BackgroundExecutionState
+
+    /**
+     * Get the reason why the previous app process ended
+     */
+    suspend fun getLastProcessExitReason(): ProcessExitReason
+
+    /**
+     * Get the number of device boots, or null when the device does not record it
+     */
+    suspend fun getBootCount(): Int?
+
+    /**
+     * Get the elapsed realtime in milliseconds at which the current process started
+     */
+    fun getProcessStartElapsedRealtime(): Long
+
+    /**
+     * Get the version code of the installed app
+     */
+    suspend fun getAppVersionCode(): Long
 
     /**
      * Get timezone

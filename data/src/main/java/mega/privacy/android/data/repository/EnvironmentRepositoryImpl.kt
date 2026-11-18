@@ -15,6 +15,7 @@ import mega.privacy.android.data.R
 import mega.privacy.android.data.gateway.DeviceGateway
 import mega.privacy.android.data.gateway.api.MegaApiGateway
 import mega.privacy.android.data.mapper.AppVersionMapper
+import mega.privacy.android.data.mapper.environment.AppStandbyBucketMapper
 import mega.privacy.android.data.mapper.environment.DevicePowerConnectionStateMapper
 import mega.privacy.android.data.mapper.environment.ThermalStateMapper
 import mega.privacy.android.data.model.protobuf.TombstoneProtos
@@ -23,6 +24,8 @@ import mega.privacy.android.domain.entity.AppInfo
 import mega.privacy.android.domain.entity.AppVersion
 import mega.privacy.android.domain.entity.BatteryInfo
 import mega.privacy.android.domain.entity.DeviceInfo
+import mega.privacy.android.domain.entity.environment.BackgroundExecutionState
+import mega.privacy.android.domain.entity.environment.ProcessExitReason
 import mega.privacy.android.domain.qualifier.IoDispatcher
 import mega.privacy.android.domain.repository.EnvironmentRepository
 import timber.log.Timber
@@ -42,7 +45,8 @@ internal class EnvironmentRepositoryImpl @Inject constructor(
     private val applicationIpAddressWrapper: ApplicationIpAddressWrapper,
     private val thermalStateMapper: ThermalStateMapper,
     private val devicePowerConnectionStateMapper: DevicePowerConnectionStateMapper,
-    private val appVersionMapper: AppVersionMapper
+    private val appVersionMapper: AppVersionMapper,
+    private val appStandbyBucketMapper: AppStandbyBucketMapper,
 ) : EnvironmentRepository {
     private val isHistoricalProcessExitReasonsFetched = AtomicBoolean(false)
 
@@ -151,6 +155,34 @@ internal class EnvironmentRepositoryImpl @Inject constructor(
         }
     }
 
+    override suspend fun getBackgroundExecutionState() = withContext(ioDispatcher) {
+        BackgroundExecutionState(
+            isIgnoringBatteryOptimizations = deviceGateway.isIgnoringBatteryOptimizations(),
+            isBackgroundRestricted = deviceGateway.isBackgroundRestricted(),
+            standbyBucket = appStandbyBucketMapper(deviceGateway.getAppStandbyBucket()),
+            isPowerSaveMode = deviceGateway.isInPowerSaveMode(),
+            isDeviceIdleMode = deviceGateway.isDeviceIdleMode(),
+        )
+    }
+
+    override suspend fun getLastProcessExitReason() = withContext(ioDispatcher) {
+        when (deviceGateway.getLastProcessExitReason()) {
+            null -> ProcessExitReason.Unknown
+            REASON_USER_REQUESTED, REASON_USER_STOPPED -> ProcessExitReason.UserForceStop
+            else -> ProcessExitReason.Other
+        }
+    }
+
+    override suspend fun getBootCount() = withContext(ioDispatcher) {
+        deviceGateway.getBootCount()
+    }
+
+    override fun getProcessStartElapsedRealtime() = deviceGateway.getProcessStartElapsedRealtime()
+
+    override suspend fun getAppVersionCode() = withContext(ioDispatcher) {
+        deviceGateway.getAppVersionCode()
+    }
+
     override fun getTimezone(): String = deviceGateway.getTimezone()
 
     override fun getLocale(): Locale = context.resources.configuration.locales
@@ -158,3 +190,7 @@ internal class EnvironmentRepositoryImpl @Inject constructor(
         ?.get(0)
         ?: Locale.getDefault()
 }
+
+// ApplicationExitInfo values, copied because they need API 30 (minSdk is 28).
+private const val REASON_USER_REQUESTED = 10
+private const val REASON_USER_STOPPED = 11

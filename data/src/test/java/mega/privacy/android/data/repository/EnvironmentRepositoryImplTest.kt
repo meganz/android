@@ -15,11 +15,15 @@ import mega.privacy.android.data.R
 import mega.privacy.android.data.gateway.DeviceGateway
 import mega.privacy.android.data.gateway.api.MegaApiGateway
 import mega.privacy.android.data.mapper.AppVersionMapper
+import mega.privacy.android.data.mapper.environment.AppStandbyBucketMapper
 import mega.privacy.android.data.mapper.environment.DevicePowerConnectionStateMapper
 import mega.privacy.android.data.mapper.environment.ThermalStateMapper
 import mega.privacy.android.data.wrapper.ApplicationIpAddressWrapper
 import mega.privacy.android.domain.entity.BatteryInfo
+import mega.privacy.android.domain.entity.environment.AppStandbyBucket
+import mega.privacy.android.domain.entity.environment.BackgroundExecutionState
 import mega.privacy.android.domain.entity.environment.DevicePowerConnectionState
+import mega.privacy.android.domain.entity.environment.ProcessExitReason
 import mega.privacy.android.domain.entity.environment.ScreenLockState
 import mega.privacy.android.domain.entity.environment.ThermalState
 import mega.privacy.android.domain.repository.EnvironmentRepository
@@ -48,6 +52,7 @@ internal class EnvironmentRepositoryImplTest {
     private val thermalStateMapper = mock<ThermalStateMapper>()
     private val devicePowerConnectionStateMapper = mock<DevicePowerConnectionStateMapper>()
     private val appVersionMapper = mock<AppVersionMapper>()
+    private val appStandbyBucketMapper = mock<AppStandbyBucketMapper>()
 
     @BeforeAll
     fun setUp() {
@@ -59,7 +64,8 @@ internal class EnvironmentRepositoryImplTest {
             applicationIpAddressWrapper = applicationIpAddressWrapper,
             thermalStateMapper = thermalStateMapper,
             devicePowerConnectionStateMapper = devicePowerConnectionStateMapper,
-            appVersionMapper = appVersionMapper
+            appVersionMapper = appVersionMapper,
+            appStandbyBucketMapper = appStandbyBucketMapper,
         )
     }
 
@@ -72,7 +78,8 @@ internal class EnvironmentRepositoryImplTest {
             applicationIpAddressWrapper,
             thermalStateMapper,
             devicePowerConnectionStateMapper,
-            appVersionMapper
+            appVersionMapper,
+            appStandbyBucketMapper,
         )
         whenever(deviceGateway.getCurrentDeviceLanguage()).thenReturn("en")
     }
@@ -252,5 +259,79 @@ internal class EnvironmentRepositoryImplTest {
         val actual = underTest.getLocale()
 
         assertThat(actual).isEqualTo(defaultLocale)
+    }
+
+    @Test
+    fun `test that getBackgroundExecutionState returns the gateway values`() = runTest {
+        val bucket = 40
+        whenever(deviceGateway.isIgnoringBatteryOptimizations()).thenReturn(true)
+        whenever(deviceGateway.isBackgroundRestricted()).thenReturn(true)
+        whenever(deviceGateway.getAppStandbyBucket()).thenReturn(bucket)
+        whenever(appStandbyBucketMapper(bucket)).thenReturn(AppStandbyBucket.Rare)
+        whenever(deviceGateway.isInPowerSaveMode()).thenReturn(true)
+        whenever(deviceGateway.isDeviceIdleMode()).thenReturn(true)
+
+        assertThat(underTest.getBackgroundExecutionState()).isEqualTo(
+            BackgroundExecutionState(
+                isIgnoringBatteryOptimizations = true,
+                isBackgroundRestricted = true,
+                standbyBucket = AppStandbyBucket.Rare,
+                isPowerSaveMode = true,
+                isDeviceIdleMode = true,
+            )
+        )
+    }
+
+    @ParameterizedTest(name = "exit reason: {0}")
+    @ValueSource(ints = [10, 11])
+    fun `test that getLastProcessExitReason maps a user force stop`(reason: Int) = runTest {
+        whenever(deviceGateway.getLastProcessExitReason()).thenReturn(reason)
+
+        assertThat(underTest.getLastProcessExitReason()).isEqualTo(ProcessExitReason.UserForceStop)
+    }
+
+    @ParameterizedTest(name = "exit reason: {0}")
+    @ValueSource(ints = [0, 2, 4, 5, 13])
+    fun `test that getLastProcessExitReason returns Other when the reason is not a force stop`(
+        reason: Int,
+    ) = runTest {
+        whenever(deviceGateway.getLastProcessExitReason()).thenReturn(reason)
+
+        assertThat(underTest.getLastProcessExitReason()).isEqualTo(ProcessExitReason.Other)
+    }
+
+    @Test
+    fun `test that getLastProcessExitReason returns Unknown when no reason is recorded`() = runTest {
+        whenever(deviceGateway.getLastProcessExitReason()).thenReturn(null)
+
+        assertThat(underTest.getLastProcessExitReason()).isEqualTo(ProcessExitReason.Unknown)
+    }
+
+    @Test
+    fun `test that getBootCount returns null when the setting is missing`() = runTest {
+        whenever(deviceGateway.getBootCount()).thenReturn(null)
+
+        assertThat(underTest.getBootCount()).isNull()
+    }
+
+    @Test
+    fun `test that getBootCount returns the gateway value`() = runTest {
+        whenever(deviceGateway.getBootCount()).thenReturn(42)
+
+        assertThat(underTest.getBootCount()).isEqualTo(42)
+    }
+
+    @Test
+    fun `test that getProcessStartElapsedRealtime returns the gateway value`() {
+        whenever(deviceGateway.getProcessStartElapsedRealtime()).thenReturn(123_456L)
+
+        assertThat(underTest.getProcessStartElapsedRealtime()).isEqualTo(123_456L)
+    }
+
+    @Test
+    fun `test that getAppVersionCode returns the gateway value`() = runTest {
+        whenever(deviceGateway.getAppVersionCode()).thenReturn(261_600_123L)
+
+        assertThat(underTest.getAppVersionCode()).isEqualTo(261_600_123L)
     }
 }

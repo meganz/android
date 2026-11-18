@@ -132,6 +132,47 @@ interface DeviceGateway {
     fun isInPowerSaveMode(): Boolean
 
     /**
+     * Check if the user removed the battery optimisation for the app
+     */
+    fun isIgnoringBatteryOptimizations(): Boolean
+
+    /**
+     * Check if the user restricted the app's background activity
+     */
+    fun isBackgroundRestricted(): Boolean
+
+    /**
+     * Get the app standby bucket as the raw `UsageStatsManager` value
+     */
+    fun getAppStandbyBucket(): Int
+
+    /**
+     * Check if the device is in Doze
+     */
+    fun isDeviceIdleMode(): Boolean
+
+    /**
+     * Get the number of device boots, or null when the device does not record it
+     */
+    fun getBootCount(): Int?
+
+    /**
+     * Get the raw `ApplicationExitInfo` reason of the most recent process exit of the app,
+     * or null when none is recorded or the Android version is below 11
+     */
+    fun getLastProcessExitReason(): Int?
+
+    /**
+     * Get the elapsed realtime in milliseconds at which the current process started
+     */
+    fun getProcessStartElapsedRealtime(): Long
+
+    /**
+     * Get the version code of the installed app
+     */
+    fun getAppVersionCode(): Long
+
+    /**
      * Monitor power save mode (Battery Saver) changes
      */
     val monitorPowerSaveState: Flow<Boolean>

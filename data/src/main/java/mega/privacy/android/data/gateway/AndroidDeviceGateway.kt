@@ -1,14 +1,17 @@
 package mega.privacy.android.data.gateway
 
 import android.app.ActivityManager
+import android.app.usage.UsageStatsManager
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
+import android.content.pm.PackageManager
 import android.icu.util.Calendar
 import android.net.ConnectivityManager
 import android.os.BatteryManager
 import android.os.Build
 import android.os.PowerManager
+import android.os.Process
 import android.os.StatFs
 import android.os.SystemClock
 import android.provider.Settings
@@ -196,6 +199,49 @@ internal class AndroidDeviceGateway @Inject constructor(
             context.applicationContext.getSystemService(Context.POWER_SERVICE) as PowerManager
         return powerManager.isPowerSaveMode
     }
+
+    override fun isIgnoringBatteryOptimizations(): Boolean =
+        powerManager()?.isIgnoringBatteryOptimizations(context.packageName) == true
+
+    override fun isBackgroundRestricted(): Boolean =
+        (context.getSystemService(Context.ACTIVITY_SERVICE) as? ActivityManager)
+            ?.isBackgroundRestricted == true
+
+    override fun getAppStandbyBucket(): Int =
+        (context.getSystemService(Context.USAGE_STATS_SERVICE) as? UsageStatsManager)
+            ?.appStandbyBucket ?: 0
+
+    override fun isDeviceIdleMode(): Boolean = powerManager()?.isDeviceIdleMode == true
+
+    override fun getBootCount(): Int? =
+        Settings.Global.getInt(context.contentResolver, Settings.Global.BOOT_COUNT, -1)
+            .takeIf { it >= 0 }
+
+    override fun getLastProcessExitReason(): Int? {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) return null
+        val activityManager =
+            context.getSystemService(Context.ACTIVITY_SERVICE) as? ActivityManager ?: return null
+        return activityManager.getHistoricalProcessExitReasons(context.packageName, 0, 1)
+            .firstOrNull()
+            ?.reason
+    }
+
+    override fun getProcessStartElapsedRealtime(): Long = Process.getStartElapsedRealtime()
+
+    override fun getAppVersionCode(): Long {
+        val packageInfo = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            context.packageManager.getPackageInfo(
+                context.packageName,
+                PackageManager.PackageInfoFlags.of(0),
+            )
+        } else {
+            @Suppress("DEPRECATION")
+            context.packageManager.getPackageInfo(context.packageName, 0)
+        }
+        return packageInfo.longVersionCode
+    }
+
+    private fun powerManager() = context.getSystemService(Context.POWER_SERVICE) as? PowerManager
 
     override val monitorPowerSaveState =
         context.registerReceiverAsFlow(
