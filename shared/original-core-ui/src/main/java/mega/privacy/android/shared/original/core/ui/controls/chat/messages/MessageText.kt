@@ -188,11 +188,15 @@ fun String.getMessageText(
 fun String.getMessageText(
     isEdited: Boolean,
     links: List<String> = emptyList(),
-) = buildAnnotatedString {
-    runCatching { toFormattedText(links) }
-        .onSuccess { append(it) }
-        .onFailure { append(this@getMessageText) }
-    getEditedIndicator(isEdited = isEdited)?.let { append(it) }
+): AnnotatedString {
+    // The format parse is expensive, so do it again only when the message or its links change.
+    val formattedText = remember(this, links) {
+        runCatching { toFormattedText(links) }.getOrElse { AnnotatedString(this) }
+    }
+    return buildAnnotatedString {
+        append(formattedText)
+        getEditedIndicator(isEdited = isEdited)?.let { append(it) }
+    }
 }
 
 @Composable
@@ -304,41 +308,61 @@ private fun List<Format>.filterInvalidFormats(): List<Format> {
     return filter { it != currentFormat && it != nextFormat }
 }
 
+/**
+ * Merges each inner format into its parent format, and removes each inner format that ends after
+ * its parent sentence.
+ *
+ * The search does not start again at the first format after a change. A format before the changed
+ * position has no parent, and a change cannot give it one: a removal only removes candidates, and
+ * a merge only adds formats inside the parent sentence. If each change started the search again,
+ * a message with many formats would block the main thread for seconds.
+ */
 private fun List<Format>.compactInnerFormats(): List<Format> {
-    var compactedList = this
+    val formats = toMutableList()
+    var startIndex = 0
 
-    // A merge can make the list smaller, so continue until a pass changes nothing.
-    // Each pass merges or removes one inner format, so the pass count is limited to the format
-    // count. The limit prevents an endless loop on the main thread.
+    // A merge can add a format, so the merge count is limited to the format count. The limit
+    // prevents an endless loop on the main thread.
     repeat(size) {
-        val nextList = compactedList.findInnerFormat()
-        if (nextList == compactedList) return compactedList
-        compactedList = nextList
+        startIndex = formats.mergeFirstInnerFormat(startIndex) ?: return formats
     }
 
-    return compactedList
+    return formats
 }
 
-private fun List<Format>.findInnerFormat(): List<Format> {
-    forEachIndexed { index, innerFormat ->
-        runCatching {
-            // A link starts at its own sentence start. If it can be its own parent, a link at the
-            // start of the list stops the compaction of all the formats after it.
-            first {
-                it != innerFormat
-                        && innerFormat.formatStart >= it.sentenceStart
-                        && innerFormat.formatStart < it.sentenceEnd
+/**
+ * Searches from [startIndex] for the first inner format that is fully in its parent sentence,
+ * merges it into the parent, and removes the inner formats before it that are not fully in their
+ * parent sentence.
+ *
+ * @return The index where the next search must start, or null when no inner format is left.
+ */
+private fun MutableList<Format>.mergeFirstInnerFormat(startIndex: Int): Int? {
+    var index = startIndex
+    while (index < size) {
+        val innerFormat = this[index]
+        // A link starts at its own sentence start. If it can be its own parent, a link at the
+        // start of the list stops the compaction of all the formats after it.
+        val parentFormat = firstOrNull {
+            it != innerFormat
+                    && innerFormat.formatStart >= it.sentenceStart
+                    && innerFormat.formatStart < it.sentenceEnd
+        }
+        when {
+            parentFormat == null -> index++
+            innerFormat.formatStart >= parentFormat.sentenceStart && innerFormat.formatEnd <= parentFormat.sentenceEnd -> {
+                val parentIndex = indexOf(parentFormat)
+                val mergedFormats = compactFormats(toList(), innerFormat, parentFormat)
+                clear()
+                addAll(mergedFormats)
+                return minOf(parentIndex, index)
             }
-        }.onSuccess { parentFormat ->
-            return if (innerFormat.formatStart >= parentFormat.sentenceStart && innerFormat.formatEnd <= parentFormat.sentenceEnd) {
-                compactFormats(this, innerFormat, parentFormat)
-            } else {
-                this.toMutableList().also { it.removeAt(index) }
-            }
+
+            else -> removeAt(index)
         }
     }
 
-    return this
+    return null
 }
 
 private fun compactFormats(

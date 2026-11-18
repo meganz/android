@@ -9,9 +9,12 @@ import com.google.common.truth.Truth.assertThat
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.TestInstance
 import org.junit.jupiter.api.assertDoesNotThrow
+import org.junit.jupiter.api.assertTimeoutPreemptively
 import org.junit.jupiter.params.ParameterizedTest
 import org.junit.jupiter.params.provider.Arguments
 import org.junit.jupiter.params.provider.MethodSource
+import org.junit.jupiter.params.provider.ValueSource
+import java.time.Duration
 import java.util.stream.Stream
 
 @TestInstance(TestInstance.Lifecycle.PER_CLASS)
@@ -25,6 +28,16 @@ class MessageTextFormatterTest {
         expectedText: String,
     ) {
         assertThat(inputText.toFormattedText(links).text).isEqualTo(expectedText)
+    }
+
+    @ParameterizedTest(name = " if the message repeats {0}")
+    @ValueSource(strings = ["`a *b` c* ", "*a _b_ c* "])
+    fun `test that toFormattedText completes in time when the message has many overlapping or nested formats`(
+        formattedPart: String,
+    ) {
+        val message = formattedPart.repeat(MANY_FORMATS_REPEAT_COUNT)
+
+        assertTimeoutPreemptively(MANY_FORMATS_TIMEOUT) { message.toFormattedText() }
     }
 
     @Test
@@ -915,5 +928,7 @@ class MessageTextFormatterTest {
 
     companion object {
         private const val LINK = "www.mega.io"
+        private const val MANY_FORMATS_REPEAT_COUNT = 2_000
+        private val MANY_FORMATS_TIMEOUT: Duration = Duration.ofSeconds(5)
     }
 }

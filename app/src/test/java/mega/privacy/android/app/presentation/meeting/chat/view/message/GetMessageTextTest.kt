@@ -9,12 +9,14 @@ import mega.privacy.android.shared.original.core.ui.controls.chat.messages.toFor
 import org.junit.jupiter.api.Assumptions
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.TestInstance
+import org.junit.jupiter.api.assertTimeoutPreemptively
 import org.junit.jupiter.api.extension.ExtensionContext
 import org.junit.jupiter.params.ParameterizedTest
 import org.junit.jupiter.params.provider.Arguments
 import org.junit.jupiter.params.provider.ArgumentsProvider
 import org.junit.jupiter.params.provider.ArgumentsSource
 import org.junit.jupiter.params.provider.ValueSource
+import java.time.Duration
 import java.util.stream.Stream
 
 @TestInstance(TestInstance.Lifecycle.PER_CLASS)
@@ -28,6 +30,16 @@ internal class GetMessageTextTest {
         expectedText: String,
     ) {
         Truth.assertThat(inputText.toFormattedText(links).toString()).isEqualTo(expectedText)
+    }
+
+    @ParameterizedTest(name = " if the message repeats {0}")
+    @ValueSource(strings = ["`a *b` c* ", "*a _b_ c* "])
+    fun `test that toFormattedText completes in time when the message has many overlapping or nested formats`(
+        formattedPart: String,
+    ) {
+        val message = formattedPart.repeat(MANY_FORMATS_REPEAT_COUNT)
+
+        assertTimeoutPreemptively(MANY_FORMATS_TIMEOUT) { message.toFormattedText() }
     }
 
     /**
@@ -653,6 +665,8 @@ internal class GetMessageTextTest {
         const val URL_TAG = "URL"
         const val EMPTY_LINK_MESSAGE = "*bold* _italic_ text"
         const val EMPTY_LINK_EXPECTED_TEXT = "bold italic text"
+        const val MANY_FORMATS_REPEAT_COUNT = 2_000
+        val MANY_FORMATS_TIMEOUT: Duration = Duration.ofSeconds(5)
 
         val UNBALANCED_NESTED_TAGS = listOf(
             "*Text with bold _~italicstrikethrough_~ `quote` format*",
