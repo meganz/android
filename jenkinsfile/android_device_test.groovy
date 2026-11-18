@@ -7,7 +7,9 @@
  * job checks out `origin/${gitlabSourceBranch}`, which a timer build cannot resolve.
  *
  * The result is posted to the MR when there is one, and to Slack: a passed run goes to the default
- * channel, a failed run to the default channel and the Android dev team channel.
+ * channel, a failed run to the default channel and the Android dev team channel. A failed or
+ * aborted nightly run also starts NIGHTLY_TRIAGE_JOB, which replies in the thread of the dev team
+ * message with an AI triage.
  */
 
 BUILD_STEP = ''
@@ -69,6 +71,11 @@ DEVICE_TEST_REPORT_LINK = ""
  * the other runs a sub folder per job.
  */
 ARTIFACTORY_FOLDER = "android_device_test"
+
+/**
+ * Job of android_device_test_triage.groovy, started by a failed or aborted nightly run.
+ */
+NIGHTLY_TRIAGE_JOB = "Android-Device-Test-Nightly-Triage"
 
 /**
  * common.groovy file with common methods
@@ -294,7 +301,50 @@ private void sendDeviceTestFailure(String outcome) {
     }
     String slackMessage = deviceTestFailureMessage(outcome, "\n", jenkinsLog, true)
     slackSend color: 'danger', message: slackMessage
-    slackSend channel: env.SLACK_CHANNEL_ANDROID_DEV_TEAM, color: 'danger', message: slackMessage
+    def devTeamMessage = slackSend channel: env.SLACK_CHANNEL_ANDROID_DEV_TEAM, color: 'danger', message: slackMessage
+
+    if (isNightlyRun(common)) {
+        startNightlyTriage(devTeamMessage)
+    }
+}
+
+/**
+ * True for the nightly run: develop without a GitLab MR. The MR job always has a MR, so it never
+ * starts the triage.
+ *
+ * @param common the loaded common.groovy script
+ */
+private boolean isNightlyRun(common) {
+    return !common.hasGitLabMergeRequest() && (env.GIT_BRANCH == "develop" || env.GIT_BRANCH == "origin/develop")
+}
+
+/**
+ * Start NIGHTLY_TRIAGE_JOB without waiting for it, so that the triage cannot change the result or
+ * the duration of this build. A failure to start it is only logged, because the failure message
+ * is already posted.
+ *
+ * @param slackResponse the response of the dev team `slackSend`. Its `threadId` lets the triage
+ *                      reply in the thread of that message; it is null when the Slack plugin does
+ *                      not use a bot user token, and the triage then posts to the channel.
+ */
+private void startNightlyTriage(slackResponse) {
+    try {
+        String thread = slackResponse?.threadId ?: ""
+        if (!thread) {
+            println("[WARNING] Slack returned no threadId, so the triage posts to the channel instead of the thread")
+        }
+        build(
+                job: NIGHTLY_TRIAGE_JOB,
+                wait: false,
+                propagate: false,
+                parameters: [
+                        string(name: "NIGHTLY_BUILD", value: env.BUILD_NUMBER),
+                        string(name: "SLACK_THREAD", value: thread),
+                ],
+        )
+    } catch (Exception e) {
+        println("[WARNING] Failed to start ${NIGHTLY_TRIAGE_JOB}: ${e.message}")
+    }
 }
 
 /**
