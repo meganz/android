@@ -127,17 +127,21 @@ internal class RtfTableLayout(val scrollState: ScrollState, val width: Dp)
  * Returns one [RtfTableLayout] for each split table of the list, with the width of the widest
  * row of all its parts. A table in one block has no entry. The map compares the blocks by
  * identity, because two different tables with equal rows must not share one entry.
+ *
+ * @param scrollPositions the sideways scroll position in pixels of each split table, in the
+ *   order of the list; a table without a value starts at 0
  */
-internal fun List<RtfBlock>.tableLayouts(): Map<RtfBlock, RtfTableLayout> {
+internal fun List<RtfBlock>.tableLayouts(scrollPositions: List<Int> = emptyList()): Map<RtfBlock, RtfTableLayout> {
     val layouts = IdentityHashMap<RtfBlock, RtfTableLayout>()
     val parts = ArrayList<RtfBlock.Table>()
+    var tableCount = 0
     for (block in this) {
         if (block !is RtfBlock.Table || block.part == RtfTablePart.Whole) continue
         if (block.part == RtfTablePart.First) parts.clear()
         parts += block
         if (block.part == RtfTablePart.Last) {
             val layout = RtfTableLayout(
-                scrollState = ScrollState(0),
+                scrollState = ScrollState(scrollPositions.getOrElse(tableCount++) { 0 }),
                 width = parts.maxOf { part -> part.rows.maxOf { it.width() } },
             )
             parts.forEach { layouts[it] = layout }

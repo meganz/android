@@ -4,6 +4,8 @@ import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.listSaver
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
 import mega.android.core.ui.preview.CombinedThemePreviews
 import mega.android.core.ui.theme.AndroidThemeForPreviews
@@ -36,7 +38,13 @@ fun RtfPreview(
 ) {
     val colors = rememberMarkdownColors()
     val charCount = remember(document) { document.charCount() }
-    val tableLayouts = remember(document) { document.blocks.tableLayouts() }
+    val tableLayouts = rememberSaveable(
+        document,
+        saver = listSaver(
+            save = { layouts -> document.blocks.mapNotNull { layouts[it] }.distinct().map { it.scrollState.value } },
+            restore = { scrollPositions -> document.blocks.tableLayouts(scrollPositions) },
+        ),
+    ) { document.blocks.tableLayouts() }
     DocumentPreviewScaffold(
         blocks = document.blocks,
         charCount = charCount,

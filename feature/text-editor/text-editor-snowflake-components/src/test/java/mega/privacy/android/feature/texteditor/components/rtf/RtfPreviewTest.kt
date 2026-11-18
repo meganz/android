@@ -2,12 +2,18 @@ package mega.privacy.android.feature.texteditor.components.rtf
 
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.junit4.StateRestorationTester
 import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithTag
+import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.click
+import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTouchInput
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.google.common.truth.Truth.assertThat
@@ -111,5 +117,34 @@ class RtfPreviewTest {
 
         composeRule.onNodeWithText("Line 1").assertIsDisplayed()
         composeRule.onNodeWithText("Line 600").assertDoesNotExist()
+    }
+
+    @Test
+    fun `test that a split table keeps its sideways scroll position when the state is restored`() {
+        val cells = (1..8).joinToString("") { "\\cellx${it * 3000}" }
+        val row = "\\trowd$cells\\intbl ${"Cell\\cell ".repeat(8)}\\row"
+        val document = RtfParser().apply { feed(listOf("{\\rtf1\\ansi ${row.repeat(51)}}")) }.finish().document
+        val restorationTester = StateRestorationTester(composeRule)
+        restorationTester.setContent {
+            AndroidThemeForPreviews {
+                RtfPreview(
+                    document = document,
+                    lazyListState = rememberLazyListState(),
+                    onLinkClick = {},
+                    imagePlaceholder = "Image not supported",
+                )
+            }
+        }
+        val table = { composeRule.onAllNodesWithTag(RTF_TABLE_TAG).onFirst() }
+        val scrollPosition = {
+            table().fetchSemanticsNode().config[SemanticsProperties.HorizontalScrollAxisRange].value()
+        }
+        table().performSemanticsAction(SemanticsActions.ScrollBy) { it(300f, 0f) }
+        composeRule.waitForIdle()
+        assertThat(scrollPosition()).isEqualTo(300f)
+
+        restorationTester.emulateSavedInstanceStateRestore()
+
+        assertThat(scrollPosition()).isEqualTo(300f)
     }
 }

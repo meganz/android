@@ -83,6 +83,7 @@ import mega.android.core.ui.components.text.SpannableText
 import mega.android.core.ui.components.toolbar.AppBarNavigationType
 import mega.android.core.ui.components.toolbar.MegaFloatingToolbar
 import mega.android.core.ui.components.toolbar.MegaTopAppBar
+import mega.android.core.ui.extensions.LaunchedOnceEffect
 import mega.android.core.ui.extensions.delayedTrue
 import mega.android.core.ui.modifiers.ScrollToHideBehavior
 import mega.android.core.ui.modifiers.applyScrollToHideBehavior
@@ -129,6 +130,7 @@ import mega.privacy.android.shared.search.presentation.component.SearchTopAppBar
 import mega.privacy.mobile.analytics.core.event.identifier.MenuItemEventIdentifier
 import mega.privacy.mobile.analytics.event.TextEditorPlainTextModeMenuItemEvent
 import mega.privacy.mobile.analytics.event.TextEditorRichTextModeMenuItemEvent
+import mega.privacy.mobile.analytics.event.TextEditorRtfPreviewScreenEvent
 import kotlin.math.abs
 import timber.log.Timber
 
@@ -577,6 +579,9 @@ fun TextEditorScreen(
                     showRtfPreview -> {
                         val rtfDocument = rtfFormat?.document
                         if (rtfDocument != null) {
+                            LaunchedOnceEffect {
+                                Analytics.tracker.trackEvent(TextEditorRtfPreviewScreenEvent)
+                            }
                             RtfPreview(
                                 document = rtfDocument,
                                 lazyListState = rtfListState,
