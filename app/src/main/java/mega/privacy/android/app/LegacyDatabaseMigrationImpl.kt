@@ -588,7 +588,7 @@ class LegacyDatabaseMigrationImpl @Inject constructor(
             if (!chatSettingsAlreadyUpdated) {
                 recreateChatSettings(db, getChatSettingsFromDBv62(db))
             }
-            recreatePreferences(db, getPreferencesFromDBv62(db))
+            recreatePreferences(db, getPreferences(db))
             preferencesAlreadyUpdated = true
         }
         if (oldVersion <= 64 && !preferencesAlreadyUpdated) {
@@ -851,26 +851,6 @@ class LegacyDatabaseMigrationImpl @Inject constructor(
     }
 
     /**
-     * Gets preferences from the DB v62 (previous to add four available video qualities).
-     *
-     * @param db Current DB.
-     * @return Preferences.
-     */
-    private fun getPreferencesFromDBv62(db: SupportSQLiteDatabase): MegaPreferences? {
-        Timber.d("getPreferencesFromDBv62")
-
-        return getPreferences(db)?.also { pref ->
-            val uploadVideoQuality = pref.uploadVideoQuality
-            if (!uploadVideoQuality.isNullOrBlank()
-                && uploadVideoQuality.toInt() == SqliteDatabaseHandler.OLD_VIDEO_QUALITY_ORIGINAL
-            ) {
-                pref.uploadVideoQuality = VideoQuality.ORIGINAL.value.toString()
-            }
-        }
-    }
-
-
-    /**
      * Gets preferences.
      *
      * @param db Current DB.
@@ -887,26 +867,11 @@ class LegacyDatabaseMigrationImpl @Inject constructor(
 
                     prefs = MegaPreferences(
                         column(SqliteDatabaseHandler.KEY_FIRST_LOGIN),
-                        column(SqliteDatabaseHandler.KEY_CAM_SYNC_WIFI),
-                        column(SqliteDatabaseHandler.KEY_CAM_SYNC_ENABLED),
-                        column(SqliteDatabaseHandler.KEY_CAM_SYNC_HANDLE),
-                        column(SqliteDatabaseHandler.KEY_CAM_SYNC_LOCAL_PATH),
-                        column(SqliteDatabaseHandler.KEY_CAM_SYNC_FILE_UPLOAD),
                         column(SqliteDatabaseHandler.KEY_STORAGE_ASK_ALWAYS),
                         column(SqliteDatabaseHandler.KEY_STORAGE_DOWNLOAD_LOCATION),
-                        column(SqliteDatabaseHandler.KEY_SEC_FOLDER_ENABLED),
-                        column(SqliteDatabaseHandler.KEY_SEC_FOLDER_LOCAL_PATH),
-                        column(SqliteDatabaseHandler.KEY_SEC_FOLDER_HANDLE),
-                        column(SqliteDatabaseHandler.KEY_KEEP_FILE_NAMES),
                         column(SqliteDatabaseHandler.KEY_PREFERRED_VIEW_LIST),
-                        column(SqliteDatabaseHandler.KEY_URI_EXTERNAL_SD_CARD),
-                        column(SqliteDatabaseHandler.KEY_CAMERA_FOLDER_EXTERNAL_SD_CARD),
                         column(SqliteDatabaseHandler.KEY_PREFERRED_SORT_CLOUD),
                         column(SqliteDatabaseHandler.KEY_PREFERRED_SORT_OTHERS),
-                        column(SqliteDatabaseHandler.KEY_UPLOAD_VIDEO_QUALITY),
-                        column(SqliteDatabaseHandler.KEY_CONVERSION_ON_CHARGING),
-                        column(SqliteDatabaseHandler.KEY_CHARGING_ON_SIZE),
-                        column(SqliteDatabaseHandler.KEY_REMOVE_GPS),
                         column(SqliteDatabaseHandler.KEY_PREFERRED_SORT_CAMERA_UPLOAD),
                     )
                 }
@@ -930,26 +895,6 @@ class LegacyDatabaseMigrationImpl @Inject constructor(
                 SqliteDatabaseHandler.encrypt(prefs.getFirstTime())
             )
             put(
-                SqliteDatabaseHandler.KEY_CAM_SYNC_WIFI,
-                SqliteDatabaseHandler.encrypt(prefs.getCamSyncWifi())
-            )
-            put(
-                SqliteDatabaseHandler.KEY_CAM_SYNC_ENABLED,
-                SqliteDatabaseHandler.encrypt(prefs.getCamSyncEnabled())
-            )
-            put(
-                SqliteDatabaseHandler.KEY_CAM_SYNC_HANDLE,
-                SqliteDatabaseHandler.encrypt(prefs.getCamSyncHandle())
-            )
-            put(
-                SqliteDatabaseHandler.KEY_CAM_SYNC_LOCAL_PATH,
-                SqliteDatabaseHandler.encrypt(prefs.getCamSyncLocalPath())
-            )
-            put(
-                SqliteDatabaseHandler.KEY_CAM_SYNC_FILE_UPLOAD,
-                SqliteDatabaseHandler.encrypt(prefs.getCamSyncFileUpload())
-            )
-            put(
                 SqliteDatabaseHandler.KEY_STORAGE_ASK_ALWAYS,
                 SqliteDatabaseHandler.encrypt(prefs.getStorageAskAlways())
             )
@@ -958,28 +903,8 @@ class LegacyDatabaseMigrationImpl @Inject constructor(
                 SqliteDatabaseHandler.encrypt(prefs.getStorageDownloadLocation())
             )
             put(
-                SqliteDatabaseHandler.KEY_SEC_FOLDER_ENABLED,
-                SqliteDatabaseHandler.encrypt(prefs.getSecondaryMediaFolderEnabled())
-            )
-            put(
-                SqliteDatabaseHandler.KEY_SEC_FOLDER_LOCAL_PATH,
-                SqliteDatabaseHandler.encrypt(prefs.getLocalPathSecondaryFolder())
-            )
-            put(
-                SqliteDatabaseHandler.KEY_SEC_FOLDER_HANDLE,
-                SqliteDatabaseHandler.encrypt(prefs.getMegaHandleSecondaryFolder())
-            )
-            put(
                 SqliteDatabaseHandler.KEY_PREFERRED_VIEW_LIST,
                 SqliteDatabaseHandler.encrypt(prefs.getPreferredViewList())
-            )
-            put(
-                SqliteDatabaseHandler.KEY_URI_EXTERNAL_SD_CARD,
-                SqliteDatabaseHandler.encrypt(prefs.getUriExternalSDCard())
-            )
-            put(
-                SqliteDatabaseHandler.KEY_CAMERA_FOLDER_EXTERNAL_SD_CARD,
-                SqliteDatabaseHandler.encrypt(prefs.getCameraFolderExternalSDCard())
             )
             put(
                 SqliteDatabaseHandler.KEY_PREFERRED_SORT_CLOUD,
@@ -992,26 +917,6 @@ class LegacyDatabaseMigrationImpl @Inject constructor(
             put(
                 SqliteDatabaseHandler.KEY_PREFERRED_SORT_OTHERS,
                 SqliteDatabaseHandler.encrypt(prefs.getPreferredSortOthers())
-            )
-            put(
-                SqliteDatabaseHandler.KEY_REMOVE_GPS,
-                SqliteDatabaseHandler.encrypt(prefs.getRemoveGPS())
-            )
-            put(
-                SqliteDatabaseHandler.KEY_KEEP_FILE_NAMES,
-                SqliteDatabaseHandler.encrypt(prefs.getKeepFileNames())
-            )
-            put(
-                SqliteDatabaseHandler.KEY_UPLOAD_VIDEO_QUALITY,
-                SqliteDatabaseHandler.encrypt(prefs.getUploadVideoQuality())
-            )
-            put(
-                SqliteDatabaseHandler.KEY_CONVERSION_ON_CHARGING,
-                SqliteDatabaseHandler.encrypt(prefs.getConversionOnCharging())
-            )
-            put(
-                SqliteDatabaseHandler.KEY_CHARGING_ON_SIZE,
-                SqliteDatabaseHandler.encrypt(prefs.getChargingOnSize())
             )
         }
 

@@ -113,15 +113,6 @@ class SqliteDatabaseHandler @Inject constructor(
                 if (cursor.moveToFirst()) {
                     val firstTime =
                         decrypt(cursor.getString(getColumnIndex(cursor, KEY_FIRST_LOGIN)))
-                    val camSyncEnabled =
-                        decrypt(cursor.getString(getColumnIndex(cursor, KEY_CAM_SYNC_ENABLED)))
-                    val camSyncHandle =
-                        decrypt(cursor.getString(getColumnIndex(cursor, KEY_CAM_SYNC_HANDLE)))
-                    val camSyncLocalPath =
-                        decrypt(cursor.getString(getColumnIndex(cursor, KEY_CAM_SYNC_LOCAL_PATH)))
-                    val wifi = decrypt(cursor.getString(getColumnIndex(cursor, KEY_CAM_SYNC_WIFI)))
-                    val fileUpload =
-                        decrypt(cursor.getString(getColumnIndex(cursor, KEY_CAM_SYNC_FILE_UPLOAD)))
                     val askAlways =
                         decrypt(cursor.getString(getColumnIndex(cursor, KEY_STORAGE_ASK_ALWAYS)))
                     val downloadLocation = decrypt(
@@ -132,44 +123,12 @@ class SqliteDatabaseHandler @Inject constructor(
                             )
                         )
                     )
-                    val secondaryFolderEnabled =
-                        decrypt(cursor.getString(getColumnIndex(cursor, KEY_SEC_FOLDER_ENABLED)))
-                    val secondaryPath =
-                        decrypt(cursor.getString(getColumnIndex(cursor, KEY_SEC_FOLDER_LOCAL_PATH)))
-                    val secondaryHandle =
-                        decrypt(cursor.getString(getColumnIndex(cursor, KEY_SEC_FOLDER_HANDLE)))
-                    val keepFileNames =
-                        decrypt(cursor.getString(getColumnIndex(cursor, KEY_KEEP_FILE_NAMES)))
                     val preferredViewList =
                         decrypt(cursor.getString(getColumnIndex(cursor, KEY_PREFERRED_VIEW_LIST)))
-                    val uriExternalSDCard =
-                        decrypt(cursor.getString(getColumnIndex(cursor, KEY_URI_EXTERNAL_SD_CARD)))
-                    val cameraFolderExternalSDCard = decrypt(
-                        cursor.getString(
-                            getColumnIndex(
-                                cursor,
-                                KEY_CAMERA_FOLDER_EXTERNAL_SD_CARD
-                            )
-                        )
-                    )
                     val preferredSortCloud =
                         decrypt(cursor.getString(getColumnIndex(cursor, KEY_PREFERRED_SORT_CLOUD)))
                     val preferredSortOthers =
                         decrypt(cursor.getString(getColumnIndex(cursor, KEY_PREFERRED_SORT_OTHERS)))
-                    val uploadVideoQuality =
-                        decrypt(cursor.getString(getColumnIndex(cursor, KEY_UPLOAD_VIDEO_QUALITY)))
-                    val conversionOnCharging = decrypt(
-                        cursor.getString(
-                            getColumnIndex(
-                                cursor,
-                                KEY_CONVERSION_ON_CHARGING
-                            )
-                        )
-                    )
-                    val chargingOnSize =
-                        decrypt(cursor.getString(getColumnIndex(cursor, KEY_CHARGING_ON_SIZE)))
-                    val removeGPS =
-                        decrypt(cursor.getString(getColumnIndex(cursor, KEY_REMOVE_GPS)))
                     val preferredSortCameraUpload = decrypt(
                         cursor.getString(
                             getColumnIndex(
@@ -180,26 +139,11 @@ class SqliteDatabaseHandler @Inject constructor(
                     )
                     prefs = MegaPreferences(
                         firstTime,
-                        wifi,
-                        camSyncEnabled,
-                        camSyncHandle,
-                        camSyncLocalPath,
-                        fileUpload,
                         askAlways,
                         downloadLocation,
-                        secondaryFolderEnabled,
-                        secondaryPath,
-                        secondaryHandle,
-                        keepFileNames,
                         preferredViewList,
-                        uriExternalSDCard,
-                        cameraFolderExternalSDCard,
                         preferredSortCloud,
                         preferredSortOthers,
-                        uploadVideoQuality,
-                        conversionOnCharging,
-                        chargingOnSize,
-                        removeGPS,
                         preferredSortCameraUpload
                     )
                 }
@@ -602,8 +546,6 @@ class SqliteDatabaseHandler @Inject constructor(
         const val KEY_STORAGE_STATE = "storagestate"
         const val KEY_MY_CHAT_FILES_FOLDER_HANDLE = "mychatfilesfolderhandle"
         const val KEY_TRANSFER_QUEUE_STATUS = "transferqueuestatus"
-
-        const val OLD_VIDEO_QUALITY_ORIGINAL = 0
 
         fun encrypt(original: String?): String? =
             original?.let {

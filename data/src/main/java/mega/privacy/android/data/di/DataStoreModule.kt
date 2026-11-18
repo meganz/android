@@ -25,7 +25,6 @@ import mega.privacy.android.data.preferences.chatSettingsPreferenceDataStoreName
 import mega.privacy.android.data.preferences.continueWhereLeftOffSortPreferenceFileName
 import mega.privacy.android.data.preferences.credentialDataStoreName
 import mega.privacy.android.data.preferences.mediaTimelinePreferenceFileName
-import mega.privacy.android.data.preferences.migration.CameraUploadsSettingsPreferenceDataStoreMigration
 import mega.privacy.android.data.preferences.migration.ChatSettingsPreferenceDataStoreMigration
 import mega.privacy.android.data.preferences.migration.CredentialsPreferencesMigration
 import mega.privacy.android.data.preferences.paymentPreferenceFileName
@@ -126,14 +125,10 @@ internal object DataStoreModule {
     fun provideCameraUploadsSettingsPreferenceDataStore(
         @ApplicationContext context: Context,
         @IoDispatcher ioDispatcher: CoroutineDispatcher,
-        migration: CameraUploadsSettingsPreferenceDataStoreMigration,
     ): DataStore<Preferences> =
         PreferenceDataStoreFactory.create(
             corruptionHandler = ReplaceFileCorruptionHandler(
                 produceNewData = { emptyPreferences() }
-            ),
-            migrations = listOf(
-                migration
             ),
             scope = CoroutineScope(ioDispatcher),
             produceFile = {

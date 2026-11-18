@@ -18,7 +18,6 @@ import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import dagger.hilt.android.EntryPointAccessors
 import mega.privacy.android.app.MimeTypeList
 import mega.privacy.android.app.R
-import mega.privacy.android.app.di.DatabaseHandlerEntryPoint
 import mega.privacy.android.app.di.chat.ChatFilesFolderEntryPoint
 import mega.privacy.android.app.extensions.launchUrl
 import mega.privacy.android.app.interfaces.ActivityLauncher
@@ -266,45 +265,6 @@ object MegaNodeUtil {
     }
 
     /**
-     * Checks if a node is "Camera Uploads" or "Media Uploads" folder.
-     *
-     * Note: The content of this method is temporary and will have to be modified when the PR of the CU user attribute be merged.
-     *
-     * @param megaApi MegaApiAndroid instance to use.
-     * @param n MegaNode to check
-     * @return True if the node is "Camera Uploads" or "Media Uploads" folder, false otherwise
-     */
-    private fun isCameraUploads(megaApi: MegaApiAndroid, n: MegaNode, context: Context): Boolean {
-        var cameraSyncHandle: String? = null
-        var secondaryMediaHandle: String? = null
-        val dbH = EntryPointAccessors.fromApplication(
-            context,
-            DatabaseHandlerEntryPoint::class.java
-        ).dbH
-        val prefs = dbH.preferences
-
-        //Check if the item is the Camera Uploads folder
-        if (prefs != null && prefs.camSyncHandle != null) {
-            cameraSyncHandle = prefs.camSyncHandle
-        }
-
-        val handle = n.handle
-        if (cameraSyncHandle != null && cameraSyncHandle.isNotEmpty()
-            && handle == cameraSyncHandle.toLong() && !isNodeInRubbishOrDeletedInternal(megaApi, handle)
-        ) {
-            return true
-        }
-
-        //Check if the item is the Media Uploads folder
-        if (prefs != null && prefs.megaHandleSecondaryFolder != null) {
-            secondaryMediaHandle = prefs.megaHandleSecondaryFolder
-        }
-
-        return (secondaryMediaHandle != null && secondaryMediaHandle.isNotEmpty()
-                && handle == secondaryMediaHandle.toLong() && !isNodeInRubbishOrDeletedInternal(megaApi, handle))
-    }
-
-    /**
      * Gets the the icon that has to be displayed for a folder.
      *
      * @param megaApi       MegaApiAndroid instance to use.
@@ -316,12 +276,6 @@ object MegaNodeUtil {
     fun getFolderIcon(megaApi: MegaApiAndroid, node: MegaNode, drawerItem: DrawerItem, context: Context): Int {
         return if (node.isInShare) {
             IconPackR.drawable.ic_folder_users_medium_solid
-        } else if (isCameraUploads(megaApi, node, context)) {
-            if (drawerItem == DrawerItem.SHARED_ITEMS && isOutShareInternal(megaApi, node)) {
-                IconPackR.drawable.ic_folder_users_medium_solid
-            } else {
-                IconPackR.drawable.ic_folder_camera_uploads_medium_solid
-            }
         } else if (isMyChatFilesFolder(megaApi, node, context)) {
             if (drawerItem == DrawerItem.SHARED_ITEMS && isOutShareInternal(megaApi, node)) {
                 IconPackR.drawable.ic_folder_users_medium_solid
