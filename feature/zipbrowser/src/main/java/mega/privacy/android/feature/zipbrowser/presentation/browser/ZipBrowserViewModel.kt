@@ -21,6 +21,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.filterNotNull
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.onEach
@@ -30,6 +31,7 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import mega.privacy.android.core.coroutine.asUiStateFlow
 import mega.privacy.android.domain.entity.SortOrder
+import mega.privacy.android.domain.entity.node.NodeId
 import mega.privacy.android.domain.entity.node.NodeSourceType
 import mega.privacy.android.domain.entity.node.SortDirection
 import mega.privacy.android.domain.entity.node.TypedFileNode
@@ -64,6 +66,12 @@ import mega.privacy.android.feature.zipbrowser.model.ZipBrowserAction
 import mega.privacy.android.feature.zipbrowser.model.ZipBrowserListState
 import mega.privacy.android.feature.zipbrowser.model.ZipBrowserUiState
 import mega.privacy.android.feature.zipbrowser.model.ZipEntryOpenState
+import mega.privacy.android.feature.zipbrowser.model.ZipExtractAllInfo
+import mega.privacy.android.feature.zipbrowser.presentation.extractall.ZipExtractAllCoordinator
+import mega.privacy.android.feature.zipbrowser.presentation.extractall.ZipExtractAllScheduler
+import mega.privacy.android.feature.zipbrowser.presentation.extractall.model.ZipExtractAllDestination
+import mega.privacy.android.feature.zipbrowser.presentation.extractall.model.ZipExtractAllRequest
+import mega.privacy.android.feature.zipbrowser.presentation.extractall.model.ZipExtractAllResult
 import mega.privacy.android.feature.zipbrowser.password.ZipArchivePasswords
 import mega.privacy.android.feature.zipbrowser.presentation.preview.ZipEntryPreviewSiblings
 import mega.privacy.android.navigation.destination.ZipEntryPreviewNavKey
@@ -102,6 +110,8 @@ internal class ZipBrowserViewModel @AssistedInject constructor(
     private val getOrCreateDownloadLocationUseCase: GetOrCreateDownloadLocationUseCase,
     private val getDocumentEntityUseCase: GetDocumentEntityUseCase,
     private val validateZipPasswordUseCase: ValidateZipPasswordUseCase,
+    private val zipExtractAllScheduler: ZipExtractAllScheduler,
+    private val zipExtractAllCoordinator: ZipExtractAllCoordinator,
     private val zipArchivePasswords: ZipArchivePasswords,
     private val zipEntryPreviewSiblings: ZipEntryPreviewSiblings,
     @Assisted private val args: Args,
@@ -145,6 +155,9 @@ internal class ZipBrowserViewModel @AssistedInject constructor(
 
     private val entryOptionsEventChannel =
         Channel<StateEventWithContent<TypedNode>>(Channel.BUFFERED)
+    private val extractAllSheetEventChannel = Channel<StateEvent>(Channel.BUFFERED)
+    private val extractAllStartedEventChannel = Channel<StateEvent>(Channel.BUFFERED)
+    private val extractAllAlreadyRunningEventChannel = Channel<StateEvent>(Channel.BUFFERED)
 
     val uiState: StateFlow<ZipBrowserUiState> by lazy(LazyThreadSafetyMode.NONE) {
         val initialState = ZipBrowserUiState(listState = ZipBrowserListState.Loading(title))
@@ -162,10 +175,23 @@ internal class ZipBrowserViewModel @AssistedInject constructor(
                 entryOptionsEventChannel.receiveAsFlow().onStart { emit(consumed()) },
                 ::Pair,
             ),
+            combine(
+                combine(
+                    extractAllSheetEventChannel.receiveAsFlow().onStart { emit(consumed) },
+                    extractAllStartedEventChannel.receiveAsFlow().onStart { emit(consumed) },
+                    extractAllAlreadyRunningEventChannel.receiveAsFlow().onStart { emit(consumed) },
+                    ::Triple,
+                ),
+                zipExtractAllCoordinator.result,
+                ::Pair,
+            ),
         ) { listState,
             (batch, extracting),
             (batchFinishedEvent, entryOpenEvent, folderPickerEvent),
-            (passwordPromptEvent, entryOptionsEvent) ->
+            (passwordPromptEvent, entryOptionsEvent),
+            (extractAllEvents, extractAllResult) ->
+            val (extractAllSheetEvent, extractAllStartedEvent, extractAllAlreadyRunningEvent) =
+                extractAllEvents
             ZipBrowserUiState(
                 listState = listState,
                 batchInProgress = batch,
@@ -175,6 +201,10 @@ internal class ZipBrowserViewModel @AssistedInject constructor(
                 folderPickerEvent = folderPickerEvent,
                 passwordPromptEvent = passwordPromptEvent,
                 entryOptionsEvent = entryOptionsEvent,
+                extractAllSheetEvent = extractAllSheetEvent,
+                extractAllStartedEvent = extractAllStartedEvent,
+                extractAllAlreadyRunningEvent = extractAllAlreadyRunningEvent,
+                extractAllResult = extractAllResult,
             )
         }.catch { e ->
             Timber.e(e, "Failed to build the archive browser state")
@@ -394,6 +424,121 @@ internal class ZipBrowserViewModel @AssistedInject constructor(
                 batchFinishedEventChannel.send(triggered(ZipBatchProgress(action, state)))
             }
         }
+    }
+
+    /**
+     * Opens the Extract all options, or tells the user that the archive is already being extracted,
+     * because a second extraction of the same archive is not started.
+     */
+    fun onExtractAllClicked() {
+        viewModelScope.launch {
+            val isExtracting = runCatching {
+                zipExtractAllScheduler.monitorIsExtracting(args.archivePath).first()
+            }.rethrowCancellation()
+                .onFailure { Timber.w(it, "Could not check whether the archive is being extracted") }
+                .getOrDefault(false)
+            if (isExtracting) {
+                extractAllAlreadyRunningEventChannel.send(triggered)
+            } else {
+                extractAllSheetEventChannel.send(triggered)
+            }
+        }
+    }
+
+    fun onExtractAllSheetEventConsumed() {
+        extractAllSheetEventChannel.trySend(consumed)
+    }
+
+    fun onExtractAllAlreadyRunningEventConsumed() {
+        extractAllAlreadyRunningEventChannel.trySend(consumed)
+    }
+
+    fun extractAllToDevice(destinationUri: String) {
+        extractAll(ZipExtractAllDestination.Device(destinationUri))
+    }
+
+    fun extractAllToCloudDrive(folderId: NodeId) {
+        extractAll(ZipExtractAllDestination.CloudDrive(folderId))
+    }
+
+    /**
+     * Enqueues the extraction of the whole archive in the background, so that the user can leave
+     * the browser while it runs.
+     *
+     * For an encrypted archive, the password is checked first. Otherwise every encrypted file fails
+     * without the password, and the user sees the failure only when the extraction ends.
+     */
+    private fun extractAll(destination: ZipExtractAllDestination) {
+        viewModelScope.launch {
+            val password = sessionPassword
+            if (index?.isEncrypted == true) {
+                val isValid = if (password == null) {
+                    false
+                } else {
+                    // A check that fails, for example because part of a cloud zip file cannot be
+                    // read, does not prove the password. Starting anyway would fail every
+                    // encrypted file in the background, so the failure is reported instead.
+                    runCatching { validateZipPasswordUseCase(args.archivePath, password) }
+                        .rethrowCancellation()
+                        .getOrElse { throwable ->
+                            Timber.e(throwable, "Could not check the archive password")
+                            val cause = throwable as? ZipArchiveException
+                                ?: ZipArchiveException.Corrupted(throwable)
+                            entryOpenEventChannel.send(triggered(ZipEntryOpenState.Failed(cause)))
+                            return@launch
+                        }
+                }
+                if (!isValid) {
+                    askForPassword(
+                        if (password == null) {
+                            ZipArchiveException.PasswordRequired
+                        } else {
+                            ZipArchiveException.WrongPassword
+                        }
+                    ) { extractAll(destination) }
+                    return@launch
+                }
+                password?.let { onPasswordAccepted(it) }
+            }
+            runCatching {
+                zipExtractAllScheduler.enqueue(
+                    ZipExtractAllRequest(
+                        archivePath = args.archivePath,
+                        archiveName = args.archiveName ?: File(args.archivePath).name,
+                        destination = destination,
+                    ),
+                    password,
+                )
+            }.rethrowCancellation()
+                .onSuccess { isStarted ->
+                    if (isStarted) {
+                        extractAllStartedEventChannel.send(triggered)
+                    } else {
+                        extractAllAlreadyRunningEventChannel.send(triggered)
+                    }
+                }
+                .onFailure { Timber.e(it, "Could not start extracting the archive") }
+        }
+    }
+
+    fun onExtractAllStartedEventConsumed() {
+        extractAllStartedEventChannel.trySend(consumed)
+    }
+
+    fun onExtractAllResultHandled(result: ZipExtractAllResult) {
+        zipExtractAllCoordinator.onResultShown(result)
+    }
+
+    /**
+     * Tells [ZipExtractAllCoordinator] that a browser is on screen, so that the result of an
+     * Extract all shows in the browser and not as a notification.
+     */
+    fun onScreenShown() {
+        zipExtractAllCoordinator.onBrowserShown()
+    }
+
+    fun onScreenHidden() {
+        zipExtractAllCoordinator.onBrowserHidden()
     }
 
     fun onBatchFinishedEventConsumed() {
@@ -702,6 +847,7 @@ internal class ZipBrowserViewModel @AssistedInject constructor(
             currentViewType = currentViewType,
             sortConfiguration = sortConfiguration,
             isEncrypted = current.isEncrypted,
+            extractAll = current.extractAllInfo(),
         )
     }
 
@@ -740,6 +886,17 @@ internal class ZipBrowserViewModel @AssistedInject constructor(
             NodeSortOption.Created -> copy(sortOption = NodeSortOption.Modified)
             else -> copy(sortOption = NodeSortOption.Name)
         }
+
+    private fun ZipArchiveIndex.extractAllInfo(): ZipExtractAllInfo? {
+        if (args.entryPath != null) return null
+        val files = entries.values.filter { !it.isDirectory }
+        if (files.isEmpty()) return null
+        return ZipExtractAllInfo(
+            archiveName = args.archiveName ?: File(args.archivePath).name,
+            fileCount = files.size,
+            totalBytes = files.sumOf { it.size },
+        )
+    }
 
     private val TypedNode.sizeOrZero: Long
         get() = (this as? TypedFileNode)?.size ?: 0L

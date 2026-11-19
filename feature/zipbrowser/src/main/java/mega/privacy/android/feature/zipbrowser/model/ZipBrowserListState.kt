@@ -21,6 +21,8 @@ internal sealed interface ZipBrowserListState {
      * @property currentEntryPath the folder being shown, null at the archive root
      * @property items the entries of the current folder, folders first then files
      * @property isEncrypted whether the archive holds encrypted entries; listing still works
+     * @property extractAll the archive summary for Extract all, null below the archive root or when
+     * the archive has no files
      */
     data class Data(
         override val title: String,
@@ -30,6 +32,7 @@ internal sealed interface ZipBrowserListState {
         val currentViewType: ViewType,
         val sortConfiguration: NodeSortConfiguration,
         val isEncrypted: Boolean,
+        val extractAll: ZipExtractAllInfo? = null,
     ) : ZipBrowserListState {
         val itemCount: Int get() = items.size
     }

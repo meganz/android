@@ -51,8 +51,15 @@ import mega.privacy.android.feature.zipbrowser.model.ZipBrowserAction
 import mega.privacy.android.feature.zipbrowser.model.ZipBrowserListState
 import mega.privacy.android.feature.zipbrowser.model.ZipBrowserUiState
 import mega.privacy.android.feature.zipbrowser.model.ZipEntryOpenState
+import mega.privacy.android.feature.zipbrowser.model.ZipExtractAllInfo
 import mega.privacy.android.feature.zipbrowser.model.ZipNotEnoughSpace
 import mega.privacy.android.feature.zipbrowser.password.ZipArchivePasswords
+import mega.privacy.android.feature.zipbrowser.presentation.extractall.ZipExtractAllCoordinator
+import mega.privacy.android.feature.zipbrowser.presentation.extractall.ZipExtractAllScheduler
+import mega.privacy.android.feature.zipbrowser.presentation.extractall.model.ZipExtractAllDestination
+import mega.privacy.android.feature.zipbrowser.presentation.extractall.model.ZipExtractAllOutcome
+import mega.privacy.android.feature.zipbrowser.presentation.extractall.model.ZipExtractAllRequest
+import mega.privacy.android.feature.zipbrowser.presentation.extractall.model.ZipExtractAllResult
 import mega.privacy.android.shared.nodes.mapper.NodeSortConfigurationUiMapper
 import mega.privacy.android.shared.nodes.mapper.NodeViewItemMapper
 import mega.privacy.android.shared.nodes.mapper.ZipEntryNodeMapper
@@ -71,6 +78,7 @@ import org.mockito.kotlin.any
 import org.mockito.kotlin.anyOrNull
 import org.mockito.kotlin.argThat
 import org.mockito.kotlin.doAnswer
+import org.mockito.kotlin.doReturn
 import org.mockito.kotlin.doSuspendableAnswer
 import org.mockito.kotlin.eq
 import org.mockito.kotlin.mock
@@ -106,6 +114,8 @@ class ZipBrowserViewModelTest {
     private val getOrCreateDownloadLocationUseCase = mock<GetOrCreateDownloadLocationUseCase>()
     private val getDocumentEntityUseCase = mock<GetDocumentEntityUseCase>()
     private val validateZipPasswordUseCase = mock<ValidateZipPasswordUseCase>()
+    private val zipExtractAllScheduler = mock<ZipExtractAllScheduler>()
+    private lateinit var zipExtractAllCoordinator: ZipExtractAllCoordinator
 
     private val zipEntryNodeMapper = ZipEntryNodeMapper(getFileTypeInfoByNameUseCase)
     private lateinit var zipArchivePasswords: ZipArchivePasswords
@@ -114,12 +124,17 @@ class ZipBrowserViewModelTest {
     @BeforeEach
     fun setUp() {
         zipArchivePasswords = ZipArchivePasswords()
+        zipExtractAllCoordinator = ZipExtractAllCoordinator()
         zipEntryPreviewSiblings = ZipEntryPreviewSiblings()
         whenever(getFileTypeInfoByNameUseCase(any(), any()))
             .thenReturn(UnMappedFileTypeInfo(extension = "bin"))
         whenever(monitorViewType()).thenReturn(flowOf(ViewType.LIST))
         whenever(monitorSortCloudOrderUseCase()).thenReturn(flowOf(SortOrder.ORDER_DEFAULT_ASC))
         stubPreferences(ViewType.LIST, SortOrder.ORDER_DEFAULT_ASC)
+        zipExtractAllScheduler.stub {
+            onBlocking { enqueue(any(), anyOrNull()) } doReturn true
+            on { monitorIsExtracting(any()) } doReturn flowOf(false)
+        }
         nodeViewItemMapper.stub {
             onBlocking {
                 invoke(any(), any(), anyOrNull(), any(), anyOrNull(), any(), any())
@@ -152,6 +167,7 @@ class ZipBrowserViewModelTest {
             getOrCreateDownloadLocationUseCase,
             getDocumentEntityUseCase,
             validateZipPasswordUseCase,
+            zipExtractAllScheduler,
         )
     }
 
@@ -1333,6 +1349,245 @@ class ZipBrowserViewModelTest {
             assertThat(zipArchivePasswords[ARCHIVE]).isSameInstanceAs(PASSWORD)
         }
 
+    @Test
+    fun `test that uiState offers extract all with the file count and size at the archive root`() =
+        runTest {
+            stubIndex(
+                entry(0, "docs", isDirectory = true),
+                entry(1, "docs/a.txt", size = 10L),
+                entry(2, "b.txt", size = 5L),
+            )
+
+            underTest.uiState.test {
+                assertThat(awaitData().extractAll).isEqualTo(ZipExtractAllInfo(ARCHIVE_NAME, 2, 15L))
+            }
+        }
+
+    @Test
+    fun `test that uiState does not offer extract all below the archive root`() = runTest {
+        stubIndex(entry(0, "docs", isDirectory = true), entry(1, "docs/a.txt"))
+
+        createViewModel(entryPath = "docs").uiState.test {
+            assertThat(awaitData().extractAll).isNull()
+        }
+    }
+
+    @Test
+    fun `test that extractAllToDevice hands the archive to the background`() = runTest {
+        stubIndex(entry(0, "a.txt"))
+
+        underTest.uiState.test {
+            awaitData()
+            underTest.extractAllToDevice(PICKED_DESTINATION)
+
+            verify(zipExtractAllScheduler).enqueue(
+                ZipExtractAllRequest(
+                    archivePath = ARCHIVE,
+                    archiveName = ARCHIVE_NAME,
+                    destination = ZipExtractAllDestination.Device(PICKED_DESTINATION),
+                ),
+                null,
+            )
+            assertThat(expectMostRecentItem().extractAllStartedEvent).isEqualTo(triggered)
+        }
+    }
+
+    @Test
+    fun `test that extractAllToCloudDrive hands the archive to the background`() = runTest {
+        stubIndex(entry(0, "a.txt"))
+
+        underTest.uiState.test {
+            awaitData()
+            underTest.extractAllToCloudDrive(NodeId(42L))
+
+            verify(zipExtractAllScheduler).enqueue(
+                ZipExtractAllRequest(
+                    archivePath = ARCHIVE,
+                    archiveName = ARCHIVE_NAME,
+                    destination = ZipExtractAllDestination.CloudDrive(NodeId(42L)),
+                ),
+                null,
+            )
+            cancelAndIgnoreRemainingEvents()
+        }
+    }
+
+    @Test
+    fun `test that extract all reports the running extraction when the archive is already being extracted`() =
+        runTest {
+            stubIndex(entry(0, "a.txt"))
+            zipExtractAllScheduler.stub {
+                onBlocking { enqueue(any(), anyOrNull()) } doReturn false
+            }
+
+            underTest.uiState.test {
+                awaitData()
+                underTest.extractAllToDevice(PICKED_DESTINATION)
+
+                val state = expectMostRecentItem()
+                assertThat(state.extractAllAlreadyRunningEvent).isEqualTo(triggered)
+                assertThat(state.extractAllStartedEvent).isEqualTo(consumed)
+            }
+        }
+
+    @Test
+    fun `test that onExtractAllClicked opens the options when the archive is not being extracted`() =
+        runTest {
+            stubIndex(entry(0, "a.txt"))
+
+            underTest.uiState.test {
+                awaitData()
+                underTest.onExtractAllClicked()
+
+                val state = expectMostRecentItem()
+                assertThat(state.extractAllSheetEvent).isEqualTo(triggered)
+                assertThat(state.extractAllAlreadyRunningEvent).isEqualTo(consumed)
+            }
+        }
+
+    @Test
+    fun `test that onExtractAllClicked reports the running extraction instead of opening the options`() =
+        runTest {
+            stubIndex(entry(0, "a.txt"))
+            whenever(zipExtractAllScheduler.monitorIsExtracting(ARCHIVE)).thenReturn(flowOf(true))
+
+            underTest.uiState.test {
+                awaitData()
+                underTest.onExtractAllClicked()
+
+                val state = expectMostRecentItem()
+                assertThat(state.extractAllAlreadyRunningEvent).isEqualTo(triggered)
+                assertThat(state.extractAllSheetEvent).isEqualTo(consumed)
+            }
+        }
+
+    @Test
+    fun `test that the extract all events are consumed`() = runTest {
+        stubIndex(entry(0, "a.txt"))
+        whenever(zipExtractAllScheduler.monitorIsExtracting(ARCHIVE)).thenReturn(flowOf(true))
+
+        underTest.uiState.test {
+            awaitData()
+            underTest.onExtractAllClicked()
+            underTest.onExtractAllAlreadyRunningEventConsumed()
+            underTest.onExtractAllSheetEventConsumed()
+
+            val state = expectMostRecentItem()
+            assertThat(state.extractAllAlreadyRunningEvent).isEqualTo(consumed)
+            assertThat(state.extractAllSheetEvent).isEqualTo(consumed)
+        }
+    }
+
+    @Test
+    fun `test that onExtractAllStartedEventConsumed consumes the started event`() = runTest {
+        stubIndex(entry(0, "a.txt"))
+
+        underTest.uiState.test {
+            awaitData()
+            underTest.extractAllToDevice(PICKED_DESTINATION)
+            underTest.onExtractAllStartedEventConsumed()
+
+            assertThat(expectMostRecentItem().extractAllStartedEvent).isEqualTo(consumed)
+        }
+    }
+
+    @Test
+    fun `test that extract all asks for the password first and holds it when the archive is locked`() =
+        runTest {
+            stubIndex(entry(0, LOCKED_FILE, isEncrypted = true), isEncrypted = true)
+            val password = "pass".toCharArray()
+            whenever(validateZipPasswordUseCase(ARCHIVE, password)).thenReturn(true)
+
+            underTest.uiState.test {
+                awaitData()
+                underTest.extractAllToDevice(PICKED_DESTINATION)
+
+                assertThat(expectMostRecentItem().passwordPromptEvent).isEqualTo(triggered(false))
+                verifyNoInteractions(zipExtractAllScheduler)
+
+                underTest.onPasswordEntered(password)
+
+                verify(zipExtractAllScheduler).enqueue(any(), eq(password))
+                assertThat(zipArchivePasswords[ARCHIVE]).isEqualTo(password)
+                cancelAndIgnoreRemainingEvents()
+            }
+        }
+
+    @Test
+    fun `test that extract all asks again when the password of a locked archive is wrong`() =
+        runTest {
+            stubIndex(entry(0, LOCKED_FILE, isEncrypted = true), isEncrypted = true)
+            whenever(validateZipPasswordUseCase(any(), any())).thenReturn(false)
+
+            underTest.uiState.test {
+                awaitData()
+                underTest.extractAllToDevice(PICKED_DESTINATION)
+                underTest.onPasswordEntered("wrong".toCharArray())
+
+                assertThat(expectMostRecentItem().passwordPromptEvent).isEqualTo(triggered(true))
+                verifyNoInteractions(zipExtractAllScheduler)
+            }
+        }
+
+    @Test
+    fun `test that extract all reports the failure and does not start when the password cannot be checked`() =
+        runTest {
+            stubIndex(entry(0, LOCKED_FILE, isEncrypted = true), isEncrypted = true)
+            val cause = ZipArchiveException.RemoteReadFailed()
+            whenever(validateZipPasswordUseCase(any(), any())).thenAnswer { throw cause }
+
+            underTest.uiState.test {
+                awaitData()
+                underTest.extractAllToDevice(PICKED_DESTINATION)
+                underTest.onPasswordEntered("pass".toCharArray())
+
+                assertThat(expectMostRecentItem().entryOpenEvent)
+                    .isEqualTo(triggered(ZipEntryOpenState.Failed(cause)))
+                verifyNoInteractions(zipExtractAllScheduler)
+            }
+        }
+
+    @Test
+    fun `test that uiState shows an extract all result delivered while the browser is on screen`() =
+        runTest {
+            stubIndex(entry(0, "a.txt"))
+            val result = extractAllResult()
+
+            underTest.uiState.test {
+                awaitData()
+                underTest.onScreenShown()
+                assertThat(zipExtractAllCoordinator.deliver(result)).isTrue()
+                assertThat(expectMostRecentItem().extractAllResult).isEqualTo(result)
+
+                underTest.onExtractAllResultHandled(result)
+
+                assertThat(expectMostRecentItem().extractAllResult).isNull()
+            }
+        }
+
+    @Test
+    fun `test that onScreenHidden leaves the extract all result to the notification`() = runTest {
+        underTest.onScreenShown()
+
+        underTest.onScreenHidden()
+
+        assertThat(zipExtractAllCoordinator.deliver(extractAllResult())).isFalse()
+    }
+
+    private fun extractAllResult() = ZipExtractAllResult(
+        request = ZipExtractAllRequest(
+            archivePath = ARCHIVE,
+            archiveName = ARCHIVE_NAME,
+            destination = ZipExtractAllDestination.Device(PICKED_DESTINATION),
+        ),
+        outcome = ZipExtractAllOutcome.Finished(
+            totalCount = 3,
+            succeededCount = 2,
+            failedNames = listOf("bad.mov"),
+            failureReason = null,
+        ),
+    )
+
     private fun clear(viewModel: ZipBrowserViewModel) {
         ZipBrowserViewModel::class.java.getDeclaredMethod("onCleared")
             .apply { isAccessible = true }
@@ -1359,6 +1614,8 @@ class ZipBrowserViewModelTest {
         getOrCreateDownloadLocationUseCase = getOrCreateDownloadLocationUseCase,
         getDocumentEntityUseCase = getDocumentEntityUseCase,
         validateZipPasswordUseCase = validateZipPasswordUseCase,
+        zipExtractAllScheduler = zipExtractAllScheduler,
+        zipExtractAllCoordinator = zipExtractAllCoordinator,
         zipArchivePasswords = zipArchivePasswords,
         zipEntryPreviewSiblings = zipEntryPreviewSiblings,
         args = ZipBrowserViewModel.Args(

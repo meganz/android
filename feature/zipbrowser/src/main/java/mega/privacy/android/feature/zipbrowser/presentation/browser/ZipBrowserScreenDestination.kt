@@ -1,12 +1,20 @@
 package mega.privacy.android.feature.zipbrowser.presentation.browser
 
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
+import androidx.lifecycle.compose.LifecycleStartEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation3.runtime.EntryProviderScope
 import androidx.navigation3.runtime.NavKey
 import de.palm.composestateevents.EventEffect
+import de.palm.composestateevents.triggered
+import mega.android.core.ui.components.LocalSnackBarHostState
+import mega.android.core.ui.extensions.showAutoDurationSnackbar
 import mega.privacy.android.core.nodecomponents.action.NodeOptionsActionViewModel
 import mega.privacy.android.core.nodecomponents.action.SingleNodeActionHandler
 import mega.privacy.android.core.nodecomponents.action.rememberSingleNodeActionHandler
@@ -14,13 +22,18 @@ import mega.privacy.android.core.nodecomponents.menu.menuaction.DownloadMenuActi
 import mega.privacy.android.core.nodecomponents.menu.menuaction.SaveToMegaMenuAction
 import mega.privacy.android.core.nodecomponents.sheet.options.HandleNodeOptionsActionResult
 import mega.privacy.android.core.nodecomponents.sheet.options.NodeOptionsBottomSheetNavKey
+import mega.privacy.android.domain.entity.node.NodeId
 import mega.privacy.android.domain.entity.node.NodeSourceType
 import mega.privacy.android.domain.zipbrowser.ZIP_BROWSER
+import mega.privacy.android.feature.zipbrowser.model.ZipBrowserListState
+import mega.privacy.android.feature.zipbrowser.presentation.extractall.view.ZipExtractAllHost
 import mega.privacy.android.shared.nodes.model.ZipEntryTypedFileNode
 import mega.privacy.android.shared.nodes.model.ZipEntryTypedFolderNode
 import mega.privacy.android.navigation.contract.NavigationHandler
 import mega.privacy.android.navigation.contract.TransferHandler
+import mega.privacy.android.navigation.destination.CloudDriveNavKey
 import mega.privacy.android.navigation.destination.PdfViewerNavKey
+import mega.privacy.android.navigation.destination.SelectZipExtractFolderNavKey
 import mega.privacy.android.navigation.destination.ShareFilesToMegaNavKey
 import mega.privacy.android.navigation.destination.ZipBrowserNavKey
 import mega.privacy.android.navigation.destination.contentKey
@@ -82,6 +95,49 @@ fun EntryProviderScope<NavKey>.zipBrowserScreen(
         )
 
         val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+        val extractAllInfo = (uiState.listState as? ZipBrowserListState.Data)?.extractAll
+        var showExtractAllSheet by rememberSaveable { mutableStateOf(false) }
+
+        LifecycleStartEffect(viewModel) {
+            viewModel.onScreenShown()
+            onStopOrDispose { viewModel.onScreenHidden() }
+        }
+
+        val pickedCloudFolder by navigationHandler
+            .monitorResult<NodeId>(SelectZipExtractFolderNavKey.RESULT)
+            .collectAsStateWithLifecycle(null)
+        LaunchedEffect(pickedCloudFolder) {
+            // Every browser on the back stack collects the result, so the browser takes it with
+            // takeResult and only one browser starts the extraction.
+            if (pickedCloudFolder != null) {
+                navigationHandler.takeResult<NodeId>(SelectZipExtractFolderNavKey.RESULT)
+                    ?.let(viewModel::extractAllToCloudDrive)
+            }
+        }
+
+        val snackbarHostState = LocalSnackBarHostState.current
+        ZipExtractAllHost(
+            info = extractAllInfo,
+            showSheet = showExtractAllSheet,
+            onSheetDismissed = { showExtractAllSheet = false },
+            isStarted = uiState.extractAllStartedEvent == triggered,
+            isAlreadyRunning = uiState.extractAllAlreadyRunningEvent == triggered,
+            result = uiState.extractAllResult,
+            onExtractToDevice = viewModel::extractAllToDevice,
+            onExtractToCloudDrive = { navigationHandler.navigate(SelectZipExtractFolderNavKey) },
+            onStartedHandled = viewModel::onExtractAllStartedEventConsumed,
+            onAlreadyRunningHandled = viewModel::onExtractAllAlreadyRunningEventConsumed,
+            onResultHandled = viewModel::onExtractAllResultHandled,
+            onViewCloudDriveFolder = { folderId ->
+                navigationHandler.navigate(CloudDriveNavKey(nodeHandle = folderId.longValue))
+            },
+            showMessage = { message -> snackbarHostState?.showAutoDurationSnackbar(message) },
+        )
+
+        EventEffect(
+            event = uiState.extractAllSheetEvent,
+            onConsumed = viewModel::onExtractAllSheetEventConsumed,
+        ) { showExtractAllSheet = true }
 
         EventEffect(
             event = uiState.entryOptionsEvent,
@@ -161,6 +217,7 @@ fun EntryProviderScope<NavKey>.zipBrowserScreen(
                 )
             },
             onEntryMenuClicked = viewModel::onEntryMenuClicked,
+            onExtractAll = extractAllInfo?.let { viewModel::onExtractAllClicked },
         )
     }
 }

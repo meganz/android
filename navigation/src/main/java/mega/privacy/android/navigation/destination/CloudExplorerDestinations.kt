@@ -98,6 +98,15 @@ data object SelectProfilePictureNavKey : ExplorerNavKey {
     const val RESULT = "SelectProfilePictureNavKey::result"
 }
 
+/**
+ * Picks the Cloud drive folder that a whole archive is extracted into. Returns the picked folder's
+ * [NodeId] under [RESULT].
+ */
+@Serializable
+data object SelectZipExtractFolderNavKey : ExplorerNavKey {
+    const val RESULT = "SelectZipExtractFolderNavKey::result"
+}
+
 @Serializable
 data object SelectSyncFolderNavKey : ExplorerNavKey
 

@@ -21,6 +21,7 @@ dependencies {
     implementation(project(":core:coroutine"))
     implementation(project(":core:formatter"))
     implementation(project(":core:navigation-contract"))
+    implementation(project(":core:passcode"))
     implementation(project(":core:ui-components:node-components"))
     implementation(project(":navigation"))
     implementation(project(":shared:nodes"))

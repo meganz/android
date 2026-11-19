@@ -5288,4 +5288,21 @@
     </plurals>
     <!-- Batch rename: message when some items are not renamed. %1$s is the number of renamed items, already written out, for example "10 items renamed". %2$s is the number of items that are not renamed, already written out, for example "2 items failed" -->
     <string name="batch_rename_partial_failure_message">%1$s, %2$s</string>
+    <!-- Overflow menu option at the top level of a zip file that takes every file out of the zip file at once. -->
+    <string name="zip_browser_action_extract_all">Extract all</string>
+    <!-- Subtitle under the zip file name in the Extract all options sheet. %1$d is how many files the zip file holds and drives the plural form, %2$s is their total size including its unit (for example “13 MB”). -->
+    <plurals name="zip_browser_extract_all_sheet_subtitle">
+        <item quantity="one">%1$d item • %2$s</item>
+        <item quantity="other">%1$d items • %2$s</item>
+    </plurals>
+    <!-- Option in the Extract all sheet that saves every file of the zip file into a folder on the device. -->
+    <string name="zip_browser_extract_all_to_device">Extract to device</string>
+    <!-- Option in the Extract all sheet that uploads every file of the zip file to a folder in the user’s Cloud drive. -->
+    <string name="zip_browser_extract_all_to_cloud_drive">Extract to Cloud drive</string>
+    <!-- Snackbar shown once extracting a whole zip file has started in the background. -->
+    <string name="zip_browser_extract_all_started">Extracting in the background. You can leave this screen.</string>
+    <!-- Button in the dialog shown after extracting a zip file that opens the folder the files went to. -->
+    <string name="zip_browser_extract_all_view_files">View files</string>
+    <!-- Snackbar shown when no app on the device can open the folder the files of a zip file were saved to. -->
+    <string name="zip_browser_extract_all_view_files_unavailable">No app can open this folder. Your files are in the folder you picked.</string>
 </resources>

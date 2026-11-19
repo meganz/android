@@ -49,6 +49,7 @@ import mega.privacy.android.navigation.destination.SelectCUFolderNavKey
 import mega.privacy.android.navigation.destination.SelectProfilePictureNavKey
 import mega.privacy.android.navigation.destination.SelectStopBackupDestinationNavKey
 import mega.privacy.android.navigation.destination.SelectSyncFolderNavKey
+import mega.privacy.android.navigation.destination.SelectZipExtractFolderNavKey
 import mega.privacy.android.navigation.destination.ShareFilesToChatNavKey
 import mega.privacy.android.navigation.destination.ShareFilesToMegaNavKey
 import mega.privacy.android.navigation.destination.ShareTextToMegaNavKey
@@ -178,6 +179,17 @@ class CloudExplorerFeatureDestination : FeatureDestination {
                     navigationHandler.remove(key)
                 },
             )
+            val onZipExtractFolder: (NodeId) -> Unit = { nodeId ->
+                navigationHandler.returnResult(SelectZipExtractFolderNavKey.RESULT, nodeId)
+            }
+            nodePickerDestination<SelectZipExtractFolderNavKey>(
+                explorerMode = ExplorerMode.Import,
+                onNavigateBack = navigationHandler::remove,
+                onNavigate = navigationHandler::navigate,
+                onFolderPicked = { _, nodeId -> onZipExtractFolder(nodeId) },
+                monitorResult = navigationHandler::monitorResult,
+                clearResult = navigationHandler::clearResult,
+            )
             val onProfilePicturePicked: (List<NodeId>) -> Unit = { nodeIds ->
                 nodeIds.firstOrNull()?.let {
                     navigationHandler.returnResult(SelectProfilePictureNavKey.RESULT, it)
@@ -221,6 +233,7 @@ class CloudExplorerFeatureDestination : FeatureDestination {
                 onMoveResult = onMoveResult,
                 onFilesPicked = onFilesPicked,
                 onVideosPicked = onVideosPicked,
+                onZipExtractFolder = onZipExtractFolder,
                 onPinnedItemsPicked = onPinnedItemsPicked,
                 onProfilePicturePicked = onProfilePicturePicked,
                 monitorResult = navigationHandler::monitorResult,
@@ -425,6 +438,7 @@ class CloudExplorerFeatureDestination : FeatureDestination {
         onMoveResult: (MoveResult) -> Unit,
         onFilesPicked: (List<NodeId>) -> Unit,
         onVideosPicked: (List<NodeId>) -> Unit,
+        onZipExtractFolder: (NodeId) -> Unit,
         onPinnedItemsPicked: (List<NodeId>) -> Unit,
         onProfilePicturePicked: (List<NodeId>) -> Unit,
         monitorResult: (String) -> Flow<Any?>,
@@ -445,6 +459,8 @@ class CloudExplorerFeatureDestination : FeatureDestination {
                 }
 
                 is ImportAlbumNavKey -> onImportAlbumFolder
+
+                is SelectZipExtractFolderNavKey -> onZipExtractFolder
 
                 else -> onSelectCUFolder
             }

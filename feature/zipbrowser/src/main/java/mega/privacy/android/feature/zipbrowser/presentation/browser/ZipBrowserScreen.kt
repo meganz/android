@@ -49,6 +49,7 @@ import mega.privacy.android.shared.nodes.model.ZipEntryTypedFolderNode
 import mega.privacy.android.feature.zipbrowser.presentation.browser.view.ZipEntryOpenEffect
 import mega.privacy.android.feature.zipbrowser.presentation.browser.view.ZipBatchExtractionEffect
 import mega.privacy.android.feature.zipbrowser.presentation.browser.view.ZipBrowserContent
+import mega.privacy.android.feature.zipbrowser.presentation.extractall.view.ZipExtractAllMenuAction
 import mega.privacy.android.feature.zipbrowser.presentation.browser.view.ZipNotEnoughSpaceDialog
 import mega.privacy.android.feature.zipbrowser.presentation.preview.view.ZipPasswordDialog
 import mega.privacy.android.shared.nodes.components.NodeSelectionModeAppBar
@@ -82,6 +83,7 @@ internal fun ZipBrowserScreen(
     onOpenPdf: (contentUri: String, title: String) -> Unit,
     onEntryMenuClicked: (TypedNode) -> Unit,
     onSearch: () -> Unit,
+    onExtractAll: (() -> Unit)? = null,
 ) {
     val listState = uiState.listState
     val items = (listState as? ZipBrowserListState.Data)?.items.orEmpty()
@@ -179,6 +181,9 @@ internal fun ZipBrowserScreen(
                     actions = buildList {
                         if (items.isNotEmpty()) {
                             add(MenuActionWithClick(CommonMenuAction.Search) { onSearch() })
+                        }
+                        if (onExtractAll != null) {
+                            add(MenuActionWithClick(ZipExtractAllMenuAction) { onExtractAll() })
                         }
                     },
                 )
