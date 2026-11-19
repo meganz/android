@@ -18,18 +18,34 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitCancellation
+import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.yield
 import mega.privacy.android.data.worker.ForegroundSetter
+import mega.privacy.android.domain.entity.BatteryInfo
+import mega.privacy.android.domain.entity.backgroundwork.BackgroundWorkKind
+import mega.privacy.android.domain.entity.backgroundwork.BackgroundWorkLateness
+import mega.privacy.android.domain.entity.environment.AppStandbyBucket
+import mega.privacy.android.domain.entity.environment.BackgroundExecutionState
+import mega.privacy.android.domain.entity.environment.ProcessExitReason
 import mega.privacy.android.domain.entity.node.NodeId
 import mega.privacy.android.domain.entity.sync.SyncType
 import mega.privacy.android.domain.monitoring.CrashReporter
+import mega.privacy.android.domain.usecase.backgroundwork.RecordBackgroundWorkRunEndUseCase
+import mega.privacy.android.domain.usecase.backgroundwork.RecordBackgroundWorkRunStartUseCase
+import mega.privacy.android.domain.usecase.environment.GetBackgroundExecutionStateUseCase
+import mega.privacy.android.domain.usecase.environment.GetBatteryInfoUseCase
+import mega.privacy.android.domain.usecase.environment.GetLastProcessExitReasonUseCase
 import mega.privacy.android.domain.usecase.login.BackgroundFastLoginUseCase
 import mega.privacy.android.feature.sync.data.SyncWorker.Companion.SYNC_WORKER_RECHECK_DELAY_IN_SECONDS
+import mega.privacy.android.feature.sync.data.mapper.SyncByWifiToNetworkTypeMapper
 import mega.privacy.android.feature.sync.domain.entity.FolderPair
 import mega.privacy.android.feature.sync.domain.entity.RemoteFolder
 import mega.privacy.android.feature.sync.domain.entity.StalledIssue
@@ -39,12 +55,16 @@ import mega.privacy.android.feature.sync.domain.usecase.sync.GetSyncWorkerForegr
 import mega.privacy.android.feature.sync.domain.usecase.sync.MonitorSyncStalledIssuesUseCase
 import mega.privacy.android.feature.sync.domain.usecase.sync.MonitorSyncsUseCase
 import mega.privacy.android.feature.sync.domain.usecase.sync.SetSyncWorkerForegroundPreferenceUseCase
+import mega.privacy.android.feature.sync.domain.usecase.sync.option.MonitorSyncByWiFiUseCase
 import mega.privacy.android.feature.sync.ui.notification.SyncNotificationManager
 import mega.privacy.android.shared.sync.ui.permissions.SyncPermissionsManager
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.mockito.kotlin.any
+import org.mockito.kotlin.argThat
+import org.mockito.kotlin.doSuspendableAnswer
+import org.mockito.kotlin.inOrder
 import org.mockito.kotlin.mock
 import org.mockito.kotlin.reset
 import org.mockito.kotlin.times
@@ -55,6 +75,7 @@ import java.util.UUID
 import java.util.concurrent.Executor
 import java.util.concurrent.Executors
 import kotlin.time.Duration.Companion.hours
+import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Duration.Companion.seconds
 
@@ -80,6 +101,20 @@ internal class SyncWorkerTest {
         mock()
     private val foregroundSetter: ForegroundSetter = mock()
     private val crashReporter: CrashReporter = mock()
+    private val monitorSyncByWiFiUseCase: MonitorSyncByWiFiUseCase = mock()
+    private val recordBackgroundWorkRunStartUseCase: RecordBackgroundWorkRunStartUseCase = mock()
+    private val recordBackgroundWorkRunEndUseCase: RecordBackgroundWorkRunEndUseCase = mock()
+    private val getBackgroundExecutionStateUseCase: GetBackgroundExecutionStateUseCase = mock()
+    private val getLastProcessExitReasonUseCase: GetLastProcessExitReasonUseCase = mock()
+    private val getBatteryInfoUseCase: GetBatteryInfoUseCase = mock()
+
+    private val runLateness = BackgroundWorkLateness(
+        dueAt = 1_000L,
+        lateness = 150.minutes,
+        reference = 0L,
+        isPreviousRunUnfinished = false,
+        skipReasons = emptySet(),
+    )
 
     @Before
     fun setUp() {
@@ -89,12 +124,33 @@ internal class SyncWorkerTest {
         workDatabase =
             WorkDatabase.create(context, workExecutor.serialTaskExecutor, SystemClock(), true)
 
+        whenever(monitorSyncStalledIssuesUseCase()).thenReturn(flowOf(emptyList()))
+        whenever(monitorSyncByWiFiUseCase()).thenReturn(flowOf(true))
+        runBlocking {
+            whenever(recordBackgroundWorkRunStartUseCase(any(), any(), any()))
+                .thenReturn(runLateness)
+            whenever(getBackgroundExecutionStateUseCase()).thenReturn(
+                BackgroundExecutionState(
+                    isIgnoringBatteryOptimizations = false,
+                    isBackgroundRestricted = false,
+                    standbyBucket = AppStandbyBucket.Rare,
+                    isPowerSaveMode = false,
+                    isDeviceIdleMode = false,
+                )
+            )
+            whenever(getLastProcessExitReasonUseCase()).thenReturn(ProcessExitReason.Other)
+        }
+        whenever(getBatteryInfoUseCase()).thenReturn(BatteryInfo(level = 80, isCharging = true))
+        underTest = createWorker()
+    }
+
+    private fun createWorker(runAttemptCount: Int = 1): SyncWorker {
         workParams = WorkerParameters(
             UUID.randomUUID(),
             workDataOf(),
             emptyList(),
             WorkerParameters.RuntimeExtras(),
-            1,
+            runAttemptCount,
             1,
             executor,
             Dispatchers.Unconfined,
@@ -105,8 +161,7 @@ internal class SyncWorkerTest {
                 workDatabase, { _, _ -> }, workExecutor
             )
         )
-        whenever(monitorSyncStalledIssuesUseCase()).thenReturn(flowOf(emptyList()))
-        underTest = SyncWorker(
+        return SyncWorker(
             context = context,
             workerParams = workParams,
             monitorSyncsUseCase = monitorSyncsUseCase,
@@ -117,7 +172,14 @@ internal class SyncWorkerTest {
             setSyncWorkerForegroundPreferenceUseCase = setSyncWorkerForegroundPreferenceUseCase,
             getSyncWorkerForegroundPreferenceUseCase = getSyncWorkerForegroundPreferenceUseCase,
             foregroundSetter = foregroundSetter,
-            crashReporter = crashReporter
+            crashReporter = crashReporter,
+            monitorSyncByWiFiUseCase = monitorSyncByWiFiUseCase,
+            syncByWifiToNetworkTypeMapper = SyncByWifiToNetworkTypeMapper(),
+            recordBackgroundWorkRunStartUseCase = recordBackgroundWorkRunStartUseCase,
+            recordBackgroundWorkRunEndUseCase = recordBackgroundWorkRunEndUseCase,
+            getBackgroundExecutionStateUseCase = getBackgroundExecutionStateUseCase,
+            getLastProcessExitReasonUseCase = getLastProcessExitReasonUseCase,
+            getBatteryInfoUseCase = getBatteryInfoUseCase,
         )
     }
 
@@ -525,5 +587,160 @@ internal class SyncWorkerTest {
         val outcome = runCatching { underTest.doWork() }
 
         assertThat(outcome.exceptionOrNull()).isInstanceOf(CancellationException::class.java)
+    }
+
+    @Test
+    fun `test that the run start is recorded for sync`() = runTest {
+        underTest = createWorker(runAttemptCount = 3)
+        whenever(monitorSyncsUseCase()).thenReturn(flowOf(listOf(syncedFolderPair)))
+        whenever(getSyncWorkerForegroundPreferenceUseCase()).thenReturn(false)
+
+        underTest.doWork()
+
+        verify(recordBackgroundWorkRunStartUseCase).invoke(
+            kind = BackgroundWorkKind.Sync,
+            isPeriodic = true,
+            runAttemptCount = 3,
+        )
+    }
+
+    @Test
+    fun `test that the run log line names sync with an unmetered network constraint when sync is Wi-Fi only`() =
+        runTest {
+            whenever(monitorSyncsUseCase()).thenReturn(flowOf(listOf(syncedFolderPair)))
+            whenever(getSyncWorkerForegroundPreferenceUseCase()).thenReturn(false)
+
+            underTest.doWork()
+
+            verify(crashReporter).log(argThat {
+                startsWith("BG run kind=Sync lateness=2h30m ")
+                        && contains(" periodic=true attempt=1 ")
+                        && contains(" lastExit=Other ")
+                        && contains(" bucket=Rare ")
+                        && endsWith(" charging=true networkConstraint=UNMETERED")
+            })
+        }
+
+    @Test
+    fun `test that the run log line has a connected network constraint when sync is not Wi-Fi only`() =
+        runTest {
+            whenever(monitorSyncByWiFiUseCase()).thenReturn(flowOf(false))
+            whenever(monitorSyncsUseCase()).thenReturn(flowOf(listOf(syncedFolderPair)))
+            whenever(getSyncWorkerForegroundPreferenceUseCase()).thenReturn(false)
+
+            underTest.doWork()
+
+            verify(crashReporter).log(argThat {
+                startsWith("BG run kind=Sync ") && endsWith(" networkConstraint=CONNECTED")
+            })
+        }
+
+    @Test
+    fun `test that sync still runs when the run start cannot be recorded`() = runTest {
+        whenever(recordBackgroundWorkRunStartUseCase(any(), any(), any()))
+            .thenThrow(RuntimeException("Store unavailable"))
+        whenever(monitorSyncsUseCase()).thenReturn(flowOf(listOf(syncedFolderPair)))
+        whenever(getSyncWorkerForegroundPreferenceUseCase()).thenReturn(false)
+
+        val result = underTest.doWork()
+
+        assertThat(result).isEqualTo(Result.success())
+        verify(crashReporter).log(argThat { startsWith("BG run kind=Sync lateness=- due=- ") })
+        verify(recordBackgroundWorkRunEndUseCase).invoke(BackgroundWorkKind.Sync)
+    }
+
+    @Test
+    fun `test that the run end is recorded when sync completes`() = runTest {
+        whenever(monitorSyncsUseCase()).thenReturn(flowOf(listOf(syncedFolderPair)))
+        whenever(getSyncWorkerForegroundPreferenceUseCase()).thenReturn(false)
+
+        val result = underTest.doWork()
+
+        assertThat(result).isEqualTo(Result.success())
+        inOrder(setSyncWorkerForegroundPreferenceUseCase, recordBackgroundWorkRunEndUseCase) {
+            verify(setSyncWorkerForegroundPreferenceUseCase).invoke(false)
+            verify(recordBackgroundWorkRunEndUseCase).invoke(BackgroundWorkKind.Sync)
+        }
+    }
+
+    @Test
+    fun `test that the run end is recorded on timeout`() = runTest {
+        whenever(monitorSyncsUseCase()).thenReturn(neverEndingSyncFlow())
+        whenever(getSyncWorkerForegroundPreferenceUseCase()).thenReturn(false)
+
+        val result = underTest.doWork()
+
+        assertThat(result).isEqualTo(Result.retry())
+        inOrder(setSyncWorkerForegroundPreferenceUseCase, recordBackgroundWorkRunEndUseCase) {
+            verify(setSyncWorkerForegroundPreferenceUseCase).invoke(true)
+            verify(recordBackgroundWorkRunEndUseCase).invoke(BackgroundWorkKind.Sync)
+        }
+    }
+
+    @Test
+    fun `test that the run end is recorded when login fails`() = runTest {
+        whenever(backgroundFastLoginUseCase()).thenThrow(RuntimeException("Login failed"))
+
+        val result = underTest.doWork()
+
+        assertThat(result).isEqualTo(Result.retry())
+        verify(recordBackgroundWorkRunEndUseCase).invoke(BackgroundWorkKind.Sync)
+    }
+
+    @Test
+    fun `test that the run end is recorded when the work throws`() = runTest {
+        whenever(getSyncWorkerForegroundPreferenceUseCase()).thenReturn(false)
+        whenever(monitorSyncsUseCase()).thenThrow(RuntimeException("Sync state unavailable"))
+
+        val result = underTest.doWork()
+
+        assertThat(result).isEqualTo(Result.retry())
+        verify(recordBackgroundWorkRunEndUseCase).invoke(BackgroundWorkKind.Sync)
+    }
+
+    @Test
+    fun `test that the run end is recorded when the work is cancelled`() = runTest {
+        whenever(monitorSyncsUseCase()).thenReturn(neverEndingSyncFlow())
+        whenever(getSyncWorkerForegroundPreferenceUseCase()).thenReturn(false)
+        // The store write suspends, so the end is recorded only in a non-cancellable context.
+        var isRunEndRecorded = false
+        whenever(recordBackgroundWorkRunEndUseCase(any())) doSuspendableAnswer {
+            yield()
+            isRunEndRecorded = true
+        }
+        val workerJob = launch { underTest.doWork() }
+        advanceTimeBy(500.milliseconds)
+
+        workerJob.cancelAndJoin()
+
+        assertThat(isRunEndRecorded).isTrue()
+    }
+
+    @Test
+    fun `test that the result does not change when the run end cannot be recorded`() = runTest {
+        whenever(recordBackgroundWorkRunEndUseCase(any()))
+            .thenThrow(RuntimeException("Store unavailable"))
+        whenever(monitorSyncsUseCase()).thenReturn(flowOf(listOf(syncedFolderPair)))
+        whenever(getSyncWorkerForegroundPreferenceUseCase()).thenReturn(false)
+
+        val result = underTest.doWork()
+
+        assertThat(result).isEqualTo(Result.success())
+    }
+
+    private val syncedFolderPair = FolderPair(
+        id = 1,
+        syncType = SyncType.TYPE_TWOWAY,
+        pairName = "synced",
+        localFolderPath = "synced",
+        remoteFolder = RemoteFolder(id = NodeId(1232L), name = "synced"),
+        syncStatus = SyncStatus.SYNCED,
+    )
+
+    private fun neverEndingSyncFlow() = flow {
+        while (true) {
+            emit(listOf(syncedFolderPair.copy(syncStatus = SyncStatus.SYNCING)))
+            delay(1000)
+        }
     }
 }

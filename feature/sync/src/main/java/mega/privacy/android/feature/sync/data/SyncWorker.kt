@@ -4,6 +4,8 @@ import android.app.ForegroundServiceStartNotAllowedException
 import android.content.Context
 import android.content.pm.ServiceInfo
 import android.os.Build
+import android.os.Process
+import android.os.SystemClock
 import androidx.hilt.work.HiltWorker
 import androidx.work.CoroutineWorker
 import androidx.work.ForegroundInfo
@@ -11,6 +13,7 @@ import androidx.work.WorkerParameters
 import dagger.assisted.Assisted
 import dagger.assisted.AssistedInject
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
@@ -18,12 +21,22 @@ import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.flow.onEach
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import mega.privacy.android.analytics.Analytics
 import mega.privacy.android.core.coroutine.logAndSwallowExceptions
 import mega.privacy.android.data.worker.ForegroundSetter
+import mega.privacy.android.domain.entity.backgroundwork.BackgroundWorkKind
+import mega.privacy.android.domain.entity.backgroundwork.BackgroundWorkLateness
+import mega.privacy.android.domain.entity.backgroundwork.BackgroundWorkLatenessSkipReason
 import mega.privacy.android.domain.monitoring.CrashReporter
+import mega.privacy.android.domain.usecase.backgroundwork.RecordBackgroundWorkRunEndUseCase
+import mega.privacy.android.domain.usecase.backgroundwork.RecordBackgroundWorkRunStartUseCase
+import mega.privacy.android.domain.usecase.environment.GetBackgroundExecutionStateUseCase
+import mega.privacy.android.domain.usecase.environment.GetBatteryInfoUseCase
+import mega.privacy.android.domain.usecase.environment.GetLastProcessExitReasonUseCase
 import mega.privacy.android.domain.usecase.login.BackgroundFastLoginUseCase
+import mega.privacy.android.feature.sync.data.mapper.SyncByWifiToNetworkTypeMapper
 import mega.privacy.android.feature.sync.domain.entity.FolderPair
 import mega.privacy.android.feature.sync.domain.entity.StalledIssue
 import mega.privacy.android.feature.sync.domain.entity.SyncStatus
@@ -31,12 +44,19 @@ import mega.privacy.android.feature.sync.domain.usecase.sync.GetSyncWorkerForegr
 import mega.privacy.android.feature.sync.domain.usecase.sync.MonitorSyncStalledIssuesUseCase
 import mega.privacy.android.feature.sync.domain.usecase.sync.MonitorSyncsUseCase
 import mega.privacy.android.feature.sync.domain.usecase.sync.SetSyncWorkerForegroundPreferenceUseCase
+import mega.privacy.android.feature.sync.domain.usecase.sync.option.MonitorSyncByWiFiUseCase
 import mega.privacy.android.feature.sync.ui.notification.SyncNotificationManager
 import mega.privacy.android.shared.sync.ui.permissions.SyncPermissionsManager
 import mega.privacy.mobile.analytics.event.SyncWorkerForegroundExecutionStartedEvent
 import timber.log.Timber
+import java.time.Instant
+import java.time.ZoneId
+import java.time.format.DateTimeFormatter
+import java.util.Locale
 import kotlin.coroutines.cancellation.CancellationException
+import kotlin.time.Duration
 import kotlin.time.Duration.Companion.hours
+import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Duration.Companion.seconds
 
@@ -57,11 +77,25 @@ internal class SyncWorker @AssistedInject constructor(
     private val getSyncWorkerForegroundPreferenceUseCase: GetSyncWorkerForegroundPreferenceUseCase,
     private val foregroundSetter: ForegroundSetter? = null,
     private val crashReporter: CrashReporter,
+    private val monitorSyncByWiFiUseCase: MonitorSyncByWiFiUseCase,
+    private val syncByWifiToNetworkTypeMapper: SyncByWifiToNetworkTypeMapper,
+    private val recordBackgroundWorkRunStartUseCase: RecordBackgroundWorkRunStartUseCase,
+    private val recordBackgroundWorkRunEndUseCase: RecordBackgroundWorkRunEndUseCase,
+    private val getBackgroundExecutionStateUseCase: GetBackgroundExecutionStateUseCase,
+    private val getLastProcessExitReasonUseCase: GetLastProcessExitReasonUseCase,
+    private val getBatteryInfoUseCase: GetBatteryInfoUseCase,
 ) : CoroutineWorker(context, workerParams) {
 
     private var syncs: List<FolderPair> = emptyList()
 
-    override suspend fun doWork(): Result = coroutineScope {
+    override suspend fun doWork(): Result = try {
+        recordRunStart()
+        runSync()
+    } finally {
+        recordRunEnd()
+    }
+
+    private suspend fun runSync(): Result = coroutineScope {
         Timber.d("SyncWorker started")
         runCatching {
             val isForeground = tryPromoteToForeground()
@@ -102,6 +136,83 @@ internal class SyncWorker @AssistedInject constructor(
                 crashReporter.log("${SyncWorker::class.java.simpleName} finished with exception: ${it.message}")
                 return@coroutineScope Result.retry()
             }
+    }
+
+    /**
+     * Records the run start and logs how late the run started. A failure or a slow store here
+     * must not stop or delay sync, so each step has a time budget and errors are ignored.
+     */
+    private suspend fun recordRunStart() {
+        val lateness = runCatching {
+            withTimeoutOrNull(RUN_TIMING_TIMEOUT) {
+                recordBackgroundWorkRunStartUseCase(
+                    kind = BackgroundWorkKind.Sync,
+                    isPeriodic = true,
+                    runAttemptCount = runAttemptCount,
+                )
+            }
+        }.onFailure {
+            if (it is CancellationException) throw it
+            Timber.w(it, "Sync run start not recorded")
+        }.getOrNull()
+        runCatching {
+            withTimeoutOrNull(RUN_TIMING_TIMEOUT) { buildRunLogLine(lateness) }
+        }.onFailure {
+            if (it is CancellationException) throw it
+            Timber.w(it, "Sync run log line not built")
+        }.getOrNull()?.let {
+            Timber.d(it)
+            crashReporter.log(it)
+        }
+    }
+
+    private suspend fun buildRunLogLine(lateness: BackgroundWorkLateness?): String {
+        val state = getBackgroundExecutionStateUseCase()
+        val skipReasons = lateness?.skipReasons.orEmpty()
+        val processAge =
+            (SystemClock.elapsedRealtime() - Process.getStartElapsedRealtime()).milliseconds
+        val networkConstraint = syncByWifiToNetworkTypeMapper(monitorSyncByWiFiUseCase().first())
+        return buildString {
+            append("BG run kind=Sync")
+            append(" lateness=${lateness?.lateness?.toLogValue() ?: "-"}")
+            append(" due=${lateness?.dueAt?.toLogTime() ?: "-"}")
+            append(" periodic=true attempt=$runAttemptCount")
+            append(" prevUnfinished=${lateness?.isPreviousRunUnfinished ?: "-"}")
+            append(" reboot=${BackgroundWorkLatenessSkipReason.Reboot in skipReasons}")
+            append(" update=${BackgroundWorkLatenessSkipReason.AppUpdate in skipReasons}")
+            append(" skip=${skipReasons.joinToString(",").ifEmpty { "-" }}")
+            append(" lastExit=${getLastProcessExitReasonUseCase()}")
+            append(" coldStart=${processAge < COLD_START_PROCESS_AGE}")
+            append(" sdk=${Build.VERSION.SDK_INT}")
+            append(" ignoringBatteryOpt=${state.isIgnoringBatteryOptimizations}")
+            append(" bgRestricted=${state.isBackgroundRestricted}")
+            append(" bucket=${state.standbyBucket}")
+            append(" powerSave=${state.isPowerSaveMode}")
+            append(" deviceIdle=${state.isDeviceIdleMode}")
+            append(" charging=${getBatteryInfoUseCase().isCharging}")
+            append(" networkConstraint=$networkConstraint")
+        }
+    }
+
+    private fun Long.toLogTime(): String =
+        LOG_TIME_FORMATTER.withZone(ZoneId.systemDefault()).format(Instant.ofEpochMilli(this))
+
+    private fun Duration.toLogValue(): String {
+        val sign = if (isNegative()) "-" else ""
+        return absoluteValue.toComponents { hours, minutes, _, _ -> "$sign${hours}h${minutes}m" }
+    }
+
+    /**
+     * Runs on every exit path, also when the work is cancelled, with its own short budget so that
+     * a slow store does not hold the worker after it stops.
+     */
+    private suspend fun recordRunEnd() {
+        withContext(NonCancellable) {
+            withTimeoutOrNull(RUN_TIMING_TIMEOUT) {
+                runCatching { recordBackgroundWorkRunEndUseCase(BackgroundWorkKind.Sync) }
+                    .onFailure { Timber.w(it, "Sync run end not recorded") }
+            }
+        }
     }
 
     private suspend fun tryPromoteToForeground(): Boolean {
@@ -273,6 +384,10 @@ internal class SyncWorker @AssistedInject constructor(
 
         private val ACTIVE_SYNC_STATE_TIMEOUT = 5.seconds
         private val INITIAL_SYNC_STATE_TIMEOUT = 1.minutes
+        private val RUN_TIMING_TIMEOUT = 2.seconds
+        private val COLD_START_PROCESS_AGE = 30.seconds
+        private val LOG_TIME_FORMATTER: DateTimeFormatter =
+            DateTimeFormatter.ofPattern("MM-dd'T'HH:mm", Locale.US)
 
         /**
          * Notification ID for the foreground service
