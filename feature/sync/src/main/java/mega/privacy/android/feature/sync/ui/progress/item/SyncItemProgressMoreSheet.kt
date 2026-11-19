@@ -1,6 +1,7 @@
 package mega.privacy.android.feature.sync.ui.progress.item
 
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.SheetState
 import androidx.compose.material3.rememberModalBottomSheetState
@@ -37,7 +38,11 @@ internal fun SyncItemProgressMoreSheet(
         sheetState = sheetState,
         bottomSheetBackground = MegaModalBottomSheetBackground.Surface1,
         onDismissRequest = onDismiss,
-        modifier = modifier.testTag(SYNC_ITEM_PROGRESS_MORE_SHEET_TAG),
+        // fillMaxWidth before the sheet's own width limit makes the sheet use the full window
+        // width in landscape, as the Transfers sheets do.
+        modifier = modifier
+            .testTag(SYNC_ITEM_PROGRESS_MORE_SHEET_TAG)
+            .fillMaxWidth(),
     ) {
         SyncItemProgressMoreSheetContent(
             onClearCompletedClick = {
