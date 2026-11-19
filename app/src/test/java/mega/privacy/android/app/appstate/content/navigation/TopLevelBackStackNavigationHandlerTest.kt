@@ -105,6 +105,20 @@ class TopLevelBackStackNavigationHandlerTest {
     }
 
     @Test
+    fun `test that navigate adds a destination to the selected tab when another tab already shows it`() {
+        underTest.navigate(Destination1)
+        backStack.switchTopLevel(TopLevelKey1)
+
+        underTest.navigate(Destination1)
+
+        assertThat(backStack.backStack).containsExactly(
+            StartKey,
+            TopLevelKey1,
+            Destination1,
+        ).inOrder()
+    }
+
+    @Test
     fun `test that navigate removes duplicate dialog keys before re-adding`() {
         underTest.navigate(Destination1)
         underTest.navigate(DialogDestination1)

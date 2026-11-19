@@ -637,6 +637,63 @@ class MainNavigationStateViewModelTest {
         }
 
     @Test
+    fun `test that main nav destinations contain the destinations of enabled items that are not in the bar`() =
+        runTest {
+            stubConnectivity()
+            stubAllEnabledFlaggedItems()
+            stubEmptyStartScreenPreference()
+            stubNavigationItemsPreference(NavigationItemsPreference(listOf("media", "home")))
+            stubCustomisableNavigationFlag(enabled = true)
+            val noSlotItem = navItem(
+                id = "contacts",
+                label = androidR.string.cut,
+                preferredSlot = PreferredSlot.None,
+            )
+
+            initUnderTest(setOf(mediaItem(), menuItem(), homeItem(), driveItem(), noSlotItem))
+
+            underTest.state
+                .filterIsInstance<MainNavState.Data>()
+                .test {
+                    assertThat(awaitItem().mainNavDestinations).containsExactly(
+                        TestNavKey("media"),
+                        TestNavKey("menu"),
+                        TestNavKey("home"),
+                        TestNavKey("drive"),
+                        TestNavKey("contacts"),
+                    )
+                    cancelAndIgnoreRemainingEvents()
+                }
+        }
+
+    @Test
+    fun `test that main nav destinations do not contain the destinations of disabled items`() =
+        runTest {
+            stubConnectivity()
+            stubEmptyStartScreenPreference()
+            val enabledItem = homeItem()
+            val disabledItem = navItem(
+                id = "contacts",
+                label = androidR.string.cut,
+                preferredSlot = PreferredSlot.None,
+            )
+            val mainDestinations = setOf(enabledItem, disabledItem)
+            getEnabledFlaggedItemsUseCase.stub {
+                on { invoke(mainDestinations) }.thenReturn(flow { emit(setOf(enabledItem)) })
+            }
+
+            initUnderTest(mainDestinations)
+
+            underTest.state
+                .filterIsInstance<MainNavState.Data>()
+                .test {
+                    assertThat(awaitItem().mainNavDestinations)
+                        .containsExactly(TestNavKey("home"))
+                    cancelAndIgnoreRemainingEvents()
+                }
+        }
+
+    @Test
     fun `test that the default bar and the pinned first item are used when no preferred id matches an enabled item`() =
         runTest {
             stubConnectivity()

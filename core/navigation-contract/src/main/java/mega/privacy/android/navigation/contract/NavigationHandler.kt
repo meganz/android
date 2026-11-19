@@ -93,4 +93,26 @@ interface NavigationHandler : NavigationResultsHandler {
         inclusive: Boolean = false,
         navOptions: NavOptions? = null,
     )
+
+    /**
+     * Lets a destination that shows its own back stack, such as the home screens, show
+     * destinations that this handler would otherwise add on top of that destination.
+     *
+     * While [host] is the top entry of this handler's back stack, each navigation without
+     * [NavOptions.popUpTo] is offered to [navigate] first. When [navigate] returns true, the nested back stack shows the
+     * destinations and this handler does not add them. When it returns false, this handler
+     * navigates as usual.
+     *
+     * The default implementation ignores the request, because a handler without nested back stacks
+     * has nothing to give to them.
+     *
+     * @param host the entry of this handler's back stack that shows the nested back stack
+     * @param navigate shows the destinations in the nested back stack and returns true, or returns
+     * false when the nested back stack cannot show them
+     * @return the attachment, which the host must close when it leaves the composition
+     */
+    fun attachNestedNavigation(
+        host: NavKey,
+        navigate: (List<NavKey>) -> Boolean,
+    ): AutoCloseable = AutoCloseable {}
 }

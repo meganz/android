@@ -66,16 +66,16 @@ class MainNavigationStateViewModel @Inject constructor(
                 },
             filteredMainNavItemsFlow
                 .filter { it.isNotEmpty() }
-                .map { itemSet -> itemSet.map { it.screen }.toSet().toImmutableSet() }
-                .logFlow("Main Nav Screens") { screens ->
-                    screens.map { it.logTypeName() }.toString()
+                .logFlow("Main Nav Screens") { items ->
+                    items.map { it.destination.logTypeName() }.toString()
                 },
             startDestinationFlow,
             offlineCapableDestinationsFlow.filterNotNull(),
-        ) { isConnected, navigationItems, mainScreens, startDestination, offlineCapableDestinations ->
+        ) { isConnected, navigationItems, enabledItems, startDestination, offlineCapableDestinations ->
             MainNavState.Data(
                 mainNavItems = navigationItems,
-                mainNavScreens = mainScreens,
+                mainNavScreens = enabledItems.map { it.screen }.toSet().toImmutableSet(),
+                mainNavDestinations = enabledItems.map { it.destination }.toImmutableSet(),
                 initialDestination = startDestination.destination,
                 isConnected = isConnected,
                 isCustomisedArrangement = startDestination.isCustomisedArrangement,
