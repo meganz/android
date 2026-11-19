@@ -145,6 +145,8 @@ import mega.privacy.android.navigation.destination.LegacyTextEditorNavKey
 import mega.privacy.android.navigation.destination.MoveNavKey
 import mega.privacy.android.navigation.destination.OfflineInfoNavKey
 import mega.privacy.android.navigation.destination.ShareLinkNavKey
+import mega.privacy.android.shared.nodes.dialog.batchrename.BatchRenameDialogNavKey
+import mega.privacy.android.shared.nodes.dialog.batchrename.BatchRenameLaunchSourceHolder
 import mega.privacy.android.shared.nodes.dialog.removelink.RemoveNodeLinkDialogNavKey
 import mega.privacy.android.shared.nodes.model.NodeSourceTypeInt
 import mega.privacy.android.navigation.destination.SyncNewFolderNavKey
@@ -159,6 +161,7 @@ import org.mockito.ArgumentMatchers.anyBoolean
 import org.mockito.ArgumentMatchers.anyList
 import org.mockito.ArgumentMatchers.anyLong
 import org.mockito.kotlin.any
+import org.mockito.kotlin.argumentCaptor
 import org.mockito.kotlin.anyOrNull
 import org.mockito.kotlin.argThat
 import org.mockito.kotlin.doReturn
@@ -1079,7 +1082,7 @@ class NodeActionClickHandlerTest {
     // RenameNodeAction Tests
     @Test
     fun `test RenameNodeAction canHandle returns true for RenameMenuAction`() {
-        val action = RenameNodeActionClickHandler()
+        val action = RenameNodeActionClickHandler(BatchRenameLaunchSourceHolder())
         val menuAction = mock<RenameMenuAction>()
 
         assertThat(action.canHandle(menuAction)).isTrue()
@@ -1087,7 +1090,7 @@ class NodeActionClickHandlerTest {
 
     @Test
     fun `test RenameNodeAction handle calls handleRenameNodeRequest`() {
-        val action = RenameNodeActionClickHandler()
+        val action = RenameNodeActionClickHandler(BatchRenameLaunchSourceHolder())
         val menuAction = mock<RenameMenuAction>()
 
         action.handle(menuAction, mockFileNode, mockSingleNodeActionProvider)
@@ -2108,16 +2111,41 @@ class NodeActionClickHandlerTest {
         verify(mockIsHiddenNodesOnboardedUseCase).invoke()
     }
 
-    // RenameNodeAction Tests (already exists, but adding multiple nodes test)
     @Test
-    fun `test RenameNodeAction multiple nodes handle calls handleRenameNodeRequest for first node`() {
-        val action = RenameNodeActionClickHandler()
+    fun `test RenameNodeAction multiple nodes handle with one node calls handleRenameNodeRequest`() {
+        val action = RenameNodeActionClickHandler(BatchRenameLaunchSourceHolder())
+        val menuAction = mock<RenameMenuAction>()
+
+        action.handle(menuAction, listOf(mockFileNode), mockMultipleNodesActionProvider)
+
+        verify(mockViewModel).handleRenameNodeRequest(NodeId(123L))
+    }
+
+    @Test
+    fun `test RenameNodeAction multiple nodes handle opens batch rename with the handles in the holder`() {
+        val holder = BatchRenameLaunchSourceHolder()
+        val action = RenameNodeActionClickHandler(holder)
         val menuAction = mock<RenameMenuAction>()
         val nodes = listOf(mockFileNode, mockFolderNode)
 
         action.handle(menuAction, nodes, mockMultipleNodesActionProvider)
 
-        verify(mockViewModel).handleRenameNodeRequest(NodeId(123L))
+        val navKey = argumentCaptor<NavKey>()
+        verify(mockViewModel).navigateWithNavKey(navKey.capture())
+        val launchId = (navKey.firstValue as BatchRenameDialogNavKey).launchId
+        assertThat(holder.consume(launchId))
+            .containsExactly(mockFileNode.id.longValue, mockFolderNode.id.longValue).inOrder()
+        verify(mockViewModel, never()).handleRenameNodeRequest(any())
+    }
+
+    @Test
+    fun `test RenameNodeAction multiple nodes handle does nothing when no node is given`() {
+        val action = RenameNodeActionClickHandler(BatchRenameLaunchSourceHolder())
+
+        action.handle(mock<RenameMenuAction>(), emptyList(), mockMultipleNodesActionProvider)
+
+        verify(mockViewModel, never()).handleRenameNodeRequest(any())
+        verify(mockViewModel, never()).navigateWithNavKey(any())
     }
 
     // GetLinkAction Tests (already exists, but adding multiple nodes test)
@@ -2249,7 +2277,7 @@ class NodeActionClickHandlerTest {
         assertThat(downloadActionClickHandler().canHandle(wrongAction)).isFalse()
         assertThat(AvailableOfflineActionClickHandler().canHandle(wrongAction)).isFalse()
         assertThat(HideActionClickHandler(mockIsHiddenNodesOnboardedUseCase).canHandle(wrongAction)).isFalse()
-        assertThat(RenameNodeActionClickHandler().canHandle(wrongAction)).isFalse()
+        assertThat(RenameNodeActionClickHandler(BatchRenameLaunchSourceHolder()).canHandle(wrongAction)).isFalse()
         assertThat(
             MoveToRubbishBinActionClickHandler(mockNodeHandlesToJsonMapper).canHandle(
                 wrongAction
