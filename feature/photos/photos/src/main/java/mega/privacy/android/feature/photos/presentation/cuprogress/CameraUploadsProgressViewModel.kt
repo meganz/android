@@ -6,12 +6,21 @@ import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.drop
+import kotlinx.coroutines.flow.filter
+import kotlinx.coroutines.flow.filterNot
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.merge
 import kotlinx.coroutines.flow.onStart
+import kotlinx.coroutines.flow.shareIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import mega.privacy.android.domain.entity.camerauploads.CameraUploadsFinishedReason
 import mega.privacy.android.domain.entity.camerauploads.CameraUploadsStatusInfo
 import mega.privacy.android.domain.entity.node.NodeId
 import mega.privacy.android.domain.entity.photos.CameraUploadsTransferType
@@ -44,19 +53,34 @@ class CameraUploadsProgressViewModel @Inject constructor(
             emit(emptyMap())
         }
 
-    private val cuStatusInfoFlow = monitorCameraUploadsStatusInfoUseCase().onStart {
-        emit(CameraUploadsStatusInfo.Unknown)
-    }
-
     // The screen is only reachable while Camera Uploads is enabled, so assume enabled until the preference emits.
     private val cuEnabledFlow = isCameraUploadsEnabledUseCase.monitorCameraUploadsEnabled
         .catch { Timber.e(it, "Failed to monitor the Camera Uploads enabled state") }
         .onStart { emit(true) }
+        .distinctUntilChanged()
+        .shareIn(viewModelScope, SharingStarted.Lazily, replay = 1)
+
+    // The flow alternates, so every emission after the first one means Camera Uploads was enabled
+    // again. This needs [cuEnabledFlow] to be shared with SharingStarted.Lazily, because a restart
+    // would replay the first emission and drop the re-enable instead.
+    private val cuReEnabledFlow = cuEnabledFlow.filter { it }.drop(1)
+
+    // A re-enable must show the loading state at once, because the worker takes seconds to start
+    // and a cancellation is not an outcome: every run cancels the periodic worker.
+    // Lazily keeps this collecting, so a re-enable is still observed after a stay in the settings.
+    private val cuStatusInfoFlow = merge(
+        monitorCameraUploadsStatusInfoUseCase()
+            .catch { Timber.e(it, "Failed to monitor the Camera Uploads status") }
+            .filterNot { it.isCancelledByApp() },
+        cuReEnabledFlow.map { CameraUploadsStatusInfo.Unknown },
+    ).onStart {
+        emit(CameraUploadsStatusInfo.Unknown)
+    }.shareIn(viewModelScope, SharingStarted.Lazily, replay = 1)
 
     internal val uiState: StateFlow<CameraUploadsProgressUiState> by lazy {
         cameraUploadsProgressUiState().asUiStateFlow(
             scope = viewModelScope,
-            initialValue = CameraUploadsProgressUiState()
+            initialValue = CameraUploadsProgressUiState(),
         )
     }
 
@@ -105,6 +129,10 @@ class CameraUploadsProgressViewModel @Inject constructor(
             pendingCount = pendingCount
         )
     }
+
+    private fun CameraUploadsStatusInfo.isCancelledByApp() =
+        this is CameraUploadsStatusInfo.Finished &&
+                reason == CameraUploadsFinishedReason.SYSTEM_REASON_CANCELLED_BY_APP
 
     private fun Map<Long, InProgressTransfer>.toCUTransferTypes(): List<CameraUploadsTransferType> {
         val transfers = values.sortedBy { it.priority }

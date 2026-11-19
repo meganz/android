@@ -4,6 +4,9 @@ import android.net.Uri
 import app.cash.turbine.test
 import com.google.common.truth.Truth.assertThat
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.test.advanceTimeBy
+import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runTest
 import mega.privacy.android.core.test.extension.CoroutineMainDispatcherExtension
 import mega.privacy.android.domain.entity.Progress
@@ -30,6 +33,7 @@ import org.mockito.kotlin.reset
 import org.mockito.kotlin.whenever
 import java.io.File
 import java.math.BigInteger
+import kotlin.time.Duration.Companion.seconds
 
 @ExtendWith(CoroutineMainDispatcherExtension::class)
 @TestInstance(TestInstance.Lifecycle.PER_CLASS)
@@ -110,6 +114,103 @@ class CameraUploadsProgressViewModelTest {
         }
 
     @Test
+    fun `test that the loading turns back to true when camera uploads is re enabled`() =
+        runTest {
+            cuStatusInfoFlow.value = CameraUploadsStatusInfo.Finished(
+                reason = CameraUploadsFinishedReason.COMPLETED
+            )
+
+            underTest.uiState.test {
+                assertThat(expectMostRecentItem().isLoading).isFalse()
+
+                cuEnabledFlow.value = false
+                advanceUntilIdle()
+                cuEnabledFlow.value = true
+
+                assertThat(expectMostRecentItem().isLoading).isTrue()
+
+                cuStatusInfoFlow.value = CameraUploadsStatusInfo.Finished(
+                    reason = CameraUploadsFinishedReason.UNKNOWN
+                )
+
+                assertThat(expectMostRecentItem().isLoading).isFalse()
+            }
+        }
+
+    @Test
+    fun `test that a re enable is observed when the screen is resubscribed after a long gap`() =
+        runTest {
+            cuStatusInfoFlow.value = CameraUploadsStatusInfo.Finished(
+                reason = CameraUploadsFinishedReason.COMPLETED
+            )
+
+            underTest.uiState.test {
+                assertThat(expectMostRecentItem().isLoading).isFalse()
+            }
+
+            cuEnabledFlow.value = false
+            advanceUntilIdle()
+            // Longer than the 5-second WhileSubscribed timeout the shared UI state helper uses,
+            // so an upstream that restarted would replay the enabled preference and lose the
+            // transition the loading state depends on.
+            advanceTimeBy(10.seconds)
+            cuEnabledFlow.value = true
+            advanceUntilIdle()
+
+            underTest.uiState.test {
+                assertThat(expectMostRecentItem().isLoading).isTrue()
+            }
+        }
+
+    @Test
+    fun `test that a cancelled finish does not reach the ui state`() =
+        runTest {
+            cuStatusInfoFlow.value = CameraUploadsStatusInfo.Started
+
+            underTest.uiState.test {
+                assertThat(expectMostRecentItem().isLoading).isTrue()
+
+                cuStatusInfoFlow.value = CameraUploadsStatusInfo.Finished(
+                    reason = CameraUploadsFinishedReason.SYSTEM_REASON_CANCELLED_BY_APP
+                )
+                advanceUntilIdle()
+
+                expectNoEvents()
+                assertThat(underTest.uiState.value.isLoading).isTrue()
+            }
+        }
+
+    @Test
+    fun `test that the loading stays true when a cancelled finish is the first status`() =
+        runTest {
+            cuStatusInfoFlow.value = CameraUploadsStatusInfo.Finished(
+                reason = CameraUploadsFinishedReason.SYSTEM_REASON_CANCELLED_BY_APP
+            )
+
+            underTest.uiState.test {
+                assertThat(expectMostRecentItem().isLoading).isTrue()
+            }
+        }
+
+    @Test
+    fun `test that the uiState keeps emitting when the cu status info flow fails`() =
+        runTest {
+            whenever(monitorCameraUploadsStatusInfoUseCase()) doReturn
+                    flow { throw IllegalStateException("Failed to monitor the status") }
+            val underTest = CameraUploadsProgressViewModel(
+                monitorCameraUploadsInProgressTransfersUseCase = monitorCameraUploadsInProgressTransfersUseCase,
+                monitorCameraUploadsStatusInfoUseCase = monitorCameraUploadsStatusInfoUseCase,
+                isCameraUploadsEnabledUseCase = isCameraUploadsEnabledUseCase,
+                getThumbnailUseCase = getThumbnailUseCase,
+                fileTypeIconMapper = fileTypeIconMapper
+            )
+
+            underTest.uiState.test {
+                assertThat(expectMostRecentItem().isLoading).isTrue()
+            }
+        }
+
+    @Test
     fun `test that the pending transfer count is successfully set when the cu status info is UploadProgress`() =
         runTest {
             cuStatusInfoFlow.value = CameraUploadsStatusInfo.UploadProgress(
@@ -130,7 +231,7 @@ class CameraUploadsProgressViewModelTest {
     fun `test that the loading is false when the cu status info is a finish with no transfers`() =
         runTest {
             cuStatusInfoFlow.value = CameraUploadsStatusInfo.Finished(
-                reason = CameraUploadsFinishedReason.SYSTEM_REASON_CANCELLED_BY_APP
+                reason = CameraUploadsFinishedReason.COMPLETED
             )
 
             underTest.uiState.test {
@@ -139,7 +240,7 @@ class CameraUploadsProgressViewModelTest {
         }
 
     @Test
-    fun `test that the loading is false when the cu status info is a cancelled finish with transfers`() =
+    fun `test that the loading is false when the cu status info is a finish with transfers`() =
         runTest {
             val transfer = mock<InProgressTransfer.Upload> {
                 on { priority } doReturn BigInteger.ONE
@@ -147,7 +248,7 @@ class CameraUploadsProgressViewModelTest {
             }
             cuInProgressTransferFlow.value = mapOf(1L to transfer)
             cuStatusInfoFlow.value = CameraUploadsStatusInfo.Finished(
-                reason = CameraUploadsFinishedReason.SYSTEM_REASON_CANCELLED_BY_APP
+                reason = CameraUploadsFinishedReason.COMPLETED
             )
 
             underTest.uiState.test {
@@ -161,6 +262,7 @@ class CameraUploadsProgressViewModelTest {
             cuStatusInfoFlow.value = CameraUploadsStatusInfo.Finished(
                 reason = CameraUploadsFinishedReason.SYSTEM_REASON_CANCELLED_BY_APP
             )
+            // The cancelled status is filtered out, so the disabled branch is what clears the loading.
             cuEnabledFlow.value = false
 
             underTest.uiState.test {
