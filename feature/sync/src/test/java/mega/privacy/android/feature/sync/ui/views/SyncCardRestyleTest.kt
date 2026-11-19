@@ -23,6 +23,7 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.text.TextLayoutResult
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.google.common.truth.Truth.assertThat
@@ -185,14 +186,14 @@ internal class SyncCardRestyleTest {
 
     @Test
     @Config(qualifiers = "w360dp-h800dp-xhdpi")
-    fun `test that a long sync name is limited to two lines`() {
+    fun `test that a long sync name uses one line with a middle ellipsis`() {
         val longName = "Quarterly reports and invoices ".repeat(4).take(120)
         setCard(sync = sync(folderPairName = longName))
 
         val layout = textLayout(longName)
 
-        assertThat(layout.lineCount).isAtMost(2)
-        assertThat(layout.hasVisualOverflow).isTrue()
+        assertThat(layout.lineCount).isEqualTo(1)
+        assertThat(layout.layoutInput.overflow).isEqualTo(TextOverflow.MiddleEllipsis)
     }
 
     @Test

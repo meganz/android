@@ -396,8 +396,10 @@ private fun SyncCardHeaderText(
             text = folderPairName,
             textColor = TextColor.Primary,
             style = AppTheme.typography.titleMedium,
-            maxLines = if (isRestyled) 2 else Int.MAX_VALUE,
-            overflow = if (isRestyled) TextOverflow.Ellipsis else TextOverflow.Clip,
+            // One line with the middle cut, as in Cloud drive, so that the end of a long name,
+            // which often tells two syncs apart, stays visible.
+            maxLines = if (isRestyled) 1 else Int.MAX_VALUE,
+            overflow = if (isRestyled) TextOverflow.MiddleEllipsis else TextOverflow.Clip,
         )
         if (statusLine != null) {
             SyncCardStatusLineIndicator(statusLine = statusLine, isRestyled = isRestyled)
