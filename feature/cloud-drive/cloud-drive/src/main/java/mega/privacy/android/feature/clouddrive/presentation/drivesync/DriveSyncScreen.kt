@@ -266,6 +266,7 @@ internal fun DriveSyncScreen(
                         fabState = syncFabState,
                         onSyncFolderClicked = onSyncFolderClicked,
                         onBackupFolderClicked = onBackupFolderClicked,
+                        contentPadding = paddingValues,
                     )
                 }
             },

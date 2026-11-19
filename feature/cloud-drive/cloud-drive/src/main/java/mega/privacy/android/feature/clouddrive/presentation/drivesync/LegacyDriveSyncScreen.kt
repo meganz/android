@@ -281,6 +281,7 @@ internal fun LegacyDriveSyncScreen(
                         fabState = syncFabState,
                         onSyncFolderClicked = onSyncFolderClicked,
                         onBackupFolderClicked = onBackupFolderClicked,
+                        contentPadding = paddingValues,
                     )
                 }
             },
