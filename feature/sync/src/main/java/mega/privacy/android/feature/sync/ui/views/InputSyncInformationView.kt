@@ -155,7 +155,7 @@ private fun TwoLinesItem(
             modifier = Modifier.padding(start = 24.dp, end = 24.dp),
             tint = IconColor.Secondary
         )
-        Column {
+        Column(modifier = Modifier.padding(end = 24.dp)) {
             MegaText(
                 text = topText,
                 textColor = TextColor.Secondary
