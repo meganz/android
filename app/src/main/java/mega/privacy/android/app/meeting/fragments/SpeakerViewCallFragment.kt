@@ -65,7 +65,7 @@ class SpeakerViewCallFragment : MeetingBaseFragment(),
             Timber.d("Participants changed")
             isFirsTime = false
             adapter.submitList(null)
-            adapter.submitList(participants)
+            adapter.submitList(participants.toList())
         }
     }
 
@@ -153,7 +153,7 @@ class SpeakerViewCallFragment : MeetingBaseFragment(),
 
         Timber.d("View created and participants added")
         adapter.submitList(null)
-        adapter.submitList(participants)
+        adapter.submitList(participants.toList())
         listView.adapter = adapter
 
         observeViewModel()
@@ -551,18 +551,15 @@ class SpeakerViewCallFragment : MeetingBaseFragment(),
         position: Int,
     ) {
         listView.recycledViewPool.clear()
-        adapter.submitList(participants) {
+        adapter.submitList(participants.toList()) {
             Timber.d("List updated ${adapter.currentList.size}")
             if (isAdded) {
                 Timber.d("Participant added in $position")
                 if (position == 0) {
                     adapter.notifyDataSetChanged()
-                } else {
-                    adapter.notifyItemInserted(position)
                 }
             } else {
                 Timber.d("Participant Removed in $position")
-                adapter.notifyItemRemoved(position)
                 adapter.notifyItemRangeChanged(position, adapter.currentList.size)
             }
         }
@@ -575,7 +572,7 @@ class SpeakerViewCallFragment : MeetingBaseFragment(),
     fun updateFullList() {
 
         listView.recycledViewPool.clear()
-        adapter.submitList(participants) {
+        adapter.submitList(participants.toList()) {
             adapter.notifyDataSetChanged()
         }
     }
