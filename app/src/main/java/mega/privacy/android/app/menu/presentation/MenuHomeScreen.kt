@@ -310,7 +310,6 @@ fun MenuHomeScreenUi(
                 AccountItem(
                     item = item,
                     enable = uiState.isConnectedToNetwork
-                            || item.availableOffline
                             || item.destination::class in uiState.offlineAvailableDestinations,
                     onNavigate = {
                         navigateToFeature(item.destination)

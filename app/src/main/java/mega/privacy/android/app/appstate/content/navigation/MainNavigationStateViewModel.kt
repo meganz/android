@@ -28,6 +28,7 @@ import mega.privacy.android.domain.featuretoggle.ApiFeatures
 import mega.privacy.android.domain.usecase.featureflag.GetEnabledFlaggedItemsUseCase
 import mega.privacy.android.domain.usecase.featureflag.GetFeatureFlagValueUseCase
 import mega.privacy.android.domain.usecase.network.MonitorConnectivityUseCase
+import mega.privacy.android.domain.usecase.network.MonitorIsAvailableOfflineUseCase
 import mega.privacy.android.domain.usecase.preference.MonitorNavigationItemsPreferenceUseCase
 import mega.privacy.android.domain.usecase.preference.MonitorStartScreenPreferenceDestinationUseCase
 import mega.privacy.android.navigation.contract.MainNavItem
@@ -51,6 +52,7 @@ class MainNavigationStateViewModel @Inject constructor(
     private val getFeatureFlagValueUseCase: GetFeatureFlagValueUseCase,
     mainNavigationBarReconciler: MainNavigationBarReconciler,
     private val monitorConnectivityUseCase: MonitorConnectivityUseCase,
+    private val monitorIsAvailableOfflineUseCase: MonitorIsAvailableOfflineUseCase,
     private val monitorStartScreenPreferenceDestinationUseCase: MonitorStartScreenPreferenceDestinationUseCase,
     private val screenPreferenceDestinationMapper: ScreenPreferenceDestinationMapper,
     @DefaultStartScreen private val defaultStartScreen: MainNavItemNavKey,
@@ -181,19 +183,11 @@ class MainNavigationStateViewModel @Inject constructor(
         }
     }
 
-    /**
-     * Whether the item stays usable without a connection: either always, or because the feature
-     * that makes it usable offline is on.
-     */
-    private fun isAvailableOffline(mainNavItem: MainNavItem): Flow<Boolean> = flow {
-        emit(
-            mainNavItem.availableOffline ||
-                    mainNavItem.offlineFeature?.let { getFeatureFlagValueUseCase(it) } == true
+    private fun isAvailableOffline(mainNavItem: MainNavItem): Flow<Boolean> =
+        monitorIsAvailableOfflineUseCase(
+            availableOffline = mainNavItem.availableOffline,
+            offlineFeature = mainNavItem.offlineFeature,
         )
-    }.catch {
-        Timber.e(it, "Error reading the offline feature of ${mainNavItem.id}")
-        emit(mainNavItem.availableOffline)
-    }
 
     private fun mapToNavigationItem(
         mainNavItem: MainNavItem,

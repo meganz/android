@@ -58,6 +58,7 @@ class HomeChipsWidget @Inject constructor(
 
         HomeChips(
             hiddenSectionIds = uiState.hiddenSectionIds,
+            disabledSectionIds = uiState.disabledSectionIds,
             onNavigate = navigationHandler::navigate,
             modifier = modifier,
         )
@@ -68,7 +69,8 @@ class HomeChipsWidget @Inject constructor(
  * Bottom navigation section ids ([mega.privacy.android.navigation.contract.MainNavItem.id]) for
  * the chips that have a bottom navigation bar equivalent. A chip is hidden when its section is in
  * the bar, as it would be a redundant shortcut. The Audios chip has no such id because there is no
- * Audios navigation item, so it can never be in the bar and is always shown.
+ * Audios navigation item, so it can never be in the bar and is always shown. A chip is disabled
+ * when its section is not usable without a connection, which leaves the Audios chip always enabled.
  */
 internal object HomeChipSectionIds {
     const val FAVOURITES = "favourites"
@@ -79,6 +81,7 @@ internal object HomeChipSectionIds {
 @Composable
 internal fun HomeChips(
     hiddenSectionIds: Set<String>,
+    disabledSectionIds: Set<String>,
     onNavigate: (NavKey) -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -93,6 +96,7 @@ internal fun HomeChips(
             MegaChip(
                 content = stringResource(sharedR.string.video_section_title_favourite_playlist),
                 selected = false,
+                enabled = HomeChipSectionIds.FAVOURITES !in disabledSectionIds,
                 leadingPainter = rememberVectorPainter(IconPack.Small.Thin.Outline.Heart),
                 onClick = {
                     Analytics.tracker.trackEvent(FavouritesChipButtonPressedEvent)
@@ -113,6 +117,7 @@ internal fun HomeChips(
             MegaChip(
                 content = stringResource(sharedR.string.section_saved_for_offline_new),
                 selected = false,
+                enabled = HomeChipSectionIds.OFFLINE !in disabledSectionIds,
                 leadingPainter = rememberVectorPainter(IconPack.Small.Thin.Outline.ArrowDownCircle),
                 onClick = {
                     Analytics.tracker.trackEvent(OfflineChipButtonPressedEvent)
@@ -124,6 +129,7 @@ internal fun HomeChips(
             MegaChip(
                 content = stringResource(sharedR.string.general_chat),
                 selected = false,
+                enabled = HomeChipSectionIds.CHAT !in disabledSectionIds,
                 leadingPainter = rememberVectorPainter(IconPack.Small.Thin.Outline.MessageChatCircle),
                 onClick = {
                     Analytics.tracker.trackEvent(ChatChipButtonPressedEvent)
@@ -142,6 +148,7 @@ private fun HomeChipsPreview() {
     AndroidThemeForPreviews {
         HomeChips(
             hiddenSectionIds = emptySet(),
+            disabledSectionIds = emptySet(),
             onNavigate = {},
         )
     }
@@ -156,6 +163,7 @@ private fun HomeChipsHiddenSectionsPreview() {
                 HomeChipSectionIds.FAVOURITES,
                 HomeChipSectionIds.OFFLINE,
             ),
+            disabledSectionIds = emptySet(),
             onNavigate = {},
         )
     }
