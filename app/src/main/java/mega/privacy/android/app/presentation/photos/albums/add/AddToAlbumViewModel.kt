@@ -9,7 +9,6 @@ import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
-import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -42,27 +41,22 @@ import mega.privacy.android.domain.usecase.GetBusinessStatusUseCase
 import mega.privacy.android.domain.usecase.GetUserAlbums
 import mega.privacy.android.domain.usecase.account.MonitorAccountDetailUseCase
 import mega.privacy.android.domain.usecase.account.MonitorStorageStateEventUseCase
-import mega.privacy.android.domain.usecase.featureflag.GetFeatureFlagValueUseCase
 import mega.privacy.android.domain.usecase.node.CheckForValidNameUseCase.Companion.isInvalidDotName
 import mega.privacy.android.domain.usecase.node.CheckForValidNameUseCase.Companion.isInvalidDoubleDotName
 import mega.privacy.android.domain.usecase.photos.CreateAlbumUseCase
 import mega.privacy.android.domain.usecase.photos.GetNextDefaultAlbumNameUseCase
 import mega.privacy.android.domain.usecase.photos.GetProscribedAlbumNamesUseCase
-import mega.privacy.android.domain.usecase.photos.GetTimelinePhotosUseCase
-import mega.privacy.android.domain.usecase.photos.MonitorPaginatedTimelinePhotosUseCase
 import mega.privacy.android.domain.usecase.setting.MonitorShowHiddenItemsUseCase
 import mega.privacy.android.domain.usecase.videosection.AddVideosToPlaylistUseCase
 import mega.privacy.android.domain.usecase.videosection.CreateVideoPlaylistUseCase
 import mega.privacy.android.domain.usecase.videosection.GetVideoPlaylistsUseCase
 import mega.privacy.android.domain.usecase.videosection.MonitorVideoPlaylistSetsUpdateUseCase
-import mega.privacy.android.feature_flags.AppFeatures
 import mega.privacy.android.shared.resources.R as sharedR
 import javax.inject.Inject
 
 @HiltViewModel
 internal class AddToAlbumViewModel @Inject constructor(
     private val savedStateHandle: SavedStateHandle,
-    private val getTimelinePhotosUseCase: GetTimelinePhotosUseCase,
     private val getUserAlbums: GetUserAlbums,
     private val getAlbumPhotos: GetAlbumPhotosUseCase,
     private val getNextDefaultAlbumNameUseCase: GetNextDefaultAlbumNameUseCase,
@@ -77,8 +71,6 @@ internal class AddToAlbumViewModel @Inject constructor(
     private val monitorShowHiddenItemsUseCase: MonitorShowHiddenItemsUseCase,
     private val monitorAccountDetailUseCase: MonitorAccountDetailUseCase,
     private val getBusinessStatusUseCase: GetBusinessStatusUseCase,
-    private val getFeatureFlagValueUseCase: GetFeatureFlagValueUseCase,
-    private val monitorPaginatedTimelinePhotosUseCase: MonitorPaginatedTimelinePhotosUseCase,
     private val monitorStorageStateEventUseCase: MonitorStorageStateEventUseCase,
     @ApplicationContext private val context: Context,
     @ApplicationScope private val appScope: CoroutineScope,
@@ -95,8 +87,6 @@ internal class AddToAlbumViewModel @Inject constructor(
     val nodeIds: List<NodeId> by lazy {
         savedStateHandle.get<Array<Long>?>("ids")?.map { NodeId(it) }.orEmpty()
     }
-
-    private var isInitialized: Boolean = false
 
     private var isHiddenNodesVisible: Boolean = false
 
@@ -127,9 +117,7 @@ internal class AddToAlbumViewModel @Inject constructor(
                 .onEach(::handleAccountDetail)
                 .launchIn(viewModelScope)
 
-            getPhotos()
-                .onEach { handlePhotos() }
-                .launchIn(viewModelScope)
+            loadAlbums()
 
             if (type == 1) {
                 loadVideoPlaylists()
@@ -142,18 +130,6 @@ internal class AddToAlbumViewModel @Inject constructor(
         }
     }
 
-    private suspend fun getPhotos(): Flow<List<Photo>> {
-        val isPaginationEnabled = runCatching {
-            getFeatureFlagValueUseCase(AppFeatures.TimelinePhotosPagination)
-        }.getOrDefault(false)
-
-        return if (isPaginationEnabled) {
-            monitorPaginatedTimelinePhotosUseCase()
-        } else {
-            getTimelinePhotosUseCase()
-        }
-    }
-
     private suspend fun handleAccountDetail(accountDetail: AccountDetail) {
         val isBusinessAccountExpired = getBusinessStatusUseCase() == BusinessAccountStatus.Expired
 
@@ -163,13 +139,6 @@ internal class AddToAlbumViewModel @Inject constructor(
                 isBusinessAccountExpired = isBusinessAccountExpired,
             )
         }
-    }
-
-    private fun handlePhotos() {
-        if (isInitialized) return
-        isInitialized = true
-
-        loadAlbums()
     }
 
     private fun loadAlbums() {
