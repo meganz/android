@@ -22,6 +22,9 @@ import java.io.File
  * @property isNodeInRubbishBin Indicates if the node associated with the completed transfer is in the rubbish bin.
  * @property node The node associated with the completed transfer, if it still exists.
  * @property isOnline Indicates if the device is currently online.
+ * @property canOpenUploadedFile Indicates if the local file of an upload can be opened. It is only
+ * checked when the caller asks for it, because the local path of a Transfers upload can be a
+ * temporary copy.
  * @property openWithEvent Event to handle opening the completed transfer with another app.
  * @property shareLinkEvent Event to handle sharing a link to the completed transfer.
  * @property viewInFolderEvent Event to handle viewing the completed transfer in its folder.
@@ -34,6 +37,7 @@ data class CompletedTransferActionsUiState(
     val isNodeInRubbishBin: Boolean = false,
     val node: UnTypedNode? = null,
     val isOnline: Boolean = true,
+    val canOpenUploadedFile: Boolean = false,
     val openWithEvent: StateEventWithContent<OpenWithEvent> = consumed(),
     val shareLinkEvent: StateEventWithContent<ShareLinkEvent> = consumed(),
     val viewInFolderEvent: StateEventWithContent<ViewInFolderEvent> = consumed(),
@@ -46,8 +50,8 @@ data class CompletedTransferActionsUiState(
 
     val canOpenWith
         get() = completedTransfer != null
-                && completedTransfer.type.isDownloadType()
-                && fileUri != null
+                && ((completedTransfer.type.isDownloadType() && fileUri != null)
+                || (completedTransfer.type.isUploadType() && canOpenUploadedFile))
 
     val canShareLink
         get() = completedTransfer != null && amINodeOwner && node != null

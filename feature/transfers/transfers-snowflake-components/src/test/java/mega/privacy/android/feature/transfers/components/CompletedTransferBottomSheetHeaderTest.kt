@@ -30,16 +30,47 @@ class CompletedTransferBottomSheetHeaderTest {
         }
     }
 
-    private fun initComposeRuleContent(completedTransferHeaderUI: CompletedTransferHeaderUI) =
-        with(completedTransferHeaderUI) {
-            composeRule.setContent {
-                CompletedTransferBottomSheetHeader(
-                    fileName = fileName,
-                    size = size,
-                    date = date,
-                    fileTypeResId = fileTypeResId,
-                    previewUri = null,
-                )
-            }
+    @Test
+    fun `test that header shows the upload arrow when the transfer is an upload`() {
+        initComposeRuleContent(CompletedTransferHeaderUI.default, isDownload = false)
+
+        composeRule.onNodeWithTag(TEST_TAG_UPLOAD_LEADING_INDICATOR, useUnmergedTree = true)
+            .assertIsDisplayed()
+        composeRule.onNodeWithTag(TEST_TAG_DOWNLOAD_LEADING_INDICATOR, useUnmergedTree = true)
+            .assertDoesNotExist()
+    }
+
+    @Test
+    fun `test that header shows the download arrow when the transfer is a download`() {
+        initComposeRuleContent(CompletedTransferHeaderUI.default, isDownload = true)
+
+        composeRule.onNodeWithTag(TEST_TAG_DOWNLOAD_LEADING_INDICATOR, useUnmergedTree = true)
+            .assertIsDisplayed()
+    }
+
+    @Test
+    fun `test that header shows no arrow when the direction is not given`() {
+        initComposeRuleContent(CompletedTransferHeaderUI.default)
+
+        composeRule.onNodeWithTag(TEST_TAG_UPLOAD_LEADING_INDICATOR, useUnmergedTree = true)
+            .assertDoesNotExist()
+        composeRule.onNodeWithTag(TEST_TAG_DOWNLOAD_LEADING_INDICATOR, useUnmergedTree = true)
+            .assertDoesNotExist()
+    }
+
+    private fun initComposeRuleContent(
+        completedTransferHeaderUI: CompletedTransferHeaderUI,
+        isDownload: Boolean? = null,
+    ) = with(completedTransferHeaderUI) {
+        composeRule.setContent {
+            CompletedTransferBottomSheetHeader(
+                fileName = fileName,
+                size = size,
+                date = date,
+                fileTypeResId = fileTypeResId,
+                previewUri = null,
+                isDownload = isDownload,
+            )
         }
+    }
 }

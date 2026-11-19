@@ -105,6 +105,8 @@ fun CompletedTransferActionsBottomSheet(
 
 /**
  * Bottom sheet for a completed transfer actions.
+ *
+ * @param showTransferDirection True to show the upload or download arrow in the header.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -124,6 +126,7 @@ fun CompletedTransferActionsBottomSheet(
     onDismissSheet: () -> Unit,
     modifier: Modifier = Modifier,
     sheetState: SheetState = rememberModalBottomSheetState(),
+    showTransferDirection: Boolean = false,
 ) = with(completedTransfer) {
     val context = LocalContext.current
     val activity = LocalActivity.current
@@ -146,6 +149,7 @@ fun CompletedTransferActionsBottomSheet(
             fileTypeResId = fileTypeResId,
             previewUri = previewUri,
             modifier = Modifier.testTag(TEST_TAG_COMPLETED_TRANSFER),
+            isDownload = type.isDownloadType().takeIf { showTransferDirection },
         )
         if (uiState.canViewInFolder) {
             BottomSheetAction(

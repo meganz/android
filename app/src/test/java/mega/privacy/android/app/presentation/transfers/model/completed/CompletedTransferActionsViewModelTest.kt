@@ -23,6 +23,7 @@ import mega.privacy.android.domain.entity.transfer.CompletedTransfer
 import mega.privacy.android.domain.entity.transfer.TransferState
 import mega.privacy.android.domain.entity.transfer.TransferType
 import mega.privacy.android.domain.entity.uri.UriPath
+import mega.privacy.android.domain.usecase.file.DoesUriPathExistsUseCase
 import mega.privacy.android.domain.usecase.network.MonitorConnectivityUseCase
 import mega.privacy.android.domain.usecase.node.GetNodeByHandleUseCase
 import mega.privacy.android.domain.usecase.node.IsNodeInRubbishBinUseCase
@@ -43,6 +44,7 @@ import org.mockito.kotlin.doReturn
 import org.mockito.kotlin.mock
 import org.mockito.kotlin.reset
 import org.mockito.kotlin.verify
+import org.mockito.kotlin.verifyNoInteractions
 import org.mockito.kotlin.whenever
 import org.mockito.kotlin.wheneverBlocking
 import java.io.File
@@ -63,6 +65,7 @@ class CompletedTransferActionsViewModelTest {
     private val getOfflineNodeInformationByNodeIdUseCase =
         mock<GetOfflineNodeInformationByNodeIdUseCase>()
     private val isNodeInRubbishBinUseCase = mock<IsNodeInRubbishBinUseCase>()
+    private val doesUriPathExistsUseCase = mock<DoesUriPathExistsUseCase>()
 
     @TempDir
     lateinit var temporaryFolder: File
@@ -145,6 +148,7 @@ class CompletedTransferActionsViewModelTest {
             fileTypeInfoMapper = fileTypeInfoMapper,
             getOfflineNodeInformationByNodeIdUseCase = getOfflineNodeInformationByNodeIdUseCase,
             isNodeInRubbishBinUseCase = isNodeInRubbishBinUseCase,
+            doesUriPathExistsUseCase = doesUriPathExistsUseCase,
         )
     }
 
@@ -160,6 +164,7 @@ class CompletedTransferActionsViewModelTest {
             fileTypeInfoMapper,
             getOfflineNodeInformationByNodeIdUseCase,
             isNodeInRubbishBinUseCase,
+            doesUriPathExistsUseCase,
         )
 
         wheneverBlocking { monitorConnectivityUseCase() } doReturn flowOf(true)
@@ -264,6 +269,91 @@ class CompletedTransferActionsViewModelTest {
                 assertThat(state.parentUri).isNull()
                 assertThat(state.fileUri).isNull()
             }
+        }
+
+    @Test
+    fun `test that canOpenWith is true when the local file of an upload exists and uploads are opened from the local file`() =
+        runTest {
+            val upload = completedUpload.copy(originalPath = "/storage/emulated/0/Sync/IMG_1.jpg")
+            whenever(doesUriPathExistsUseCase(UriPath(upload.originalPath))) doReturn true
+
+            initializeTest()
+            underTest.checkCompletedTransferActions(upload, openUploadsFromLocalFile = true)
+            advanceUntilIdle()
+
+            assertThat(underTest.uiState.value.canOpenWith).isTrue()
+        }
+
+    @Test
+    fun `test that canOpenWith is false when the local file of an upload does not exist`() =
+        runTest {
+            val upload = completedUpload.copy(originalPath = "/storage/emulated/0/Sync/IMG_1.jpg")
+            whenever(doesUriPathExistsUseCase(UriPath(upload.originalPath))) doReturn false
+
+            initializeTest()
+            underTest.checkCompletedTransferActions(upload, openUploadsFromLocalFile = true)
+            advanceUntilIdle()
+
+            assertThat(underTest.uiState.value.canOpenWith).isFalse()
+        }
+
+    @Test
+    fun `test that checkCompletedTransferActions does not check the local file of an upload by default`() =
+        runTest {
+            val upload = completedUpload.copy(originalPath = "/storage/emulated/0/Sync/IMG_1.jpg")
+            whenever(doesUriPathExistsUseCase(any())) doReturn true
+
+            initializeTest()
+            underTest.checkCompletedTransferActions(upload)
+            advanceUntilIdle()
+
+            assertThat(underTest.uiState.value.canOpenWith).isFalse()
+            verifyNoInteractions(doesUriPathExistsUseCase)
+        }
+
+    @Test
+    fun `test that canOpenWith is true and fileUri is set when the content uri of an upload resolves to a document`() =
+        runTest {
+            mockStatic(Uri::class.java).use {
+                val uriPath = UriPath("content://com.android.externalstorage.documents/document/1")
+                val documentFile = mock<DocumentEntity> {
+                    on { uri } doReturn uriPath
+                }
+                val uri = mock<Uri> {
+                    on { scheme } doReturn "content"
+                }
+                whenever(Uri.parse(uriPath.value)) doReturn uri
+                whenever(
+                    getDownloadDocumentFileUseCase(completedUpload.path, completedUpload.fileName)
+                ) doReturn documentFile
+
+                initializeTest()
+                underTest.checkCompletedTransferActions(
+                    completedUpload,
+                    openUploadsFromLocalFile = true,
+                )
+                advanceUntilIdle()
+
+                assertThat(underTest.uiState.value.fileUri).isEqualTo(uri)
+                assertThat(underTest.uiState.value.canOpenWith).isTrue()
+            }
+        }
+
+    @Test
+    fun `test that canOpenWith is false when the content uri of an upload does not resolve`() =
+        runTest {
+            whenever(
+                getDownloadDocumentFileUseCase(completedUpload.path, completedUpload.fileName)
+            ) doReturn null
+
+            initializeTest()
+            underTest.checkCompletedTransferActions(
+                completedUpload,
+                openUploadsFromLocalFile = true,
+            )
+            advanceUntilIdle()
+
+            assertThat(underTest.uiState.value.canOpenWith).isFalse()
         }
 
     @Test

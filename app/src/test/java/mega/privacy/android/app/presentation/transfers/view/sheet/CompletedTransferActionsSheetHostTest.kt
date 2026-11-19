@@ -95,10 +95,20 @@ class CompletedTransferActionsSheetHostTest {
     }
 
     @Test
-    fun `test that the host checks the transfer when it is shown`() {
+    fun `test that the host checks the transfer and its uploaded local file when it is shown`() {
         setHost()
 
-        verify(viewModel, times(1)).checkCompletedTransferActions(transfer)
+        verify(viewModel, times(1))
+            .checkCompletedTransferActions(transfer, openUploadsFromLocalFile = true)
+    }
+
+    @Test
+    fun `test that open with is shown for an upload when its local file can be opened`() {
+        uiState.value = uiState.value.copy(canOpenUploadedFile = true)
+
+        setHost()
+
+        composeTestRule.onNodeWithTag(TEST_TAG_OPEN_WITH_ACTION).assertExists()
     }
 
     @Test

@@ -28,7 +28,8 @@ internal fun CompletedTransferActionsSheetHost(
     val viewModel = hiltViewModel<CompletedTransferActionsViewModel>()
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     LaunchedEffect(completedTransfer.id) {
-        viewModel.checkCompletedTransferActions(completedTransfer)
+        // The callers are syncs, whose uploads keep the user's own local file.
+        viewModel.checkCompletedTransferActions(completedTransfer, openUploadsFromLocalFile = true)
     }
     CompletedTransferActionsBottomSheet(
         completedTransfer = completedTransfer,
@@ -44,5 +45,6 @@ internal fun CompletedTransferActionsSheetHost(
         onConsumeShareLinkEvent = viewModel::onConsumeShareLinkEvent,
         onConsumeViewInFolder = viewModel::onConsumeViewInFolder,
         onDismissSheet = onDismiss,
+        showTransferDirection = true,
     )
 }

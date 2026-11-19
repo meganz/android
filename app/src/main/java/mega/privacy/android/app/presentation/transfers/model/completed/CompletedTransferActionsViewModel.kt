@@ -18,6 +18,8 @@ import mega.privacy.android.data.mapper.FileTypeInfoMapper
 import mega.privacy.android.domain.entity.node.NodeId
 import mega.privacy.android.domain.entity.shares.AccessPermission
 import mega.privacy.android.domain.entity.transfer.CompletedTransfer
+import mega.privacy.android.domain.entity.uri.UriPath
+import mega.privacy.android.domain.usecase.file.DoesUriPathExistsUseCase
 import mega.privacy.android.domain.usecase.network.MonitorConnectivityUseCase
 import mega.privacy.android.domain.usecase.node.GetNodeByHandleUseCase
 import mega.privacy.android.domain.usecase.node.IsNodeInRubbishBinUseCase
@@ -46,6 +48,7 @@ class CompletedTransferActionsViewModel @Inject constructor(
     private val fileTypeInfoMapper: FileTypeInfoMapper,
     private val getOfflineNodeInformationByNodeIdUseCase: GetOfflineNodeInformationByNodeIdUseCase,
     private val isNodeInRubbishBinUseCase: IsNodeInRubbishBinUseCase,
+    private val doesUriPathExistsUseCase: DoesUriPathExistsUseCase,
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(CompletedTransferActionsUiState())
@@ -65,8 +68,15 @@ class CompletedTransferActionsViewModel @Inject constructor(
 
     /**
      * Check completed transfer to the view model state.
+     *
+     * @param openUploadsFromLocalFile True to offer Open with for an upload whose local file still
+     * exists. Only the caller knows that the local path of an upload is the user's own file and not
+     * a temporary copy, as it is for a sync.
      */
-    fun checkCompletedTransferActions(completedTransfer: CompletedTransfer) {
+    fun checkCompletedTransferActions(
+        completedTransfer: CompletedTransfer,
+        openUploadsFromLocalFile: Boolean = false,
+    ) {
         with(completedTransfer) {
             _uiState.update { state ->
                 state.copy(
@@ -75,6 +85,7 @@ class CompletedTransferActionsViewModel @Inject constructor(
                     fileUri = null,
                     isNodeInRubbishBin = false,
                     node = null,
+                    canOpenUploadedFile = false,
                 )
             }
 
@@ -84,6 +95,31 @@ class CompletedTransferActionsViewModel @Inject constructor(
             if (isContentUriDownload) {
                 getParentDocumentFile(path)
                 getDocumentFile(path, fileName)
+            } else if (openUploadsFromLocalFile && type.isUploadType()) {
+                checkUploadedLocalFile(this)
+            }
+        }
+    }
+
+    /**
+     * A file path is checked directly. A content URI is resolved to its document, which Open with
+     * then uses, as for a download.
+     */
+    private fun checkUploadedLocalFile(completedTransfer: CompletedTransfer) {
+        viewModelScope.launch {
+            runCatching {
+                with(completedTransfer) {
+                    if (originalPath.startsWith(File.separator)) {
+                        doesUriPathExistsUseCase(UriPath(originalPath))
+                    } else {
+                        getDownloadDocumentFileUseCase(path, fileName)?.uri?.toUri()
+                            ?.also { fileUri -> _uiState.update { it.copy(fileUri = fileUri) } } != null
+                    }
+                }
+            }.onSuccess { exists ->
+                _uiState.update { it.copy(canOpenUploadedFile = exists) }
+            }.onFailure {
+                Timber.e("Error checking the local file of an upload: $it")
             }
         }
     }

@@ -25,6 +25,9 @@ import mega.privacy.android.icon.pack.R
 
 /**
  * Component for a completed transfer bottom sheet header.
+ *
+ * @param isDownload The direction of the transfer, shown as an arrow before the size; null shows
+ * no arrow.
  */
 @Composable
 fun CompletedTransferBottomSheetHeader(
@@ -34,6 +37,7 @@ fun CompletedTransferBottomSheetHeader(
     fileTypeResId: Int?,
     previewUri: Uri?,
     modifier: Modifier = Modifier,
+    isDownload: Boolean? = null,
 ) = CompletedTransferBottomSheetHeader(
     fileName = fileName,
     info1 = size,
@@ -41,7 +45,8 @@ fun CompletedTransferBottomSheetHeader(
     fileTypeResId = fileTypeResId,
     previewUri = previewUri,
     modifier = modifier,
-    isError = false
+    isError = false,
+    isDownload = isDownload,
 )
 
 @Composable
@@ -53,6 +58,7 @@ internal fun CompletedTransferBottomSheetHeader(
     previewUri: Uri?,
     modifier: Modifier = Modifier,
     isError: Boolean = false,
+    isDownload: Boolean? = null,
 ) {
     Row(
         modifier = modifier
@@ -81,13 +87,21 @@ internal fun CompletedTransferBottomSheetHeader(
                 overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.testTag(TEST_TAG_COMPLETED_TRANSFER_NAME),
             )
-            MegaText(
-                text = joinInfoText(info1, info2),
-                textColor = if (isError) TextColor.Error else TextColor.Secondary,
-                style = AppTheme.typography.bodySmall,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis
-            )
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(4.dp),
+            ) {
+                isDownload?.let {
+                    LeadingIndicator(isDownload = it, isError = isError)
+                }
+                MegaText(
+                    text = joinInfoText(info1, info2),
+                    textColor = if (isError) TextColor.Error else TextColor.Secondary,
+                    style = AppTheme.typography.bodySmall,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
         }
     }
 }

@@ -166,7 +166,7 @@ class AppShellLocalsTest {
         }
         composeRule.waitForIdle()
 
-        verify(viewModel).checkCompletedTransferActions(transfer)
+        verify(viewModel).checkCompletedTransferActions(transfer, openUploadsFromLocalFile = true)
         verify(navigationHandler).navigate(
             CloudDriveNavKey(nodeHandle = 11L, highlightedNodeNames = listOf(transfer.fileName)),
             null,
