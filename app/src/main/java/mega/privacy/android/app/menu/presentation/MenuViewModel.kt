@@ -20,6 +20,7 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.emitAll
 import kotlinx.coroutines.flow.filter
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.launchIn
@@ -58,6 +59,7 @@ import mega.privacy.android.domain.usecase.featureflag.GetEnabledFlaggedItemsUse
 import mega.privacy.android.domain.usecase.featureflag.GetFeatureFlagValueUseCase
 import mega.privacy.android.domain.usecase.login.CheckPasswordReminderUseCase
 import mega.privacy.android.domain.usecase.network.MonitorConnectivityUseCase
+import mega.privacy.android.domain.usecase.network.MonitorIsAvailableOfflineUseCase
 import mega.privacy.android.domain.usecase.node.MonitorNodeUpdatesUseCase
 import mega.privacy.android.domain.usecase.notifications.MonitorNotSeenUserAlertsCountUseCase
 import mega.privacy.android.domain.usecase.preference.MonitorNavigationItemsPreferenceUseCase
@@ -79,6 +81,7 @@ class MenuViewModel @Inject constructor(
     val menuItems: Map<Int, @JvmSuppressWildcards NavDrawerItem>,
     private val mainNavItems: Set<@JvmSuppressWildcards MainNavItem>,
     private val monitorConnectivityUseCase: MonitorConnectivityUseCase,
+    private val monitorIsAvailableOfflineUseCase: MonitorIsAvailableOfflineUseCase,
     private val monitorAccountDetailUseCase: MonitorAccountDetailUseCase,
     private val monitorMyAvatarFile: MonitorMyAvatarFile,
     private val getMyAvatarColorUseCase: GetMyAvatarColorUseCase,
@@ -198,7 +201,12 @@ class MenuViewModel @Inject constructor(
                 )
             }.collect { myAccountItems ->
                 val offlineAvailableDestinations = myAccountItems
-                    .filter { isAvailableOffline(it) }
+                    .filter {
+                        monitorIsAvailableOfflineUseCase(
+                            availableOffline = it.availableOffline,
+                            offlineFeature = it.offlineFeature,
+                        ).first()
+                    }
                     .map { it.destination::class }
                     .toImmutableSet()
                 _uiState.update {
@@ -234,17 +242,6 @@ class MenuViewModel @Inject constructor(
         Timber.e(it, "Error monitoring sections hidden from the navigation bar")
         emit(NavigationBarSections(emptyList(), emptySet()))
     }
-
-    /**
-     * Whether the row stays usable without a connection: either always, or because the feature
-     * that makes it usable offline is on.
-     */
-    private suspend fun isAvailableOffline(item: NavDrawerItem): Boolean =
-        item.availableOffline || runCatching {
-            item.offlineFeature?.let { getFeatureFlagValueUseCase(it) } == true
-        }.onFailure {
-            Timber.e(it, "Error reading the offline feature of row ${item.title}")
-        }.getOrDefault(false)
 
     private fun navigationBarSections(
         enabledItems: Set<MainNavItem>,

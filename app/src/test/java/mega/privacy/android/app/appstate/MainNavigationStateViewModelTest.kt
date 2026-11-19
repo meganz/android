@@ -12,6 +12,7 @@ import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.filterIsInstance
 import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runTest
@@ -30,6 +31,7 @@ import mega.privacy.android.domain.featuretoggle.ApiFeatures
 import mega.privacy.android.domain.usecase.featureflag.GetEnabledFlaggedItemsUseCase
 import mega.privacy.android.domain.usecase.featureflag.GetFeatureFlagValueUseCase
 import mega.privacy.android.domain.usecase.network.MonitorConnectivityUseCase
+import mega.privacy.android.domain.usecase.network.MonitorIsAvailableOfflineUseCase
 import mega.privacy.android.domain.usecase.preference.MonitorNavigationItemsPreferenceUseCase
 import mega.privacy.android.domain.usecase.preference.MonitorStartScreenPreferenceDestinationUseCase
 import mega.privacy.android.navigation.contract.MainNavItem
@@ -42,6 +44,9 @@ import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.TestInstance
 import org.mockito.kotlin.KStubbing
 import org.mockito.kotlin.any
+import org.mockito.kotlin.anyOrNull
+import org.mockito.kotlin.doAnswer
+import org.mockito.kotlin.doReturn
 import org.mockito.kotlin.mock
 import org.mockito.kotlin.reset
 import org.mockito.kotlin.stub
@@ -56,6 +61,7 @@ class MainNavigationStateViewModelTest {
     private val monitorNavigationItemsPreferenceUseCase =
         mock<MonitorNavigationItemsPreferenceUseCase>()
     private val getFeatureFlagValueUseCase = mock<GetFeatureFlagValueUseCase>()
+    private val monitorIsAvailableOfflineUseCase = mock<MonitorIsAvailableOfflineUseCase>()
     private val monitorStartScreenPreferenceDestinationUseCase =
         mock<MonitorStartScreenPreferenceDestinationUseCase>()
     private val screenPreferenceDestinationMapper = mock<ScreenPreferenceDestinationMapper>()
@@ -78,6 +84,7 @@ class MainNavigationStateViewModelTest {
             getEnabledFlaggedItemsUseCase,
             monitorNavigationItemsPreferenceUseCase,
             getFeatureFlagValueUseCase,
+            monitorIsAvailableOfflineUseCase,
             monitorConnectivityUseCase,
             monitorStartScreenPreferenceDestinationUseCase,
             screenPreferenceDestinationMapper,
@@ -85,7 +92,10 @@ class MainNavigationStateViewModelTest {
         )
         stubNavigationItemsPreference(preference = null)
         stubCustomisableNavigationFlag(enabled = false)
-        stubOfflineModeFlag(enabled = false)
+        monitorIsAvailableOfflineUseCase.stub {
+            on { invoke(any(), anyOrNull()) } doAnswer { flowOf(it.getArgument<Boolean>(0)) }
+        }
+        stubOfflineFeatureAvailability(isAvailable = false)
     }
 
     @Test
@@ -801,7 +811,7 @@ class MainNavigationStateViewModelTest {
             stubEmptyStartScreenPreference()
             stubAllEnabledFlaggedItems()
             stubConnectivity(connected = false)
-            stubOfflineModeFlag(enabled = true)
+            stubOfflineFeatureAvailability(isAvailable = true)
 
             initUnderTest(setOf(offlineFeatureItem()))
 
@@ -816,7 +826,7 @@ class MainNavigationStateViewModelTest {
             stubEmptyStartScreenPreference()
             stubAllEnabledFlaggedItems()
             stubConnectivity(connected = false)
-            stubOfflineModeFlag(enabled = false)
+            stubOfflineFeatureAvailability(isAvailable = false)
 
             initUnderTest(setOf(offlineFeatureItem()))
 
@@ -848,7 +858,7 @@ class MainNavigationStateViewModelTest {
             stubConnectivity()
             stubAllEnabledFlaggedItems()
             stubEmptyStartScreenPreference()
-            stubOfflineModeFlag(enabled = true)
+            stubOfflineFeatureAvailability(isAvailable = true)
 
             initUnderTest(setOf(offlineFeatureItem()))
 
@@ -937,6 +947,7 @@ class MainNavigationStateViewModelTest {
             getFeatureFlagValueUseCase = getFeatureFlagValueUseCase,
             mainNavigationBarReconciler = MainNavigationBarReconciler(),
             monitorConnectivityUseCase = monitorConnectivityUseCase,
+            monitorIsAvailableOfflineUseCase = monitorIsAvailableOfflineUseCase,
             monitorStartScreenPreferenceDestinationUseCase = monitorStartScreenPreferenceDestinationUseCase,
             screenPreferenceDestinationMapper = screenPreferenceDestinationMapper,
             defaultStartScreen = defaultStartScreen,
@@ -1033,9 +1044,9 @@ class MainNavigationStateViewModelTest {
         preferredSlot = PreferredSlot.Last,
     )
 
-    private fun stubOfflineModeFlag(enabled: Boolean) {
-        getFeatureFlagValueUseCase.stub {
-            onBlocking { invoke(ApiFeatures.OfflineModePhase1) }.thenReturn(enabled)
+    private fun stubOfflineFeatureAvailability(isAvailable: Boolean) {
+        monitorIsAvailableOfflineUseCase.stub {
+            on { invoke(false, ApiFeatures.OfflineModePhase1) } doReturn flowOf(isAvailable)
         }
     }
 

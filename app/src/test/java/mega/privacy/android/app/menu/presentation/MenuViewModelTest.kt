@@ -39,6 +39,7 @@ import mega.privacy.android.app.presentation.mapper.GetStringFromStringResMapper
 import mega.privacy.android.app.presentation.mapper.file.FileSizeStringMapper
 import mega.privacy.android.domain.entity.AccountSubscriptionCycle
 import mega.privacy.android.domain.entity.AccountType
+import mega.privacy.android.domain.entity.Feature
 import mega.privacy.android.domain.entity.Subscription
 import mega.privacy.android.domain.entity.account.AccountDetail
 import mega.privacy.android.domain.entity.account.AccountLevelDetail
@@ -68,6 +69,7 @@ import mega.privacy.android.domain.usecase.featureflag.GetEnabledFlaggedItemsUse
 import mega.privacy.android.domain.usecase.featureflag.GetFeatureFlagValueUseCase
 import mega.privacy.android.domain.usecase.login.CheckPasswordReminderUseCase
 import mega.privacy.android.domain.usecase.network.MonitorConnectivityUseCase
+import mega.privacy.android.domain.usecase.network.MonitorIsAvailableOfflineUseCase
 import mega.privacy.android.domain.usecase.node.MonitorNodeUpdatesUseCase
 import mega.privacy.android.domain.usecase.notifications.MonitorNotSeenUserAlertsCountUseCase
 import mega.privacy.android.domain.usecase.preference.MonitorNavigationItemsPreferenceUseCase
@@ -100,6 +102,7 @@ import org.junit.jupiter.params.ParameterizedTest
 import org.junit.jupiter.params.provider.ValueSource
 import org.mockito.kotlin.any
 import org.mockito.kotlin.anyOrNull
+import org.mockito.kotlin.doAnswer
 import org.mockito.kotlin.doReturn
 import org.mockito.kotlin.eq
 import org.mockito.kotlin.mock
@@ -145,6 +148,7 @@ class MenuViewModelTest {
     private val monitorNavigationItemsPreferenceUseCase =
         mock<MonitorNavigationItemsPreferenceUseCase>()
     private val getFeatureFlagValueUseCase = mock<GetFeatureFlagValueUseCase>()
+    private val monitorIsAvailableOfflineUseCase = mock<MonitorIsAvailableOfflineUseCase>()
     private val mainNavigationBarReconciler = MainNavigationBarReconciler()
     private val testDispatcher = UnconfinedTestDispatcher()
 
@@ -194,10 +198,20 @@ class MenuViewModelTest {
             getEnabledFlaggedItemsUseCase,
             monitorNavigationItemsPreferenceUseCase,
             getFeatureFlagValueUseCase,
+            monitorIsAvailableOfflineUseCase,
         )
+        monitorIsAvailableOfflineUseCase.stub {
+            on { invoke(any(), anyOrNull()) } doAnswer { flowOf(it.getArgument<Boolean>(0)) }
+        }
         stubNoDismissedCampaign()
         whenever(monitorSubscriptionOfferUseCase()).thenReturn(flowOf(Result.success(null)))
         whenever(monitorAchievementsEnabledUseCase()).thenReturn(flowOf(false))
+    }
+
+    private fun stubOfflineFeature(feature: Feature, isEnabled: Boolean) {
+        monitorIsAvailableOfflineUseCase.stub {
+            on { invoke(false, feature) } doReturn flowOf(isEnabled)
+        }
     }
 
     private fun stubNoDismissedCampaign() {
@@ -1236,8 +1250,7 @@ class MenuViewModelTest {
         isOfflineFeatureEnabled: Boolean,
     ) = runTest {
         stubDefaultDependencies()
-        whenever(getFeatureFlagValueUseCase(ApiFeatures.OfflineModePhase1))
-            .thenReturn(isOfflineFeatureEnabled)
+        stubOfflineFeature(ApiFeatures.OfflineModePhase1, isOfflineFeatureEnabled)
         val accountItem = NavDrawerItem.Account(
             destination = TestDestination,
             icon = Icons.Default.Home,
@@ -1264,8 +1277,7 @@ class MenuViewModelTest {
     fun `test that a rebuilt menu row keeps the offline feature of the row it was built from`() =
         runTest {
             stubDefaultDependencies()
-            whenever(getFeatureFlagValueUseCase(ApiFeatures.OfflineModeMenusPhase1))
-                .thenReturn(true)
+            stubOfflineFeature(ApiFeatures.OfflineModeMenusPhase1, isEnabled = true)
 
             initUnderTest(menuItems = mapOf(1 to RubbishBinItem))
 
@@ -1275,6 +1287,34 @@ class MenuViewModelTest {
                 cancelAndIgnoreRemainingEvents()
             }
         }
+
+    @ParameterizedTest(name = "offline feature enabled: {0}")
+    @ValueSource(booleans = [true, false])
+    fun `test that a hidden section row is available offline only when its offline feature is enabled`(
+        isOfflineFeatureEnabled: Boolean,
+    ) = runTest {
+        stubDefaultDependencies()
+        whenever(getFeatureFlagValueUseCase(ApiFeatures.CustomisableBottomNavigation))
+            .thenReturn(true)
+        stubOfflineFeature(ApiFeatures.OfflineModePhase1, isOfflineFeatureEnabled)
+        val mainNavItems = createMainNavItems(
+            favouritesOfflineFeature = ApiFeatures.OfflineModePhase1,
+        )
+
+        initUnderTest(
+            menuItems = mapOf(56 to MenuItemPlaceholder, 60 to DeviceCentreItem),
+            mainNavItems = mainNavItems,
+        )
+
+        underTest.uiState.test {
+            val state = awaitItem()
+            assertThat(state.myAccountItems.map { it.destination })
+                .contains(FavouritesTestNavKey)
+            assertThat(state.offlineAvailableDestinations.contains(FavouritesTestNavKey::class))
+                .isEqualTo(isOfflineFeatureEnabled)
+            cancelAndIgnoreRemainingEvents()
+        }
+    }
 
     @Test
     fun `test that a menu row without an offline feature is never available offline`() = runTest {
@@ -1301,6 +1341,7 @@ class MenuViewModelTest {
             menuItems = menuItems,
             mainNavItems = mainNavItems,
             monitorConnectivityUseCase = monitorConnectivityUseCase,
+            monitorIsAvailableOfflineUseCase = monitorIsAvailableOfflineUseCase,
             monitorAccountDetailUseCase = monitorAccountDetailUseCase,
             monitorMyAvatarFile = monitorMyAvatarFile,
             getMyAvatarColorUseCase = getMyAvatarColorUseCase,
@@ -2789,7 +2830,7 @@ class MenuViewModelTest {
         monitorActiveCallUseCase = mock { on { invoke() } doReturn emptyFlow() },
     )
 
-    private fun createMainNavItems(): Set<MainNavItem> = setOf(
+    private fun createMainNavItems(favouritesOfflineFeature: Feature? = null): Set<MainNavItem> = setOf(
         createMainNavItem(
             id = "home",
             destination = HomeTestNavKey,
@@ -2813,6 +2854,7 @@ class MenuViewModelTest {
             destination = FavouritesTestNavKey,
             preferredSlot = PreferredSlot.None,
             label = R.string.paste,
+            offlineFeature = favouritesOfflineFeature,
         ),
         createMainNavItem(
             id = "menu",
@@ -2828,6 +2870,7 @@ class MenuViewModelTest {
         preferredSlot: PreferredSlot,
         @StringRes label: Int,
         drawerIdentifier: NavigationEventIdentifier? = null,
+        offlineFeature: Feature? = null,
     ): MainNavItem = object : MainNavItem {
         override val id: String = id
         override val destination: MainNavItemNavKey = destination
@@ -2839,6 +2882,7 @@ class MenuViewModelTest {
         override val label: Int = label
         override val preferredSlot: PreferredSlot = preferredSlot
         override val availableOffline: Boolean = false
+        override val offlineFeature: Feature? = offlineFeature
         override val analyticsEventIdentifier: NavigationEventIdentifier = mock()
         override val drawerAnalyticsEventIdentifier: NavigationEventIdentifier
             get() = drawerIdentifier ?: analyticsEventIdentifier
