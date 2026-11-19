@@ -160,6 +160,11 @@ interface EnvironmentRepository {
     fun getProcessStartElapsedRealtime(): Long
 
     /**
+     * Get the milliseconds since boot, including time spent in deep sleep
+     */
+    fun getElapsedRealtime(): Long
+
+    /**
      * Get the version code of the installed app
      */
     suspend fun getAppVersionCode(): Long

@@ -138,6 +138,21 @@ class DefaultBackgroundWorkRunTimingRepositoryTest {
         assertThat(countAfterWindow).isEqualTo(1)
     }
 
+    @Test
+    fun `test that getLongLateCount ends the window 7 days after a clock set backwards`() =
+        runTest {
+            val underTest = createUnderTest()
+            val future = 400.days.inWholeMilliseconds
+            val now = 10.days.inWholeMilliseconds
+            repeat(3) { underTest.incrementLongLateCount(now = future) }
+
+            val countAfterClockChange = underTest.getLongLateCount(now = now)
+            val countAfterWindow = underTest.getLongLateCount(now = now + 7.days.inWholeMilliseconds)
+
+            assertThat(countAfterClockChange).isEqualTo(3)
+            assertThat(countAfterWindow).isEqualTo(0)
+        }
+
     private fun runStart(startedAt: Long) = BackgroundWorkRunStart(
         startedAt = startedAt,
         startedElapsedRealtime = startedAt / 10,

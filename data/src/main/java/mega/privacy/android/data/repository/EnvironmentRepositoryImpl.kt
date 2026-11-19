@@ -179,6 +179,8 @@ internal class EnvironmentRepositoryImpl @Inject constructor(
 
     override fun getProcessStartElapsedRealtime() = deviceGateway.getProcessStartElapsedRealtime()
 
+    override fun getElapsedRealtime() = deviceGateway.getElapsedRealtime()
+
     override suspend fun getAppVersionCode() = withContext(ioDispatcher) {
         deviceGateway.getAppVersionCode()
     }

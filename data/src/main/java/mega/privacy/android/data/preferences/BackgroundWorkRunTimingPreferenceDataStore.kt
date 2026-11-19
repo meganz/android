@@ -95,7 +95,20 @@ internal class BackgroundWorkRunTimingPreferenceDataStore @Inject constructor(
         }[LONG_LATE_COUNT_KEY] ?: 0
 
     override suspend fun getLongLateCount(now: Long, window: Duration): Int {
-        val preferences = dataStore.data.first()
+        val current = dataStore.data.first()
+        val isWindowStartInFuture = (current[LONG_LATE_WINDOW_STARTED_AT_KEY] ?: now) > now
+        // The clamped start must be saved, because a read that only clamps it keeps the window
+        // open until the clock reaches the stored start again.
+        val preferences = if (isWindowStartInFuture) {
+            dataStore.edit { preferences ->
+                val storedStart = preferences[LONG_LATE_WINDOW_STARTED_AT_KEY]
+                if (storedStart != null && storedStart > now) {
+                    preferences[LONG_LATE_WINDOW_STARTED_AT_KEY] = now
+                }
+            }
+        } else {
+            current
+        }
         return if (preferences.windowStartedAt(now, window) == null) {
             0
         } else {

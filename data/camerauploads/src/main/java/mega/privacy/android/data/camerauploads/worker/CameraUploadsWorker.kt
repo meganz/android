@@ -3,6 +3,8 @@ package mega.privacy.android.data.camerauploads.worker
 import android.app.ForegroundServiceStartNotAllowedException
 import android.content.Context
 import android.os.Build
+import android.os.Process
+import android.os.SystemClock
 import androidx.hilt.work.HiltWorker
 import androidx.work.CoroutineWorker
 import androidx.work.WorkInfo.Companion.STOP_REASON_CANCELLED_BY_APP
@@ -36,6 +38,7 @@ import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import mega.privacy.android.data.R
+import mega.privacy.android.data.camerauploads.scheduler.CAMERA_UPLOAD_TAG
 import mega.privacy.android.data.constant.CameraUploadsWorkerStatusConstant
 import mega.privacy.android.data.constant.CameraUploadsWorkerStatusConstant.ARE_UPLOADS_PAUSED
 import mega.privacy.android.data.constant.CameraUploadsWorkerStatusConstant.CHECK_FILE_UPLOAD
@@ -70,6 +73,9 @@ import mega.privacy.android.domain.entity.BackupState
 import mega.privacy.android.domain.entity.CameraUploadsRecordType
 import mega.privacy.android.domain.entity.VideoQuality
 import mega.privacy.android.domain.entity.account.EnableCameraUploadsStatus
+import mega.privacy.android.domain.entity.backgroundwork.BackgroundWorkKind
+import mega.privacy.android.domain.entity.backgroundwork.BackgroundWorkLateness
+import mega.privacy.android.domain.entity.backgroundwork.BackgroundWorkLatenessSkipReason
 import mega.privacy.android.domain.entity.camerauploads.CameraUploadFolderType
 import mega.privacy.android.domain.entity.camerauploads.CameraUploadsFinishedReason
 import mega.privacy.android.domain.entity.camerauploads.CameraUploadsRecord
@@ -93,6 +99,8 @@ import mega.privacy.android.domain.qualifier.LoginMutex
 import mega.privacy.android.domain.repository.TimeSystemRepository
 import mega.privacy.android.domain.usecase.RootNodeExistsUseCase
 import mega.privacy.android.domain.usecase.account.IsStorageOverQuotaUseCase
+import mega.privacy.android.domain.usecase.backgroundwork.RecordBackgroundWorkRunEndUseCase
+import mega.privacy.android.domain.usecase.backgroundwork.RecordBackgroundWorkRunStartUseCase
 import mega.privacy.android.domain.usecase.backup.InitializeBackupsUseCase
 import mega.privacy.android.domain.usecase.backup.GetSyncOrBackupFolderUsageUseCase
 import mega.privacy.android.domain.usecase.camerauploads.AddCameraUploadsCopyInProgressTransferUseCase
@@ -100,6 +108,7 @@ import mega.privacy.android.domain.usecase.camerauploads.AreCameraUploadsFolders
 import mega.privacy.android.domain.usecase.camerauploads.BroadcastCameraUploadsSettingsActionUseCase
 import mega.privacy.android.domain.usecase.camerauploads.CheckEnableCameraUploadsStatusUseCase
 import mega.privacy.android.domain.usecase.camerauploads.CheckOrCreateCameraUploadsNodeUseCase
+import mega.privacy.android.domain.usecase.camerauploads.CountCameraUploadsLongLatenessUseCase
 import mega.privacy.android.domain.usecase.camerauploads.ClearCameraUploadsInProgressTransfersUseCase
 import mega.privacy.android.domain.usecase.camerauploads.CreateCameraUploadsTemporaryRootDirectoryUseCase
 import mega.privacy.android.domain.usecase.camerauploads.DeleteCameraUploadsTemporaryRootDirectoryUseCase
@@ -133,6 +142,9 @@ import mega.privacy.android.domain.usecase.camerauploads.SetSecondaryFolderLocal
 import mega.privacy.android.domain.usecase.camerauploads.UpdateCameraUploadsBackupHeartbeatStatusUseCase
 import mega.privacy.android.domain.usecase.camerauploads.UpdateCameraUploadsBackupStatesUseCase
 import mega.privacy.android.domain.usecase.camerauploads.UploadCameraUploadsRecordsUseCase
+import mega.privacy.android.domain.usecase.environment.GetBackgroundExecutionStateUseCase
+import mega.privacy.android.domain.usecase.environment.GetBatteryInfoUseCase
+import mega.privacy.android.domain.usecase.environment.GetLastProcessExitReasonUseCase
 import mega.privacy.android.domain.usecase.environment.MonitorBatteryInfoUseCase
 import mega.privacy.android.domain.usecase.featureflag.GetFeatureFlagValueUseCase
 import mega.privacy.android.domain.usecase.login.BackgroundFastLoginUseCase
@@ -151,7 +163,12 @@ import mega.privacy.android.domain.usecase.workers.ScheduleCameraUploadUseCase
 import timber.log.Timber
 import java.io.File
 import java.time.Instant
+import java.time.ZoneId
+import java.time.format.DateTimeFormatter
 import java.util.Hashtable
+import java.util.Locale
+import kotlin.coroutines.cancellation.CancellationException
+import kotlin.time.Duration
 import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.seconds
 
@@ -223,12 +240,22 @@ class CameraUploadsWorker @AssistedInject constructor(
     private val hasLocalFolderConflictWithSyncUseCase: HasLocalFolderConflictWithSyncUseCase,
     private val getSyncOrBackupFolderUsageUseCase: GetSyncOrBackupFolderUsageUseCase,
     private val getNodeByHandleUseCase: GetNodeByHandleUseCase,
+    private val recordBackgroundWorkRunStartUseCase: RecordBackgroundWorkRunStartUseCase,
+    private val recordBackgroundWorkRunEndUseCase: RecordBackgroundWorkRunEndUseCase,
+    private val countCameraUploadsLongLatenessUseCase: CountCameraUploadsLongLatenessUseCase,
+    private val getBackgroundExecutionStateUseCase: GetBackgroundExecutionStateUseCase,
+    private val getLastProcessExitReasonUseCase: GetLastProcessExitReasonUseCase,
+    private val getBatteryInfoUseCase: GetBatteryInfoUseCase,
     @LoginMutex private val loginMutex: Mutex,
 ) : CoroutineWorker(context, workerParams) {
 
     companion object {
         private const val LOW_BATTERY_LEVEL = 20
         private const val ON_TRANSFER_UPDATE_REFRESH_MILLIS = 1000
+        private val RUN_TIMING_TIMEOUT = 2.seconds
+        private val COLD_START_PROCESS_AGE = 30.seconds
+        private val LOG_TIME_FORMATTER: DateTimeFormatter =
+            DateTimeFormatter.ofPattern("MM-dd'T'HH:mm", Locale.US)
     }
 
     /**
@@ -340,10 +367,23 @@ class CameraUploadsWorker @AssistedInject constructor(
     private var restartMode = CameraUploadsRestartMode.Reschedule
 
     override suspend fun doWork(): Result = withContext(ioDispatcher) {
+        val isPeriodic = tags.contains(CAMERA_UPLOAD_TAG)
+        // The finally block stays inside withContext, because a dispatching withContext throws on
+        // return when the worker is cancelled.
+        try {
+            val lateness = recordRunStart(isPeriodic)
+            runWork(isPeriodic, lateness)
+        } finally {
+            recordRunEnd()
+        }
+    }
+
+    private suspend fun CoroutineScope.runWork(
+        isPeriodic: Boolean,
+        lateness: BackgroundWorkLateness?,
+    ): Result {
         runCatching {
             Timber.d("Start CU Worker")
-            // Determine if this is a periodic or one-time worker based on tags
-            val isPeriodic = tags.contains("CAMERA_UPLOAD_TAG")
             crashReporter.log("${CameraUploadsWorker::class.java.simpleName} Started with isPeriodic: $isPeriodic")
             // Signal to not kill the worker if the app is killed
             runCatching { setForeground(getForegroundInfo()) }.onFailure {
@@ -368,6 +408,7 @@ class CameraUploadsWorker @AssistedInject constructor(
                         primaryUploadNodeId,
                         secondaryUploadNodeId,
                     )?.let {
+                        lateness?.let { runLateness -> countLongLateness(runLateness, it) }
                         sendBackupHeartbeatJob = workerScope.sendPeriodicBackupHeartBeat()
                         uploadFiles(it, primaryUploadNodeId, secondaryUploadNodeId, tempRoot)
                     }
@@ -416,7 +457,97 @@ class CameraUploadsWorker @AssistedInject constructor(
                 }
             }
         }
-        finalize()
+        return finalize()
+    }
+
+    /**
+     * Records the run start and logs how late the run started. A failure or a slow store here
+     * must not stop or delay the upload, so each step has a time budget and errors are ignored.
+     */
+    private suspend fun recordRunStart(isPeriodic: Boolean): BackgroundWorkLateness? {
+        val lateness = runCatching {
+            withTimeoutOrNull(RUN_TIMING_TIMEOUT) {
+                recordBackgroundWorkRunStartUseCase(
+                    kind = BackgroundWorkKind.CameraUploads,
+                    isPeriodic = isPeriodic,
+                    runAttemptCount = runAttemptCount,
+                )
+            }
+        }.onFailure { Timber.w(it, "Camera Uploads run start not recorded") }.getOrNull()
+        runCatching {
+            withTimeoutOrNull(RUN_TIMING_TIMEOUT) { buildRunLogLine(lateness, isPeriodic) }
+        }.onFailure { Timber.w(it, "Camera Uploads run log line not built") }
+            .getOrNull()
+            ?.let {
+                Timber.d(it)
+                crashReporter.log(it)
+            }
+        return lateness
+    }
+
+    private suspend fun buildRunLogLine(
+        lateness: BackgroundWorkLateness?,
+        isPeriodic: Boolean,
+    ): String {
+        val state = getBackgroundExecutionStateUseCase()
+        val skipReasons = lateness?.skipReasons.orEmpty()
+        val processAge =
+            (SystemClock.elapsedRealtime() - Process.getStartElapsedRealtime()).milliseconds
+        return buildString {
+            append("BG run kind=CU")
+            append(" lateness=${lateness?.lateness?.toLogValue() ?: "-"}")
+            append(" due=${lateness?.dueAt?.toLogTime() ?: "-"}")
+            append(" periodic=$isPeriodic attempt=$runAttemptCount")
+            append(" prevUnfinished=${lateness?.isPreviousRunUnfinished ?: "-"}")
+            append(" reboot=${BackgroundWorkLatenessSkipReason.Reboot in skipReasons}")
+            append(" update=${BackgroundWorkLatenessSkipReason.AppUpdate in skipReasons}")
+            append(" skip=${skipReasons.joinToString(",").ifEmpty { "-" }}")
+            append(" lastExit=${getLastProcessExitReasonUseCase()}")
+            append(" coldStart=${processAge < COLD_START_PROCESS_AGE}")
+            append(" sdk=${Build.VERSION.SDK_INT}")
+            append(" ignoringBatteryOpt=${state.isIgnoringBatteryOptimizations}")
+            append(" bgRestricted=${state.isBackgroundRestricted}")
+            append(" bucket=${state.standbyBucket}")
+            append(" powerSave=${state.isPowerSaveMode}")
+            append(" deviceIdle=${state.isDeviceIdleMode}")
+            append(" charging=${getBatteryInfoUseCase().isCharging}")
+        }
+    }
+
+    private fun Long.toLogTime(): String =
+        LOG_TIME_FORMATTER.withZone(ZoneId.systemDefault()).format(Instant.ofEpochMilli(this))
+
+    private fun Duration.toLogValue(): String {
+        val sign = if (isNegative()) "-" else ""
+        return absoluteValue.toComponents { hours, minutes, _, _ -> "$sign${hours}h${minutes}m" }
+    }
+
+    /**
+     * Cancellation is rethrown, so that a stopped scan does not go on to start the upload.
+     */
+    private suspend fun countLongLateness(
+        lateness: BackgroundWorkLateness,
+        records: List<CameraUploadsRecord>,
+    ) {
+        runCatching { countCameraUploadsLongLatenessUseCase(lateness, records) }
+            .onSuccess { if (it) Timber.d("Camera Uploads run counted as long late") }
+            .onFailure {
+                if (it is CancellationException) throw it
+                Timber.w(it, "Camera Uploads long lateness not counted")
+            }
+    }
+
+    /**
+     * Runs on every exit path with its own short budget, because the timeout path already spends
+     * up to 5 seconds in [finalize].
+     */
+    private suspend fun recordRunEnd() {
+        withContext(NonCancellable) {
+            withTimeoutOrNull(RUN_TIMING_TIMEOUT) {
+                runCatching { recordBackgroundWorkRunEndUseCase(BackgroundWorkKind.CameraUploads) }
+                    .onFailure { Timber.w(it, "Camera Uploads run end not recorded") }
+            }
+        }
     }
 
     private val isStoppedByTimeout: Boolean

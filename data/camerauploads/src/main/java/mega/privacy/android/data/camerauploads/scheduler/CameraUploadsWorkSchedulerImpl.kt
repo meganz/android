@@ -33,7 +33,7 @@ import kotlin.time.toJavaDuration
 /**
  * Tag identifying the Camera Uploads periodic worker when enqueued
  */
-private const val CAMERA_UPLOAD_TAG = "CAMERA_UPLOAD_TAG"
+internal const val CAMERA_UPLOAD_TAG = "CAMERA_UPLOAD_TAG"
 
 /**
  * Tag identifying the Camera Uploads one-time worker when enqueued

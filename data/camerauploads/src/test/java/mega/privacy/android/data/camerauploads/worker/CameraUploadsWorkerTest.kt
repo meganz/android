@@ -34,6 +34,7 @@ import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
+import kotlinx.coroutines.yield
 import mega.privacy.android.data.R
 import mega.privacy.android.data.constant.CameraUploadsWorkerStatusConstant
 import mega.privacy.android.data.constant.CameraUploadsWorkerStatusConstant.ARE_UPLOADS_PAUSED
@@ -86,8 +87,15 @@ import mega.privacy.android.domain.exception.QuotaExceededMegaException
 import mega.privacy.android.domain.monitoring.CrashReporter
 import mega.privacy.android.domain.repository.FileSystemRepository
 import mega.privacy.android.domain.repository.TimeSystemRepository
+import mega.privacy.android.domain.entity.backgroundwork.BackgroundWorkKind
+import mega.privacy.android.domain.entity.backgroundwork.BackgroundWorkLateness
+import mega.privacy.android.domain.entity.environment.AppStandbyBucket
+import mega.privacy.android.domain.entity.environment.BackgroundExecutionState
+import mega.privacy.android.domain.entity.environment.ProcessExitReason
 import mega.privacy.android.domain.usecase.RootNodeExistsUseCase
 import mega.privacy.android.domain.usecase.account.IsStorageOverQuotaUseCase
+import mega.privacy.android.domain.usecase.backgroundwork.RecordBackgroundWorkRunEndUseCase
+import mega.privacy.android.domain.usecase.backgroundwork.RecordBackgroundWorkRunStartUseCase
 import mega.privacy.android.domain.usecase.backup.InitializeBackupsUseCase
 import mega.privacy.android.domain.usecase.backup.GetSyncOrBackupFolderUsageUseCase
 import mega.privacy.android.domain.usecase.camerauploads.AddCameraUploadsCopyInProgressTransferUseCase
@@ -95,6 +103,7 @@ import mega.privacy.android.domain.usecase.camerauploads.AreCameraUploadsFolders
 import mega.privacy.android.domain.usecase.camerauploads.BroadcastCameraUploadsSettingsActionUseCase
 import mega.privacy.android.domain.usecase.camerauploads.CheckEnableCameraUploadsStatusUseCase
 import mega.privacy.android.domain.usecase.camerauploads.CheckOrCreateCameraUploadsNodeUseCase
+import mega.privacy.android.domain.usecase.camerauploads.CountCameraUploadsLongLatenessUseCase
 import mega.privacy.android.domain.usecase.camerauploads.ClearCameraUploadsInProgressTransfersUseCase
 import mega.privacy.android.domain.usecase.camerauploads.CreateCameraUploadsTemporaryRootDirectoryUseCase
 import mega.privacy.android.domain.usecase.camerauploads.DeleteCameraUploadsTemporaryRootDirectoryUseCase
@@ -128,6 +137,9 @@ import mega.privacy.android.domain.usecase.camerauploads.SetSecondaryFolderLocal
 import mega.privacy.android.domain.usecase.camerauploads.UpdateCameraUploadsBackupHeartbeatStatusUseCase
 import mega.privacy.android.domain.usecase.camerauploads.UpdateCameraUploadsBackupStatesUseCase
 import mega.privacy.android.domain.usecase.camerauploads.UploadCameraUploadsRecordsUseCase
+import mega.privacy.android.domain.usecase.environment.GetBackgroundExecutionStateUseCase
+import mega.privacy.android.domain.usecase.environment.GetBatteryInfoUseCase
+import mega.privacy.android.domain.usecase.environment.GetLastProcessExitReasonUseCase
 import mega.privacy.android.domain.usecase.environment.MonitorBatteryInfoUseCase
 import mega.privacy.android.domain.usecase.featureflag.GetFeatureFlagValueUseCase
 import mega.privacy.android.domain.usecase.login.BackgroundFastLoginUseCase
@@ -151,6 +163,7 @@ import org.junit.jupiter.api.TestInstance
 import org.junit.runner.RunWith
 import org.mockito.Mockito
 import org.mockito.kotlin.any
+import org.mockito.kotlin.argThat
 import org.mockito.kotlin.atLeastOnce
 import org.mockito.kotlin.doReturn
 import org.mockito.kotlin.doSuspendableAnswer
@@ -162,6 +175,7 @@ import org.mockito.kotlin.times
 import org.mockito.kotlin.verify
 import org.mockito.kotlin.verifyNoInteractions
 import org.mockito.kotlin.whenever
+import kotlin.time.Duration.Companion.hours
 import org.robolectric.annotation.Config
 import java.util.UUID
 import java.util.concurrent.Executor
@@ -264,12 +278,26 @@ internal class CameraUploadsWorkerTest {
         mock()
     private val getSecondaryFolderPathUseCase: GetSecondaryFolderPathUseCase = mock()
     private val getNodeByHandleUseCase: GetNodeByHandleUseCase = mock()
+    private val recordBackgroundWorkRunStartUseCase: RecordBackgroundWorkRunStartUseCase = mock()
+    private val recordBackgroundWorkRunEndUseCase: RecordBackgroundWorkRunEndUseCase = mock()
+    private val countCameraUploadsLongLatenessUseCase: CountCameraUploadsLongLatenessUseCase =
+        mock()
+    private val getBackgroundExecutionStateUseCase: GetBackgroundExecutionStateUseCase = mock()
+    private val getLastProcessExitReasonUseCase: GetLastProcessExitReasonUseCase = mock()
+    private val getBatteryInfoUseCase: GetBatteryInfoUseCase = mock()
 
     private val foregroundInfo = ForegroundInfo(1, mock())
     private val primaryNodeHandle = 1111L
     private val secondaryNodeHandle = -1L
     private val primaryLocalPath = "primaryPath"
     private val tempPath = "tempPath"
+    private val runLateness = BackgroundWorkLateness(
+        dueAt = 1_000L,
+        lateness = 9.hours,
+        reference = 0L,
+        isPreviousRunUnfinished = false,
+        skipReasons = emptySet(),
+    )
 
     @Before
     fun setUp() {
@@ -288,15 +316,19 @@ internal class CameraUploadsWorkerTest {
             clock = SystemClock(),
             useTestDatabase = true
         )
-        underTest = Mockito.spy(
+        underTest = createWorker()
+    }
+
+    private fun createWorker(tags: List<String> = emptyList(), runAttemptCount: Int = 1) =
+        Mockito.spy(
             CameraUploadsWorker(
                 context = context,
                 workerParams = WorkerParameters(
                     UUID.randomUUID(),
                     workDataOf(),
-                    emptyList(),
+                    tags,
                     WorkerParameters.RuntimeExtras(),
-                    1,
+                    runAttemptCount,
                     1,
                     executor,
                     Dispatchers.Unconfined,
@@ -370,9 +402,14 @@ internal class CameraUploadsWorkerTest {
                 getSyncOrBackupFolderUsageUseCase = getSyncOrBackupFolderUsageUseCase,
                 getSecondaryFolderPathUseCase = getSecondaryFolderPathUseCase,
                 getNodeByHandleUseCase = getNodeByHandleUseCase,
+                recordBackgroundWorkRunStartUseCase = recordBackgroundWorkRunStartUseCase,
+                recordBackgroundWorkRunEndUseCase = recordBackgroundWorkRunEndUseCase,
+                countCameraUploadsLongLatenessUseCase = countCameraUploadsLongLatenessUseCase,
+                getBackgroundExecutionStateUseCase = getBackgroundExecutionStateUseCase,
+                getLastProcessExitReasonUseCase = getLastProcessExitReasonUseCase,
+                getBatteryInfoUseCase = getBatteryInfoUseCase,
             )
         )
-    }
 
     @After
     fun tearDown() {
@@ -425,6 +462,19 @@ internal class CameraUploadsWorkerTest {
         whenever(hasLocalFolderConflictWithSyncUseCase(any())).thenReturn(false)
         whenever(getSyncOrBackupFolderUsageUseCase(any()))
             .thenReturn(FolderUsageResult.NotUsed)
+
+        whenever(recordBackgroundWorkRunStartUseCase(any(), any(), any())).thenReturn(runLateness)
+        whenever(getBackgroundExecutionStateUseCase()).thenReturn(
+            BackgroundExecutionState(
+                isIgnoringBatteryOptimizations = false,
+                isBackgroundRestricted = false,
+                standbyBucket = AppStandbyBucket.Rare,
+                isPowerSaveMode = false,
+                isDeviceIdleMode = false,
+            )
+        )
+        whenever(getLastProcessExitReasonUseCase()).thenReturn(ProcessExitReason.Other)
+        whenever(getBatteryInfoUseCase()).thenReturn(BatteryInfo(level = 80, isCharging = true))
     }
 
     /**
@@ -460,8 +510,164 @@ internal class CameraUploadsWorkerTest {
 
             underTest.doWork()
 
-            verify(crashReporter, times(2)).log(any())
+            verify(crashReporter, times(3)).log(any())
         }
+
+    @Test
+    fun `test that the run start is recorded for a periodic run`() = runTest {
+        underTest = createWorker(tags = listOf("CAMERA_UPLOAD_TAG"), runAttemptCount = 0)
+        setupDefaultCheckConditionMocks()
+
+        underTest.doWork()
+
+        verify(recordBackgroundWorkRunStartUseCase).invoke(
+            kind = BackgroundWorkKind.CameraUploads,
+            isPeriodic = true,
+            runAttemptCount = 0,
+        )
+    }
+
+    @Test
+    fun `test that the run start is recorded for a one-time run`() = runTest {
+        setupDefaultCheckConditionMocks()
+
+        underTest.doWork()
+
+        verify(recordBackgroundWorkRunStartUseCase).invoke(
+            kind = BackgroundWorkKind.CameraUploads,
+            isPeriodic = false,
+            runAttemptCount = 1,
+        )
+    }
+
+    @Test
+    fun `test that the run log line is written when the worker starts`() = runTest {
+        setupDefaultCheckConditionMocks()
+
+        underTest.doWork()
+
+        verify(crashReporter).log(
+            argThat {
+                startsWith("BG run kind=CU lateness=9h0m") &&
+                        contains(" periodic=false attempt=1 ") &&
+                        contains(" bucket=Rare ") &&
+                        endsWith(" charging=true")
+            }
+        )
+    }
+
+    @Test
+    fun `test that the worker uploads without counting when the run start cannot be recorded`() =
+        runTest {
+            setupDefaultCheckConditionMocks()
+            val list = listOf<CameraUploadsRecord>(mock())
+            setupDefaultProcessingFilesConditionMocks(list)
+            whenever(recordBackgroundWorkRunStartUseCase(any(), any(), any()))
+                .thenThrow(RuntimeException())
+
+            underTest.doWork()
+
+            verify(uploadCameraUploadsRecordsUseCase).invoke(any(), any(), any(), any())
+            verify(recordBackgroundWorkRunEndUseCase).invoke(BackgroundWorkKind.CameraUploads)
+            verifyNoInteractions(countCameraUploadsLongLatenessUseCase)
+        }
+
+    @Test
+    fun `test that the count runs after the scan`() = runTest {
+        setupDefaultCheckConditionMocks()
+        val list = listOf<CameraUploadsRecord>(mock())
+        setupDefaultProcessingFilesConditionMocks(list)
+
+        underTest.doWork()
+
+        val inOrder = inOrder(extractGpsCoordinatesUseCase, countCameraUploadsLongLatenessUseCase)
+        inOrder.verify(extractGpsCoordinatesUseCase).invoke(list)
+        inOrder.verify(countCameraUploadsLongLatenessUseCase).invoke(runLateness, list)
+    }
+
+    @Test
+    fun `test that the count does not run when there is nothing to upload`() = runTest {
+        setupDefaultCheckConditionMocks()
+
+        underTest.doWork()
+
+        verifyNoInteractions(countCameraUploadsLongLatenessUseCase)
+    }
+
+    @Test
+    fun `test that the run end is recorded when the work completes`() = runTest {
+        setupDefaultCheckConditionMocks()
+
+        val result = underTest.doWork()
+
+        assertThat(result).isEqualTo(ListenableWorker.Result.success())
+        val inOrder = inOrder(scheduleCameraUploadUseCase, recordBackgroundWorkRunEndUseCase)
+        inOrder.verify(scheduleCameraUploadUseCase).invoke()
+        inOrder.verify(recordBackgroundWorkRunEndUseCase).invoke(BackgroundWorkKind.CameraUploads)
+    }
+
+    @Test
+    fun `test that the run end is recorded when the work is rescheduled`() = runTest {
+        setupDefaultCheckConditionMocks()
+        whenever(monitorConnectivityUseCase()).thenReturn(flowOf(false))
+
+        val result = underTest.doWork()
+
+        assertThat(result).isEqualTo(ListenableWorker.Result.failure())
+        verify(scheduleCameraUploadUseCase).invoke()
+        verify(recordBackgroundWorkRunEndUseCase).invoke(BackgroundWorkKind.CameraUploads)
+    }
+
+    @Test
+    fun `test that the run end is recorded when a one-time run stops`() = runTest {
+        setupDefaultCheckConditionMocks()
+        whenever(hasLocalFolderConflictWithSyncUseCase(primaryLocalPath)).thenReturn(true)
+
+        underTest.doWork()
+
+        verify(scheduleCameraUploadUseCase, never()).invoke()
+        verify(recordBackgroundWorkRunEndUseCase).invoke(BackgroundWorkKind.CameraUploads)
+    }
+
+    @Test
+    fun `test that the run end is recorded when the work throws`() = runTest {
+        setupDefaultCheckConditionMocks()
+        whenever(isCameraUploadsEnabledUseCase()).thenThrow(RuntimeException())
+
+        val result = underTest.doWork()
+
+        assertThat(result).isEqualTo(ListenableWorker.Result.failure())
+        verify(recordBackgroundWorkRunEndUseCase).invoke(BackgroundWorkKind.CameraUploads)
+    }
+
+    @Test
+    fun `test that the run end is recorded when the work is cancelled`() = runTest {
+        setupDefaultCheckConditionMocks()
+        val record = mock<CameraUploadsRecord> {
+            on { filePath }.thenReturn("test/path")
+            on { type }.thenReturn(CameraUploadsRecordType.TYPE_PHOTO)
+            on { tempFilePath }.thenReturn("temp/path")
+            on { folderType }.thenReturn(CameraUploadFolderType.Primary)
+            on { fileSize }.thenReturn(1024L)
+            on { mediaId }.thenReturn(1L)
+        }
+        setupDefaultProcessingFilesConditionMocks(listOf(record))
+        whenever(fileSystemRepository.doesFileExist(record.filePath)).thenReturn(true)
+        whenever(uploadCameraUploadsRecordsUseCase.invoke(any(), any(), any(), any()))
+            .thenReturn(flow { awaitCancellation() })
+        // The store write suspends, so the end is recorded only in a non-cancellable context.
+        var isRunEndRecorded = false
+        whenever(recordBackgroundWorkRunEndUseCase(any())) doSuspendableAnswer {
+            yield()
+            isRunEndRecorded = true
+        }
+        val workerJob = launch { underTest.doWork() }
+        advanceTimeBy(500)
+
+        workerJob.cancelAndJoin()
+
+        assertThat(isRunEndRecorded).isTrue()
+    }
 
     @Test
     fun `test that the initial notification is displayed when the worker runs`() = runTest {
