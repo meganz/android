@@ -226,6 +226,16 @@ internal class ZipArchiveRepositoryImpl @Inject constructor(
 
     override suspend fun getExtractionFreeBytes(): Long = zipExtractionCache.freeBytes()
 
+    override suspend fun getDestinationFreeBytes(destination: UriPath): Long? =
+        withContext(ioDispatcher) {
+            val path = fileGateway.getExternalPathByUri(destination.value) ?: return@withContext null
+            var directory = File(path)
+            while (!directory.exists()) {
+                directory = directory.parentFile ?: return@withContext null
+            }
+            fileGateway.allocatableBytes(directory)
+        }
+
     /**
      * A failure to read the index ends the extraction rather than counting the entry as not
      * encrypted, which would put decrypted bytes where [clearProtectedExtractions] does not reach.

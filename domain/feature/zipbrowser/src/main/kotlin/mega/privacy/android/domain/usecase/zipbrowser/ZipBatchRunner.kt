@@ -3,6 +3,7 @@ package mega.privacy.android.domain.usecase.zipbrowser
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.FlowCollector
+import mega.privacy.android.domain.entity.uri.UriPath
 import mega.privacy.android.domain.entity.zipbrowser.ZipArchiveEntry
 import mega.privacy.android.domain.entity.zipbrowser.ZipArchiveException
 import mega.privacy.android.domain.entity.zipbrowser.ZipArchiveIndex
@@ -28,11 +29,18 @@ internal data class ZipBatchOutcome(
  *
  * The free space needed is checked once before anything is written, so a batch that cannot fit
  * fails immediately instead of part way through with files already on disk.
+ *
+ * @param destination where the files are copied to after they are extracted, null when the batch
+ * keeps all the files where they are extracted. A batch with a destination extracts one file at a
+ * time and deletes it after the copy, so the extraction space must hold only the largest file,
+ * and the destination must hold all of them. The destination can be on another volume, such as
+ * an SD card.
  */
 internal suspend fun FlowCollector<ZipBatchExtractionState>.prepareZipBatch(
     zipArchiveRepository: ZipArchiveRepository,
     archivePath: String,
     entryPaths: List<String>,
+    destination: UriPath? = null,
 ): Pair<ZipArchiveIndex, List<ZipArchiveEntry>>? {
     val index = runCatching { zipArchiveRepository.getArchiveIndex(archivePath) }
         .getOrElse { throwable ->
@@ -44,12 +52,26 @@ internal suspend fun FlowCollector<ZipBatchExtractionState>.prepareZipBatch(
     val files = index.filesUnder(entryPaths)
     if (files.isEmpty()) return index to files
 
-    val requiredBytes = files.sumOf { it.size }
-    val availableBytes = zipArchiveRepository.getExtractionFreeBytes()
-    if (availableBytes in 0 until requiredBytes) {
+    val totalBytes = files.sumOf { it.size }
+    val extractionBytes = if (destination == null) totalBytes else files.maxOf { it.size }
+    val extractionFreeBytes = zipArchiveRepository.getExtractionFreeBytes()
+    if (extractionFreeBytes in 0 until extractionBytes) {
         emit(
             ZipBatchExtractionState.Failed(
-                ZipArchiveException.InsufficientStorage(requiredBytes, availableBytes)
+                ZipArchiveException.InsufficientStorage(extractionBytes, extractionFreeBytes)
+            )
+        )
+        return null
+    }
+    val destinationFreeBytes = destination?.let {
+        runCatching { zipArchiveRepository.getDestinationFreeBytes(it) }
+            .onFailure { throwable -> if (throwable is CancellationException) throw throwable }
+            .getOrNull()
+    }
+    if (destinationFreeBytes != null && destinationFreeBytes in 0 until totalBytes) {
+        emit(
+            ZipBatchExtractionState.Failed(
+                ZipArchiveException.InsufficientStorage(totalBytes, destinationFreeBytes)
             )
         )
         return null

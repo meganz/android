@@ -113,6 +113,12 @@ interface ZipArchiveRepository {
     suspend fun getExtractionFreeBytes(): Long
 
     /**
+     * How many bytes are still free in [destination], or null when the free space of the
+     * destination is not known, for example for a folder of a cloud storage app.
+     */
+    suspend fun getDestinationFreeBytes(destination: UriPath): Long?
+
+    /**
      * A local path standing for a cloud archive, read from the cloud only where it is needed.
      * The same source always gets the same path, so reopening it reuses what was already read.
      *

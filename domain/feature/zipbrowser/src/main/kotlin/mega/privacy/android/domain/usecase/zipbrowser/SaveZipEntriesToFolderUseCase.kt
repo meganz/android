@@ -44,7 +44,8 @@ class SaveZipEntriesToFolderUseCase @Inject constructor(
         intoFolderNamed: String? = null,
         passwordRequest: ZipBatchPasswordRequest? = null,
     ): Flow<ZipBatchExtractionState> = flow {
-        val (index, files) = prepareZipBatch(zipArchiveRepository, archivePath, entryPaths)
+        val (index, files) =
+            prepareZipBatch(zipArchiveRepository, archivePath, entryPaths, destination)
             ?: return@flow
         if (files.isEmpty()) {
             emit(ZipBatchExtractionState.Finished(emptyList(), emptyMap(), filesTotal = 0))

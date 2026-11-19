@@ -475,6 +475,28 @@ class ZipArchiveRepositoryImplTest {
         verify(zipExtractionCache, never()).clear()
     }
 
+    @Test
+    fun `test that getDestinationFreeBytes asks for the free space of the closest existing folder`(
+        @TempDir dir: File,
+    ) = runTest {
+        val destination = "content://tree/primary%3ADownload"
+        fileGateway.stub {
+            onBlocking { getExternalPathByUri(destination) } doReturn File(dir, "new/folder").path
+            on { allocatableBytes(dir) } doReturn 42L
+        }
+
+        assertThat(underTest.getDestinationFreeBytes(UriPath(destination))).isEqualTo(42L)
+    }
+
+    @Test
+    fun `test that getDestinationFreeBytes returns null when the destination has no path`() =
+        runTest {
+            val destination = "content://com.other.provider/tree/folder"
+            fileGateway.stub { onBlocking { getExternalPathByUri(destination) } doReturn null }
+
+            assertThat(underTest.getDestinationFreeBytes(UriPath(destination))).isNull()
+        }
+
     /**
      * A folder reached through a symbolic link, as the app cache folder is on Android, so its path
      * differs from its canonical path.

@@ -164,6 +164,23 @@ class SaveZipEntriesToFolderUseCaseTest {
     @Test
     fun `test that nothing is written when the destination has no room for the selection`() =
         runTest {
+            stubIndex(entry(0, "a.txt", size = 100L), entry(1, "b.txt", size = 100L))
+            zipArchiveRepository.stub {
+                onBlocking { getDestinationFreeBytes(UriPath("/out")) } doAnswer { 150L }
+            }
+
+            val states = underTest(ARCHIVE, listOf("a.txt", "b.txt"), UriPath("/out")).toList()
+
+            val failure = (states.last() as ZipBatchExtractionState.Failed).cause
+            assertThat((failure as ZipArchiveException.InsufficientStorage).requiredBytes)
+                .isEqualTo(200L)
+            verify(zipArchiveRepository, never())
+                .extractEntryToFolder(any(), any(), any(), anyOrNull())
+        }
+
+    @Test
+    fun `test that nothing is written when the largest file does not fit where it is extracted`() =
+        runTest {
             stubIndex(entry(0, "a.txt", size = 100L))
             zipArchiveRepository.stub { onBlocking { getExtractionFreeBytes() } doAnswer { 1L } }
 
@@ -172,6 +189,21 @@ class SaveZipEntriesToFolderUseCaseTest {
             assertThat(states.last()).isInstanceOf(ZipBatchExtractionState.Failed::class.java)
             verify(zipArchiveRepository, never())
                 .extractEntryToFolder(any(), any(), any(), anyOrNull())
+        }
+
+    @Test
+    fun `test that the selection is saved when only its largest file fits where it is extracted`() =
+        runTest {
+            stubIndex(entry(0, "a.txt", size = 100L), entry(1, "b.txt", size = 100L))
+            stubExtraction()
+            zipArchiveRepository.stub {
+                onBlocking { getExtractionFreeBytes() } doAnswer { 150L }
+                onBlocking { getDestinationFreeBytes(UriPath("/out")) } doAnswer { 1_000L }
+            }
+
+            val states = underTest(ARCHIVE, listOf("a.txt", "b.txt"), UriPath("/out")).toList()
+
+            assertThat(states.last()).isInstanceOf(ZipBatchExtractionState.Finished::class.java)
         }
 
     @Test
