@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -48,6 +49,7 @@ import mega.privacy.android.app.appstate.content.navigation.rememberTopLevelNavE
 import mega.privacy.android.core.sharedcomponents.requeststatus.RequestStatusProgressContainer
 import mega.privacy.android.navigation.contract.NavigationHandler
 import mega.privacy.android.navigation.contract.TransferHandler
+import mega.privacy.android.navigation.contract.navkey.MainNavItemNavKey
 import mega.privacy.android.navigation.contract.shared.LocalSharedViewModelStoreOwner
 import mega.privacy.android.navigation.contract.state.LocalNavigationRailVisible
 import mega.privacy.android.navigation.contract.state.LocalSelectionModeController
@@ -138,6 +140,18 @@ fun HomeScreens(
             }
             val topLevelDestinationClasses = remember(currentState.mainNavItems) {
                 currentState.mainNavItems.map { it.destination::class }.toSet()
+            }
+            DisposableEffect(key, innerNavigationHandler) {
+                val attachment = outerNavigationHandler.attachNestedNavigation(key) { destinations ->
+                    navigateInHomeScreens(
+                        destinations = destinations,
+                        barDestinations = latestState.mainNavItems.map { it.destination },
+                        enabledDestinations = latestState.mainNavDestinations,
+                        selectTab = homeScreenStacks::switchTopLevel,
+                        navigate = innerNavigationHandler::navigate,
+                    )
+                }
+                onDispose { attachment.close() }
             }
             NewAdsContainer(
                 modifier = modifier.fillMaxSize(),
@@ -261,7 +275,10 @@ private class FallbackKey : NavKey
  * Handles keys the main navigation graph has no entry for by forwarding them to the outer
  * navigation graph, e.g. a destination of a disabled main nav item whose screen is registered
  * as a feature destination. Destinations of the current navigation bar items are never
- * forwarded, as the outer graph has no entries for them.
+ * forwarded, as the outer graph has no entries for them. [navigateInHomeScreens] accepts only
+ * destinations of enabled items, which the main navigation graph has entries for, so this
+ * function never forwards a key that the outer navigation graph gave to the home screens back
+ * to the outer navigation graph.
  */
 private fun fallback(
     unknownKey: NavKey,
@@ -277,6 +294,38 @@ private fun fallback(
         }
         innerNavigationHandler.back()
     }
+}
+
+/**
+ * Shows [destinations] that the outer navigation graph gives to the home screens, and returns
+ * whether they are shown.
+ *
+ * Only a single destination that equals the destination of an enabled main nav item is shown,
+ * because the main navigation graph has entries only for those. A destination of a bar item
+ * selects its tab. Any other enabled destination is added to the selected tab, so that it shows
+ * with the navigation bar, and the inner navigation handler does not add it again when it is
+ * already on top.
+ *
+ * @param destinations the destinations the outer navigation graph would add
+ * @param barDestinations the destinations of the items in the navigation bar
+ * @param enabledDestinations the destinations of all enabled items
+ * @param selectTab selects the tab of a bar item
+ * @param navigate adds a destination to the selected tab
+ */
+internal fun navigateInHomeScreens(
+    destinations: List<NavKey>,
+    barDestinations: Collection<MainNavItemNavKey>,
+    enabledDestinations: Collection<MainNavItemNavKey>,
+    selectTab: (MainNavItemNavKey) -> Unit,
+    navigate: (NavKey) -> Unit,
+): Boolean {
+    val destination = destinations.singleOrNull() as? MainNavItemNavKey ?: return false
+    when (destination) {
+        in barDestinations -> selectTab(destination)
+        in enabledDestinations -> navigate(destination)
+        else -> return false
+    }
+    return true
 }
 
 private const val CUSTOM_NAVIGATION_ACTIVE_EFFECT_KEY = "custom_navigation_active"

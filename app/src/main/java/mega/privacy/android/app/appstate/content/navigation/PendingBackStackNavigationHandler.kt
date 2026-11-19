@@ -9,6 +9,7 @@ import mega.privacy.android.navigation.contract.NavigationHandler
 import mega.privacy.android.navigation.contract.NavigationResultsHandler
 import mega.privacy.android.navigation.contract.dialog.DialogNavKey
 import mega.privacy.android.navigation.contract.navOptions
+import mega.privacy.android.navigation.contract.navkey.MainNavItemNavKey
 import mega.privacy.android.navigation.contract.navkey.NoNodeNavKey
 import mega.privacy.android.navigation.contract.navkey.NoSessionNavKey
 import timber.log.Timber
@@ -30,6 +31,8 @@ class PendingBackStackNavigationHandler(
     private val fetchNodeProvider: FetchNodeProvider,
     private val navigationResultManager: NavigationResultManager,
 ) : NavigationHandler, NavigationResultsHandler by navigationResultManager {
+
+    private var nestedNavigation: NestedNavigation? = null
 
     /**
      * Returns true if [navKey] is the fetch-root-node destination.
@@ -140,6 +143,10 @@ class PendingBackStackNavigationHandler(
             }
 
             else -> {
+                if (navOptions?.popUpTo == null && navigateNested(destinations)) {
+                    logBackStack("navigate nested : ${destinations.logNames()}")
+                    return
+                }
                 if (navOptions?.bringToFront == true) {
                     destinations.map { it::class }.distinct().forEach(::removeAll)
                 }
@@ -155,6 +162,37 @@ class PendingBackStackNavigationHandler(
         }
         ensureNotEmpty()
         logBackStack("navigate : ${destinations.logNames()}")
+    }
+
+    override fun attachNestedNavigation(
+        host: NavKey,
+        navigate: (List<NavKey>) -> Boolean,
+    ): AutoCloseable {
+        val attachment = NestedNavigation(host, navigate)
+        nestedNavigation = attachment
+        navigateToPendingScreens()
+        return AutoCloseable {
+            if (nestedNavigation === attachment) nestedNavigation = null
+        }
+    }
+
+    /**
+     * Returns true when the nested back stack of the top entry shows [destinations], or when
+     * [destinations] are queued for it.
+     *
+     * The home screens attach their nested navigation after they are composed. A main nav item
+     * destination that arrives before the home screens attach it, for example when the passcode
+     * screen is removed, is queued. Adding the destination on top would show a second copy of a
+     * screen that the home screens already show with the navigation bar.
+     */
+    private fun navigateNested(destinations: List<NavKey>): Boolean {
+        val top = backstack.lastOrNull() ?: return false
+        nestedNavigation?.takeIf { it.host == top }?.let { return it.navigate(destinations) }
+        if (top.isHomeScreenKey() && destinations.all { it is MainNavItemNavKey }) {
+            queueDestinations(destinations)
+            return true
+        }
+        return false
     }
 
     override fun backTo(destination: NavKey, inclusive: Boolean) {
@@ -495,6 +533,11 @@ class PendingBackStackNavigationHandler(
 
     private fun List<NavKey>.logNames(): String =
         joinToString(prefix = "[", postfix = "]") { it.logTypeName() }
+
+    private class NestedNavigation(
+        val host: NavKey,
+        val navigate: (List<NavKey>) -> Boolean,
+    )
 
     sealed interface AuthStatus {
         val isLoggedIn: Boolean

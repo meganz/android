@@ -13,6 +13,7 @@ import mega.privacy.android.core.test.RecordingTimberTree
 import mega.privacy.android.domain.entity.node.root.RefreshEvent
 import mega.privacy.android.navigation.contract.dialog.DialogNavKey
 import mega.privacy.android.navigation.contract.navOptions
+import mega.privacy.android.navigation.contract.navkey.MainNavItemNavKey
 import mega.privacy.android.navigation.contract.navkey.NoNodeNavKey
 import mega.privacy.android.navigation.contract.navkey.NoSessionNavKey
 import mega.privacy.android.navigation.destination.HomeScreensNavKey
@@ -1358,6 +1359,119 @@ class PendingBackStackNavigationHandlerTest {
         assertThat(tree.messages).isNotEmpty()
         assertThat(tree.messages.none { it.contains(SENSITIVE_VALUE) }).isTrue()
     }
+
+    @Test
+    fun `test that navigate gives the destination to the nested navigation when its host is on top`() {
+        val host = HomeScreensNavKey()
+        backStack.replaceWith(host)
+        val received = mutableListOf<List<NavKey>>()
+        underTest.attachNestedNavigation(host) { received.add(it); true }
+
+        underTest.navigate(MainNavItemDestination)
+
+        assertThat(received).containsExactly(listOf(MainNavItemDestination))
+        assertThat(backStack).containsExactly(host)
+    }
+
+    @Test
+    fun `test that navigate adds the destination to the back stack when the nested navigation declines it`() {
+        val host = HomeScreensNavKey()
+        backStack.replaceWith(host)
+        underTest.attachNestedNavigation(host) { false }
+
+        underTest.navigate(MainNavItemDestination)
+
+        assertThat(backStack).containsExactly(host, MainNavItemDestination).inOrder()
+    }
+
+    @Test
+    fun `test that navigate does not offer the destination to the nested navigation when its host is not on top`() {
+        val host = HomeScreensNavKey()
+        backStack.replaceWith(host, Destination1)
+        val received = mutableListOf<List<NavKey>>()
+        underTest.attachNestedNavigation(host) { received.add(it); true }
+
+        underTest.navigate(MainNavItemDestination)
+
+        assertThat(received).isEmpty()
+        assertThat(backStack.last()).isEqualTo(MainNavItemDestination)
+    }
+
+    @Test
+    fun `test that navigate does not offer the destination to the nested navigation when navOptions has popUpTo`() {
+        val host = HomeScreensNavKey()
+        backStack.replaceWith(host)
+        val received = mutableListOf<List<NavKey>>()
+        underTest.attachNestedNavigation(host) { received.add(it); true }
+
+        underTest.navigate(
+            MainNavItemDestination,
+            navOptions { popUpTo(HomeScreensNavKey::class) },
+        )
+
+        assertThat(received).isEmpty()
+        assertThat(backStack.last()).isEqualTo(MainNavItemDestination)
+    }
+
+    @Test
+    fun `test that navigate keeps a main nav item destination queued when the home screens are on top and nothing is attached`() {
+        val host = HomeScreensNavKey()
+        backStack.replaceWith(host)
+
+        underTest.navigate(MainNavItemDestination)
+
+        assertThat(backStack).containsExactly(host)
+        assertThat(backStack.pending).containsExactly(MainNavItemDestination)
+    }
+
+    @Test
+    fun `test that navigate adds a destination that is not a main nav item when the home screens are on top and nothing is attached`() {
+        val host = HomeScreensNavKey()
+        backStack.replaceWith(host)
+
+        underTest.navigate(Destination1)
+
+        assertThat(backStack).containsExactly(host, Destination1).inOrder()
+        assertThat(backStack.pending).isEmpty()
+    }
+
+    @Test
+    fun `test that attachNestedNavigation gives the nested navigation a destination queued while the passcode was locked`() {
+        val host = HomeScreensNavKey()
+        backStack.replaceWith(host)
+        underTest.onPasscodeStateChanged(true)
+        underTest.navigate(MainNavItemDestination)
+        underTest.onPasscodeStateChanged(false)
+        val received = mutableListOf<List<NavKey>>()
+
+        underTest.attachNestedNavigation(host) { received.add(it); true }
+
+        assertThat(received).containsExactly(listOf(MainNavItemDestination))
+        assertThat(backStack).containsExactly(host)
+        assertThat(backStack.pending).isEmpty()
+    }
+
+    @Test
+    fun `test that closing an older attachment does not detach the newer nested navigation`() {
+        val host = HomeScreensNavKey()
+        backStack.replaceWith(host)
+        val older = underTest.attachNestedNavigation(host) { false }
+        val received = mutableListOf<List<NavKey>>()
+        underTest.attachNestedNavigation(host) { received.add(it); true }
+
+        older.close()
+        underTest.navigate(MainNavItemDestination)
+
+        assertThat(received).containsExactly(listOf(MainNavItemDestination))
+    }
+
+    private fun PendingBackStack<NavKey>.replaceWith(vararg keys: NavKey) {
+        clear()
+        addAll(keys)
+    }
+
+    @Serializable
+    private data object MainNavItemDestination : MainNavItemNavKey
 
     private data object DialogDestination1 : DialogNavKey
     private data object DialogDestination2 : DialogNavKey

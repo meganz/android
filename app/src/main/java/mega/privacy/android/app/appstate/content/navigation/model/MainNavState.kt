@@ -19,6 +19,8 @@ sealed interface MainNavState {
     data class Data(
         val mainNavItems: ImmutableList<NavigationItem>,
         val mainNavScreens: ImmutableSet<EntryProviderScope<NavKey>.(navigationHandler: NavigationHandler, NavigationUiController, TransferHandler) -> Unit>,
+        /** The destinations of all enabled items, including items not in the bar. */
+        val mainNavDestinations: ImmutableSet<MainNavItemNavKey>,
         val initialDestination: MainNavItemNavKey,
         val isConnected: Boolean,
         val isCustomisedArrangement: Boolean,
