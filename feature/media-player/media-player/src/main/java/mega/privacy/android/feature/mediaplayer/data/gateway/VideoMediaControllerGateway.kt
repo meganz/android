@@ -2,6 +2,7 @@ package mega.privacy.android.feature.mediaplayer.data.gateway
 
 import android.view.TextureView
 import kotlinx.coroutines.flow.Flow
+import mega.privacy.android.feature.mediaplayer.data.model.PlayerIndex
 import mega.privacy.android.feature.mediaplayer.data.model.VideoControllerState
 
 /**
@@ -84,6 +85,12 @@ interface VideoMediaControllerGateway {
 
     /** Skips to the next item in the queue. No-op when there is none. */
     fun skipToNext()
+
+    /**
+     * Plays the item at [index] from its start. Takes the position in the player, not the row in
+     * the queue, because the two differ when the order is shuffled.
+     */
+    fun seekToItem(index: PlayerIndex)
 
     /**
      * Skips to the previous item in the queue, or restarts the current one when playback is past

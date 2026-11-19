@@ -5337,4 +5337,12 @@
         <item quantity="one">You might not be able to open this file if you change its extension.</item>
         <item quantity="other">You might not be able to open these files if you change their extensions.</item>
     </plurals>
+    <!-- Header in the play queue of the video player, shown above the videos that have already played. -->
+    <string name="video_player_queue_previous_header">Previous</string>
+    <!-- Header in the play queue of the video player, shown above the video that is playing now. -->
+    <string name="video_player_queue_now_playing_header">Now playing</string>
+    <!-- Header in the play queue of the video player, shown above the current video while playback is paused. -->
+    <string name="video_player_queue_now_playing_paused_header">Now playing (paused)</string>
+    <!-- Header in the play queue of the video player, shown above the videos that will play after the current one. -->
+    <string name="video_player_queue_next_header">Next</string>
 </resources>

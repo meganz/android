@@ -5,11 +5,14 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.size
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.click
 import androidx.compose.ui.test.getBoundsInRoot
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
+import androidx.compose.ui.test.onAllNodesWithTag
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
@@ -21,6 +24,9 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.google.common.truth.Truth.assertThat
 import mega.privacy.android.feature.mediaplayer.components.VIDEO_PLAYER_SEEK_BAR_TEST_TAG
 import mega.privacy.android.feature.mediaplayer.components.VIDEO_PLAYER_TIME_TEST_TAG
+import mega.privacy.android.core.ui.test.onNodeWithText
+import mega.privacy.android.feature.mediaplayer.data.model.PlayerIndex
+import mega.privacy.android.feature.mediaplayer.data.model.VideoQueueItem
 import mega.privacy.android.feature.mediaplayer.videoplayer.presentation.model.VideoPlayerLaunchSourceType
 import mega.privacy.android.feature.mediaplayer.videoplayer.presentation.model.VideoPlayerMoreOption
 import mega.privacy.android.feature.mediaplayer.videoplayer.presentation.model.VideoPlayerUiState
@@ -28,6 +34,7 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.annotation.Config
+import mega.privacy.android.shared.resources.R as sharedR
 
 @Config(sdk = [34])
 @RunWith(AndroidJUnit4::class)
@@ -52,6 +59,9 @@ class VideoPlayerScreenTest {
         canRewind: Boolean = true,
         canFastForward: Boolean = true,
         isMoreOptionsShown: Boolean = false,
+        queueItems: List<VideoQueueItem> = emptyList(),
+        currentQueueIndex: Int = 0,
+        isQueueShown: Boolean = false,
     ) = VideoPlayerUiState.Data(
         currentPlayingHandle = 1L,
         currentPlayingItemName = "video.mp4",
@@ -70,8 +80,21 @@ class VideoPlayerScreenTest {
         hasPrevious = hasPrevious,
         canRewind = canRewind,
         canFastForward = canFastForward,
+        queueItems = queueItems,
+        currentQueueIndex = currentQueueIndex,
+        queueTitle = QUEUE_TITLE,
         isMoreOptionsShown = isMoreOptionsShown,
+        isQueueShown = isQueueShown,
     )
+
+    private fun queue(size: Int, durationMs: Long? = 60_000L) = List(size) { index ->
+        VideoQueueItem(
+            name = "video$index.mp4",
+            handle = (index + 1).toLong(),
+            durationMs = durationMs,
+            playerIndex = PlayerIndex(index),
+        )
+    }
 
     /**
      * Rendered inside a fixed box rather than the whole screen, so the bounds the picture is laid
@@ -90,6 +113,9 @@ class VideoPlayerScreenTest {
         onMoreActionsClick: () -> Unit = {},
         onMoreOptionsClick: () -> Unit = {},
         onMoreOptionsDismiss: () -> Unit = {},
+        onPlayQueueClick: () -> Unit = {},
+        onQueueBackClick: () -> Unit = {},
+        onQueueItemClick: (VideoQueueItem) -> Unit = {},
         onSaveToMegaClick: (() -> Unit)? = null,
         containerWidth: Dp = CONTAINER_WIDTH,
         containerHeight: Dp = CONTAINER_HEIGHT,
@@ -111,6 +137,9 @@ class VideoPlayerScreenTest {
                     onMoreActionsClick = onMoreActionsClick,
                     onMoreOptionsClick = onMoreOptionsClick,
                     onMoreOptionsDismiss = onMoreOptionsDismiss,
+                    onPlayQueueClick = onPlayQueueClick,
+                    onQueueBackClick = onQueueBackClick,
+                    onQueueItemClick = onQueueItemClick,
                     onSaveToMegaClick = onSaveToMegaClick,
                 )
             }
@@ -513,6 +542,7 @@ class VideoPlayerScreenTest {
         /** What `VideoPlayerPlayPauseButton` labels its icon with; it carries no string resource. */
         const val PLAY_DESCRIPTION = "Play"
         const val PAUSE_DESCRIPTION = "Pause"
+        const val QUEUE_TITLE = "Videos"
 
         /** The four buttons flanking play/pause, in the order the live player lays them out. */
         val TRANSPORT_TEST_TAGS = listOf(
@@ -575,7 +605,7 @@ class VideoPlayerScreenTest {
 
     @Test
     fun `test that the more options sheet shows its four rows`() {
-        setScreen(data(isMoreOptionsShown = true))
+        setScreen(data(isMoreOptionsShown = true, queueItems = queue(3)))
 
         VideoPlayerMoreOption.entries.forEach { option ->
             composeTestRule.onNodeWithTag(option.testTag, useUnmergedTree = true).assertExists()
@@ -606,4 +636,187 @@ class VideoPlayerScreenTest {
         assertThat(dismissed).isEqualTo(1)
     }
 
+    @Test
+    fun `test that the more options sheet has no playlist row when the queue is two items or fewer`() {
+        setScreen(data(isMoreOptionsShown = true, queueItems = queue(2)))
+
+        composeTestRule.onNodeWithTag(
+            VideoPlayerMoreOption.Playlist.testTag,
+            useUnmergedTree = true,
+        ).assertDoesNotExist()
+        composeTestRule.onNodeWithTag(
+            VideoPlayerMoreOption.Lock.testTag,
+            useUnmergedTree = true,
+        ).assertExists()
+    }
+
+    @Test
+    fun `test that tapping the playlist row asks for the queue`() {
+        var opened = 0
+        var dismissed = 0
+        setScreen(
+            data(isMoreOptionsShown = true, queueItems = queue(3)),
+            onMoreOptionsDismiss = { dismissed++ },
+            onPlayQueueClick = { opened++ },
+        )
+
+        composeTestRule.onNodeWithTag(
+            VideoPlayerMoreOption.Playlist.testTag,
+            useUnmergedTree = true,
+        ).performClick()
+        composeTestRule.waitForIdle()
+
+        assertThat(dismissed).isEqualTo(1)
+        assertThat(opened).isEqualTo(1)
+    }
+
+    @Test
+    fun `test that the queue is absent until it is opened`() {
+        setScreen(data(queueItems = queue(3)))
+
+        composeTestRule.onNodeWithTag(VIDEO_PLAYER_QUEUE_TEST_TAG).assertDoesNotExist()
+    }
+
+    @Test
+    fun `test that the queue shows its title and a header for each section`() {
+        setScreen(
+            data(queueItems = queue(3), currentQueueIndex = 1, isQueueShown = true),
+            containerWidth = TRANSPORT_CONTAINER_WIDTH,
+            containerHeight = TRANSPORT_CONTAINER_HEIGHT,
+        )
+
+        composeTestRule.onNodeWithText(QUEUE_TITLE).assertExists()
+        composeTestRule.onNodeWithText(sharedR.string.video_player_queue_previous_header)
+            .assertExists()
+        composeTestRule.onNodeWithText(sharedR.string.video_player_queue_now_playing_paused_header)
+            .assertExists()
+        composeTestRule.onNodeWithText(sharedR.string.video_player_queue_next_header).assertExists()
+        composeTestRule.onAllNodesWithTag(VIDEO_PLAYER_QUEUE_ITEM_TEST_TAG).assertCountEquals(3)
+    }
+
+    @Test
+    fun `test that the paused playing row shows its position, a badge and no reorder handle`() {
+        setScreen(
+            data(
+                queueItems = queue(3),
+                currentQueueIndex = 1,
+                isQueueShown = true,
+                currentPositionMs = 30_000L,
+                durationMs = 225_000L,
+            ),
+            containerWidth = TRANSPORT_CONTAINER_WIDTH,
+            containerHeight = TRANSPORT_CONTAINER_HEIGHT,
+        )
+
+        // The row's own duration, not the one the player reports.
+        composeTestRule.onNodeWithText("0:30 / 1:00").assertExists()
+        composeTestRule.onAllNodesWithText("1:00").assertCountEquals(2)
+        composeTestRule.onNodeWithTag(
+            VIDEO_PLAYER_QUEUE_PAUSED_BADGE_TEST_TAG,
+            useUnmergedTree = true,
+        ).assertExists()
+        // One row is still to play, and only that one can be reordered.
+        composeTestRule.onAllNodesWithTag(
+            VIDEO_PLAYER_QUEUE_REORDER_TEST_TAG,
+            useUnmergedTree = true,
+        ).assertCountEquals(1)
+    }
+
+    @Test
+    fun `test that the playing row takes the duration from the player when its item has none`() {
+        setScreen(
+            data(
+                queueItems = queue(3, durationMs = null),
+                isQueueShown = true,
+                currentPositionMs = 72_000L,
+                durationMs = 225_000L,
+            ),
+            containerWidth = TRANSPORT_CONTAINER_WIDTH,
+            containerHeight = TRANSPORT_CONTAINER_HEIGHT,
+        )
+
+        composeTestRule.onNodeWithText("1:12 / 3:45").assertExists()
+    }
+
+    @Test
+    fun `test that system back closes the queue and not the player`() {
+        var queueClosed = 0
+        var playerClosed = 0
+        setScreen(
+            data(queueItems = queue(3), isQueueShown = true),
+            onBackClick = { playerClosed++ },
+            onQueueBackClick = { queueClosed++ },
+        )
+
+        composeTestRule.runOnUiThread {
+            composeTestRule.activity.onBackPressedDispatcher.onBackPressed()
+        }
+        composeTestRule.waitForIdle()
+
+        assertThat(queueClosed).isEqualTo(1)
+        assertThat(playerClosed).isEqualTo(0)
+    }
+
+    @Test
+    fun `test that the back arrow of the queue asks to close it`() {
+        var closed = 0
+        setScreen(
+            data(queueItems = queue(3), isQueueShown = true),
+            onQueueBackClick = { closed++ },
+            containerWidth = TRANSPORT_CONTAINER_WIDTH,
+            containerHeight = TRANSPORT_CONTAINER_HEIGHT,
+        )
+
+        // A single node: the player's own bar under the queue is out of the semantics tree.
+        composeTestRule.onNodeWithContentDescription(BACK_DESCRIPTION).performClick()
+
+        assertThat(closed).isEqualTo(1)
+    }
+
+    @Test
+    fun `test that a tap on a queue row reports that item`() {
+        val items = queue(3)
+        var tapped: VideoQueueItem? = null
+        setScreen(
+            data(queueItems = items, currentQueueIndex = 0, isQueueShown = true),
+            onQueueItemClick = { tapped = it },
+            containerWidth = TRANSPORT_CONTAINER_WIDTH,
+            containerHeight = TRANSPORT_CONTAINER_HEIGHT,
+        )
+
+        composeTestRule.onAllNodesWithTag(VIDEO_PLAYER_QUEUE_ITEM_TEST_TAG)[2].performClick()
+
+        assertThat(tapped).isEqualTo(items[2])
+    }
+
+    @Test
+    fun `test that the playing row reads as paused whatever the player is doing`() {
+        setScreen(
+            data(queueItems = queue(3), isQueueShown = true, playWhenReady = true),
+            containerWidth = TRANSPORT_CONTAINER_WIDTH,
+            containerHeight = TRANSPORT_CONTAINER_HEIGHT,
+        )
+
+        composeTestRule.onNodeWithText(sharedR.string.video_player_queue_now_playing_paused_header)
+            .assertExists()
+        composeTestRule.onNodeWithTag(
+            VIDEO_PLAYER_QUEUE_PAUSED_BADGE_TEST_TAG,
+            useUnmergedTree = true,
+        ).assertExists()
+    }
+
+    @Test
+    fun `test that a tap on a queue row does not reach the picture`() {
+        var taps = 0
+        setScreen(
+            data(queueItems = queue(3), isQueueShown = true),
+            onPlayerTap = { taps++ },
+            containerWidth = TRANSPORT_CONTAINER_WIDTH,
+            containerHeight = TRANSPORT_CONTAINER_HEIGHT,
+        )
+
+        composeTestRule.onAllNodesWithTag(VIDEO_PLAYER_QUEUE_ITEM_TEST_TAG)[0].performClick()
+
+        assertThat(taps).isEqualTo(0)
+    }
 }

@@ -1,0 +1,324 @@
+package mega.privacy.android.feature.mediaplayer.videoplayer.presentation
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.asPaddingValues
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.dp
+import mega.android.core.ui.components.MegaText
+import mega.android.core.ui.components.image.MegaIcon
+import mega.android.core.ui.components.toolbar.AppBarNavigationType
+import mega.android.core.ui.components.toolbar.MegaTopAppBar
+import mega.android.core.ui.model.menu.MenuActionString
+import mega.android.core.ui.theme.values.IconColor
+import mega.android.core.ui.theme.values.TextColor
+import mega.privacy.android.domain.entity.node.thumbnail.ThumbnailRequest
+import mega.privacy.android.feature.mediaplayer.components.formatPlaybackTime
+import mega.privacy.android.feature.mediaplayer.data.model.VideoQueueItem
+import mega.privacy.android.icon.pack.IconPack
+import mega.privacy.android.shared.nodes.components.NodeThumbnailView
+import mega.privacy.android.shared.nodes.components.ThumbnailLayoutType
+import mega.privacy.android.core.R as coreR
+import mega.privacy.android.icon.pack.R as iconPackR
+import mega.privacy.android.shared.resources.R as sharedR
+
+internal data object VideoPlayerQueueMoreMenuAction : MenuActionString(
+    icon = IconPack.Medium.Thin.Outline.MoreVertical,
+    descriptionRes = coreR.string.label_more,
+    testTag = VIDEO_PLAYER_QUEUE_MORE_BUTTON_TEST_TAG,
+)
+
+/**
+ * The play queue, drawn over the player rather than as a destination of its own so that it shares
+ * the screen's player. Laid out as the live queue is: what has played, what is playing and what
+ * is next, each under its own header.
+ *
+ * The playing row always reads as paused, as the live queue's does. The more button and the
+ * reorder handles do nothing yet.
+ *
+ * @param items The queue, in play order.
+ * @param currentIndex Which row is playing.
+ * @param currentPositionMs How far into the playing item playback is.
+ * @param currentDurationMs Length of the playing item as the player reports it, used when the
+ * item carries none.
+ */
+@Composable
+internal fun VideoPlayerQueueContent(
+    title: String,
+    items: List<VideoQueueItem>,
+    currentIndex: Int,
+    currentPositionMs: Long,
+    currentDurationMs: Long,
+    onBackClick: () -> Unit,
+    onItemClick: (VideoQueueItem) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val listState = rememberLazyListState(
+        initialFirstVisibleItemIndex = currentIndex.coerceIn(0, (items.size - 1).coerceAtLeast(0)),
+    )
+
+    LaunchedEffect(currentIndex) {
+        if (currentIndex in items.indices) listState.animateScrollToItem(currentIndex)
+    }
+
+    Column(
+        modifier = modifier
+            .fillMaxSize()
+            .background(QUEUE_PLAYED_BACKGROUND)
+            // A tap that reaches the player under the queue would toggle its controls.
+            .pointerInput(Unit) { detectTapGestures { } }
+            .testTag(VIDEO_PLAYER_QUEUE_TEST_TAG),
+    ) {
+        MegaTopAppBar(
+            title = title,
+            navigationType = AppBarNavigationType.Back(onBackClick),
+            actions = listOf(VideoPlayerQueueMoreMenuAction),
+            onActionPressed = {},
+        )
+        LazyColumn(
+            state = listState,
+            modifier = Modifier.fillMaxWidth(),
+            contentPadding = WindowInsets.navigationBars.asPaddingValues(),
+        ) {
+            // Keyed on the player index rather than the media id, which is unique only by
+            // convention; a repeated key would fail the list.
+            itemsIndexed(items, key = { _, item -> item.playerIndex.value }) { index, item ->
+                val section = when {
+                    index < currentIndex -> QueueSection.Previous
+                    index == currentIndex -> QueueSection.Playing
+                    else -> QueueSection.Next
+                }
+                val isCurrent = section == QueueSection.Playing
+                QueueRow(
+                    item = item,
+                    section = section,
+                    isFirst = index == 0,
+                    isLast = index == items.lastIndex,
+                    subtitle = if (isCurrent) {
+                        val duration = item.durationMs ?: currentDurationMs.takeIf { it > 0 } ?: 0L
+                        "${formatPlaybackTime(currentPositionMs)} / ${formatPlaybackTime(duration)}"
+                    } else {
+                        item.durationMs?.let { formatPlaybackTime(it) }.orEmpty()
+                    },
+                    onClick = { onItemClick(item) },
+                )
+            }
+        }
+    }
+}
+
+private enum class QueueSection { Previous, Playing, Next }
+
+@Composable
+private fun QueueRow(
+    item: VideoQueueItem,
+    section: QueueSection,
+    isFirst: Boolean,
+    isLast: Boolean,
+    subtitle: String,
+    onClick: () -> Unit,
+) {
+    val isCurrent = section == QueueSection.Playing
+    val rowBackground =
+        if (section == QueueSection.Next) QUEUE_UPCOMING_BACKGROUND else QUEUE_PLAYED_BACKGROUND
+    Column(modifier = Modifier.fillMaxWidth().background(rowBackground)) {
+        if (isCurrent || (isFirst && section == QueueSection.Previous)) {
+            MegaText(
+                text = stringResource(
+                    if (isCurrent) {
+                        sharedR.string.video_player_queue_now_playing_paused_header
+                    } else {
+                        sharedR.string.video_player_queue_previous_header
+                    }
+                ),
+                textColor = TextColor.Accent,
+                style = MaterialTheme.typography.bodyMedium,
+                modifier = Modifier
+                    .padding(start = TEXT_START, top = HEADER_TOP_PADDING)
+                    .testTag(VIDEO_PLAYER_QUEUE_HEADER_TEST_TAG),
+            )
+        }
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .heightIn(min = ROW_MIN_HEIGHT)
+                .clickable(onClick = onClick)
+                .testTag(VIDEO_PLAYER_QUEUE_ITEM_TEST_TAG),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            QueueThumbnail(item = item, showsPausedBadge = isCurrent)
+            Column(
+                modifier = Modifier
+                    .weight(1f)
+                    .padding(horizontal = TEXT_SPACING),
+            ) {
+                MegaText(
+                    text = item.name.orEmpty(),
+                    textColor = TextColor.Primary,
+                    style = MaterialTheme.typography.bodyLarge,
+                    maxLines = 1,
+                )
+                MegaText(
+                    text = subtitle,
+                    textColor = TextColor.Secondary,
+                    style = MaterialTheme.typography.bodyMedium,
+                    maxLines = 1,
+                )
+            }
+            if (section == QueueSection.Next) {
+                MegaIcon(
+                    imageVector = IconPack.Medium.Thin.Outline.Menu01,
+                    tint = IconColor.OnColor,
+                    contentDescription = null,
+                    modifier = Modifier
+                        .padding(end = ROW_HORIZONTAL_PADDING)
+                        .size(REORDER_ICON_SIZE)
+                        .testTag(VIDEO_PLAYER_QUEUE_REORDER_TEST_TAG),
+                )
+            }
+        }
+        if (isCurrent && !isLast) {
+            Box(modifier = Modifier.fillMaxWidth().background(QUEUE_UPCOMING_BACKGROUND)) {
+                MegaText(
+                    text = stringResource(sharedR.string.video_player_queue_next_header),
+                    textColor = TextColor.Accent,
+                    style = MaterialTheme.typography.bodySmall,
+                    modifier = Modifier
+                        .padding(horizontal = TEXT_START, vertical = FOOTER_VERTICAL_PADDING)
+                        .testTag(VIDEO_PLAYER_QUEUE_FOOTER_TEST_TAG),
+                )
+            }
+        }
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .background(
+                    if (section == QueueSection.Previous) {
+                        QUEUE_PLAYED_BACKGROUND
+                    } else {
+                        QUEUE_UPCOMING_BACKGROUND
+                    }
+                )
+                .padding(start = TEXT_START)
+                .height(DIVIDER_THICKNESS)
+                .background(QUEUE_DIVIDER),
+        )
+    }
+}
+
+@Composable
+private fun QueueThumbnail(item: VideoQueueItem, showsPausedBadge: Boolean) {
+    Box(
+        modifier = Modifier
+            .padding(start = ROW_HORIZONTAL_PADDING)
+            .size(THUMBNAIL_SIZE)
+            .clip(RoundedCornerShape(THUMBNAIL_CORNER_RADIUS)),
+        contentAlignment = Alignment.Center,
+    ) {
+        NodeThumbnailView(
+            data = item.handle?.let { ThumbnailRequest.fromHandle(it) },
+            contentDescription = null,
+            defaultImage = iconPackR.drawable.ic_video_medium_solid,
+            layoutType = ThumbnailLayoutType.List,
+            modifier = Modifier.fillMaxSize(),
+        )
+        if (showsPausedBadge) {
+            Box(
+                modifier = Modifier
+                    .size(PAUSED_BADGE_SIZE)
+                    .clip(CircleShape)
+                    .background(Color.DarkGray)
+                    .testTag(VIDEO_PLAYER_QUEUE_PAUSED_BADGE_TEST_TAG),
+                contentAlignment = Alignment.Center,
+            ) {
+                MegaIcon(
+                    imageVector = IconPack.Medium.Thin.Outline.Pause,
+                    tint = IconColor.OnColor,
+                    contentDescription = null,
+                    modifier = Modifier.size(PAUSED_ICON_SIZE),
+                )
+            }
+        }
+    }
+}
+
+/** `dark_grey` in the live queue: the rows that have played, and the one playing. */
+private val QUEUE_PLAYED_BACKGROUND = Color(0xFF151616)
+
+/** `grey_800` in the live queue: the rows still to play. */
+private val QUEUE_UPCOMING_BACKGROUND = Color(0xFF2E2E2E)
+
+/** `white_alpha_012` in the live queue. */
+private val QUEUE_DIVIDER = Color(0x1FFFFFFF)
+
+/** Where the live queue starts its headers and dividers. */
+private val TEXT_START = 72.dp
+
+private val HEADER_TOP_PADDING = 20.dp
+
+private val FOOTER_VERTICAL_PADDING = 10.dp
+
+private val ROW_MIN_HEIGHT = 72.dp
+
+private val ROW_HORIZONTAL_PADDING = 24.dp
+
+private val TEXT_SPACING = 12.dp
+
+private val THUMBNAIL_SIZE = 48.dp
+
+private val THUMBNAIL_CORNER_RADIUS = 5.dp
+
+private val PAUSED_BADGE_SIZE = 24.dp
+
+private val PAUSED_ICON_SIZE = 12.dp
+
+private val REORDER_ICON_SIZE = 24.dp
+
+private val DIVIDER_THICKNESS = 1.dp
+
+/** Test tag for the play queue drawn over the player. */
+const val VIDEO_PLAYER_QUEUE_TEST_TAG = "video_player:queue"
+
+/** Test tag for the more button of the queue's top bar. */
+const val VIDEO_PLAYER_QUEUE_MORE_BUTTON_TEST_TAG = "video_player:queue_more_button"
+
+/** Test tag for a section header of the queue. */
+const val VIDEO_PLAYER_QUEUE_HEADER_TEST_TAG = "video_player:queue_header"
+
+/** Test tag for the "Next" footer under the playing row. */
+const val VIDEO_PLAYER_QUEUE_FOOTER_TEST_TAG = "video_player:queue_footer"
+
+/** Test tag for a row of the queue. */
+const val VIDEO_PLAYER_QUEUE_ITEM_TEST_TAG = "video_player:queue_item"
+
+/** Test tag for the reorder handle of a row still to play. */
+const val VIDEO_PLAYER_QUEUE_REORDER_TEST_TAG = "video_player:queue_reorder"
+
+/** Test tag for the paused badge on the current row's thumbnail. */
+const val VIDEO_PLAYER_QUEUE_PAUSED_BADGE_TEST_TAG = "video_player:queue_paused_badge"

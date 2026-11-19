@@ -1,6 +1,7 @@
 package mega.privacy.android.feature.mediaplayer.videoplayer.presentation.model
 
 import androidx.compose.runtime.Stable
+import mega.privacy.android.feature.mediaplayer.data.model.VideoQueueItem
 
 /**
  * UI state of the revamped video player.
@@ -62,7 +63,13 @@ sealed interface VideoPlayerUiState {
      * the first item too, where that command restarts it.
      * @property canRewind Whether the player will accept a rewind within the current item.
      * @property canFastForward Whether the player will accept a fast-forward within the item.
+     * @property queueItems The play queue in the order the player will play it. The more options
+     * sheet offers the queue only above [LARGEST_QUEUE_WITHOUT_PLAYLIST_ROW].
+     * @property currentQueueIndex Where the playing item sits in [queueItems].
+     * @property queueTitle Title of the play queue, as the launch gave it; empty when it gave none.
      * @property isMoreOptionsShown Whether the more options sheet is open.
+     * @property isQueueShown Whether the queue covers the player. An overlay rather than a
+     * destination of its own, so it shares this screen's player.
      */
     data class Data(
         val currentPlayingHandle: Long,
@@ -82,7 +89,11 @@ sealed interface VideoPlayerUiState {
         val hasPrevious: Boolean,
         val canRewind: Boolean,
         val canFastForward: Boolean,
+        val queueItems: List<VideoQueueItem>,
+        val currentQueueIndex: Int,
+        val queueTitle: String,
         val isMoreOptionsShown: Boolean,
+        val isQueueShown: Boolean,
     ) : VideoPlayerUiState
 
     /**
@@ -93,3 +104,6 @@ sealed interface VideoPlayerUiState {
      */
     data object InvalidLaunchSource : VideoPlayerUiState
 }
+
+/** The live player offers the play queue only above this many items. */
+internal const val LARGEST_QUEUE_WITHOUT_PLAYLIST_ROW = 2

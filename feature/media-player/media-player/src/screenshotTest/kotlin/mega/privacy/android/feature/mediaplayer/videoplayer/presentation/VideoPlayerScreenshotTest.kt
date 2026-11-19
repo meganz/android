@@ -4,6 +4,8 @@ import androidx.compose.runtime.Composable
 import com.android.tools.screenshot.PreviewTest
 import mega.android.core.ui.preview.CombinedThemePreviews
 import mega.android.core.ui.theme.AndroidThemeForPreviews
+import mega.privacy.android.feature.mediaplayer.data.model.PlayerIndex
+import mega.privacy.android.feature.mediaplayer.data.model.VideoQueueItem
 import mega.privacy.android.feature.mediaplayer.videoplayer.presentation.model.VideoPlayerLaunchSourceType
 import mega.privacy.android.feature.mediaplayer.videoplayer.presentation.model.VideoPlayerMoreOption
 import mega.privacy.android.feature.mediaplayer.videoplayer.presentation.model.VideoPlayerUiState
@@ -43,6 +45,9 @@ class VideoPlayerScreenshotTest {
                 onMoreActionsClick = {},
                 onMoreOptionsClick = {},
                 onMoreOptionsDismiss = {},
+                onPlayQueueClick = {},
+                onQueueBackClick = {},
+                onQueueItemClick = {},
             )
         }
     }
@@ -67,6 +72,9 @@ class VideoPlayerScreenshotTest {
                 onMoreActionsClick = {},
                 onMoreOptionsClick = {},
                 onMoreOptionsDismiss = {},
+                onPlayQueueClick = {},
+                onQueueBackClick = {},
+                onQueueItemClick = {},
             )
         }
     }
@@ -91,6 +99,9 @@ class VideoPlayerScreenshotTest {
                 onMoreActionsClick = {},
                 onMoreOptionsClick = {},
                 onMoreOptionsDismiss = {},
+                onPlayQueueClick = {},
+                onQueueBackClick = {},
+                onQueueItemClick = {},
             )
         }
     }
@@ -126,6 +137,9 @@ class VideoPlayerScreenshotTest {
                 onMoreActionsClick = {},
                 onMoreOptionsClick = {},
                 onMoreOptionsDismiss = {},
+                onPlayQueueClick = {},
+                onQueueBackClick = {},
+                onQueueItemClick = {},
             )
         }
     }
@@ -154,6 +168,9 @@ class VideoPlayerScreenshotTest {
                 onMoreActionsClick = {},
                 onMoreOptionsClick = {},
                 onMoreOptionsDismiss = {},
+                onPlayQueueClick = {},
+                onQueueBackClick = {},
+                onQueueItemClick = {},
                 onSaveToMegaClick = {},
             )
         }
@@ -187,6 +204,9 @@ class VideoPlayerScreenshotTest {
                 onMoreActionsClick = {},
                 onMoreOptionsClick = {},
                 onMoreOptionsDismiss = {},
+                onPlayQueueClick = {},
+                onQueueBackClick = {},
+                onQueueItemClick = {},
             )
         }
     }
@@ -203,6 +223,46 @@ class VideoPlayerScreenshotTest {
             VideoPlayerMoreOptionsContent(
                 options = VideoPlayerMoreOption.entries,
                 onOptionClick = {},
+            )
+        }
+    }
+
+    /** The play queue with all three sections, paused part way through the middle item. */
+    @PreviewTest
+    @CombinedThemePreviews
+    @Composable
+    fun VideoPlayerQueue() {
+        AndroidThemeForPreviews {
+            VideoPlayerScreen(
+                uiState = videoState(isLoading = false).copy(
+                    queueItems = List(5) { index ->
+                        VideoQueueItem(
+                            name = "video$index.mp4",
+                            handle = null,
+                            durationMs = 225_000L,
+                            playerIndex = PlayerIndex(index),
+                        )
+                    },
+                    currentQueueIndex = 2,
+                    queueTitle = "Videos",
+                    isQueueShown = true,
+                ),
+                onSurfaceReady = {},
+                onSurfaceReleased = {},
+                onPlayPauseClick = {},
+                onSeekTo = {},
+                onPreviousClick = {},
+                onRewindClick = {},
+                onFastForwardClick = {},
+                onNextClick = {},
+                onPlayerTap = {},
+                onBackClick = {},
+                onMoreActionsClick = {},
+                onMoreOptionsClick = {},
+                onMoreOptionsDismiss = {},
+                onPlayQueueClick = {},
+                onQueueBackClick = {},
+                onQueueItemClick = {},
             )
         }
     }
@@ -234,5 +294,9 @@ private fun videoState(
     hasPrevious = transportEnabled,
     canRewind = transportEnabled,
     canFastForward = transportEnabled,
+    queueItems = emptyList(),
+    currentQueueIndex = 0,
+    queueTitle = "",
     isMoreOptionsShown = false,
+    isQueueShown = false,
 )

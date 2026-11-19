@@ -12,6 +12,7 @@ import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.catch
@@ -23,9 +24,11 @@ import kotlinx.coroutines.flow.updateAndGet
 import kotlinx.coroutines.launch
 import mega.privacy.android.core.coroutine.asUiStateFlow
 import mega.privacy.android.domain.qualifier.ApplicationScope
+import mega.privacy.android.domain.usecase.call.IsParticipatingInChatCallUseCase
 import mega.privacy.android.domain.usecase.mediaplayer.HttpServerStopUseCase
 import mega.privacy.android.feature.mediaplayer.data.gateway.AudioPlayerInterruptionGateway
 import mega.privacy.android.feature.mediaplayer.data.gateway.VideoMediaControllerGateway
+import mega.privacy.android.feature.mediaplayer.data.model.VideoQueueItem
 import mega.privacy.android.feature.mediaplayer.videoplayer.navigation.VideoPlayerLaunchSourceHolder
 import mega.privacy.android.feature.mediaplayer.videoplayer.presentation.model.VideoPlayerLaunchSource
 import mega.privacy.android.feature.mediaplayer.videoplayer.presentation.model.VideoPlayerLaunchSourceType
@@ -47,6 +50,7 @@ internal class VideoPlayerViewModel @AssistedInject constructor(
     private val gateway: VideoMediaControllerGateway,
     private val audioPlayerInterruption: AudioPlayerInterruptionGateway,
     private val httpServerStopUseCase: HttpServerStopUseCase,
+    private val isParticipatingInChatCallUseCase: IsParticipatingInChatCallUseCase,
     @ApplicationScope private val applicationScope: CoroutineScope,
 ) : ViewModel() {
 
@@ -57,6 +61,9 @@ internal class VideoPlayerViewModel @AssistedInject constructor(
 
     /** Whether playback was running when the screen went away, and so should start again on return. */
     private var resumePlaybackOnReturn = false
+
+    /** Whether opening the queue paused playback, and so closing it should start it again. */
+    private var resumePlaybackOnQueueClose = false
 
     /**
      * What the player was asked to play, read from the holder exactly once.
@@ -101,6 +108,9 @@ internal class VideoPlayerViewModel @AssistedInject constructor(
     /** Whether the more options sheet is open. */
     private val moreOptionsShown = MutableStateFlow(false)
 
+    /** Whether the play queue covers the player. */
+    private val queueShown = MutableStateFlow(false)
+
     /**
      * The launch is resolved once; everything after it tracks the player.
      *
@@ -114,7 +124,8 @@ internal class VideoPlayerViewModel @AssistedInject constructor(
                 gateway.playerState,
                 controlsVisible,
                 moreOptionsShown,
-            ) { player, areControlsVisible, isMoreOptionsShown ->
+                queueShown,
+            ) { player, areControlsVisible, isMoreOptionsShown, isQueueShown ->
                 val name = player.currentMediaName ?: resolved.currentPlayingItemName
                 resolved.copy(
                     areControlsVisible = areControlsVisible,
@@ -138,7 +149,10 @@ internal class VideoPlayerViewModel @AssistedInject constructor(
                     hasPrevious = player.hasPrevious,
                     canRewind = player.canRewind,
                     canFastForward = player.canFastForward,
+                    queueItems = player.queueItems,
+                    currentQueueIndex = player.currentQueueIndex,
                     isMoreOptionsShown = isMoreOptionsShown,
+                    isQueueShown = isQueueShown,
                 )
             }
         } else {
@@ -187,6 +201,8 @@ internal class VideoPlayerViewModel @AssistedInject constructor(
      */
     fun onPlayerTap() {
         val state = uiState.value as? VideoPlayerUiState.Data ?: return
+        // A screen reader can still activate the picture under the sheet or the queue.
+        if (moreOptionsShown.value || queueShown.value) return
         val willBeVisible = controlsVisible.updateAndGet { !it }
         if (willBeVisible && state.isPlaying) {
             scheduleAutoHide()
@@ -197,6 +213,7 @@ internal class VideoPlayerViewModel @AssistedInject constructor(
 
     /** Opens the more options sheet. The controls do not hide while it is open. */
     fun onMoreOptionsClick() {
+        controlsVisible.value = true
         moreOptionsShown.value = true
     }
 
@@ -204,6 +221,57 @@ internal class VideoPlayerViewModel @AssistedInject constructor(
     fun onMoreOptionsDismissed() {
         moreOptionsShown.value = false
         restartAutoHideIfRunning()
+    }
+
+    /**
+     * Opens the play queue over the player and pauses playback, as the live player does. The
+     * controls are held open underneath: the system bars follow them, and the queue needs the
+     * status bar.
+     */
+    fun onPlayQueueClick() {
+        val state = uiState.value as? VideoPlayerUiState.Data ?: return
+        if (!queueShown.value) {
+            // Not once the item has ended: a play request would then start it again.
+            val hasEnded = !state.isPlaying && !state.isLoading
+            resumePlaybackOnQueueClose = state.playWhenReady && !hasEnded
+            if (resumePlaybackOnQueueClose) gateway.pauseWithoutUserIntent()
+        }
+        controlsVisible.value = true
+        queueShown.value = true
+    }
+
+    /**
+     * Closes the play queue and resumes what opening it paused. The controls stay on screen, as
+     * the live player's do.
+     */
+    fun onQueueDismissed() {
+        queueShown.value = false
+        if (resumePlaybackOnQueueClose) {
+            resumePlaybackOnQueueClose = false
+            gateway.play()
+        }
+        restartAutoHideIfRunning()
+    }
+
+    /**
+     * Plays the item the user tapped from its start and closes the queue. The playing item
+     * starts again too. Does nothing during a chat call. Both as the live player does.
+     */
+    fun onQueueItemClick(item: VideoQueueItem) = withResolvedLaunch {
+        viewModelScope.launch {
+            val isInCall = runCatching { isParticipatingInChatCallUseCase() }
+                .onFailure { Timber.e(it, "Failed to check the chat call state") }
+                .getOrDefault(false)
+            // runCatching also catches the cancellation of a cleared ViewModel.
+            ensureActive()
+            if (isInCall || !queueShown.value) return@launch
+            val state = uiState.value as? VideoPlayerUiState.Data ?: return@launch
+            val current = state.queueItems.getOrNull(state.currentQueueIndex)
+            gateway.seekToItem(item.playerIndex)
+            // The live player starts a newly picked item even when the user had paused.
+            if (current?.playerIndex != item.playerIndex) resumePlaybackOnQueueClose = true
+            onQueueDismissed()
+        }
     }
 
     /**
@@ -229,8 +297,9 @@ internal class VideoPlayerViewModel @AssistedInject constructor(
         autoHideJob?.cancel()
         autoHideJob = viewModelScope.launch {
             delay(CONTROLS_AUTO_HIDE_DELAY)
-            // Hidden under the open sheet, the controls would leave a bare picture when it closes.
-            if (!moreOptionsShown.value) controlsVisible.value = false
+            // Hidden under the sheet or the queue, the controls would take the system bars with
+            // them and leave a bare picture behind.
+            if (!moreOptionsShown.value && !queueShown.value) controlsVisible.value = false
         }
     }
 
@@ -278,7 +347,11 @@ internal class VideoPlayerViewModel @AssistedInject constructor(
                 hasPrevious = false,
                 canRewind = false,
                 canFastForward = false,
+                queueItems = emptyList(),
+                currentQueueIndex = 0,
+                queueTitle = source.mediaQueueTitle.orEmpty(),
                 isMoreOptionsShown = false,
+                isQueueShown = false,
             )
         }
     }
@@ -384,7 +457,8 @@ internal class VideoPlayerViewModel @AssistedInject constructor(
         val state = uiState.value as? VideoPlayerUiState.Data ?: return
         // Only playback that was actually running is resumed, so a video the user paused before
         // leaving stays paused on return. Nothing to suppress or restore in that case either.
-        resumePlaybackOnReturn = state.playWhenReady
+        // Not while the queue is open: closing it decides whether playback resumes.
+        resumePlaybackOnReturn = state.playWhenReady && !queueShown.value
         if (state.playWhenReady) gateway.pauseWithoutUserIntent()
     }
 

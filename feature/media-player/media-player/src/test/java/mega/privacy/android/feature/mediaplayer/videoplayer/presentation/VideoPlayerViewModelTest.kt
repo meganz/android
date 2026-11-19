@@ -6,6 +6,7 @@ import androidx.lifecycle.ViewModelStore
 import app.cash.turbine.ReceiveTurbine
 import app.cash.turbine.test
 import com.google.common.truth.Truth.assertThat
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.test.TestScope
@@ -13,10 +14,13 @@ import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runTest
 import mega.privacy.android.core.test.extension.CoroutineMainDispatcherExtension
+import mega.privacy.android.domain.usecase.call.IsParticipatingInChatCallUseCase
 import mega.privacy.android.domain.usecase.mediaplayer.HttpServerStopUseCase
 import mega.privacy.android.feature.mediaplayer.data.gateway.AudioPlayerInterruptionGateway
 import mega.privacy.android.feature.mediaplayer.data.gateway.VideoMediaControllerGateway
+import mega.privacy.android.feature.mediaplayer.data.model.PlayerIndex
 import mega.privacy.android.feature.mediaplayer.data.model.VideoControllerState
+import mega.privacy.android.feature.mediaplayer.data.model.VideoQueueItem
 import mega.privacy.android.feature.mediaplayer.videoplayer.navigation.VideoPlayerLaunchSourceHolder
 import mega.privacy.android.feature.mediaplayer.videoplayer.presentation.model.VideoPlayerLaunchSource
 import mega.privacy.android.feature.mediaplayer.videoplayer.presentation.model.VideoPlayerLaunchSourceType
@@ -29,6 +33,7 @@ import org.junit.jupiter.api.extension.ExtendWith
 import org.junit.jupiter.params.ParameterizedTest
 import org.junit.jupiter.params.provider.ValueSource
 import org.mockito.kotlin.any
+import org.mockito.kotlin.doSuspendableAnswer
 import org.mockito.kotlin.inOrder
 import org.mockito.kotlin.mock
 import org.mockito.kotlin.never
@@ -44,6 +49,7 @@ internal class VideoPlayerViewModelTest {
     private val launchSourceHolder = mock<VideoPlayerLaunchSourceHolder>()
     private val gateway = mock<VideoMediaControllerGateway>()
     private val httpServerStopUseCase = mock<HttpServerStopUseCase>()
+    private val isParticipatingInChatCallUseCase = mock<IsParticipatingInChatCallUseCase>()
     private val textureView = mock<TextureView>()
     private val audioPlayerInterruption = mock<AudioPlayerInterruptionGateway>()
 
@@ -58,6 +64,7 @@ internal class VideoPlayerViewModelTest {
             textureView,
             audioPlayerInterruption,
             httpServerStopUseCase,
+            isParticipatingInChatCallUseCase,
         )
         playerState = MutableStateFlow(VideoControllerState())
         whenever(gateway.playerState).thenReturn(playerState)
@@ -70,6 +77,7 @@ internal class VideoPlayerViewModelTest {
             gateway = gateway,
             audioPlayerInterruption = audioPlayerInterruption,
             httpServerStopUseCase = httpServerStopUseCase,
+            isParticipatingInChatCallUseCase = isParticipatingInChatCallUseCase,
             applicationScope = this,
         )
     }
@@ -1125,6 +1133,386 @@ internal class VideoPlayerViewModelTest {
                 cancelAndIgnoreRemainingEvents()
             }
         }
+
+    @Test
+    fun `test that the queue reaches the ui state in the order the player holds it`() = runTest {
+        whenever(launchSourceHolder.peek(LAUNCH_ID)).thenReturn(launchSource())
+        initViewModel()
+
+        underTest.uiState.test {
+            playerState.value = VideoControllerState(
+                queueItems = listOf(queueItem(0, "first.mp4"), queueItem(1, "second.mp4")),
+                currentQueueIndex = 1,
+            )
+            val state = awaitUntilData { it.queueItems.isNotEmpty() }
+            assertThat(state.queueItems.map { it.name })
+                .containsExactly("first.mp4", "second.mp4").inOrder()
+            assertThat(state.currentQueueIndex).isEqualTo(1)
+            cancelAndIgnoreRemainingEvents()
+        }
+    }
+
+    @Test
+    fun `test that opening the more options sheet brings back controls that were hidden`() =
+        runTest {
+            whenever(launchSourceHolder.peek(LAUNCH_ID)).thenReturn(launchSource())
+            initViewModel()
+
+            underTest.uiState.test {
+                awaitUntilData { true }
+                underTest.onPlayerTap()
+                awaitUntilData { !it.areControlsVisible }
+
+                underTest.onMoreOptionsClick()
+
+                assertThat(awaitUntilData { it.isMoreOptionsShown && it.areControlsVisible })
+                    .isNotNull()
+                cancelAndIgnoreRemainingEvents()
+            }
+        }
+
+    @Test
+    fun `test that opening the queue brings back controls that were hidden`() = runTest {
+        whenever(launchSourceHolder.peek(LAUNCH_ID)).thenReturn(launchSource())
+        initViewModel()
+
+        underTest.uiState.test {
+            awaitUntilData { true }
+            underTest.onPlayerTap()
+            awaitUntilData { !it.areControlsVisible }
+
+            underTest.onPlayQueueClick()
+
+            assertThat(awaitUntilData { it.isQueueShown && it.areControlsVisible }).isNotNull()
+            cancelAndIgnoreRemainingEvents()
+        }
+    }
+
+    @ParameterizedTest(name = "queue open: {0}")
+    @ValueSource(booleans = [true, false])
+    fun `test that onPlayerTap leaves the controls alone under the queue or the sheet`(
+        queueOpen: Boolean,
+    ) = runTest {
+        whenever(launchSourceHolder.peek(LAUNCH_ID)).thenReturn(launchSource())
+        initViewModel()
+
+        underTest.uiState.test {
+            awaitUntilData { true }
+            if (queueOpen) underTest.onPlayQueueClick() else underTest.onMoreOptionsClick()
+            awaitUntilData { it.isQueueShown || it.isMoreOptionsShown }
+
+            underTest.onPlayerTap()
+            advanceUntilIdle()
+
+            expectNoEvents()
+            assertThat((underTest.uiState.value as VideoPlayerUiState.Data).areControlsVisible)
+                .isTrue()
+        }
+    }
+
+    @Test
+    fun `test that onQueueDismissed closes the queue and restarts the countdown when playing`() =
+        runTest {
+            whenever(launchSourceHolder.peek(LAUNCH_ID)).thenReturn(launchSource())
+            initViewModel()
+
+            underTest.uiState.test {
+                playerState.value = VideoControllerState(playWhenReady = true, isReady = true)
+                awaitUntilData { it.isPlaying }
+                underTest.onPlayQueueClick()
+                advanceTimeBy(CONTROLS_AUTO_HIDE_DELAY_MS * 2)
+
+                underTest.onQueueDismissed()
+                assertThat(awaitUntilData { !it.isQueueShown }.areControlsVisible).isTrue()
+                advanceTimeBy(CONTROLS_AUTO_HIDE_DELAY_MS + 1)
+
+                assertThat(awaitUntilData { !it.areControlsVisible }).isNotNull()
+                cancelAndIgnoreRemainingEvents()
+            }
+        }
+
+    @Test
+    fun `test that the controls stay on screen while the queue is open`() = runTest {
+        whenever(launchSourceHolder.peek(LAUNCH_ID)).thenReturn(launchSource())
+        initViewModel()
+
+        underTest.uiState.test {
+            playerState.value = VideoControllerState(playWhenReady = true, isReady = true)
+            awaitUntilData { it.isPlaying }
+
+            underTest.onPlayQueueClick()
+            advanceTimeBy(CONTROLS_AUTO_HIDE_DELAY_MS * 2)
+
+            val state = expectMostRecentItem() as VideoPlayerUiState.Data
+            assertThat(state.isQueueShown).isTrue()
+            assertThat(state.areControlsVisible).isTrue()
+        }
+    }
+
+    @Test
+    fun `test that onPlayQueueClick pauses playback without user intent when playing`() = runTest {
+        whenever(launchSourceHolder.peek(LAUNCH_ID)).thenReturn(launchSource())
+        initViewModel()
+
+        underTest.uiState.test {
+            playerState.value = VideoControllerState(playWhenReady = true, isReady = true)
+            awaitUntilData { it.isPlaying }
+
+            underTest.onPlayQueueClick()
+
+            verify(gateway).pauseWithoutUserIntent()
+            cancelAndIgnoreRemainingEvents()
+        }
+    }
+
+    @Test
+    fun `test that onQueueDismissed resumes the playback that opening the queue paused`() =
+        runTest {
+            whenever(launchSourceHolder.peek(LAUNCH_ID)).thenReturn(launchSource())
+            initViewModel()
+
+            underTest.uiState.test {
+                playerState.value = VideoControllerState(playWhenReady = true, isReady = true)
+                awaitUntilData { it.isPlaying }
+                underTest.onPlayQueueClick()
+                awaitUntilData { it.isQueueShown }
+
+                underTest.onQueueDismissed()
+                underTest.onQueueDismissed()
+
+                verify(gateway, times(1)).play()
+                cancelAndIgnoreRemainingEvents()
+            }
+        }
+
+    @Test
+    fun `test that the queue leaves playback alone when it was already paused`() = runTest {
+        whenever(launchSourceHolder.peek(LAUNCH_ID)).thenReturn(launchSource())
+        initViewModel()
+
+        underTest.uiState.test {
+            awaitUntilData { !it.playWhenReady }
+
+            underTest.onPlayQueueClick()
+            awaitUntilData { it.isQueueShown }
+            underTest.onQueueDismissed()
+
+            verify(gateway, never()).pauseWithoutUserIntent()
+            verify(gateway, never()).play()
+            cancelAndIgnoreRemainingEvents()
+        }
+    }
+
+    @Test
+    fun `test that onQueueItemClick plays the item by its player index and closes the queue`() =
+        runTest {
+            whenever(launchSourceHolder.peek(LAUNCH_ID)).thenReturn(launchSource())
+            whenever(isParticipatingInChatCallUseCase()).thenReturn(false)
+            initViewModel()
+
+            underTest.uiState.test {
+                playerState.value = VideoControllerState(playWhenReady = true, isReady = true)
+                awaitUntilData { it.isPlaying }
+                underTest.onPlayQueueClick()
+                awaitUntilData { it.isQueueShown }
+
+                underTest.onQueueItemClick(queueItem(2, "third.mp4"))
+
+                awaitUntilData { !it.isQueueShown }
+                inOrder(gateway) {
+                    verify(gateway).seekToItem(PlayerIndex(2))
+                    verify(gateway).play()
+                }
+                cancelAndIgnoreRemainingEvents()
+            }
+        }
+
+    @Test
+    fun `test that onQueueItemClick does nothing during a chat call`() = runTest {
+        whenever(launchSourceHolder.peek(LAUNCH_ID)).thenReturn(launchSource())
+        whenever(isParticipatingInChatCallUseCase()).thenReturn(true)
+        initViewModel()
+
+        underTest.uiState.test {
+            awaitUntilData { true }
+            underTest.onPlayQueueClick()
+            awaitUntilData { it.isQueueShown }
+
+            underTest.onQueueItemClick(queueItem(1, "second.mp4"))
+            advanceUntilIdle()
+
+            verify(gateway, never()).seekToItem(any())
+            assertThat((underTest.uiState.value as VideoPlayerUiState.Data).isQueueShown).isTrue()
+            cancelAndIgnoreRemainingEvents()
+        }
+    }
+
+    @Test
+    fun `test that onQueueItemClick still plays the item when the chat call check fails`() =
+        runTest {
+            whenever(launchSourceHolder.peek(LAUNCH_ID)).thenReturn(launchSource())
+            whenever(isParticipatingInChatCallUseCase()).thenThrow(IllegalStateException())
+            initViewModel()
+
+            underTest.uiState.test {
+                awaitUntilData { true }
+                underTest.onPlayQueueClick()
+                awaitUntilData { it.isQueueShown }
+
+                underTest.onQueueItemClick(queueItem(1, "second.mp4"))
+
+                awaitUntilData { !it.isQueueShown }
+                verify(gateway).seekToItem(PlayerIndex(1))
+                cancelAndIgnoreRemainingEvents()
+            }
+        }
+
+    @Test
+    fun `test that leaving the screen with the queue open does not resume playback on return`() =
+        runTest {
+            whenever(launchSourceHolder.peek(LAUNCH_ID)).thenReturn(launchSource())
+            initViewModel()
+
+            underTest.uiState.test {
+                playerState.value = VideoControllerState(playWhenReady = true, isReady = true)
+                awaitUntilData { it.isPlaying }
+                underTest.onPlayQueueClick()
+                awaitUntilData { it.isQueueShown }
+                playerState.value = VideoControllerState(playWhenReady = false, isReady = true)
+                awaitUntilData { !it.playWhenReady }
+
+                underTest.onScreenBackgrounded()
+                underTest.onScreenForegrounded()
+
+                verify(gateway, times(1)).pauseWithoutUserIntent()
+                verify(gateway, never()).play()
+                cancelAndIgnoreRemainingEvents()
+            }
+        }
+
+    @Test
+    fun `test that leaving the screen pauses playback that was resumed under the open queue`() =
+        runTest {
+            whenever(launchSourceHolder.peek(LAUNCH_ID)).thenReturn(launchSource())
+            initViewModel()
+
+            underTest.uiState.test {
+                // The player state stays playing, as after a play from a headset button.
+                playerState.value = VideoControllerState(playWhenReady = true, isReady = true)
+                awaitUntilData { it.isPlaying }
+                underTest.onPlayQueueClick()
+                awaitUntilData { it.isQueueShown }
+
+                underTest.onScreenBackgrounded()
+                underTest.onScreenForegrounded()
+
+                verify(gateway, times(2)).pauseWithoutUserIntent()
+                verify(gateway, never()).play()
+                cancelAndIgnoreRemainingEvents()
+            }
+        }
+
+    @Test
+    fun `test that the queue does not restart an item that has ended`() = runTest {
+        whenever(launchSourceHolder.peek(LAUNCH_ID)).thenReturn(launchSource())
+        initViewModel()
+
+        underTest.uiState.test {
+            playerState.value = VideoControllerState(playWhenReady = true, isEnded = true)
+            awaitUntilData { it.playWhenReady && !it.isLoading }
+
+            underTest.onPlayQueueClick()
+            awaitUntilData { it.isQueueShown }
+            underTest.onQueueDismissed()
+
+            verify(gateway, never()).pauseWithoutUserIntent()
+            verify(gateway, never()).play()
+            cancelAndIgnoreRemainingEvents()
+        }
+    }
+
+    @Test
+    fun `test that closing the queue resumes playback after the screen came back`() = runTest {
+        whenever(launchSourceHolder.peek(LAUNCH_ID)).thenReturn(launchSource())
+        initViewModel()
+
+        underTest.uiState.test {
+            playerState.value = VideoControllerState(playWhenReady = true, isReady = true)
+            awaitUntilData { it.isPlaying }
+            underTest.onPlayQueueClick()
+            awaitUntilData { it.isQueueShown }
+            playerState.value = VideoControllerState(playWhenReady = false, isReady = true)
+            awaitUntilData { !it.playWhenReady }
+            underTest.onScreenBackgrounded()
+            underTest.onScreenForegrounded()
+
+            underTest.onQueueDismissed()
+
+            verify(gateway, times(1)).play()
+            cancelAndIgnoreRemainingEvents()
+        }
+    }
+
+    @ParameterizedTest(name = "tapped row is the playing one: {0}")
+    @ValueSource(booleans = [true, false])
+    fun `test that onQueueItemClick starts a paused player only for another item`(
+        tapsPlayingRow: Boolean,
+    ) = runTest {
+        whenever(launchSourceHolder.peek(LAUNCH_ID)).thenReturn(launchSource())
+        whenever(isParticipatingInChatCallUseCase()).thenReturn(false)
+        initViewModel()
+
+        underTest.uiState.test {
+            val items = listOf(queueItem(0, "first.mp4"), queueItem(1, "second.mp4"))
+            playerState.value = VideoControllerState(
+                playWhenReady = false,
+                isReady = true,
+                queueItems = items,
+                currentQueueIndex = 0,
+            )
+            awaitUntilData { it.queueItems.size == 2 }
+            underTest.onPlayQueueClick()
+            awaitUntilData { it.isQueueShown }
+
+            val tapped = items[if (tapsPlayingRow) 0 else 1]
+            underTest.onQueueItemClick(tapped)
+
+            awaitUntilData { !it.isQueueShown }
+            verify(gateway).seekToItem(tapped.playerIndex)
+            verify(gateway, if (tapsPlayingRow) never() else times(1)).play()
+            cancelAndIgnoreRemainingEvents()
+        }
+    }
+
+    @Test
+    fun `test that onQueueItemClick does nothing when the queue closes during the call check`() =
+        runTest {
+            val callCheck = CompletableDeferred<Boolean>()
+            whenever(launchSourceHolder.peek(LAUNCH_ID)).thenReturn(launchSource())
+            whenever(isParticipatingInChatCallUseCase()).doSuspendableAnswer { callCheck.await() }
+            initViewModel()
+
+            underTest.uiState.test {
+                awaitUntilData { true }
+                underTest.onPlayQueueClick()
+                awaitUntilData { it.isQueueShown }
+
+                underTest.onQueueItemClick(queueItem(1, "second.mp4"))
+                underTest.onQueueDismissed()
+                callCheck.complete(false)
+                advanceUntilIdle()
+
+                verify(gateway, never()).seekToItem(any())
+                cancelAndIgnoreRemainingEvents()
+            }
+        }
+
+    private fun queueItem(index: Int, name: String) = VideoQueueItem(
+        name = name,
+        handle = (index + 1).toLong(),
+        durationMs = null,
+        playerIndex = PlayerIndex(index),
+    )
 
     private companion object {
         const val LAUNCH_ID = "launch-id"

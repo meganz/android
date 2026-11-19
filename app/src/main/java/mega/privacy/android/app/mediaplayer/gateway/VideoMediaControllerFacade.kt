@@ -510,6 +510,14 @@ internal class VideoMediaControllerFacade @Inject constructor(
     }
 
     @MainThread
+    override fun seekToItem(index: PlayerIndex) {
+        if (isReleased) return
+        val ctrl = controller ?: return
+        if (index.value !in 0 until ctrl.mediaItemCount) return
+        ctrl.seekTo(index.value, 0L)
+    }
+
+    @MainThread
     override fun skipToPrevious() {
         if (isReleased) return
         val ctrl = controller ?: return

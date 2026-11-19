@@ -19,6 +19,7 @@ import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestCoroutineScheduler
 import kotlinx.coroutines.test.runTest
 import mega.privacy.android.core.test.extension.CoroutineMainDispatcherExtension
+import mega.privacy.android.feature.mediaplayer.data.model.PlayerIndex
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
@@ -923,6 +924,28 @@ internal class VideoMediaControllerFacadeTest {
             assertThat(awaitItem().queueItems.map { it.name }).containsExactly("only.mp4")
             cancelAndIgnoreRemainingEvents()
         }
+    }
+
+    @Test
+    fun `test that seekToItem plays the item at the player index`() = runTest {
+        connected()
+        queueOf("first.mp4", "second.mp4")
+        whenever(controller.mediaItemCount).thenReturn(2)
+
+        underTest.seekToItem(PlayerIndex(1))
+
+        verify(controller).seekTo(1, 0L)
+    }
+
+    @Test
+    fun `test that seekToItem ignores an index the player does not hold`() = runTest {
+        connected()
+        queueOf("only.mp4")
+        whenever(controller.mediaItemCount).thenReturn(1)
+
+        underTest.seekToItem(PlayerIndex(3))
+
+        verify(controller, never()).seekTo(any<Int>(), any())
     }
 
     private fun playbackStates(): Stream<Arguments> = Stream.of(

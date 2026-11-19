@@ -1,6 +1,7 @@
 package mega.privacy.android.feature.mediaplayer.videoplayer.presentation
 
 import android.view.TextureView
+import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.tween
@@ -25,12 +26,14 @@ import androidx.compose.foundation.layout.union
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
@@ -39,6 +42,8 @@ import mega.android.core.ui.theme.AndroidTheme
 import mega.android.core.ui.theme.AndroidThemeForPreviews
 import mega.privacy.android.feature.mediaplayer.components.MediaPlayerLoadingIndicator
 import mega.privacy.android.feature.mediaplayer.components.VideoPlayerSeekBar
+import mega.privacy.android.feature.mediaplayer.data.model.VideoQueueItem
+import mega.privacy.android.feature.mediaplayer.videoplayer.presentation.model.LARGEST_QUEUE_WITHOUT_PLAYLIST_ROW
 import mega.privacy.android.feature.mediaplayer.videoplayer.presentation.model.VideoPlayerLaunchSourceType
 import mega.privacy.android.feature.mediaplayer.videoplayer.presentation.model.VideoPlayerMoreOption
 import mega.privacy.android.feature.mediaplayer.videoplayer.presentation.model.VideoPlayerUiState
@@ -71,6 +76,9 @@ internal fun VideoPlayerScreen(
     onMoreActionsClick: () -> Unit,
     onMoreOptionsClick: () -> Unit,
     onMoreOptionsDismiss: () -> Unit,
+    onPlayQueueClick: () -> Unit,
+    onQueueBackClick: () -> Unit,
+    onQueueItemClick: (VideoQueueItem) -> Unit,
     modifier: Modifier = Modifier,
     onSaveToMegaClick: (() -> Unit)? = null,
 ) {
@@ -95,6 +103,9 @@ internal fun VideoPlayerScreen(
             onMoreActionsClick = onMoreActionsClick,
             onMoreOptionsClick = onMoreOptionsClick,
             onMoreOptionsDismiss = onMoreOptionsDismiss,
+            onPlayQueueClick = onPlayQueueClick,
+            onQueueBackClick = onQueueBackClick,
+            onQueueItemClick = onQueueItemClick,
             modifier = modifier,
             onSaveToMegaClick = onSaveToMegaClick,
         )
@@ -117,6 +128,9 @@ private fun VideoPlayerContent(
     onMoreActionsClick: () -> Unit,
     onMoreOptionsClick: () -> Unit,
     onMoreOptionsDismiss: () -> Unit,
+    onPlayQueueClick: () -> Unit,
+    onQueueBackClick: () -> Unit,
+    onQueueItemClick: (VideoQueueItem) -> Unit,
     modifier: Modifier = Modifier,
     onSaveToMegaClick: (() -> Unit)? = null,
 ) {
@@ -166,10 +180,15 @@ private fun VideoPlayerContent(
                 onSurfaceReady = onSurfaceReady,
                 onSurfaceReleased = onSurfaceReleased,
             )
+            // The queue covers the controls but leaves them composed, so a screen reader could
+            // still focus them.
+            val coveredByQueue =
+                if (uiState.isQueueShown) Modifier.clearAndSetSemantics { } else Modifier
             AnimatedVisibility(
                 visible = uiState.areControlsVisible,
                 enter = fadeIn(tween(CONTROLS_FADE_DURATION_MS)),
                 exit = fadeOut(tween(CONTROLS_FADE_DURATION_MS)),
+                modifier = coveredByQueue,
             ) {
                 Box(
                     // The scrim is what keeps the white controls legible over a bright frame. In
@@ -224,7 +243,7 @@ private fun VideoPlayerContent(
                 visible = uiState.areControlsVisible,
                 enter = fadeIn(tween(CONTROLS_FADE_DURATION_MS, easing = LinearEasing)),
                 exit = fadeOut(tween(CONTROLS_FADE_DURATION_MS, easing = LinearEasing)),
-                modifier = Modifier.align(Alignment.TopCenter),
+                modifier = Modifier.align(Alignment.TopCenter).then(coveredByQueue),
             ) {
                 VideoPlayerTopBar(
                     title = uiState.currentPlayingItemTitle,
@@ -239,11 +258,27 @@ private fun VideoPlayerContent(
                     ),
                 )
             }
+            if (uiState.isQueueShown) {
+                BackHandler(onBack = onQueueBackClick)
+                VideoPlayerQueueContent(
+                    title = uiState.queueTitle,
+                    items = uiState.queueItems,
+                    currentIndex = uiState.currentQueueIndex,
+                    currentPositionMs = uiState.currentPositionMs,
+                    currentDurationMs = uiState.durationMs,
+                    onBackClick = onQueueBackClick,
+                    onItemClick = onQueueItemClick,
+                )
+            }
             if (uiState.isMoreOptionsShown) {
+                val offersQueue = uiState.queueItems.size > LARGEST_QUEUE_WITHOUT_PLAYLIST_ROW
                 VideoPlayerMoreOptionsBottomSheet(
-                    options = VideoPlayerMoreOption.entries,
-                    // No row has behaviour yet, so a tap only closes the sheet.
-                    onOptionClick = { onMoreOptionsDismiss() },
+                    options = remember(offersQueue) { moreOptionsFor(offersQueue) },
+                    // Only the play queue has behaviour yet; the other rows just close the sheet.
+                    onOptionClick = { option ->
+                        onMoreOptionsDismiss()
+                        if (option == VideoPlayerMoreOption.Playlist) onPlayQueueClick()
+                    },
                     onDismiss = onMoreOptionsDismiss,
                 )
             }
@@ -258,6 +293,10 @@ private fun VideoPlayerContent(
         }
     }
 }
+
+/** The rows the sheet shows. Only the play queue is conditional so far. */
+private fun moreOptionsFor(offersQueue: Boolean): List<VideoPlayerMoreOption> =
+    VideoPlayerMoreOption.entries.filter { it != VideoPlayerMoreOption.Playlist || offersQueue }
 
 @CombinedThemePreviews
 @Composable
@@ -282,7 +321,11 @@ private fun VideoPlayerScreenExternalFilePreview() {
                 hasPrevious = true,
                 canRewind = true,
                 canFastForward = true,
+                queueItems = emptyList(),
+                currentQueueIndex = 0,
+                queueTitle = "",
                 isMoreOptionsShown = false,
+                isQueueShown = false,
             ),
             onSurfaceReady = {},
             onSurfaceReleased = {},
@@ -297,6 +340,9 @@ private fun VideoPlayerScreenExternalFilePreview() {
             onMoreActionsClick = {},
             onMoreOptionsClick = {},
             onMoreOptionsDismiss = {},
+            onPlayQueueClick = {},
+            onQueueBackClick = {},
+            onQueueItemClick = {},
             onSaveToMegaClick = {},
         )
     }
