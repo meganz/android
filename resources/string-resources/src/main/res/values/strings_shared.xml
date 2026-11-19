@@ -5305,4 +5305,31 @@
     <string name="zip_browser_extract_all_view_files">View files</string>
     <!-- Snackbar shown when no app on the device can open the folder the files of a zip file were saved to. -->
     <string name="zip_browser_extract_all_view_files_unavailable">No app can open this folder. Your files are in the folder you picked.</string>
+    <!-- Batch rename dialog: title. The placeholder is the number of selected files and folders -->
+    <plurals name="batch_rename_dialog_title">
+        <item quantity="one">Rename %1$d item</item>
+        <item quantity="other">Rename %1$d items</item>
+    </plurals>
+    <!-- Batch rename dialog: option of the mode selector that replaces text in the names -->
+    <string name="batch_rename_mode_replace_text">Replace text</string>
+    <!-- Batch rename dialog: option of the mode selector that adds text to the names -->
+    <string name="batch_rename_mode_add_text">Add text</string>
+    <!-- Batch rename dialog: label of the field with the text to find in the names -->
+    <string name="batch_rename_find_label">Find</string>
+    <!-- Batch rename dialog: label of the field with the text that replaces the found text -->
+    <string name="batch_rename_replace_with_label">Replace with</string>
+    <!-- Batch rename dialog: hint in the empty "Replace with" field. It tells the user that an empty field removes the found text from the names -->
+    <string name="batch_rename_replace_with_placeholder">Leave empty to remove</string>
+    <!-- Batch rename dialog: label of the field with the text to add to the names -->
+    <string name="batch_rename_add_text_label">Text</string>
+    <!-- Batch rename dialog: example text in the empty field with the text to add to the names -->
+    <string name="batch_rename_add_text_placeholder">Text to add</string>
+    <!-- Batch rename dialog: option that puts the text after the current name -->
+    <string name="batch_rename_position_after_name">After name</string>
+    <!-- Batch rename dialog: option that puts the text before the current name -->
+    <string name="batch_rename_position_before_name">Before name</string>
+    <!-- Batch rename dialog: label of the selector for where the text goes -->
+    <string name="batch_rename_position_label">Where</string>
+    <!-- Batch rename dialog: example of the new name of the first selected item. The placeholder is the new name -->
+    <string name="batch_rename_example">Example: %1$s</string>
 </resources>

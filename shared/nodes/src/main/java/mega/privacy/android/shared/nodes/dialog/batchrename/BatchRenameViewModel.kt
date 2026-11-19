@@ -55,13 +55,20 @@ internal class BatchRenameViewModel @AssistedInject constructor(
     private val validateNodeNameCharactersUseCase: ValidateNodeNameCharactersUseCase,
     private val snackbarEventQueue: SnackbarEventQueue,
     private val batchRenameResultMessageMapper: BatchRenameResultMessageMapper,
-    @Assisted private val nodeIds: List<Long>,
+    launchSourceHolder: BatchRenameLaunchSourceHolder,
+    @Assisted launchId: String,
 ) : ViewModel() {
 
     @AssistedFactory
     interface Factory {
-        fun create(nodeIds: List<Long>): BatchRenameViewModel
+        fun create(launchId: String): BatchRenameViewModel
     }
+
+    /**
+     * The handles are consumed here and not in the dialog, because the ViewModel survives a
+     * configuration change and a second [BatchRenameLaunchSourceHolder.consume] returns null.
+     */
+    private val nodeIds: List<Long> = launchSourceHolder.consume(launchId).orEmpty()
 
     private val input = MutableStateFlow(BatchRenameInput())
 

@@ -12,6 +12,7 @@ import mega.privacy.android.core.nodecomponents.dialog.sharefolder.shareFolderDi
 import mega.privacy.android.core.nodecomponents.sheet.changelabel.changeLabelBottomSheetNavigation
 import mega.privacy.android.core.nodecomponents.sheet.home.homeFabOptionsBottomSheetNavigation
 import mega.privacy.android.core.nodecomponents.sheet.options.nodeOptionsBottomSheet
+import mega.privacy.android.shared.nodes.dialog.batchrename.batchRenameDialog
 import mega.privacy.android.shared.nodes.dialog.removelink.removeNodeLinkDialogM3
 import mega.privacy.android.navigation.contract.FeatureDestination
 import mega.privacy.android.navigation.contract.NavigationHandler
@@ -21,6 +22,7 @@ class NodeComponentsFeatureDestination : FeatureDestination {
     override val navigationGraph: EntryProviderScope<NavKey>.(NavigationHandler, TransferHandler) -> Unit =
         { navigationHandler, transferHandler ->
             renameNodeDialogM3(navigationHandler::back)
+            batchRenameDialog(navigationHandler::back)
             moveToRubbishOrDeleteDialogM3(
                 onBack = navigationHandler::back,
                 navigate = { navigationHandler.navigate(it) },

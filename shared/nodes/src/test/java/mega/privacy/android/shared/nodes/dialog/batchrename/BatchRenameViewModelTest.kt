@@ -83,7 +83,10 @@ class BatchRenameViewModelTest {
             validateNodeNameCharactersUseCase = validateNodeNameCharactersUseCase,
             snackbarEventQueue = snackbarEventQueue,
             batchRenameResultMessageMapper = batchRenameResultMessageMapper,
-            nodeIds = listOf(1L, 2L),
+            launchSourceHolder = BatchRenameLaunchSourceHolder().apply {
+                put(LAUNCH_ID, listOf(1L, 2L))
+            },
+            launchId = LAUNCH_ID,
         )
     }
 
@@ -96,6 +99,27 @@ class BatchRenameViewModelTest {
             snackbarEventQueue,
             batchRenameResultMessageMapper,
         )
+    }
+
+    @Test
+    fun `test that uiState has no item when nothing is stored for the launch id`() = runTest {
+        underTest = BatchRenameViewModel(
+            applicationScope = CoroutineScope(UnconfinedTestDispatcher()),
+            getNodeByHandleUseCase = getNodeByHandleUseCase,
+            getBatchRenameNameUseCase = GetBatchRenameNameUseCase(),
+            getBatchRenameExtensionChangeCountUseCase =
+                GetBatchRenameExtensionChangeCountUseCase(GetBatchRenameNameUseCase()),
+            batchRenameNodesUseCase = batchRenameNodesUseCase,
+            validateNodeNameCharactersUseCase = validateNodeNameCharactersUseCase,
+            snackbarEventQueue = snackbarEventQueue,
+            batchRenameResultMessageMapper = batchRenameResultMessageMapper,
+            launchSourceHolder = BatchRenameLaunchSourceHolder(),
+            launchId = LAUNCH_ID,
+        )
+
+        underTest.uiState.test {
+            assertThat(expectMostRecentItem().itemCount).isEqualTo(0)
+        }
     }
 
     @Test
@@ -392,5 +416,7 @@ class BatchRenameViewModelTest {
         @JvmField
         @RegisterExtension
         val analyticsExtension = AnalyticsTestExtension()
+
+        private const val LAUNCH_ID = "launch_id"
     }
 }
