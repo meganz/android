@@ -22,6 +22,15 @@ enum class ApiFeatures(
 ) : ApiFeature {
 
     /**
+     * Prompt that asks the user to remove the system restriction that delays Camera Uploads.
+     */
+    BackgroundRestrictionPrompt(
+        experimentName = "cubat",
+        description = "Prompt to remove the battery restriction when Camera Uploads runs late",
+        defaultValue = false,
+    ),
+
+    /**
      * Long-press selects text in the PDF viewer, and the selected text can be copied.
      */
     PdfViewerTextSelection(
