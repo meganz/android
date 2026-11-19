@@ -176,6 +176,17 @@ class ZipArchiveRepositoryImplTest {
     }
 
     @Test
+    fun `test that getArchiveIndex throws Corrupted when the file is empty`(
+        @TempDir dir: File,
+    ) = runTest {
+        val archive = File(dir, "a.zip").apply { createNewFile() }
+
+        assertThrows<ZipArchiveException.Corrupted> {
+            underTest.getArchiveIndex(archive.absolutePath)
+        }
+    }
+
+    @Test
     fun `test that extractEntry returns the cached file without extracting it again`(
         @TempDir dir: File,
     ) = runTest {

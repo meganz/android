@@ -276,6 +276,9 @@ internal class ZipArchiveRepositoryImpl @Inject constructor(
         if (remoteZipArchiveStore.isRemote(archivePath)) {
             remoteZipArchiveStore.ensureDirectory(archivePath)
         }
+        // zip4j reads an empty file as an archive without entries, but even an archive without
+        // entries has an end of central directory record, so an empty file is not an archive.
+        if (identityOf(archivePath).first == 0L) throw ZipArchiveException.Corrupted()
         val archive = runCatching { openedArchive(archivePath, redetect = true) }
             .getOrElse { throw it.toHeaderReadFailure(archivePath) }
         return zipArchiveIndexMapper(archivePath, archive.headers)
