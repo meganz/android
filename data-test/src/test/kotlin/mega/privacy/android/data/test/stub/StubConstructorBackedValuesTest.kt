@@ -404,6 +404,23 @@ class StubConstructorBackedValuesTest {
     }
 
     @Test
+    fun `test that StubMegaFolderChildInfo returns the constructor values when queried`() {
+        val underTest = StubMegaFolderChildInfo(
+            numFiles = 2,
+            numFolders = 3,
+            numByMimeType = mapOf(7 to 4),
+            error = 5,
+        )
+
+        assertThat(underTest.numFiles).isEqualTo(2)
+        assertThat(underTest.numFolders).isEqualTo(3)
+        assertThat(underTest.totalNum).isEqualTo(5)
+        assertThat(underTest.getNumByMimeType(7)).isEqualTo(4)
+        assertThat(underTest.getNumByMimeType(8)).isEqualTo(0)
+        assertThat(underTest.error).isEqualTo(5)
+    }
+
+    @Test
     fun `test that StubMegaSync returns the constructor values when queried`() {
         val underTest = StubMegaSync(
             megaHandle = 10L,

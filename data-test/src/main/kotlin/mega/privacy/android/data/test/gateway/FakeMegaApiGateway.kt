@@ -21,6 +21,7 @@ import mega.privacy.android.data.test.stub.StubMegaAccountDetails
 import mega.privacy.android.data.test.stub.StubMegaCancelToken
 import mega.privacy.android.data.test.stub.StubMegaDownloadItemList
 import mega.privacy.android.data.test.stub.StubMegaError
+import mega.privacy.android.data.test.stub.StubMegaFolderChildInfo
 import mega.privacy.android.data.test.stub.StubMegaPushNotificationSettings
 import mega.privacy.android.data.test.stub.StubMegaRequest
 import mega.privacy.android.data.test.stub.StubMegaSetElementList
@@ -359,6 +360,16 @@ class FakeMegaApiGateway(
         var current: MegaNode? = node
         while (current != null && visited.add(current.handle)) {
             if (current.handle == ancestorHandle) return true
+            current = nodeTree.nodeByHandle(current.parentHandle)
+        }
+        return false
+    }
+
+    private fun isSensitiveOrInheritsSensitivity(node: MegaNode): Boolean {
+        val visited = mutableSetOf<Long>()
+        var current: MegaNode? = nodeTree.nodeByHandle(node.handle) ?: node
+        while (current != null && visited.add(current.handle)) {
+            if (current.isMarkedSensitive) return true
             current = nodeTree.nodeByHandle(current.parentHandle)
         }
         return false
@@ -706,7 +717,7 @@ class FakeMegaApiGateway(
             shares.publicLinkNodes()
         }
 
-    // Null means the counts are unknown: a MegaFolderChildInfo is native and cannot be built here
+    // The per mime type counts are not simulated, because the tree stores no mime types
     override suspend fun getFolderDirectChildInfo(
         node: MegaNode,
         excludeSensitives: Boolean,
@@ -714,7 +725,20 @@ class FakeMegaApiGateway(
     ): MegaFolderChildInfo? = engine.dispatch(
         MegaApiGateway::getFolderDirectChildInfo,
         listOf(node, excludeSensitives, queryMimeTypeNum),
-    ) { null }
+    ) {
+        when {
+            !node.isFolder -> StubMegaFolderChildInfo(error = MegaError.API_EARGS)
+            excludeSensitives && isSensitiveOrInheritsSensitivity(node) -> StubMegaFolderChildInfo()
+            else -> {
+                val children = nodeTree.childrenOf(node.handle)
+                    .filterNot { excludeSensitives && it.isMarkedSensitive }
+                StubMegaFolderChildInfo(
+                    numFiles = children.count { it.isFile },
+                    numFolders = children.count { it.isFolder },
+                )
+            }
+        }
+    }
 
     override fun setContactLinksOption(enable: Boolean, listener: MegaRequestListenerInterface) {
         completeRequest(

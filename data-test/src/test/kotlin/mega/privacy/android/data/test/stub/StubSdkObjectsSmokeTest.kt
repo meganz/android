@@ -41,6 +41,7 @@ class StubSdkObjectsSmokeTest {
         StubMegaDateSectionList(),
         StubMegaFileServiceReclaimOptions(),
         StubMegaFlag(),
+        StubMegaFolderChildInfo(),
         StubMegaSync(),
         StubMegaSyncList(),
         StubMegaPushNotificationSettings(),

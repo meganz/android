@@ -5,6 +5,7 @@ import kotlinx.coroutines.test.runTest
 import mega.privacy.android.data.test.state.FakeAccountState
 import mega.privacy.android.data.test.stub.StubMegaNode
 import nz.mega.sdk.MegaApiJava
+import nz.mega.sdk.MegaError
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.TestInstance
@@ -157,6 +158,98 @@ class FakeMegaApiGatewayStateTest {
             assertThat(underTest.hasChildren(root)).isTrue()
             assertThat(underTest.hasChildren(underTest.nodeTree.rubbishBinNode)).isFalse()
         }
+
+    @Test
+    fun `test that getFolderDirectChildInfo counts the direct child folders and files`() =
+        runTest {
+            val root = underTest.nodeTree.rootNode
+            addChild(handle = 30L, parentHandle = 1L, isFolder = true)
+            addChild(handle = 31L, parentHandle = 1L)
+            addChild(handle = 32L, parentHandle = 1L)
+            addChild(handle = 33L, parentHandle = 30L)
+
+            val info = underTest.getFolderDirectChildInfo(
+                node = root,
+                excludeSensitives = false,
+                queryMimeTypeNum = false,
+            )
+
+            assertThat(info?.error).isEqualTo(MegaError.API_OK)
+            assertThat(info?.numFolders).isEqualTo(1)
+            assertThat(info?.numFiles).isEqualTo(2)
+            assertThat(info?.totalNum).isEqualTo(3)
+        }
+
+    @Test
+    fun `test that getFolderDirectChildInfo leaves out sensitive children when excludeSensitives is true`() =
+        runTest {
+            val root = underTest.nodeTree.rootNode
+            addChild(handle = 30L, parentHandle = 1L, isFolder = true, isMarkedSensitive = true)
+            addChild(handle = 31L, parentHandle = 1L)
+            addChild(handle = 32L, parentHandle = 1L, isMarkedSensitive = true)
+
+            val excluded = underTest.getFolderDirectChildInfo(
+                node = root,
+                excludeSensitives = true,
+                queryMimeTypeNum = false,
+            )
+            val included = underTest.getFolderDirectChildInfo(
+                node = root,
+                excludeSensitives = false,
+                queryMimeTypeNum = false,
+            )
+
+            assertThat(excluded?.numFolders).isEqualTo(0)
+            assertThat(excluded?.numFiles).isEqualTo(1)
+            assertThat(included?.numFolders).isEqualTo(1)
+            assertThat(included?.numFiles).isEqualTo(2)
+        }
+
+    @Test
+    fun `test that getFolderDirectChildInfo returns zero counts when the folder inherits sensitivity and excludeSensitives is true`() =
+        runTest {
+            addChild(handle = 30L, parentHandle = 1L, isFolder = true, isMarkedSensitive = true)
+            addChild(handle = 31L, parentHandle = 30L, isFolder = true)
+            addChild(handle = 32L, parentHandle = 31L)
+
+            val info = underTest.getFolderDirectChildInfo(
+                node = underTest.nodeTree.nodeByHandle(31L)!!,
+                excludeSensitives = true,
+                queryMimeTypeNum = false,
+            )
+
+            assertThat(info?.error).isEqualTo(MegaError.API_OK)
+            assertThat(info?.totalNum).isEqualTo(0)
+        }
+
+    @Test
+    fun `test that getFolderDirectChildInfo returns an error when the node is a file`() = runTest {
+        addChild(handle = 31L, parentHandle = 1L)
+
+        val info = underTest.getFolderDirectChildInfo(
+            node = underTest.nodeTree.nodeByHandle(31L)!!,
+            excludeSensitives = false,
+            queryMimeTypeNum = false,
+        )
+
+        assertThat(info?.error).isEqualTo(MegaError.API_EARGS)
+    }
+
+    private fun addChild(
+        handle: Long,
+        parentHandle: Long,
+        isFolder: Boolean = false,
+        isMarkedSensitive: Boolean = false,
+    ) = underTest.nodeTree.addNode(
+        StubMegaNode(
+            handle = handle,
+            name = "node-$handle",
+            parentHandle = parentHandle,
+            isFolder = isFolder,
+            isMarkedSensitive = isMarkedSensitive,
+        ),
+        parentHandle = parentHandle,
+    )
 
     @Test
     fun `test that isInRubbish walks the parent chain when the node is under the rubbish root`() =

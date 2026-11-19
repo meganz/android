@@ -1,5 +1,7 @@
 package mega.privacy.android.app
 
+import android.content.ClipboardManager
+import android.os.SystemClock
 import android.util.Log
 import androidx.test.core.app.ActivityScenario
 import androidx.test.platform.app.InstrumentationRegistry
@@ -14,6 +16,7 @@ import kotlinx.coroutines.runBlocking
 import mega.privacy.android.app.appstate.MegaActivity
 import mega.privacy.android.app.boot.TestAppBoot
 import mega.privacy.android.app.di.FakeFeatureFlagValueProvider
+import mega.privacy.android.core.sharedcomponents.snackbar.isClipboardCopyConfirmationRequired
 import mega.privacy.android.data.gateway.api.MegaApiGateway
 import mega.privacy.android.data.test.gateway.FakeMegaApiGateway
 import mega.privacy.android.data.test.stub.StubMegaRequest
@@ -125,7 +128,7 @@ class MyQrCodeJourneyTest {
 
     @Test
     fun myQrCodeCreateCopyResetAndDelete() {
-        ActivityScenario.launch(MegaActivity::class.java)
+        val scenario = ActivityScenario.launch(MegaActivity::class.java)
 
         awaitObject(By.res(HOME_NAV_ITEM_TAG), LAUNCH_TIMEOUT, "home-nav-item")
 
@@ -137,9 +140,14 @@ class MyQrCodeJourneyTest {
         assertThat(device.hasObject(By.res(QR_CODE_LINK_TAG))).isTrue()
         Thread.sleep(HOLD_MS)
 
-        // Tapping the contact link copies it and confirms with a snackbar.
+        // Tapping the contact link copies it. Android 13 and higher show a system confirmation for
+        // a copy, so the screen shows no snackbar there and the test reads the clipboard instead.
         click(By.res(QR_CODE_LINK_TAG), "contact-link-button")
-        awaitObject(By.text(str(sharedR.string.general_link_copied_clipboard)), LOAD_TIMEOUT, "copied-snackbar")
+        if (isClipboardCopyConfirmationRequired()) {
+            awaitObject(By.text(str(sharedR.string.general_link_copied_clipboard)), LOAD_TIMEOUT, "copied-snackbar")
+        } else {
+            awaitClipboardContactLink(scenario)
+        }
         Thread.sleep(HOLD_MS)
 
         // The overflow carries the QR-only actions; they exist solely in the available state.
@@ -180,6 +188,28 @@ class MyQrCodeJourneyTest {
     }
 
     /**
+     * Clipboard reads are only allowed for the focused app, so read it on the activity's main
+     * thread and poll: the copy runs after the click is dispatched.
+     */
+    private fun awaitClipboardContactLink(scenario: ActivityScenario<MegaActivity>) {
+        val expectedSuffix = "/C!" + fakeMegaApi.handleToBase64(CONTACT_LINK_HANDLE)
+        val deadline = SystemClock.uptimeMillis() + LOAD_TIMEOUT
+        var lastSeen: String? = null
+        while (SystemClock.uptimeMillis() < deadline) {
+            scenario.onActivity { activity ->
+                lastSeen = activity.getSystemService(ClipboardManager::class.java)
+                    ?.primaryClip?.getItemAt(0)?.text?.toString()
+            }
+            if (lastSeen?.endsWith(expectedSuffix) == true) return
+            Thread.sleep(POLL_INTERVAL_MS)
+        }
+        throw AssertionError(
+            "Timed out after ${LOAD_TIMEOUT}ms waiting for the clipboard to contain a contact link " +
+                    "ending with \"$expectedSuffix\"; last seen: $lastSeen",
+        )
+    }
+
+    /**
      * Waits for [selector]; on timeout, writes the window hierarchy to logcat (tag `UiDump`,
      * chunked — it survives the post-test uninstall) before failing.
      */
@@ -198,6 +228,7 @@ class MyQrCodeJourneyTest {
     private companion object {
         const val LAUNCH_TIMEOUT = 30_000L
         const val LOAD_TIMEOUT = 15_000L
+        const val POLL_INTERVAL_MS = 200L
 
         /** Demo-clip holds so a human watching the run registers each state. */
         const val HOLD_MS = 2_000L
