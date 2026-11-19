@@ -11,6 +11,7 @@ import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import mega.privacy.android.core.test.extension.CoroutineMainDispatcherExtension
 import mega.privacy.android.domain.usecase.call.HandleSystemCallActionsUseCase
+import mega.privacy.android.domain.usecase.call.HoldChatCallsDuringCellularCallUseCase
 import mega.privacy.android.domain.usecase.call.SyncSystemCallRegistrationUseCase
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.BeforeEach
@@ -32,6 +33,8 @@ class SystemCallIntegrationInitialiserTest {
 
     private val handleSystemCallActionsUseCase = mock<HandleSystemCallActionsUseCase>()
     private val syncSystemCallRegistrationUseCase = mock<SyncSystemCallRegistrationUseCase>()
+    private val holdChatCallsDuringCellularCallUseCase =
+        mock<HoldChatCallsDuringCellularCallUseCase>()
 
     private lateinit var actions: MutableSharedFlow<Unit>
     private var actionFailures = 0
@@ -39,7 +42,11 @@ class SystemCallIntegrationInitialiserTest {
 
     @BeforeEach
     fun resetMocks() {
-        reset(handleSystemCallActionsUseCase, syncSystemCallRegistrationUseCase)
+        reset(
+            handleSystemCallActionsUseCase,
+            syncSystemCallRegistrationUseCase,
+            holdChatCallsDuringCellularCallUseCase,
+        )
         actions = MutableSharedFlow()
         actionFailures = 0
         handleSystemCallActionsUseCase.stub {
@@ -128,12 +135,47 @@ class SystemCallIntegrationInitialiserTest {
             verify(syncSystemCallRegistrationUseCase, times(2)).invoke()
         }
 
+    @Test
+    fun `test that invoke starts the cellular call state collection`() = runTest {
+        val scope = createApplicationScope()
+        val underTest = createUnderTest(scope)
+
+        underTest()
+        scope.runCurrent()
+
+        verify(holdChatCallsDuringCellularCallUseCase).invoke()
+    }
+
+    @Test
+    fun `test that invoke starts the cellular call state collection again after the restart delay when it fails`() =
+        runTest {
+            val scope = createApplicationScope()
+            var collectionCount = 0
+            holdChatCallsDuringCellularCallUseCase.stub {
+                onBlocking { invoke() } doSuspendableAnswer {
+                    collectionCount++
+                    if (collectionCount == 1) throw RuntimeException("collection failed")
+                }
+            }
+            val underTest = createUnderTest(scope)
+
+            underTest()
+            scope.runCurrent()
+            verify(holdChatCallsDuringCellularCallUseCase).invoke()
+
+            scope.advanceTimeBy(SystemCallIntegrationInitialiser.RESTART_DELAY)
+            scope.runCurrent()
+
+            verify(holdChatCallsDuringCellularCallUseCase, times(2)).invoke()
+        }
+
     private fun TestScope.createApplicationScope() =
         TestScope(StandardTestDispatcher(testScheduler)).also { applicationScope = it }
 
     private fun createUnderTest(scope: TestScope) = SystemCallIntegrationInitialiser(
         handleSystemCallActionsUseCase = { handleSystemCallActionsUseCase },
         syncSystemCallRegistrationUseCase = { syncSystemCallRegistrationUseCase },
+        holdChatCallsDuringCellularCallUseCase = { holdChatCallsDuringCellularCallUseCase },
         applicationScope = scope,
     )
 }

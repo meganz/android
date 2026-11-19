@@ -9,6 +9,7 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.launch
+import mega.privacy.android.data.gateway.call.CellularCallStateGateway
 import mega.privacy.android.data.gateway.call.SystemCallControl
 import mega.privacy.android.data.gateway.call.SystemCallGateway
 import mega.privacy.android.data.gateway.call.SystemCallListener
@@ -34,6 +35,7 @@ import javax.inject.Singleton
 @Singleton
 internal class SystemCallRepositoryImpl @Inject constructor(
     private val systemCallGateway: SystemCallGateway,
+    private val cellularCallStateGateway: CellularCallStateGateway,
     private val systemCallDisconnectCauseMapper: SystemCallDisconnectCauseMapper,
     @ApplicationScope private val applicationScope: CoroutineScope,
 ) : SystemCallRepository {
@@ -104,6 +106,11 @@ internal class SystemCallRepositoryImpl @Inject constructor(
     }
 
     override fun monitorActions(): Flow<SystemCallAction> = actions.asSharedFlow()
+
+    override fun isRegistered(chatId: Long): Boolean = registrations.containsKey(chatId)
+
+    override fun monitorIsCellularCallInProgress(): Flow<Boolean> =
+        cellularCallStateGateway.monitorIsCellularCallInProgress()
 
     private suspend fun addCall(registration: Registration) {
         try {

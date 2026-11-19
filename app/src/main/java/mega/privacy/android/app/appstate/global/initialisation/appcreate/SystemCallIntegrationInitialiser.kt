@@ -7,6 +7,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import mega.privacy.android.domain.qualifier.ApplicationScope
 import mega.privacy.android.domain.usecase.call.HandleSystemCallActionsUseCase
+import mega.privacy.android.domain.usecase.call.HoldChatCallsDuringCellularCallUseCase
 import mega.privacy.android.domain.usecase.call.SyncSystemCallRegistrationUseCase
 import mega.privacy.android.navigation.contract.initialisation.CriticalAsyncAppCreateInitialiser
 import timber.log.Timber
@@ -27,11 +28,15 @@ import kotlin.time.Duration.Companion.seconds
  * stop for the life of the process.
  *
  * When the integration is disabled, the collections only observe the call updates and register
- * no call, because the registration checks the integration for each new call.
+ * no call, because the registration checks the integration for each new call. The calls that are
+ * not registered are put on hold during a cellular call by
+ * [HoldChatCallsDuringCellularCallUseCase], because the system does not do it for them.
  */
 internal class SystemCallIntegrationInitialiser @Inject constructor(
     private val handleSystemCallActionsUseCase: dagger.Lazy<HandleSystemCallActionsUseCase>,
     private val syncSystemCallRegistrationUseCase: dagger.Lazy<SyncSystemCallRegistrationUseCase>,
+    private val holdChatCallsDuringCellularCallUseCase:
+        dagger.Lazy<HoldChatCallsDuringCellularCallUseCase>,
     @ApplicationScope private val applicationScope: CoroutineScope,
 ) : CriticalAsyncAppCreateInitialiser {
     override val name = "SystemCallIntegrationInitialiser"
@@ -49,6 +54,11 @@ internal class SystemCallIntegrationInitialiser @Inject constructor(
             launch {
                 restartOnFailure("system call registration") {
                     syncSystemCallRegistrationUseCase.get().invoke()
+                }
+            }
+            launch {
+                restartOnFailure("cellular call state") {
+                    holdChatCallsDuringCellularCallUseCase.get().invoke()
                 }
             }
         }

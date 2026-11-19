@@ -65,4 +65,20 @@ interface SystemCallRepository {
      * @return A flow of [SystemCallAction].
      */
     fun monitorActions(): Flow<SystemCallAction>
+
+    /**
+     * Returns true if the call of [chatId] is registered with the system. The system puts a
+     * registered call on hold itself when the user answers a cellular call.
+     *
+     * @param chatId The chat of the call.
+     */
+    fun isRegistered(chatId: Long): Boolean
+
+    /**
+     * Monitors whether a cellular call is in progress on the device. A ringing cellular call
+     * that the user did not answer is not in progress.
+     *
+     * @return A flow that emits the current state when collected and then each change.
+     */
+    fun monitorIsCellularCallInProgress(): Flow<Boolean>
 }

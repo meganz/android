@@ -5,8 +5,10 @@ import com.google.common.truth.Truth.assertThat
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.runTest
+import mega.privacy.android.data.gateway.call.CellularCallStateGateway
 import mega.privacy.android.data.gateway.call.SystemCallControl
 import mega.privacy.android.data.gateway.call.SystemCallGateway
 import mega.privacy.android.data.gateway.call.SystemCallListener
@@ -38,6 +40,7 @@ class SystemCallRepositoryImplTest {
 
     private lateinit var applicationScope: CoroutineScope
     private lateinit var systemCallGateway: SystemCallGateway
+    private lateinit var cellularCallStateGateway: CellularCallStateGateway
     private lateinit var systemCallDisconnectCauseMapper: SystemCallDisconnectCauseMapper
     private lateinit var control: SystemCallControl
 
@@ -60,8 +63,10 @@ class SystemCallRepositoryImplTest {
         listener = null
         isAddCallCancelled = false
         stubAddCall()
+        cellularCallStateGateway = mock()
         underTest = SystemCallRepositoryImpl(
             systemCallGateway = systemCallGateway,
+            cellularCallStateGateway = cellularCallStateGateway,
             systemCallDisconnectCauseMapper = systemCallDisconnectCauseMapper,
             applicationScope = applicationScope,
         )
@@ -77,6 +82,44 @@ class SystemCallRepositoryImplTest {
         whenever(systemCallGateway.isSupported()).thenReturn(false)
 
         assertThat(underTest.isSupported()).isFalse()
+    }
+
+    @Test
+    fun `test that isRegistered returns true while the call is registered`() = runTest {
+        underTest.register(chatId, SystemCallDirection.Outgoing, isVideo = false)
+
+        assertThat(underTest.isRegistered(chatId)).isTrue()
+        assertThat(underTest.isRegistered(chatId + 1)).isFalse()
+    }
+
+    @Test
+    fun `test that isRegistered returns false after the call is disconnected`() = runTest {
+        underTest.register(chatId, SystemCallDirection.Outgoing, isVideo = false)
+        underTest.disconnect(chatId, SystemCallDisconnectReason.Local)
+
+        assertThat(underTest.isRegistered(chatId)).isFalse()
+    }
+
+    @Test
+    fun `test that isRegistered returns false when the system call integration is not supported`() =
+        runTest {
+            whenever(systemCallGateway.isSupported()).thenReturn(false)
+
+            underTest.register(chatId, SystemCallDirection.Outgoing, isVideo = false)
+
+            assertThat(underTest.isRegistered(chatId)).isFalse()
+        }
+
+    @Test
+    fun `test that monitorIsCellularCallInProgress emits the states of the gateway`() = runTest {
+        whenever(cellularCallStateGateway.monitorIsCellularCallInProgress())
+            .thenReturn(flowOf(false, true))
+
+        underTest.monitorIsCellularCallInProgress().test {
+            assertThat(awaitItem()).isFalse()
+            assertThat(awaitItem()).isTrue()
+            awaitComplete()
+        }
     }
 
     @Test
