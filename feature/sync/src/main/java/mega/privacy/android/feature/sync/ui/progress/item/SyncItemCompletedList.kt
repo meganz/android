@@ -1,5 +1,6 @@
 package mega.privacy.android.feature.sync.ui.progress.item
 
+import android.net.Uri
 import android.text.format.DateFormat
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
@@ -45,6 +46,10 @@ import java.util.TimeZone
 internal typealias SyncCompletedRowActionsSlot =
     @Composable (row: SyncCompletedTransferUiModel, onDismiss: () -> Unit) -> Unit
 
+/** Gives the thumbnail of one completed row, or null to draw its file type icon. */
+internal typealias SyncCompletedRowThumbnailSlot =
+    @Composable (row: SyncCompletedTransferUiModel) -> Uri?
+
 /**
  * The Completed tab of one sync: day headers and rows, an empty state, or the loading skeleton.
  * The first three parameters fill [SyncItemCompletedSlot]. A swipe clears a row through
@@ -56,6 +61,7 @@ internal fun SyncItemCompletedList(
     onAction: (SyncItemProgressAction) -> Unit,
     modifier: Modifier = Modifier,
     rowActions: SyncCompletedRowActionsSlot = { _, _ -> },
+    rowThumbnail: SyncCompletedRowThumbnailSlot = { null },
     lazyListState: LazyListState = rememberLazyListState(),
 ) {
     when (body) {
@@ -65,6 +71,7 @@ internal fun SyncItemCompletedList(
             body = body,
             onAction = onAction,
             rowActions = rowActions,
+            rowThumbnail = rowThumbnail,
             lazyListState = lazyListState,
             modifier = modifier,
         )
@@ -100,6 +107,7 @@ private fun SyncItemCompletedDays(
     body: SyncItemCompletedBody.Days,
     onAction: (SyncItemProgressAction) -> Unit,
     rowActions: SyncCompletedRowActionsSlot,
+    rowThumbnail: SyncCompletedRowThumbnailSlot,
     lazyListState: LazyListState,
     modifier: Modifier,
 ) {
@@ -134,7 +142,7 @@ private fun SyncItemCompletedDays(
                     CompletedTransferItem(
                         isDownload = row.direction == SyncTransferDirection.Download,
                         fileTypeResId = fileTypeIconMapper(row.fileName.substringAfterLast('.', "")),
-                        previewUri = null,
+                        previewUri = rowThumbnail(row),
                         fileName = row.fileName,
                         location = row.location,
                         sizeString = formatFileSize(row.sizeBytes, context),

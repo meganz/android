@@ -36,6 +36,7 @@ import mega.privacy.android.feature.sync.ui.model.progress.item.SyncItemProgress
 import mega.privacy.android.feature.sync.ui.model.progress.item.SyncItemSolvedIssuesUiState
 import mega.privacy.android.feature.sync.ui.progress.item.SyncItemProgressViewModel
 import mega.privacy.android.feature.sync.ui.progress.item.SyncItemSolvedIssuesViewModel
+import mega.privacy.android.feature.sync.ui.progress.item.SyncTransferThumbnailViewModel
 import mega.privacy.android.feature.sync.ui.progress.item.completedRowTestTag
 import mega.privacy.android.feature.sync.ui.progress.item.syncItemProgressViewModelKey
 import mega.privacy.android.feature.sync.ui.progress.item.syncItemSolvedIssuesViewModelKey
@@ -54,6 +55,7 @@ import org.junit.Test
 import org.junit.rules.RuleChain
 import org.junit.runner.RunWith
 import org.mockito.kotlin.any
+import org.mockito.kotlin.argThat
 import org.mockito.kotlin.doReturn
 import org.mockito.kotlin.mock
 import org.mockito.kotlin.never
@@ -110,7 +112,15 @@ internal class SyncProgressDestinationTest {
                 SyncItemSolvedIssuesUiState.Loading,
             )
         }
+        val thumbnailViewModel = mock<SyncTransferThumbnailViewModel> {
+            on { thumbnail(any()) } doReturn MutableStateFlow(null)
+        }
         val store = mock<ViewModelStore> {
+            on {
+                get(argThat<String> {
+                    contains(SyncTransferThumbnailViewModel::class.java.canonicalName.orEmpty())
+                })
+            } doReturn thumbnailViewModel
             on { get(syncItemProgressViewModelKey(key.syncId)) } doReturn progressViewModel
             on { get(checkNotNull(syncStalledIssuesViewModelKey(key.syncId))) } doReturn
                     stalledIssuesViewModel

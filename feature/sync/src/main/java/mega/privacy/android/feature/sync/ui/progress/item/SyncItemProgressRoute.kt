@@ -8,6 +8,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.retain.retain
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalResources
+import androidx.core.net.toUri
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.LocalViewModelStoreOwner
@@ -59,6 +60,7 @@ internal fun SyncItemProgressRoute(
         viewModelStoreOwner = checkNotNull(LocalViewModelStoreOwner.current),
         syncId = syncId,
     ),
+    thumbnailViewModel: SyncTransferThumbnailViewModel = hiltViewModel(),
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     // Retained for the life of the entry, as the selected tab of the ViewModel is: a rotation must
@@ -89,8 +91,14 @@ internal fun SyncItemProgressRoute(
     val slots = remember(
         stalledIssuesViewModel,
         solvedIssuesViewModel,
+        thumbnailViewModel,
         completedActionsNavigationHandler,
     ) {
+        val rowThumbnail: SyncCompletedRowThumbnailSlot = { row ->
+            val thumbnail by thumbnailViewModel.thumbnail(row.nodeHandle)
+                .collectAsStateWithLifecycle()
+            remember(thumbnail) { thumbnail?.toUri() }
+        }
         SyncItemProgressSlots(
             banner = { banner, pauseAction, onAction, slotModifier ->
                 SyncItemProgressBanner(banner, pauseAction, onAction, slotModifier)
@@ -116,8 +124,10 @@ internal fun SyncItemProgressRoute(
                                 onAction(SyncItemProgressAction.ClearCompletedRow(tag))
                             },
                             onDismiss = dismiss,
+                            previewUri = rowThumbnail(row),
                         )
                     },
+                    rowThumbnail = rowThumbnail,
                     modifier = slotModifier,
                 )
             },

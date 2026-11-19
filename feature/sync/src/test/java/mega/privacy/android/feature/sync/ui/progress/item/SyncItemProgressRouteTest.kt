@@ -1,5 +1,9 @@
 package mega.privacy.android.feature.sync.ui.progress.item
 
+import org.mockito.kotlin.whenever
+import org.mockito.kotlin.any
+import java.io.File
+import android.net.Uri
 import androidx.activity.ComponentActivity
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.text.BasicText
@@ -99,6 +103,9 @@ internal class SyncItemProgressRouteTest {
         MutableStateFlow<SyncItemSolvedIssuesUiState>(SyncItemSolvedIssuesUiState.Loading)
     private val solvedIssuesViewModel = mock<SyncItemSolvedIssuesViewModel> {
         on { this.uiState } doReturn solvedState
+    }
+    private val thumbnailViewModel = mock<SyncTransferThumbnailViewModel> {
+        on { thumbnail(any()) } doReturn MutableStateFlow(null)
     }
 
     @Test
@@ -331,6 +338,37 @@ internal class SyncItemProgressRouteTest {
     }
 
     @Test
+    fun `test that the route gives the thumbnail of the node of a completed row to its actions sheet`() {
+        val thumbnail = File("/data/thumbnails/IMG_5.jpg")
+        whenever(thumbnailViewModel.thumbnail(NODE_HANDLE)) doReturn MutableStateFlow(thumbnail)
+        state.value = SyncItemProgressUiState(
+            selectedTab = SyncItemProgressTab.Completed,
+            completedBody = SyncItemCompletedBody.Days(
+                persistentListOf(
+                    SyncItemCompletedDay(
+                        day = SyncCompletedDay.Today,
+                        items = persistentListOf(completedRow(5).copy(nodeHandle = NODE_HANDLE)),
+                    ),
+                ),
+            ),
+        )
+        val shownPreviewUris = mutableListOf<Uri?>()
+        setRoute(
+            completedActionsSheet = { _, _, previewUri, _, _, _ ->
+                shownPreviewUris.add(previewUri)
+            },
+        )
+
+        composeTestRule.onNode(
+            hasAnyAncestor(hasTestTag(completedRowTestTag(5))) and hasClickAction(),
+            useUnmergedTree = true,
+        ).performClick()
+        composeTestRule.waitForIdle()
+
+        assertThat(shownPreviewUris.last()).isEqualTo(Uri.fromFile(thumbnail))
+    }
+
+    @Test
     fun `test that the route sends open issue with its id when a needs attention row is clicked`() {
         setIssuesState()
         setRoute()
@@ -398,6 +436,7 @@ internal class SyncItemProgressRouteTest {
                             viewModel = viewModel,
                             stalledIssuesViewModel = stalledIssuesViewModel,
                             solvedIssuesViewModel = solvedIssuesViewModel,
+                            thumbnailViewModel = thumbnailViewModel,
                         )
                     }
                 }
@@ -491,6 +530,7 @@ internal class SyncItemProgressRouteTest {
 
     private companion object {
         const val SYNC_ID = 7L
+        const val NODE_HANDLE = 50L
         const val FINISHED_AT_MILLIS = 1_760_538_420_000L
         const val NAVIGATION_ICON = "Navigation Icon"
         const val FAKE_SHEET_CLEAR_TAG = "sync_item_progress_route_test:sheet_clear"
