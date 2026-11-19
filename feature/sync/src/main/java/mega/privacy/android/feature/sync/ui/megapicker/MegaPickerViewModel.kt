@@ -24,7 +24,6 @@ import mega.privacy.android.domain.entity.sync.SyncError
 import mega.privacy.android.domain.exception.MegaSyncException
 import mega.privacy.android.domain.usecase.GetRootNodeUseCase
 import mega.privacy.android.domain.usecase.camerauploads.GetCameraUploadsFolderUsageUseCase
-import mega.privacy.android.domain.usecase.featureflag.GetFeatureFlagValueUseCase
 import mega.privacy.android.domain.usecase.node.CreateFolderNodeUseCase
 import mega.privacy.android.domain.usecase.node.GetNodeByHandleUseCase
 import mega.privacy.android.domain.usecase.node.NodeExistsInCurrentLocationUseCase
@@ -36,7 +35,6 @@ import mega.privacy.android.feature.sync.domain.usecase.sync.option.SetSelectedM
 import mega.privacy.android.feature.sync.ui.formatter.FolderConflictMessageFormatter
 import mega.privacy.android.shared.resources.R as sharedR
 import mega.privacy.android.shared.sync.DeviceFolderUINodeErrorMessageMapper
-import mega.privacy.android.shared.sync.featuretoggles.SyncFeatures
 import timber.log.Timber
 
 @HiltViewModel(assistedFactory = MegaPickerViewModel.MegaPickerViewModelFactory::class)
@@ -49,7 +47,6 @@ internal class MegaPickerViewModel @AssistedInject constructor(
     private val tryNodeSyncUseCase: TryNodeSyncUseCase,
     private val deviceFolderUINodeErrorMessageMapper: DeviceFolderUINodeErrorMessageMapper,
     private val createFolderNodeUseCase: CreateFolderNodeUseCase,
-    private val getFeatureFlagValueUseCase: GetFeatureFlagValueUseCase,
     private val getCameraUploadsFolderUsageUseCase: GetCameraUploadsFolderUsageUseCase,
     private val monitorMegaPickerFolderNodesUseCase: MonitorMegaPickerFolderNodesUseCase,
     private val nodeExistsInCurrentLocationUseCase: NodeExistsInCurrentLocationUseCase,
@@ -118,10 +115,7 @@ internal class MegaPickerViewModel @AssistedInject constructor(
                     if (action.allFilesAccessPermissionGranted) {
                         allFilesPermissionShown = true
                     }
-                    if (action.disableBatteryOptimizationPermissionGranted || !getFeatureFlagValueUseCase(
-                            SyncFeatures.DisableBatteryOptimization
-                        )
-                    ) {
+                    if (action.disableBatteryOptimizationPermissionGranted) {
                         disableBatteryOptimizationsPermissionShown = true
                     }
                     runCatching {

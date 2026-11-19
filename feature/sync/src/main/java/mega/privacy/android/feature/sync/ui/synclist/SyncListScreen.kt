@@ -25,14 +25,11 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import kotlinx.collections.immutable.persistentListOf
-import androidx.lifecycle.Lifecycle
-import com.google.accompanist.permissions.ExperimentalPermissionsApi
 import mega.android.core.ui.components.MegaScaffold
 import mega.android.core.ui.components.chip.MegaChip
 import mega.android.core.ui.components.toolbar.AppBarNavigationType
@@ -61,9 +58,7 @@ import mega.privacy.android.shared.original.core.ui.controls.buttons.MultiFloati
 import mega.privacy.android.shared.original.core.ui.controls.buttons.MultiFloatingActionButtonState
 import mega.privacy.android.shared.original.core.ui.controls.buttons.rememberMultiFloatingActionButtonState
 import mega.privacy.android.shared.original.core.ui.theme.extensions.conditional
-import mega.privacy.android.shared.original.core.ui.utils.ComposableLifecycle
 import mega.privacy.android.shared.resources.R as sharedR
-import mega.privacy.android.shared.sync.ui.permissions.SyncPermissionsManager
 import mega.privacy.mobile.analytics.event.AndroidBackupFABButtonPressedEvent
 import mega.privacy.mobile.analytics.event.AndroidSyncFABButtonEvent
 import mega.privacy.mobile.analytics.event.AndroidSyncMultiFABButtonPressedEvent
@@ -84,7 +79,6 @@ internal fun SyncListScreen(
     stalledIssuesCount: Int,
     onSyncFolderClicked: () -> Unit,
     onBackupFolderClicked: () -> Unit,
-    syncPermissionsManager: SyncPermissionsManager,
     actions: List<MenuAction>,
     onActionPressed: (MenuAction) -> Unit,
     onOpenUpgradeAccountClicked: () -> Unit,
@@ -96,14 +90,6 @@ internal fun SyncListScreen(
 ) {
     val onBackPressedDispatcher =
         LocalOnBackPressedDispatcherOwner.current?.onBackPressedDispatcher
-
-    var isWarningBannerDisplayed by rememberSaveable { mutableStateOf(false) }
-    ComposableLifecycle { event ->
-        if (event == Lifecycle.Event.ON_RESUME) {
-            isWarningBannerDisplayed =
-                syncPermissionsManager.isDisableBatteryOptimizationGranted().not()
-        }
-    }
 
     val multiFabState = rememberMultiFloatingActionButtonState()
     FabExpandedEffect(multiFabState, onFabExpanded)
@@ -119,7 +105,7 @@ internal fun SyncListScreen(
                     MenuActionWithClick(action) { onActionPressed(action) }
                 },
                 // M3 draws the separator from scroll state rather than a fixed elevation.
-                drawBottomLineOnScrolledContent = isWarningBannerDisplayed ||
+                drawBottomLineOnScrolledContent = syncFoldersUiState.isBatteryOptimisationBannerShown ||
                         syncFoldersUiState.isWarningBannerDisplayed,
             )
         },
@@ -143,7 +129,6 @@ internal fun SyncListScreen(
                 syncSolvedIssuesState = syncSolvedIssuesState,
                 syncNotificationState = syncNotificationState,
                 stalledIssuesCount = stalledIssuesCount,
-                syncPermissionsManager = syncPermissionsManager,
                 onOpenUpgradeAccountClicked = onOpenUpgradeAccountClicked,
                 onSyncRefresh = onSyncRefresh,
                 selectedChip = selectedChip,
@@ -166,7 +151,6 @@ internal fun SyncListTabContent(
     syncSolvedIssuesState: SyncSolvedIssuesState,
     syncNotificationState: SyncMonitorState,
     stalledIssuesCount: Int,
-    syncPermissionsManager: SyncPermissionsManager,
     onOpenUpgradeAccountClicked: () -> Unit,
     onSyncRefresh: () -> Unit,
     chipContent: @Composable (chip: SyncChip, onIssuesInfoClicked: () -> Unit) -> Unit,
@@ -183,7 +167,6 @@ internal fun SyncListTabContent(
         syncSolvedIssuesState = syncSolvedIssuesState,
         syncNotificationState = syncNotificationState,
         stalledIssuesCount = stalledIssuesCount,
-        syncPermissionsManager = syncPermissionsManager,
         onOpenUpgradeAccountClicked = onOpenUpgradeAccountClicked,
         onSyncRefresh = onSyncRefresh,
         selectedChip = selectedChip,
@@ -263,7 +246,7 @@ private fun Modifier.collapseFabOnTap(
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class, ExperimentalPermissionsApi::class)
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun SyncListContent(
     modifier: Modifier,
@@ -272,7 +255,6 @@ private fun SyncListContent(
     syncSolvedIssuesState: SyncSolvedIssuesState,
     syncNotificationState: SyncMonitorState,
     stalledIssuesCount: Int,
-    syncPermissionsManager: SyncPermissionsManager,
     onOpenUpgradeAccountClicked: () -> Unit,
     onSyncRefresh: () -> Unit,
     chipContent: @Composable (chip: SyncChip, onIssuesInfoClicked: () -> Unit) -> Unit,
@@ -288,10 +270,9 @@ private fun SyncListContent(
         if (syncFoldersUiState.isStorageOverQuota) {
             SyncStorageQuotaExceedWarning(onUpgradeClick = onOpenUpgradeAccountClicked)
         } else {
-            if (isSyncNotEmpty) {
+            if (isSyncNotEmpty && syncFoldersUiState.isBatteryOptimisationBannerShown) {
                 SyncPermissionWarningBanner(
-                    syncPermissionsManager = syncPermissionsManager,
-                    isDisableBatteryOptimizationEnabled = syncFoldersUiState.isDisableBatteryOptimizationEnabled
+                    isBackgroundRestricted = syncFoldersUiState.isBackgroundRestricted,
                 )
             }
             SyncNotificationWarningBanner(syncNotificationState)
@@ -381,7 +362,6 @@ private fun SyncListTabContentPreview() {
             syncSolvedIssuesState = SyncSolvedIssuesState(),
             syncNotificationState = SyncMonitorState(),
             stalledIssuesCount = 0,
-            syncPermissionsManager = SyncPermissionsManager(LocalContext.current),
             onOpenUpgradeAccountClicked = {},
             onSyncRefresh = {},
             chipContent = { _, _ -> },

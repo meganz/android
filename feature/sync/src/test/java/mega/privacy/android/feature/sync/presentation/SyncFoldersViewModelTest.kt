@@ -23,6 +23,8 @@ import mega.privacy.android.domain.entity.node.FolderNode
 import mega.privacy.android.domain.entity.node.NodeId
 import mega.privacy.android.domain.entity.sync.SyncType
 import mega.privacy.android.domain.entity.uri.UriPath
+import mega.privacy.android.domain.entity.environment.AppStandbyBucket
+import mega.privacy.android.domain.entity.environment.BackgroundExecutionState
 import mega.privacy.android.domain.usecase.GetCompleteFolderInfoUseCase
 import mega.privacy.android.domain.usecase.GetNodeByIdUseCase
 import mega.privacy.android.domain.usecase.GetNodePathByIdUseCase
@@ -39,6 +41,7 @@ import mega.privacy.android.domain.usecase.camerauploads.GetSecondaryFolderPathU
 import mega.privacy.android.domain.usecase.camerauploads.GetSecondarySyncHandleUseCase
 import mega.privacy.android.domain.usecase.camerauploads.MonitorCameraUploadsSettingsActionsUseCase
 import mega.privacy.android.domain.usecase.camerauploads.MonitorCameraUploadsStatusInfoUseCase
+import mega.privacy.android.domain.usecase.environment.GetBackgroundExecutionStateUseCase
 import mega.privacy.android.domain.usecase.environment.GetBatteryInfoUseCase
 import mega.privacy.android.domain.usecase.environment.MonitorBatteryInfoUseCase
 import mega.privacy.android.domain.featuretoggle.ApiFeatures
@@ -143,6 +146,7 @@ internal class SyncFoldersViewModelTest {
     private val monitorSyncCardProgressUseCase: MonitorSyncCardProgressUseCase = mock()
     private val pauseSyncByUserUseCase: PauseSyncByUserUseCase = mock()
     private val resumeSyncByUserUseCase: ResumeSyncByUserUseCase = mock()
+    private val getBackgroundExecutionStateUseCase: GetBackgroundExecutionStateUseCase = mock()
     private lateinit var underTest: SyncFoldersViewModel
 
     private val folderPairs = listOf(
@@ -265,6 +269,7 @@ internal class SyncFoldersViewModelTest {
             monitorSyncCardProgressUseCase,
             pauseSyncByUserUseCase,
             resumeSyncByUserUseCase,
+            getBackgroundExecutionStateUseCase,
         )
     }
 
@@ -609,15 +614,145 @@ internal class SyncFoldersViewModelTest {
     }
 
     @Test
-    fun `test that feature flag for disable battery optimization is loaded`() = runTest {
-        whenever(getFeatureFlagValueUseCase(any())).thenReturn(true)
-        initViewModel()
+    fun `test that checkBackgroundExecutionState shows the banner when the app is not exempt`() =
+        runTest {
+            whenever(getBackgroundExecutionStateUseCase()).thenReturn(
+                backgroundExecutionState(isIgnoringBatteryOptimizations = false)
+            )
+            initViewModel()
 
-        underTest.uiState.test {
-            val state = awaitItem()
-            assertThat(state.isDisableBatteryOptimizationEnabled).isTrue()
+            underTest.checkBackgroundExecutionState()
+            advanceTimeBy(SyncFoldersViewModel.BATTERY_BANNER_DELAY.inWholeMilliseconds)
+            runCurrent()
+
+            val state = underTest.uiState.value
+            assertThat(state.isBatteryOptimisationBannerShown).isTrue()
+            assertThat(state.isBackgroundRestricted).isFalse()
         }
-    }
+
+    @Test
+    fun `test that checkBackgroundExecutionState hides the banner when the app is exempt`() =
+        runTest {
+            whenever(getBackgroundExecutionStateUseCase()).thenReturn(
+                backgroundExecutionState(isIgnoringBatteryOptimizations = true)
+            )
+            initViewModel()
+
+            underTest.checkBackgroundExecutionState()
+            advanceTimeBy(SyncFoldersViewModel.BATTERY_BANNER_DELAY.inWholeMilliseconds)
+            runCurrent()
+
+            val state = underTest.uiState.value
+            assertThat(state.isBatteryOptimisationBannerShown).isFalse()
+            assertThat(state.isBackgroundRestricted).isFalse()
+        }
+
+    @Test
+    fun `test that checkBackgroundExecutionState marks the banner restricted when the app is background restricted`() =
+        runTest {
+            whenever(getBackgroundExecutionStateUseCase()).thenReturn(
+                backgroundExecutionState(
+                    isIgnoringBatteryOptimizations = false,
+                    isBackgroundRestricted = true,
+                )
+            )
+            initViewModel()
+
+            underTest.checkBackgroundExecutionState()
+            advanceTimeBy(SyncFoldersViewModel.BATTERY_BANNER_DELAY.inWholeMilliseconds)
+            runCurrent()
+
+            val state = underTest.uiState.value
+            assertThat(state.isBatteryOptimisationBannerShown).isTrue()
+            assertThat(state.isBackgroundRestricted).isTrue()
+        }
+
+    @Test
+    fun `test that checkBackgroundExecutionState does not show the banner before the delay`() =
+        runTest {
+            whenever(getBackgroundExecutionStateUseCase()).thenReturn(
+                backgroundExecutionState(isIgnoringBatteryOptimizations = false)
+            )
+            initViewModel()
+
+            underTest.checkBackgroundExecutionState()
+            advanceTimeBy(SyncFoldersViewModel.BATTERY_BANNER_DELAY.inWholeMilliseconds - 1)
+            runCurrent()
+
+            assertThat(underTest.uiState.value.isBatteryOptimisationBannerShown).isFalse()
+        }
+
+    @Test
+    fun `test that checkBackgroundExecutionState keeps the banner hidden when a check during the delay finds the app exempt`() =
+        runTest {
+            whenever(getBackgroundExecutionStateUseCase()).thenReturn(
+                backgroundExecutionState(isIgnoringBatteryOptimizations = false),
+                backgroundExecutionState(isIgnoringBatteryOptimizations = true),
+            )
+            initViewModel()
+
+            underTest.checkBackgroundExecutionState()
+            advanceTimeBy(SyncFoldersViewModel.BATTERY_BANNER_DELAY.inWholeMilliseconds - 1)
+            underTest.checkBackgroundExecutionState()
+            advanceTimeBy(SyncFoldersViewModel.BATTERY_BANNER_DELAY.inWholeMilliseconds)
+            runCurrent()
+
+            assertThat(underTest.uiState.value.isBatteryOptimisationBannerShown).isFalse()
+        }
+
+    @Test
+    fun `test that checkBackgroundExecutionState hides the banner without the delay when a later check finds the app exempt`() =
+        runTest {
+            whenever(getBackgroundExecutionStateUseCase()).thenReturn(
+                backgroundExecutionState(isIgnoringBatteryOptimizations = false),
+                backgroundExecutionState(isIgnoringBatteryOptimizations = true),
+            )
+            initViewModel()
+            underTest.checkBackgroundExecutionState()
+            advanceTimeBy(SyncFoldersViewModel.BATTERY_BANNER_DELAY.inWholeMilliseconds)
+            runCurrent()
+
+            underTest.checkBackgroundExecutionState()
+            runCurrent()
+
+            assertThat(underTest.uiState.value.isBatteryOptimisationBannerShown).isFalse()
+        }
+
+    @Test
+    fun `test that checkBackgroundExecutionState updates the restriction without the delay when the banner is shown`() =
+        runTest {
+            whenever(getBackgroundExecutionStateUseCase()).thenReturn(
+                backgroundExecutionState(isIgnoringBatteryOptimizations = false),
+                backgroundExecutionState(
+                    isIgnoringBatteryOptimizations = false,
+                    isBackgroundRestricted = true,
+                ),
+            )
+            initViewModel()
+            underTest.checkBackgroundExecutionState()
+            advanceTimeBy(SyncFoldersViewModel.BATTERY_BANNER_DELAY.inWholeMilliseconds)
+            runCurrent()
+
+            underTest.checkBackgroundExecutionState()
+            runCurrent()
+
+            val state = underTest.uiState.value
+            assertThat(state.isBatteryOptimisationBannerShown).isTrue()
+            assertThat(state.isBackgroundRestricted).isTrue()
+        }
+
+    @Test
+    fun `test that checkBackgroundExecutionState keeps the banner hidden when the read fails`() =
+        runTest {
+            whenever(getBackgroundExecutionStateUseCase()).thenThrow(RuntimeException())
+            initViewModel()
+
+            underTest.checkBackgroundExecutionState()
+            advanceTimeBy(SyncFoldersViewModel.BATTERY_BANNER_DELAY.inWholeMilliseconds)
+            runCurrent()
+
+            assertThat(underTest.uiState.value.isBatteryOptimisationBannerShown).isFalse()
+        }
 
     @Test
     fun `test that init enables the exclusions entry point when the SyncExclusions flag is on`() =
@@ -1197,6 +1332,18 @@ internal class SyncFoldersViewModelTest {
             monitorSyncCardProgressUseCase = monitorSyncCardProgressUseCase,
             pauseSyncByUserUseCase = pauseSyncByUserUseCase,
             resumeSyncByUserUseCase = resumeSyncByUserUseCase,
+            getBackgroundExecutionStateUseCase = getBackgroundExecutionStateUseCase,
         )
     }
+
+    private fun backgroundExecutionState(
+        isIgnoringBatteryOptimizations: Boolean,
+        isBackgroundRestricted: Boolean = false,
+    ) = BackgroundExecutionState(
+        isIgnoringBatteryOptimizations = isIgnoringBatteryOptimizations,
+        isBackgroundRestricted = isBackgroundRestricted,
+        standbyBucket = AppStandbyBucket.Active,
+        isPowerSaveMode = false,
+        isDeviceIdleMode = false,
+    )
 }

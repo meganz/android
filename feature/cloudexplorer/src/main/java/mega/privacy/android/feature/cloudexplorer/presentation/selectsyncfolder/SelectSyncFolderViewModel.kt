@@ -27,10 +27,8 @@ import mega.android.core.ui.model.LocalizedText
 import mega.privacy.android.core.coroutine.asUiStateFlow
 import mega.privacy.android.domain.entity.node.NodeId
 import mega.privacy.android.domain.usecase.GetRootNodeIdUseCase
-import mega.privacy.android.domain.usecase.featureflag.GetFeatureFlagValueUseCase
 import mega.privacy.android.feature.cloudexplorer.presentation.selectsyncfolder.SelectSyncFolderViewModel.Companion.INVALID_FOLDER_HANDLE
 import mega.privacy.android.shared.resources.R as sharedR
-import mega.privacy.android.shared.sync.featuretoggles.SyncFeatures
 import mega.privacy.android.shared.sync.folderpicker.SyncFolderPickerHandler
 import mega.privacy.android.shared.sync.ui.permissions.SyncPermissionsManager
 import timber.log.Timber
@@ -44,7 +42,6 @@ import timber.log.Timber
 internal class SelectSyncFolderViewModel @AssistedInject constructor(
     @Assisted private val args: Args,
     private val getRootNodeIdUseCase: GetRootNodeIdUseCase,
-    private val getFeatureFlagValueUseCase: GetFeatureFlagValueUseCase,
     private val syncFolderPickerHandler: SyncFolderPickerHandler,
     val syncPermissionsManager: SyncPermissionsManager,
 ) : ViewModel() {
@@ -169,9 +166,7 @@ internal class SelectSyncFolderViewModel @AssistedInject constructor(
                 }
             }
 
-            if (syncPermissionsManager.isDisableBatteryOptimizationGranted()
-                || !getFeatureFlagValueUseCase(SyncFeatures.DisableBatteryOptimization)
-            ) {
+            if (syncPermissionsManager.isDisableBatteryOptimizationGranted()) {
                 disableBatteryOptimizationsHandled = true
             }
 

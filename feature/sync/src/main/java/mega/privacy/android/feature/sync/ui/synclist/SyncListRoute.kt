@@ -7,6 +7,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalResources
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
+import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.ViewModelStoreOwner
 import androidx.lifecycle.viewmodel.compose.LocalViewModelStoreOwner
@@ -33,7 +34,6 @@ import mega.privacy.android.feature.sync.ui.synclist.stalledissues.hiltSyncStall
 import mega.privacy.android.navigation.contract.menu.CommonMenuAction
 import mega.privacy.android.shared.original.core.ui.utils.findFragmentActivity
 import mega.privacy.android.feature.sync.ui.extension.showAutoDurationSnackbar
-import mega.privacy.android.shared.sync.ui.permissions.SyncPermissionsManager
 
 /**
  * Composable function that represents the route for the sync list screen.
@@ -41,7 +41,6 @@ import mega.privacy.android.shared.sync.ui.permissions.SyncPermissionsManager
  * This function serves as an entry point to the sync list feature, handling
  * navigation and data presentation related to syncing folders and backups.
  *
- * @param syncPermissionsManager Manages the permissions required for syncing.
  * @param onSyncFolderClicked Callback invoked when the user clicks to manage sync folders.
  * @param onBackupFolderClicked Callback invoked when the user clicks to manage backup folders.
  * @param onSelectStopBackupDestinationClicked Callback invoked when the user clicks to stop a backup destination.
@@ -58,7 +57,6 @@ import mega.privacy.android.shared.sync.ui.permissions.SyncPermissionsManager
  */
 @Composable
 fun SyncListRoute(
-    syncPermissionsManager: SyncPermissionsManager,
     onSyncFolderClicked: () -> Unit,
     onBackupFolderClicked: () -> Unit,
     onSelectStopBackupDestinationClicked: (String?) -> Unit,
@@ -77,7 +75,6 @@ fun SyncListRoute(
     val viewModelStoreOwner = syncListViewModelStoreOwner()
 
     SyncListRoute(
-        syncPermissionsManager = syncPermissionsManager,
         onSyncFolderClicked = onSyncFolderClicked,
         onBackupFolderClicked = onBackupFolderClicked,
         onSelectStopBackupDestinationClicked = onSelectStopBackupDestinationClicked,
@@ -111,7 +108,6 @@ internal fun syncListViewModelStoreOwner(): ViewModelStoreOwner =
 
 @Composable
 internal fun SyncListRoute(
-    syncPermissionsManager: SyncPermissionsManager,
     onSyncFolderClicked: () -> Unit,
     onBackupFolderClicked: () -> Unit,
     onOpenMegaFolderClicked: (handle: Long) -> Unit,
@@ -137,6 +133,11 @@ internal fun SyncListRoute(
     val syncFoldersState by syncFoldersViewModel.uiState.collectAsStateWithLifecycle()
     val solvedIssuesState by syncSolvedIssuesViewModel.state.collectAsStateWithLifecycle()
     val notificationState by syncIssueNotificationViewModel.state.collectAsStateWithLifecycle()
+
+    LifecycleResumeEffect(syncFoldersViewModel) {
+        syncFoldersViewModel.checkBackgroundExecutionState()
+        onPauseOrDispose {}
+    }
 
     val chipContent: @Composable (SyncChip, () -> Unit) -> Unit = { chip, onIssuesInfoClicked ->
         SelectedChipScreen(
@@ -165,7 +166,6 @@ internal fun SyncListRoute(
             syncSolvedIssuesState = solvedIssuesState,
             syncNotificationState = notificationState,
             stalledIssuesCount = state.stalledIssuesCount,
-            syncPermissionsManager = syncPermissionsManager,
             onOpenUpgradeAccountClicked = onOpenUpgradeAccountClicked,
             onSyncRefresh = syncFoldersViewModel::onSyncRefresh,
             chipContent = chipContent,
@@ -181,7 +181,6 @@ internal fun SyncListRoute(
             stalledIssuesCount = state.stalledIssuesCount,
             onSyncFolderClicked = { onSyncFolderClicked() },
             onBackupFolderClicked = { onBackupFolderClicked() },
-            syncPermissionsManager = syncPermissionsManager,
             actions = listOfNotNull(onSyncSettingsClicked?.let { CommonMenuAction.Settings }),
             onActionPressed = {
                 when (it) {

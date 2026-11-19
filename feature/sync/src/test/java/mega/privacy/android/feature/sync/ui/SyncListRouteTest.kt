@@ -19,6 +19,7 @@ import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.lifecycle.Lifecycle
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.google.common.truth.Truth.assertThat
 import de.palm.composestateevents.triggered
@@ -60,7 +61,6 @@ import mega.privacy.android.feature.sync.ui.synclist.stalledissues.SyncStalledIs
 import mega.privacy.android.shared.original.core.ui.controls.buttons.MULTI_FAB_MAIN_FAB_TEST_TAG
 import mega.privacy.android.shared.original.core.ui.controls.buttons.MULTI_FAB_OPTION_ROW_TEST_TAG
 import mega.privacy.android.shared.resources.R as sharedR
-import mega.privacy.android.shared.sync.ui.permissions.SyncPermissionsManager
 import mega.privacy.mobile.analytics.event.AndroidBackupFABButtonPressedEvent
 import mega.privacy.mobile.analytics.event.AndroidSyncFABButtonEvent
 import mega.privacy.mobile.analytics.event.AndroidSyncMultiFABButtonPressedEvent
@@ -73,6 +73,7 @@ import org.junit.Test
 import org.junit.rules.RuleChain
 import org.junit.runner.RunWith
 import org.mockito.Mockito.mock
+import org.mockito.kotlin.times
 import org.mockito.kotlin.verify
 import org.mockito.kotlin.whenever
 
@@ -87,7 +88,6 @@ internal class SyncListRouteTest {
 
     private val viewModel: SyncListViewModel = mock()
     private val state: StateFlow<SyncListState> = mock()
-    private val syncPermissionsManager: SyncPermissionsManager = mock()
 
     private val syncFoldersViewModel: SyncFoldersViewModel = mock()
     private val syncFoldersUiState: StateFlow<SyncFoldersUiState> = mock()
@@ -141,7 +141,6 @@ internal class SyncListRouteTest {
             SyncListRoute(
                 selectedChip = selectedChip,
                 viewModel = viewModel,
-                syncPermissionsManager = syncPermissionsManager,
                 onSyncFolderClicked = {},
                 onBackupFolderClicked = {},
                 onSelectStopBackupDestinationClicked = {},
@@ -262,7 +261,6 @@ internal class SyncListRouteTest {
             CompositionLocalProvider(LocalSnackBarHostState provides hostState) {
                 SyncListRoute(
                     viewModel = viewModel,
-                    syncPermissionsManager = syncPermissionsManager,
                     onSyncFolderClicked = {},
                     onBackupFolderClicked = {},
                     onSelectStopBackupDestinationClicked = {},
@@ -354,7 +352,6 @@ internal class SyncListRouteTest {
                     SyncListRoute(
                         isInCloudDrive = true,
                         viewModel = viewModel,
-                        syncPermissionsManager = syncPermissionsManager,
                         onSyncFolderClicked = {},
                         onBackupFolderClicked = {},
                         onSelectStopBackupDestinationClicked = {},
@@ -543,17 +540,27 @@ internal class SyncListRouteTest {
     }
 
     @Test
+    fun `test that the route checks the background execution state on every resume`() {
+        setComposeContent()
+        composeTestRule.waitForIdle()
+
+        composeTestRule.activityRule.scenario.moveToState(Lifecycle.State.STARTED)
+        composeTestRule.activityRule.scenario.moveToState(Lifecycle.State.RESUMED)
+        composeTestRule.waitForIdle()
+
+        verify(syncFoldersViewModel, times(2)).checkBackgroundExecutionState()
+    }
+
+    @Test
     fun `test that the battery optimisation banner is not displayed when the sync list is empty`() {
-        whenever(syncPermissionsManager.isDisableBatteryOptimizationGranted()).thenReturn(false)
         whenever(syncFoldersUiState.value).thenReturn(
             SyncFoldersUiState(
                 syncUiItems = persistentListOf(),
-                isDisableBatteryOptimizationEnabled = true,
+                isBatteryOptimisationBannerShown = true,
             )
         )
 
         setComposeContent()
-        composeTestRule.mainClock.advanceTimeBy(BATTERY_BANNER_DELAY_MILLIS)
 
         composeTestRule.onNodeWithText(
             composeTestRule.activity.getString(R.string.sync_battery_optimisation_banner)
@@ -562,20 +569,51 @@ internal class SyncListRouteTest {
 
     @Test
     fun `test that the battery optimisation banner is displayed when the sync list has a sync`() {
-        whenever(syncPermissionsManager.isDisableBatteryOptimizationGranted()).thenReturn(false)
         whenever(syncFoldersUiState.value).thenReturn(
             SyncFoldersUiState(
                 syncUiItems = synUiItems.toImmutableList(),
-                isDisableBatteryOptimizationEnabled = true,
+                isBatteryOptimisationBannerShown = true,
             )
         )
 
         setComposeContent()
-        composeTestRule.mainClock.advanceTimeBy(BATTERY_BANNER_DELAY_MILLIS)
 
         composeTestRule.onNodeWithText(
             composeTestRule.activity.getString(R.string.sync_battery_optimisation_banner)
         ).assertIsDisplayed()
+    }
+
+    @Test
+    fun `test that the battery optimisation banner is not displayed when the app is exempt`() {
+        whenever(syncFoldersUiState.value).thenReturn(
+            SyncFoldersUiState(
+                syncUiItems = synUiItems.toImmutableList(),
+                isBatteryOptimisationBannerShown = false,
+            )
+        )
+
+        setComposeContent()
+
+        composeTestRule.onNodeWithText(
+            composeTestRule.activity.getString(R.string.sync_battery_optimisation_banner)
+        ).assertDoesNotExist()
+    }
+
+    @Test
+    fun `test that the battery optimisation banner is not displayed when the storage is over quota`() {
+        whenever(syncFoldersUiState.value).thenReturn(
+            SyncFoldersUiState(
+                syncUiItems = synUiItems.toImmutableList(),
+                isBatteryOptimisationBannerShown = true,
+                isStorageOverQuota = true,
+            )
+        )
+
+        setComposeContent()
+
+        composeTestRule.onNodeWithText(
+            composeTestRule.activity.getString(R.string.sync_battery_optimisation_banner)
+        ).assertDoesNotExist()
     }
 
     private fun stubProgressCard(status: SyncCardStatus) {
@@ -602,7 +640,6 @@ internal class SyncListRouteTest {
             if (switch.value) {
                 SyncListRoute(
                     viewModel = viewModel,
-                    syncPermissionsManager = syncPermissionsManager,
                     onSyncFolderClicked = {},
                     onBackupFolderClicked = {},
                     onSelectStopBackupDestinationClicked = {},
@@ -624,5 +661,3 @@ internal class SyncListRouteTest {
     }
 
 }
-
-private const val BATTERY_BANNER_DELAY_MILLIS = 2000L

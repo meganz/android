@@ -3,7 +3,6 @@ package mega.privacy.android.feature.sync.ui.synclist
 import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalContext
 import com.android.tools.screenshot.PreviewTest
 import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.persistentListOf
@@ -21,7 +20,6 @@ import mega.privacy.android.feature.sync.ui.synclist.folders.SyncFoldersScreen
 import mega.privacy.android.feature.sync.ui.synclist.folders.SyncFoldersUiState
 import mega.privacy.android.feature.sync.ui.synclist.solvedissues.SyncSolvedIssuesState
 import mega.privacy.android.feature.sync.ui.synclist.stalledissues.SyncStalledIssuesState
-import mega.privacy.android.shared.sync.ui.permissions.SyncPermissionsManager
 
 /**
  * Covers the assembled sync list — warning banners, chip row and chip content laid out together
@@ -154,7 +152,6 @@ class SyncListContentScreenshotTest {
                 syncSolvedIssuesState = SyncSolvedIssuesState(),
                 syncNotificationState = SyncMonitorState(),
                 stalledIssuesCount = 0,
-                syncPermissionsManager = SyncPermissionsManager(LocalContext.current),
                 onOpenUpgradeAccountClicked = {},
                 onSyncRefresh = {},
                 fabState = fabState,

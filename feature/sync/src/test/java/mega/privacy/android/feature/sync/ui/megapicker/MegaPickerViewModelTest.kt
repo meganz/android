@@ -23,7 +23,6 @@ import mega.privacy.android.domain.entity.sync.SyncError
 import mega.privacy.android.domain.exception.MegaSyncException
 import mega.privacy.android.domain.usecase.GetRootNodeUseCase
 import mega.privacy.android.domain.usecase.camerauploads.GetCameraUploadsFolderUsageUseCase
-import mega.privacy.android.domain.usecase.featureflag.GetFeatureFlagValueUseCase
 import mega.privacy.android.domain.usecase.node.CreateFolderNodeUseCase
 import mega.privacy.android.domain.usecase.node.GetNodeByHandleUseCase
 import mega.privacy.android.domain.usecase.node.NodeExistsInCurrentLocationUseCase
@@ -53,7 +52,6 @@ import org.mockito.kotlin.times
 import org.mockito.kotlin.verify
 import org.mockito.kotlin.verifyNoInteractions
 import org.mockito.kotlin.whenever
-import org.mockito.kotlin.wheneverBlocking
 
 @ExtendWith(CoroutineMainDispatcherExtension::class)
 @ExperimentalCoroutinesApi
@@ -66,7 +64,6 @@ internal class MegaPickerViewModelTest {
     private val tryNodeSyncUseCase: TryNodeSyncUseCase = mock()
     private val deviceFolderUINodeErrorMessageMapper: DeviceFolderUINodeErrorMessageMapper = mock()
     private val createFolderNodeUseCase: CreateFolderNodeUseCase = mock()
-    private val getFeatureFlagValueUseCase: GetFeatureFlagValueUseCase = mock()
     private val nodeExistsInCurrentLocationUseCase: NodeExistsInCurrentLocationUseCase = mock()
     private val getCameraUploadsFolderUsageUseCase: GetCameraUploadsFolderUsageUseCase =
         mock()
@@ -87,7 +84,6 @@ internal class MegaPickerViewModelTest {
             tryNodeSyncUseCase,
             deviceFolderUINodeErrorMessageMapper,
             createFolderNodeUseCase,
-            getFeatureFlagValueUseCase,
             nodeExistsInCurrentLocationUseCase,
             getCameraUploadsFolderUsageUseCase,
             monitorMegaPickerFolderNodesUseCase,
@@ -338,7 +334,6 @@ internal class MegaPickerViewModelTest {
     fun `test that disable battery optimization permission is shown when it is not granted`() =
         runTest {
             initViewModel()
-            whenever(getFeatureFlagValueUseCase.invoke(any())).thenReturn(true)
 
             underTest.handleAction(
                 MegaPickerAction.CurrentFolderSelected(
@@ -753,42 +748,6 @@ internal class MegaPickerViewModelTest {
             underTest.createFolder("New Folder", parentFolder)
 
             verifyNoInteractions(monitorMegaPickerFolderNodesUseCase)
-        }
-
-    @Test
-    fun `test that disable battery optimization permission is shown when feature flag is enabled and permission not granted`() =
-        runTest {
-            initViewModel()
-            whenever(getFeatureFlagValueUseCase.invoke(any())).thenReturn(true)
-
-            underTest.handleAction(
-                MegaPickerAction.CurrentFolderSelected(
-                    allFilesAccessPermissionGranted = true,
-                    disableBatteryOptimizationPermissionGranted = false
-                )
-            )
-
-            underTest.state.test {
-                assertThat(awaitItem().showDisableBatteryOptimizationsDialog).isEqualTo(true)
-            }
-        }
-
-    @Test
-    fun `test that disable battery optimization permission is not shown when feature flag is disabled`() =
-        runTest {
-            initViewModel()
-            whenever(getFeatureFlagValueUseCase.invoke(any())).thenReturn(false)
-
-            underTest.handleAction(
-                MegaPickerAction.CurrentFolderSelected(
-                    allFilesAccessPermissionGranted = true,
-                    disableBatteryOptimizationPermissionGranted = false
-                )
-            )
-
-            underTest.state.test {
-                assertThat(awaitItem().showDisableBatteryOptimizationsDialog).isEqualTo(false)
-            }
         }
 
     @Test
@@ -1503,7 +1462,6 @@ internal class MegaPickerViewModelTest {
         folderName: String? = null,
         folderNodesStub: ((Node, NodeId?, Boolean, String?) -> kotlinx.coroutines.flow.Flow<MegaPickerFolderResult>)? = null,
     ) {
-        wheneverBlocking { getFeatureFlagValueUseCase.invoke(any()) }.thenReturn(false)
         whenever(
             folderConflictMessageFormatter.formatFromFolderUsage(any(), any(), any())
         ).thenAnswer { invocation ->
@@ -1571,7 +1529,6 @@ internal class MegaPickerViewModelTest {
             tryNodeSyncUseCase = tryNodeSyncUseCase,
             deviceFolderUINodeErrorMessageMapper = deviceFolderUINodeErrorMessageMapper,
             createFolderNodeUseCase = createFolderNodeUseCase,
-            getFeatureFlagValueUseCase = getFeatureFlagValueUseCase,
             getCameraUploadsFolderUsageUseCase = getCameraUploadsFolderUsageUseCase,
             monitorMegaPickerFolderNodesUseCase = monitorMegaPickerFolderNodesUseCase,
             nodeExistsInCurrentLocationUseCase = nodeExistsInCurrentLocationUseCase,

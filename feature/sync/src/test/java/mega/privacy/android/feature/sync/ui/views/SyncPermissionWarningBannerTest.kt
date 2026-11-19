@@ -1,19 +1,18 @@
 package mega.privacy.android.feature.sync.ui.views
 
+import android.provider.Settings
 import androidx.activity.ComponentActivity
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import com.google.common.truth.Truth.assertThat
 import mega.privacy.android.feature.sync.R
-import mega.privacy.android.shared.sync.ui.permissions.SyncPermissionsManager
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
-import org.mockito.Mockito.mock
-import org.mockito.kotlin.verify
-import org.mockito.kotlin.whenever
+import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 
 @Config(qualifiers = "fr-rFr-w1080dp-h1920dp")
@@ -23,42 +22,44 @@ internal class SyncPermissionWarningBannerTest {
     @get:Rule
     val composeTestRule = createAndroidComposeRule<ComponentActivity>()
 
-    private val syncPermissionsManager: SyncPermissionsManager = mock()
-
     @Test
-    fun `test that battery optimization banner is displayed when hasUnrestrictedBatteryUsage is false`() {
-        whenever(syncPermissionsManager.isDisableBatteryOptimizationGranted()).thenReturn(false)
-        composeTestRule.setContent {
-            SyncPermissionWarningBanner(
-                syncPermissionsManager = syncPermissionsManager,
-                isDisableBatteryOptimizationEnabled = true,
-            )
-        }
-        composeTestRule.waitForIdle()
-        composeTestRule.mainClock.advanceTimeBy(2000) // Advance by 2 seconds to account for delay
+    fun `test that the battery optimisation banner is displayed`() {
+        setBanner(isBackgroundRestricted = false)
 
-        composeTestRule.onNodeWithText(
-            composeTestRule.activity.getString(R.string.sync_battery_optimisation_banner)
-        ).assertIsDisplayed()
+        bannerNode().assertIsDisplayed()
     }
 
     @Test
-    fun `test that clicking battery optimization banner triggers the correct action`() {
-        whenever(syncPermissionsManager.isDisableBatteryOptimizationGranted()).thenReturn(false)
+    fun `test that clicking the banner opens the battery optimisation request when the app is not background restricted`() {
+        setBanner(isBackgroundRestricted = false)
 
-        composeTestRule.setContent {
-            SyncPermissionWarningBanner(
-                syncPermissionsManager = syncPermissionsManager,
-                isDisableBatteryOptimizationEnabled = true
-            )
-        }
-        composeTestRule.waitForIdle()
-        composeTestRule.mainClock.advanceTimeBy(2000) // Advance by 2 seconds to account for delay
+        bannerNode().performClick()
 
-        composeTestRule.onNodeWithText(
-            composeTestRule.activity.getString(R.string.sync_battery_optimisation_banner)
-        ).performClick()
-
-        verify(syncPermissionsManager).launchAppSettingBatteryOptimisation()
+        val intent = shadowOf(composeTestRule.activity).nextStartedActivity
+        assertThat(intent.action).isEqualTo(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS)
+        assertThat(intent.data.toString())
+            .isEqualTo("package:${composeTestRule.activity.packageName}")
     }
+
+    @Test
+    fun `test that clicking the banner opens App info when the app is background restricted`() {
+        setBanner(isBackgroundRestricted = true)
+
+        bannerNode().performClick()
+
+        val intent = shadowOf(composeTestRule.activity).nextStartedActivity
+        assertThat(intent.action).isEqualTo(Settings.ACTION_APPLICATION_DETAILS_SETTINGS)
+        assertThat(intent.data.toString())
+            .isEqualTo("package:${composeTestRule.activity.packageName}")
+    }
+
+    private fun setBanner(isBackgroundRestricted: Boolean) {
+        composeTestRule.setContent {
+            SyncPermissionWarningBanner(isBackgroundRestricted = isBackgroundRestricted)
+        }
+    }
+
+    private fun bannerNode() = composeTestRule.onNodeWithText(
+        composeTestRule.activity.getString(R.string.sync_battery_optimisation_banner)
+    )
 }

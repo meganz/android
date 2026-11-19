@@ -41,6 +41,7 @@ import mega.privacy.android.domain.usecase.camerauploads.GetSecondaryFolderPathU
 import mega.privacy.android.domain.usecase.camerauploads.GetSecondarySyncHandleUseCase
 import mega.privacy.android.domain.usecase.camerauploads.MonitorCameraUploadsSettingsActionsUseCase
 import mega.privacy.android.domain.usecase.camerauploads.MonitorCameraUploadsStatusInfoUseCase
+import mega.privacy.android.domain.usecase.environment.GetBackgroundExecutionStateUseCase
 import mega.privacy.android.domain.usecase.environment.GetBatteryInfoUseCase
 import mega.privacy.android.domain.usecase.environment.MonitorBatteryInfoUseCase
 import mega.privacy.android.domain.featuretoggle.ApiFeatures
@@ -72,8 +73,8 @@ import mega.privacy.android.feature.sync.ui.model.SyncUiItem
 import mega.privacy.android.feature.sync.ui.progress.TOGGLE_SETTLE_TIMEOUT
 import mega.privacy.android.feature.sync.ui.progress.TOGGLE_TAP_GUARD
 import mega.privacy.android.shared.resources.R as sharedResR
-import mega.privacy.android.shared.sync.featuretoggles.SyncFeatures
 import timber.log.Timber
+import kotlin.time.Duration.Companion.seconds
 import javax.inject.Inject
 
 @HiltViewModel
@@ -116,12 +117,14 @@ internal class SyncFoldersViewModel @Inject constructor(
     private val monitorSyncCardProgressUseCase: MonitorSyncCardProgressUseCase,
     private val pauseSyncByUserUseCase: PauseSyncByUserUseCase,
     private val resumeSyncByUserUseCase: ResumeSyncByUserUseCase,
+    private val getBackgroundExecutionStateUseCase: GetBackgroundExecutionStateUseCase,
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(SyncFoldersUiState(persistentListOf()))
     val uiState: StateFlow<SyncFoldersUiState> = _uiState.asStateFlow()
 
     private var loadSyncsJob: Job? = null
+    private var backgroundExecutionStateJob: Job? = null
     private val pauseJobs = mutableMapOf<Long, Job>()
 
     init {
@@ -191,17 +194,6 @@ internal class SyncFoldersViewModel @Inject constructor(
                 .collect {
                     onSyncRefresh()
                 }
-        }
-
-        viewModelScope.launch {
-            runCatching {
-                val value = getFeatureFlagValueUseCase(SyncFeatures.DisableBatteryOptimization)
-                _uiState.update { state ->
-                    state.copy(
-                        isDisableBatteryOptimizationEnabled = value
-                    )
-                }
-            }
         }
 
         viewModelScope.launch {
@@ -611,5 +603,40 @@ internal class SyncFoldersViewModel @Inject constructor(
         viewModelScope.launch {
             refreshSyncUseCase()
         }
+    }
+
+    /**
+     * Reads the background execution state for the battery optimisation banner. Call it on every
+     * resume, because the user can change the battery setting outside the app. An exempt app hides
+     * the banner at once; a hidden banner shows only after [BATTERY_BANNER_DELAY], so that the
+     * banners with a higher priority show first.
+     */
+    fun checkBackgroundExecutionState() {
+        backgroundExecutionStateJob?.cancel()
+        backgroundExecutionStateJob = viewModelScope.launch {
+            val state = runCatching { getBackgroundExecutionStateUseCase() }
+                .onFailure { Timber.e(it, "Failed to get the background execution state") }
+                .getOrNull() ?: return@launch
+            if (state.isIgnoringBatteryOptimizations) {
+                _uiState.update {
+                    it.copy(
+                        isBatteryOptimisationBannerShown = false,
+                        isBackgroundRestricted = state.isBackgroundRestricted,
+                    )
+                }
+                return@launch
+            }
+            if (!_uiState.value.isBatteryOptimisationBannerShown) delay(BATTERY_BANNER_DELAY)
+            _uiState.update {
+                it.copy(
+                    isBatteryOptimisationBannerShown = true,
+                    isBackgroundRestricted = state.isBackgroundRestricted,
+                )
+            }
+        }
+    }
+
+    companion object {
+        internal val BATTERY_BANNER_DELAY = 2.seconds
     }
 }

@@ -103,16 +103,4 @@ class SyncPermissionsManager @Inject constructor(@ApplicationContext private val
 
         }
     }
-
-    /**
-     * Launch all files/storage permission from app settings
-     */
-    fun launchAppSettingBatteryOptimisation() {
-        val intent = getDisableBatteryOptimizationsIntent()
-        runCatching {
-            context.startActivity(intent)
-        }.getOrElse {
-
-        }
-    }
 }

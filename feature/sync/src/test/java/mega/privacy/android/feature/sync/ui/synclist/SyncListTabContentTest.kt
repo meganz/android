@@ -1,7 +1,6 @@
 package mega.privacy.android.feature.sync.ui.synclist
 
 import androidx.activity.ComponentActivity
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithTag
@@ -16,7 +15,6 @@ import mega.privacy.android.feature.sync.ui.synclist.folders.SyncFoldersUiState
 import mega.privacy.android.feature.sync.ui.synclist.solvedissues.SyncSolvedIssuesState
 import mega.privacy.android.feature.sync.ui.synclist.stalledissues.SyncStalledIssuesState
 import mega.privacy.android.feature.sync.ui.views.SYNC_PAUSE_REASON_BANNER_TAG
-import mega.privacy.android.shared.sync.ui.permissions.SyncPermissionsManager
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -101,7 +99,6 @@ internal class SyncListTabContentTest {
                     syncSolvedIssuesState = SyncSolvedIssuesState(),
                     syncNotificationState = SyncMonitorState(),
                     stalledIssuesCount = 0,
-                    syncPermissionsManager = SyncPermissionsManager(LocalContext.current),
                     onOpenUpgradeAccountClicked = {},
                     onSyncRefresh = {},
                     chipContent = { _, _ -> },

@@ -23,7 +23,6 @@ import mega.privacy.android.navigation.destination.SettingsCameraUploadsNavKey
 import mega.privacy.android.navigation.destination.SyncSelectStopBackupDestinationNavKey
 import mega.privacy.android.navigation.destination.SyncStalledIssueResolutionNavKey
 import mega.privacy.android.navigation.destination.UpgradeAccountNavKey
-import mega.privacy.android.shared.sync.ui.permissions.SyncPermissionsManager
 
 /**
  * The Syncs tab of the Drive screen, shared by [DriveSyncScreen] and [LegacyDriveSyncScreen] so a
@@ -36,7 +35,6 @@ import mega.privacy.android.shared.sync.ui.permissions.SyncPermissionsManager
 @Composable
 internal fun SyncsTab(
     navigationHandler: NavigationHandler,
-    syncPermissionsManager: SyncPermissionsManager,
     getFeatureFlagValueUseCase: GetFeatureFlagValueUseCase,
     fabState: SyncListFabState,
     onSyncFolderClicked: () -> Unit,
@@ -61,7 +59,6 @@ internal fun SyncsTab(
             onStalledIssueMoreClicked = { issueId ->
                 navigationHandler.navigate(SyncStalledIssueResolutionNavKey(issueId = issueId))
             },
-            syncPermissionsManager = syncPermissionsManager,
             onSyncFolderClicked = onSyncFolderClicked,
             onBackupFolderClicked = onBackupFolderClicked,
             onSelectStopBackupDestinationClicked = {

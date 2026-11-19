@@ -71,7 +71,6 @@ fun EntryProviderScope<NavKey>.syncScreens(
                         SyncStalledIssueResolutionNavKey(issueId = issueId)
                     )
                 },
-                syncPermissionsManager = syncPermissionsManager,
                 onSyncFolderClicked = {
                     navigationHandler.navigate(SyncNewFolderNavKey(syncType = SyncType.TYPE_TWOWAY))
                 },

@@ -1,58 +1,49 @@
 package mega.privacy.android.feature.sync.ui.views
 
+import android.annotation.SuppressLint
+import android.content.Context
+import android.content.Intent
+import android.provider.Settings
 import androidx.compose.foundation.clickable
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.core.net.toUri
 import mega.android.core.ui.components.banner.InlineWarningBanner
-import androidx.lifecycle.compose.LifecycleResumeEffect
-import com.google.accompanist.permissions.ExperimentalPermissionsApi
-import kotlinx.coroutines.delay
-import kotlinx.coroutines.launch
 import mega.privacy.android.feature.sync.R
-import mega.privacy.android.shared.sync.ui.permissions.SyncPermissionsManager
-import java.util.concurrent.TimeUnit
+import timber.log.Timber
 
 /**
- * Permission banner shown on top of sync screens
+ * Battery optimisation banner shown on top of the sync list while the app is not exempt.
+ *
+ * @param isBackgroundRestricted True opens App info, where the user can remove the background
+ * restriction. False opens the battery optimisation request.
  */
-@OptIn(ExperimentalPermissionsApi::class)
 @Composable
 internal fun SyncPermissionWarningBanner(
-    syncPermissionsManager: SyncPermissionsManager,
-    isDisableBatteryOptimizationEnabled: Boolean,
+    isBackgroundRestricted: Boolean,
+    modifier: Modifier = Modifier,
 ) {
-    var hasUnrestrictedBatteryUsage: Boolean? by rememberSaveable { mutableStateOf(null) }
-    val coroutineScope = rememberCoroutineScope()
+    val context = LocalContext.current
+    InlineWarningBanner(
+        body = stringResource(id = R.string.sync_battery_optimisation_banner),
+        showCancelButton = false,
+        modifier = modifier.clickable {
+            runCatching { context.startActivity(batterySettingsIntent(context, isBackgroundRestricted)) }
+                .onFailure { Timber.e(it, "Failed to open the battery settings") }
+        },
+    )
+}
 
-    LifecycleResumeEffect(syncPermissionsManager) {
-        val job = coroutineScope.launch {
-            delay(TimeUnit.SECONDS.toMillis(2))
-            // this delay is used to ensure that other top priority warnings are shown first
-            hasUnrestrictedBatteryUsage =
-                syncPermissionsManager.isDisableBatteryOptimizationGranted()
-        }
-        onPauseOrDispose {
-            job.cancel()
-        }
+@SuppressLint("BatteryLife")
+private fun batterySettingsIntent(context: Context, isBackgroundRestricted: Boolean): Intent {
+    val action = if (isBackgroundRestricted) {
+        Settings.ACTION_APPLICATION_DETAILS_SETTINGS
+    } else {
+        Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS
     }
-
-    if (isDisableBatteryOptimizationEnabled) {
-        hasUnrestrictedBatteryUsage?.let { hasUnrestrictedBatteryUsageValue ->
-            if (hasUnrestrictedBatteryUsageValue.not()) {
-                InlineWarningBanner(
-                    body = stringResource(id = R.string.sync_battery_optimisation_banner),
-                    showCancelButton = false,
-                    modifier = Modifier.clickable {
-                        syncPermissionsManager.launchAppSettingBatteryOptimisation()
-                    },
-                )
-            }
-        }
-    }
+    return Intent(action)
+        .setData("package:${context.packageName}".toUri())
+        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
 }

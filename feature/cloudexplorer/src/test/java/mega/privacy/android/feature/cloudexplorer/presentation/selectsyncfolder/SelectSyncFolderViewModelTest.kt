@@ -15,9 +15,7 @@ import mega.privacy.android.analytics.tracker.AnalyticsTracker
 import mega.privacy.android.core.test.extension.CoroutineMainDispatcherExtension
 import mega.privacy.android.domain.entity.node.NodeId
 import mega.privacy.android.domain.usecase.GetRootNodeIdUseCase
-import mega.privacy.android.domain.usecase.featureflag.GetFeatureFlagValueUseCase
 import mega.privacy.android.shared.resources.R as sharedR
-import mega.privacy.android.shared.sync.featuretoggles.SyncFeatures
 import mega.privacy.android.shared.sync.folderpicker.SyncFolderPickerHandler
 import mega.privacy.android.shared.sync.folderpicker.SyncFolderPickerNodesResult
 import mega.privacy.android.shared.sync.folderpicker.SyncFolderPickerRestrictedNode
@@ -43,7 +41,6 @@ import org.mockito.kotlin.whenever
 internal class SelectSyncFolderViewModelTest {
 
     private val getRootNodeIdUseCase: GetRootNodeIdUseCase = mock()
-    private val getFeatureFlagValueUseCase: GetFeatureFlagValueUseCase = mock()
     private val syncFolderPickerHandler: SyncFolderPickerHandler = mock()
     private val syncPermissionsManager: SyncPermissionsManager = mock()
 
@@ -61,7 +58,6 @@ internal class SelectSyncFolderViewModelTest {
         Analytics.initialise(null)
         reset(
             getRootNodeIdUseCase,
-            getFeatureFlagValueUseCase,
             syncFolderPickerHandler,
             syncPermissionsManager,
         )
@@ -90,7 +86,6 @@ internal class SelectSyncFolderViewModelTest {
                 stopBackupFolderName = stopBackupFolderName,
             ),
             getRootNodeIdUseCase = getRootNodeIdUseCase,
-            getFeatureFlagValueUseCase = getFeatureFlagValueUseCase,
             syncFolderPickerHandler = syncFolderPickerHandler,
             syncPermissionsManager = syncPermissionsManager,
         )
@@ -231,11 +226,9 @@ internal class SelectSyncFolderViewModelTest {
     }
 
     @Test
-    fun `test that the battery optimization dialog is shown when the permission is not granted and the feature flag is enabled`() =
+    fun `test that the battery optimization dialog is shown when the permission is not granted`() =
         runTest {
             initViewModel(batteryOptimizationGranted = false)
-            whenever(getFeatureFlagValueUseCase(SyncFeatures.DisableBatteryOptimization))
-                .thenReturn(true)
             whenever(syncFolderPickerHandler.getFolderUsageConflictMessage(rootFolderId))
                 .thenReturn(null)
             whenever(syncFolderPickerHandler.validateNodeSyncability(rootFolderId))
@@ -248,11 +241,9 @@ internal class SelectSyncFolderViewModelTest {
         }
 
     @Test
-    fun `test that the battery optimization dialog is skipped when the feature flag is disabled`() =
+    fun `test that the battery optimization dialog is skipped when the permission is granted`() =
         runTest {
-            initViewModel(batteryOptimizationGranted = false)
-            whenever(getFeatureFlagValueUseCase(SyncFeatures.DisableBatteryOptimization))
-                .thenReturn(false)
+            initViewModel(batteryOptimizationGranted = true)
             whenever(syncFolderPickerHandler.getFolderUsageConflictMessage(rootFolderId))
                 .thenReturn(null)
             whenever(syncFolderPickerHandler.validateNodeSyncability(rootFolderId))
@@ -355,8 +346,6 @@ internal class SelectSyncFolderViewModelTest {
     fun `test that selecting saves the folder once the battery optimization dialog has been handled`() =
         runTest {
             initViewModel(batteryOptimizationGranted = false)
-            whenever(getFeatureFlagValueUseCase(SyncFeatures.DisableBatteryOptimization))
-                .thenReturn(true)
             whenever(syncFolderPickerHandler.getFolderUsageConflictMessage(rootFolderId))
                 .thenReturn(null)
             whenever(syncFolderPickerHandler.validateNodeSyncability(rootFolderId))
@@ -394,7 +383,6 @@ internal class SelectSyncFolderViewModelTest {
                     stopBackupFolderName = null,
                 ),
                 getRootNodeIdUseCase = getRootNodeIdUseCase,
-                getFeatureFlagValueUseCase = getFeatureFlagValueUseCase,
                 syncFolderPickerHandler = syncFolderPickerHandler,
                 syncPermissionsManager = syncPermissionsManager,
             )
@@ -417,7 +405,6 @@ internal class SelectSyncFolderViewModelTest {
                 stopBackupFolderName = null,
             ),
             getRootNodeIdUseCase = getRootNodeIdUseCase,
-            getFeatureFlagValueUseCase = getFeatureFlagValueUseCase,
             syncFolderPickerHandler = syncFolderPickerHandler,
             syncPermissionsManager = syncPermissionsManager,
         )

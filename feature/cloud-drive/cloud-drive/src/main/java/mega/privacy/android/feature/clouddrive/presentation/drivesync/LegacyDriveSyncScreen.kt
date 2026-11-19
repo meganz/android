@@ -276,7 +276,6 @@ internal fun LegacyDriveSyncScreen(
                 ) {
                     SyncsTab(
                         navigationHandler = navigationHandler,
-                        syncPermissionsManager = viewModel.syncPermissionsManager,
                         getFeatureFlagValueUseCase = viewModel.getFeatureFlagValueUseCase,
                         fabState = syncFabState,
                         onSyncFolderClicked = onSyncFolderClicked,
