@@ -46,6 +46,11 @@ interface BackgroundWorkRunTimingPreferenceGateway {
     suspend fun clearRunTiming(kind: BackgroundWorkKind)
 
     /**
+     * Removes every stored value.
+     */
+    suspend fun clearAll()
+
+    /**
      * Adds one to the count of the current [window], or starts a new window, and returns the count.
      */
     suspend fun incrementLongLateCount(now: Long, window: Duration): Int

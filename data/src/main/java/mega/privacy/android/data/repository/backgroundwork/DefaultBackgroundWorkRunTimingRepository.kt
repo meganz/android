@@ -56,6 +56,10 @@ internal class DefaultBackgroundWorkRunTimingRepository @Inject constructor(
         backgroundWorkRunTimingPreferenceGateway.clearRunTiming(kind)
     }
 
+    override suspend fun clearAll() = withContext(ioDispatcher) {
+        backgroundWorkRunTimingPreferenceGateway.clearAll()
+    }
+
     override suspend fun incrementLongLateCount(now: Long): Int = withContext(ioDispatcher) {
         backgroundWorkRunTimingPreferenceGateway.incrementLongLateCount(now, LONG_LATE_COUNT_WINDOW)
     }

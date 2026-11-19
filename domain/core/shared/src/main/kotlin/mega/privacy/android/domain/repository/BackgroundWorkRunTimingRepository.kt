@@ -47,6 +47,12 @@ interface BackgroundWorkRunTimingRepository {
     suspend fun clearRunTiming(kind: BackgroundWorkKind)
 
     /**
+     * Removes every stored value: the record of each kind, the long-late count and the time the
+     * prompt was dismissed.
+     */
+    suspend fun clearAll()
+
+    /**
      * Counts one more long-late run in the current 7-day window and returns the new count.
      * A new window starts when the current one has ended.
      */

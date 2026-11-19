@@ -78,6 +78,10 @@ internal class BackgroundWorkRunTimingPreferenceDataStore @Inject constructor(
         dataStore.edit { it.removeRunTiming(kind.keys) }
     }
 
+    override suspend fun clearAll() {
+        dataStore.edit { it.clear() }
+    }
+
     override suspend fun incrementLongLateCount(now: Long, window: Duration): Int =
         dataStore.edit { preferences ->
             val windowStartedAt = preferences.windowStartedAt(now, window)

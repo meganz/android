@@ -1,18 +1,17 @@
 package mega.privacy.android.domain.usecase.logout
 
-import mega.privacy.android.domain.entity.backgroundwork.BackgroundWorkKind
-import mega.privacy.android.domain.usecase.backgroundwork.ClearBackgroundWorkRunTimingUseCase
+import mega.privacy.android.domain.usecase.backgroundwork.ClearAllBackgroundWorkRunTimingUseCase
 import javax.inject.Inject
 
 /**
- * Clears the run timing of every kind of background work on logout, because the store survives
- * logout and the next account must not be measured against the previous account's runs.
+ * Clears all stored run timing data on logout, because the store survives logout and the next
+ * account must start without the previous account's runs, long-late count or prompt dismissal.
  */
 class ClearBackgroundWorkRunTimingLogoutTask @Inject constructor(
-    private val clearBackgroundWorkRunTimingUseCase: ClearBackgroundWorkRunTimingUseCase,
+    private val clearAllBackgroundWorkRunTimingUseCase: ClearAllBackgroundWorkRunTimingUseCase,
 ) : LogoutTask {
 
     override suspend fun onLogoutSuccess() {
-        BackgroundWorkKind.entries.forEach { clearBackgroundWorkRunTimingUseCase(it) }
+        clearAllBackgroundWorkRunTimingUseCase()
     }
 }

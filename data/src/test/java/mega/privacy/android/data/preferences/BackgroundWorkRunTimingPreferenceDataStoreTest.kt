@@ -3,6 +3,7 @@ package mega.privacy.android.data.preferences
 import androidx.datastore.preferences.core.PreferenceDataStoreFactory
 import app.cash.turbine.test
 import com.google.common.truth.Truth.assertThat
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.runTest
 import mega.privacy.android.data.gateway.DeviceGateway
@@ -91,6 +92,26 @@ class BackgroundWorkRunTimingPreferenceDataStoreTest {
 
         assertThat(underTest.recordRunStart(BackgroundWorkKind.CameraUploads, runStart)).isNull()
     }
+
+    @Test
+    fun `test that clearAll removes every record, the long-late count and the dismissal time`() =
+        runTest {
+            val underTest = createUnderTest()
+            whenever(deviceGateway.now).thenReturn(1_000L)
+            BackgroundWorkKind.entries.forEach {
+                underTest.recordScheduled(it, firstRunDelay = 0.minutes, interval = 60.minutes)
+            }
+            underTest.incrementLongLateCount(now = 1_000L, window = 7.days)
+            underTest.setPromptDismissedAt(1_000L)
+
+            underTest.clearAll()
+
+            BackgroundWorkKind.entries.forEach {
+                assertThat(underTest.recordRunStart(it, runStart)).isNull()
+            }
+            assertThat(underTest.getLongLateCount(now = 1_000L, window = 7.days)).isEqualTo(0)
+            assertThat(underTest.monitorPromptDismissedAt().first()).isNull()
+        }
 
     @Test
     fun `test that recordCancelled and recordRunEnd do not create a record`() = runTest {
