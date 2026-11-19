@@ -136,11 +136,11 @@ internal fun CloudDriveContent(
         megaResultContract = megaResultContract
     )
 
-    val fileUnavailableOfflineMessage =
-        stringResource(sharedR.string.file_not_available_offline_message)
-    val showFileUnavailableOffline: () -> Unit = {
+    val noConnectionMessage =
+        stringResource(sharedR.string.check_internet_connection_error)
+    val showNoConnection: () -> Unit = {
         coroutineScope.launch {
-            snackbarHostState?.showAutoDurationSnackbar(fileUnavailableOfflineMessage)
+            snackbarHostState?.showAutoDurationSnackbar(noConnectionMessage)
         }
     }
 
@@ -319,7 +319,7 @@ internal fun CloudDriveContent(
                             } else {
                                 if (it is TypedFileNode) {
                                     if (uiState.isOfflineMode && !it.isAvailableOffline) {
-                                        showFileUnavailableOffline()
+                                        showNoConnection()
                                     } else {
                                         selectedFile = it
                                     }

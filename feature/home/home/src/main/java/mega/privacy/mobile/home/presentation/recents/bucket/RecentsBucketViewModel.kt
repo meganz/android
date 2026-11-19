@@ -8,6 +8,8 @@ import dagger.assisted.AssistedInject
 import dagger.hilt.android.lifecycle.HiltViewModel
 import de.palm.composestateevents.consumed
 import de.palm.composestateevents.triggered
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.catch
@@ -60,6 +62,8 @@ class RecentsBucketViewModel @AssistedInject constructor(
     )
     val uiState = _uiState.asStateFlow()
 
+    private var loadBucketJob: Job? = null
+
     init {
         monitorHiddenNodesState()
         monitorNodeUpdates()
@@ -71,7 +75,15 @@ class RecentsBucketViewModel @AssistedInject constructor(
             monitorOfflineModeUseCase()
                 .catch { Timber.e(it, "Failed to monitor offline mode") }
                 .collect { isOfflineMode ->
+                    val wasOfflineMode = uiState.value.isOfflineMode
                     _uiState.update { it.copy(isOfflineMode = isOfflineMode) }
+                    when {
+                        isOfflineMode && uiState.value.isLoading -> loadBucket()
+                        wasOfflineMode && !isOfflineMode && uiState.value.isEmpty -> {
+                            _uiState.update { it.copy(isLoading = true) }
+                            loadBucket()
+                        }
+                    }
                 }
         }
     }
@@ -79,7 +91,8 @@ class RecentsBucketViewModel @AssistedInject constructor(
     private fun loadBucket(
         excludeSensitives: Boolean = uiState.value.excludeSensitives,
     ) {
-        viewModelScope.launch {
+        loadBucketJob?.cancel()
+        loadBucketJob = viewModelScope.launch {
             runCatching {
                 val bucket = getRecentActionBucketByIdUseCase(
                     id = args.identifier,
@@ -108,6 +121,7 @@ class RecentsBucketViewModel @AssistedInject constructor(
                     setEmptyUiState()
                 }
             }.onFailure { throwable ->
+                if (throwable is CancellationException) throw throwable
                 Timber.e(throwable, "Failed to load recent action bucket")
                 setEmptyUiState()
             }

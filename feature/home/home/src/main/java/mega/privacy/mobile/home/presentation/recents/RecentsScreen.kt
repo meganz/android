@@ -1,6 +1,7 @@
 package mega.privacy.mobile.home.presentation.recents
 
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.runtime.Composable
@@ -12,6 +13,8 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalResources
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation3.runtime.NavKey
@@ -19,6 +22,7 @@ import de.palm.composestateevents.EventEffect
 import kotlinx.coroutines.launch
 import mega.android.core.ui.components.LocalSnackBarHostState
 import mega.android.core.ui.components.MegaScaffoldWithTopAppBarScrollBehavior
+import mega.android.core.ui.components.state.EmptyStateView
 import mega.android.core.ui.components.toolbar.AppBarNavigationType
 import mega.android.core.ui.components.toolbar.MegaTopAppBar
 import mega.android.core.ui.model.menu.MenuActionWithClick
@@ -34,6 +38,7 @@ import mega.privacy.android.navigation.contract.menu.CommonMenuAction
 import mega.privacy.android.core.transfers.widget.TransfersToolbarWidget
 import mega.privacy.android.domain.entity.node.NodeSourceType
 import mega.privacy.android.domain.entity.node.TypedFileNode
+import mega.privacy.android.icon.pack.R as IconPackR
 import mega.privacy.android.navigation.contract.TransferHandler
 import mega.privacy.android.navigation.contract.queue.snackbar.rememberSnackBarQueue
 import mega.privacy.android.navigation.destination.RecentsBucketScreenNavKey
@@ -192,6 +197,18 @@ internal fun RecentsScreenContent(
             }
         }
 
+        // Offline, an empty list means that the recent actions could not load, not that the
+        // account has no recent activity.
+        uiState.isEmpty && uiState.isOfflineMode -> {
+            EmptyStateView(
+                modifier = modifier
+                    .fillMaxSize()
+                    .testTag(RECENTS_OFFLINE_EMPTY_TEST_TAG),
+                imagePainter = painterResource(id = IconPackR.drawable.ic_no_cloud),
+                title = stringResource(sharedR.string.sync_no_network_state),
+            )
+        }
+
         uiState.isEmpty -> {
             Box(modifier = modifier) {
                 RecentsEmptyView(
@@ -252,6 +269,26 @@ private fun RecentsScreenContentEmptyPreview() {
 
 @CombinedThemePreviews
 @Composable
+private fun RecentsScreenContentOfflineEmptyPreview() {
+    AndroidThemeForPreviews {
+        RecentsScreenContent(
+            uiState = RecentsUiState(
+                recentActionItems = emptyList(),
+                isNodesLoading = false,
+                isHiddenNodeSettingsLoading = false,
+                isOfflineMode = true,
+            ),
+            onFileClicked = { _, _ -> },
+            onMenuClicked = { _, _ -> },
+            onBucketClicked = { },
+            onShowRecentActivity = {},
+            onUploadClicked = {},
+        )
+    }
+}
+
+@CombinedThemePreviews
+@Composable
 private fun RecentsScreenContentLoadingPreview() {
     AndroidThemeForPreviews {
         RecentsScreenContent(
@@ -268,3 +305,5 @@ private fun RecentsScreenContentLoadingPreview() {
         )
     }
 }
+
+internal const val RECENTS_OFFLINE_EMPTY_TEST_TAG = "recents:offline_empty"

@@ -29,8 +29,8 @@ import org.junit.Test
 @HiltAndroidTest
 class CloudDriveOfflineModeTest : BottomNavigationTestBase() {
 
-    private val fileNotAvailableOffline
-        get() = targetContext.getString(sharedR.string.file_not_available_offline_message)
+    private val noConnectionMessage
+        get() = targetContext.getString(sharedR.string.check_internet_connection_error)
 
     private val noInternetConnection
         get() = targetContext.getString(sharedR.string.sync_no_network_state)
@@ -84,7 +84,7 @@ class CloudDriveOfflineModeTest : BottomNavigationTestBase() {
         // A file that is not saved for offline use cannot be opened; the app reports it and stays
         // on the list.
         device.findObject(By.text(FILE_NAME)).click()
-        awaitObject(By.text(fileNotAvailableOffline), LOAD_TIMEOUT, "file-not-available-snackbar")
+        awaitObject(By.text(noConnectionMessage), LOAD_TIMEOUT, "no-connection-snackbar")
         assertThat(device.hasObject(By.text(FILE_NAME))).isTrue()
         Thread.sleep(HOLD_MS)
 

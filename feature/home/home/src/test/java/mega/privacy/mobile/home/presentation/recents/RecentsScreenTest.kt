@@ -165,6 +165,44 @@ class RecentsScreenTest {
     }
 
     @Test
+    fun `test that offline empty view is displayed when isEmpty is true and offline`() {
+        setOfflineEmptyContent(isOfflineMode = true)
+
+        composeRule.onNodeWithTag(RECENTS_OFFLINE_EMPTY_TEST_TAG).assertIsDisplayed()
+        composeRule.onAllNodesWithTag(HOME_WIDGET_EMPTY_TEXT_TEST_TAG, useUnmergedTree = true)
+            .assertCountEquals(0)
+    }
+
+    @Test
+    fun `test that offline empty view is not displayed when isEmpty is true and online`() {
+        setOfflineEmptyContent(isOfflineMode = false)
+
+        composeRule.onAllNodesWithTag(RECENTS_OFFLINE_EMPTY_TEST_TAG).assertCountEquals(0)
+        composeRule.onNodeWithTag(HOME_WIDGET_EMPTY_TEXT_TEST_TAG, useUnmergedTree = true)
+            .assertIsDisplayed()
+    }
+
+    private fun setOfflineEmptyContent(isOfflineMode: Boolean) {
+        composeRule.setContent {
+            AndroidThemeForPreviews {
+                RecentsScreenContent(
+                    uiState = RecentsUiState(
+                        recentActionItems = emptyList(),
+                        isNodesLoading = false,
+                        isHiddenNodeSettingsLoading = false,
+                        isOfflineMode = isOfflineMode,
+                    ),
+                    onFileClicked = { _, _ -> },
+                    onMenuClicked = { _, _ -> },
+                    onBucketClicked = { },
+                    onShowRecentActivity = {},
+                    onUploadClicked = {}
+                )
+            }
+        }
+    }
+
+    @Test
     fun `test that empty view is not displayed when loading`() {
         composeRule.setContent {
             AndroidThemeForPreviews {
