@@ -11,6 +11,7 @@ import mega.privacy.android.domain.entity.chat.messages.TypedMessage
 import mega.privacy.android.domain.entity.node.NodeContentUri
 import mega.privacy.android.domain.entity.node.NodeShareContentUri
 import mega.privacy.android.feature.chat.room.actions.model.ChatRoomActionEvent
+import mega.privacy.android.feature.chat.room.actions.model.MessageAction
 import mega.privacy.android.navigation.destination.ContactInfoNavKey
 import mega.privacy.android.navigation.destination.QuotaWarningUpgradeNavKey
 import mega.privacy.android.navigation.destination.ShowChatMessagesNavKey
@@ -62,6 +63,40 @@ class ChatRoomActionEventNavigationTest {
     fun `test that actionNavKey returns the other chat when the event is OpenChat`() {
         assertThat(ChatRoomActionEvent.OpenChat(OTHER_CHAT_ID).actionNavKey(CHAT_ID))
             .isEqualTo(ShowChatMessagesNavKey(chatId = OTHER_CHAT_ID))
+    }
+
+    @Test
+    fun `test that actionNavKey returns the message options sheet when the event is ShowMessageOptions`() {
+        val event = ChatRoomActionEvent.ShowMessageOptions(
+            messageId = MESSAGE_ID,
+            actions = persistentListOf(MessageAction.Copy, MessageAction.AvailableOffline),
+            isAvailableOffline = true,
+        )
+
+        assertThat(event.actionNavKey(CHAT_ID)).isEqualTo(
+            ChatRoomMessageOptionsSheetNavKey(
+                chatId = CHAT_ID,
+                messageId = MESSAGE_ID,
+                actions = listOf(MessageAction.Copy, MessageAction.AvailableOffline),
+                isAvailableOffline = true,
+            )
+        )
+    }
+
+    @Test
+    fun `test that actionNavKey returns the not sent sheet when the event is ShowNotSentOptions`() {
+        val event = ChatRoomActionEvent.ShowNotSentOptions(
+            messageId = MESSAGE_ID,
+            actions = persistentListOf(MessageAction.Retry, MessageAction.Delete),
+        )
+
+        assertThat(event.actionNavKey(CHAT_ID)).isEqualTo(
+            ChatRoomMessageNotSentSheetNavKey(
+                chatId = CHAT_ID,
+                messageId = MESSAGE_ID,
+                actions = listOf(MessageAction.Retry, MessageAction.Delete),
+            )
+        )
     }
 
     @Test
@@ -122,6 +157,7 @@ class ChatRoomActionEventNavigationTest {
     private companion object {
         const val CHAT_ID = 1L
         const val OTHER_CHAT_ID = 2L
+        const val MESSAGE_ID = 3L
         const val EMAIL = "contact@example.com"
         const val TITLE = "file.pdf"
         const val MIME_TYPE = "application/pdf"

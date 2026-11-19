@@ -18,6 +18,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.core.content.ContextCompat
@@ -87,6 +88,7 @@ import mega.privacy.android.navigation.destination.LegacyWaitingRoomNavKey
 import mega.privacy.android.navigation.destination.MeetingNavKeyInfo
 import mega.privacy.android.navigation.destination.WaitingRoomNavKeyInfo
 import mega.privacy.mobile.analytics.event.ChatConversationAddParticipantsMenuToolbarEvent
+import mega.privacy.mobile.analytics.event.ChatMessageLongPressedEvent
 import mega.privacy.mobile.analytics.event.ChatConversationArchiveMenuToolbarEvent
 import mega.privacy.mobile.analytics.event.ChatConversationCallMenuToolbarEvent
 import mega.privacy.mobile.analytics.event.ChatConversationAddToCloudDriveActionMenuEvent
@@ -119,8 +121,9 @@ import mega.privacy.android.shared.resources.R as sharedR
  * hosts [ChatRoomInfoViewModel] and opens the call, the waiting room, the information of the chat
  * room and the chat room close from its events. It runs the message actions of
  * [ChatRoomActionsViewModel] in select mode. It opens the dialogs of
- * [chatRoomDialogDestinations] and runs the actions that they return. It opens the attach sheets of
- * [chatRoomAttachDestinations] and sends what the user picks.
+ * [chatRoomDialogDestinations] and the message sheets of [chatRoomMessageSheetDestinations], and
+ * runs the actions that they return. It opens the attach sheets of [chatRoomAttachDestinations]
+ * and sends what the user picks.
  *
  * @param navigationHandler Opens the destinations of the chat room.
  * @param transferHandler Starts the transfers of the chat room, for example the upload of a voice
@@ -216,6 +219,7 @@ fun ChatRoomEntry(
         }
     val fileNavKeyMapper = remember { ChatFileNavKeyMapper(ChatPdfViewerNavKeyMapper()) }
     val context = LocalContext.current
+    val focusManager = LocalFocusManager.current
     val snackbarHostState = LocalSnackBarHostState.current
     val coroutineScope = rememberCoroutineScope()
     val noteToSelfTitle = stringResource(sharedR.string.chat_note_to_self_chat_title)
@@ -259,6 +263,34 @@ fun ChatRoomEntry(
                     is ChatRoomDialogResult.DeleteMessages -> actionsViewModel.onDeleteConfirmed(
                         currentLoadedMessageItems.messagesWithIds(result.messageIds)
                     )
+
+                    null -> Unit
+                }
+            }
+    }
+
+    LaunchedEffect(navigationHandler, chatId) {
+        navigationHandler.monitorResult<ChatRoomMessageSheetResult>(ChatRoomMessageSheetResult.KEY)
+            .filter { it?.chatId == chatId }
+            .collect {
+                val result = navigationHandler
+                    .takeResult<ChatRoomMessageSheetResult>(ChatRoomMessageSheetResult.KEY)
+                    ?.takeIf { it.chatId == chatId }
+                when (result) {
+                    is ChatRoomMessageSheetResult.ReactionSelected ->
+                        actionsViewModel.onAddReaction(result.messageId, result.reaction)
+
+                    is ChatRoomMessageSheetResult.ActionSelected -> if (
+                        result.action == MessageAction.Select
+                    ) {
+                        selectionState.enableSelectMode(result.messageId)
+                    } else {
+                        actionsViewModel.onMessageAction(
+                            action = result.action,
+                            messages = currentLoadedMessageItems
+                                .messagesWithIds(listOf(result.messageId)),
+                        )
+                    }
 
                     null -> Unit
                 }
@@ -595,12 +627,22 @@ fun ChatRoomEntry(
             isSelectMode = selectionState.isSelectMode,
             selectedIds = selectionState.selectedIds,
             source = rowSource,
-            callbacks = remember(actionsViewModel, selectionState, canActOnMessages) {
+            callbacks = remember(
+                actionsViewModel,
+                selectionState,
+                canActOnMessages,
+                focusManager,
+                navigationHandler,
+                chatId,
+            ) {
                 ChatMessageRowCallbacks(
-                    // The message options sheet is not a destination of the chat room yet, so a
-                    // long press starts select mode with the message selected.
                     onLongClick = if (canActOnMessages) {
-                        { item -> selectionState.enableSelectMode(item.id) }
+                        { item ->
+                            Analytics.tracker.trackEvent(ChatMessageLongPressedEvent)
+                            // The sheet must not open above the keyboard.
+                            focusManager.clearFocus()
+                            actionsViewModel.onMessageLongClick(item.message)
+                        }
                     } else {
                         null
                     },
@@ -611,7 +653,7 @@ fun ChatRoomEntry(
                             messages = listOf(item.message),
                         )
                     },
-                    onNotSentClick = {},
+                    onNotSentClick = { item -> actionsViewModel.onNotSentClick(item.message) },
                     onReactionClick = { item, emoji ->
                         item.reactions.firstOrNull { it.reaction == emoji }
                             ?.let { actionsViewModel.onReactionClicked(item.id, it) }
@@ -619,7 +661,11 @@ fun ChatRoomEntry(
                     onReactionLongClick = { item, emoji ->
                         actionsViewModel.onShowReactionsInfo(emoji, item.reactions)
                     },
-                    onMoreReactionsClick = {},
+                    onMoreReactionsClick = { item ->
+                        navigationHandler.navigate(
+                            ChatRoomEmojiPickerSheetNavKey(chatId = chatId, messageId = item.id)
+                        )
+                    },
                 )
             },
             actions = remember(actionsViewModel, voiceClipViewModel, navigationHandler) {

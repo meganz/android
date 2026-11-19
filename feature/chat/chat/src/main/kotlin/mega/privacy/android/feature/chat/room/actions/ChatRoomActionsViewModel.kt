@@ -236,6 +236,44 @@ class ChatRoomActionsViewModel @AssistedInject constructor(
         )
 
     /**
+     * Opens the sheet with the reactions and the actions of the message that the user long
+     * pressed.
+     *
+     * @param message The message that the user long pressed.
+     */
+    fun onMessageLongClick(message: TypedMessage) {
+        val actions = getApplicableActions(listOf(message))
+        viewModelScope.launch {
+            val isAvailableOffline = MessageAction.AvailableOffline in actions &&
+                    message is NodeAttachmentMessage &&
+                    runCatchingCancellable { isAvailableOfflineUseCase(message.fileNode) }
+                        .onFailure { Timber.e(it, "Failed to get the offline state of the file") }
+                        .getOrDefault(false)
+            sendActionEvent(
+                ChatRoomActionEvent.ShowMessageOptions(
+                    messageId = message.msgId,
+                    actions = actions,
+                    isAvailableOffline = isAvailableOffline,
+                )
+            )
+        }
+    }
+
+    /**
+     * Opens the sheet with the actions of a message that was not sent.
+     *
+     * @param message The message that was not sent.
+     */
+    fun onNotSentClick(message: TypedMessage) {
+        sendActionEvent(
+            ChatRoomActionEvent.ShowNotSentOptions(
+                messageId = message.msgId,
+                actions = getApplicableActions(listOf(message)),
+            )
+        )
+    }
+
+    /**
      * Does a message action on the messages. Call it only with an action that
      * [getApplicableActions] returned for the same messages.
      *

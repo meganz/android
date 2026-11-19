@@ -568,6 +568,98 @@ class ChatRoomActionsViewModelTest {
     }
 
     @Test
+    fun `test that onMessageLongClick opens the message options with the actions of the message`() =
+        runTest {
+            val message = text(id = MESSAGE_ID)
+            val actions = persistentListOf(MessageAction.Copy, MessageAction.Delete)
+            whenever(applicableMessageActionsMapper(listOf(message), false)) doReturn actions
+
+            underTest.uiState.test {
+                awaitDataState()
+                underTest.onMessageLongClick(message)
+
+                assertThat(awaitActionEvent()).isEqualTo(
+                    ChatRoomActionEvent.ShowMessageOptions(
+                        messageId = MESSAGE_ID,
+                        actions = actions,
+                        isAvailableOffline = false,
+                    )
+                )
+            }
+            verifyNoInteractions(isAvailableOfflineUseCase)
+        }
+
+    @ParameterizedTest(name = "available offline {0}")
+    @ValueSource(booleans = [true, false])
+    fun `test that onMessageLongClick opens the message options with the offline state of the file`(
+        isAvailableOffline: Boolean,
+    ) = runTest {
+        val message = fileMessage(id = MESSAGE_ID)
+        val actions = persistentListOf(MessageAction.AvailableOffline)
+        whenever(applicableMessageActionsMapper(listOf(message), false)) doReturn actions
+        isAvailableOfflineUseCase.stub {
+            onBlocking { invoke(message.fileNode) } doReturn isAvailableOffline
+        }
+
+        underTest.uiState.test {
+            awaitDataState()
+            underTest.onMessageLongClick(message)
+
+            assertThat(awaitActionEvent()).isEqualTo(
+                ChatRoomActionEvent.ShowMessageOptions(
+                    messageId = MESSAGE_ID,
+                    actions = actions,
+                    isAvailableOffline = isAvailableOffline,
+                )
+            )
+        }
+    }
+
+    @Test
+    fun `test that onMessageLongClick opens the message options when the offline state cannot be resolved`() =
+        runTest {
+            val message = fileMessage(id = MESSAGE_ID)
+            val actions = persistentListOf(MessageAction.AvailableOffline)
+            whenever(applicableMessageActionsMapper(listOf(message), false)) doReturn actions
+            isAvailableOfflineUseCase.stub {
+                onBlocking { invoke(message.fileNode) } doThrow RuntimeException()
+            }
+
+            underTest.uiState.test {
+                awaitDataState()
+                underTest.onMessageLongClick(message)
+
+                assertThat(awaitActionEvent()).isEqualTo(
+                    ChatRoomActionEvent.ShowMessageOptions(
+                        messageId = MESSAGE_ID,
+                        actions = actions,
+                        isAvailableOffline = false,
+                    )
+                )
+            }
+        }
+
+    @Test
+    fun `test that onNotSentClick opens the not sent options with the actions of the message`() =
+        runTest {
+            val message = text(id = MESSAGE_ID)
+            val actions = persistentListOf(MessageAction.Retry, MessageAction.Delete)
+            whenever(applicableMessageActionsMapper(listOf(message), false)) doReturn actions
+
+            underTest.uiState.test {
+                awaitDataState()
+                underTest.onNotSentClick(message)
+
+                assertThat(awaitActionEvent()).isEqualTo(
+                    ChatRoomActionEvent.ShowNotSentOptions(
+                        messageId = MESSAGE_ID,
+                        actions = actions,
+                    )
+                )
+            }
+        }
+
+    @Test
     fun `test that onDeleteConfirmed deletes the messages`() = runTest {
         val messages = listOf(text(id = 1L), text(id = 2L))
 

@@ -175,4 +175,28 @@ sealed interface ChatRoomActionEvent {
      * The warning must show that the storage of the owner of the shared folder is full.
      */
     data object ShowForeignStorageOverQuota : ChatRoomActionEvent
+
+    /**
+     * The sheet with the reactions and the actions of the message must open.
+     *
+     * @property messageId Id of the message.
+     * @property actions The actions that apply to the message.
+     * @property isAvailableOffline True if the file of the message is available offline.
+     */
+    data class ShowMessageOptions(
+        val messageId: Long,
+        val actions: ImmutableList<MessageAction>,
+        val isAvailableOffline: Boolean,
+    ) : ChatRoomActionEvent
+
+    /**
+     * The sheet with the actions of a message that was not sent must open.
+     *
+     * @property messageId Id of the message.
+     * @property actions The actions that apply to the message.
+     */
+    data class ShowNotSentOptions(
+        val messageId: Long,
+        val actions: ImmutableList<MessageAction>,
+    ) : ChatRoomActionEvent
 }

@@ -40,6 +40,19 @@ internal fun ChatRoomActionEvent.actionNavKey(chatId: Long): NavKey? = when (thi
 
     is ChatRoomActionEvent.OpenContactInfo -> ContactInfoNavKey(email = email)
     is ChatRoomActionEvent.OpenChat -> ShowChatMessagesNavKey(chatId = this.chatId)
+    is ChatRoomActionEvent.ShowMessageOptions -> ChatRoomMessageOptionsSheetNavKey(
+        chatId = chatId,
+        messageId = messageId,
+        actions = actions,
+        isAvailableOffline = isAvailableOffline,
+    )
+
+    is ChatRoomActionEvent.ShowNotSentOptions -> ChatRoomMessageNotSentSheetNavKey(
+        chatId = chatId,
+        messageId = messageId,
+        actions = actions,
+    )
+
     else -> null
 }
 
