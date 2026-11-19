@@ -2,6 +2,7 @@ package mega.privacy.android.feature.chat.navigation
 
 import android.Manifest
 import android.annotation.SuppressLint
+import android.content.pm.PackageManager
 import android.os.Build
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -15,8 +16,10 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import androidx.core.content.ContextCompat
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -27,6 +30,8 @@ import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.filterNotNull
 import mega.privacy.android.analytics.Analytics
 import mega.privacy.android.domain.entity.ChatRoomPermission
+import mega.privacy.android.domain.entity.node.FileNodeContent
+import mega.privacy.android.feature.chat.files.mapper.ChatFileNavKeyMapper
 import mega.privacy.android.feature.chat.files.mapper.ChatPdfViewerNavKeyMapper
 import mega.privacy.android.feature.chat.meeting.call.isJoined
 import mega.privacy.android.feature.chat.room.actions.ChatRoomActionsViewModel
@@ -62,10 +67,15 @@ import mega.privacy.android.feature.chat.room.view.ChatRoomSelectionAppBar
 import mega.privacy.android.navigation.contract.NavigationHandler
 import mega.privacy.android.navigation.contract.TransferHandler
 import mega.privacy.android.navigation.destination.AddChatParticipantsNavKey
+import mega.privacy.android.navigation.destination.ChatInfoNavKey
 import mega.privacy.android.navigation.destination.ContactInfoNavKey
+import mega.privacy.android.navigation.destination.GiphyViewerNavKey
+import mega.privacy.android.navigation.destination.GroupChatInfoNavKey
 import mega.privacy.android.navigation.destination.LegacyMeetingNavKey
 import mega.privacy.android.navigation.destination.LegacyTextEditorNavKey
+import mega.privacy.android.navigation.destination.LegacyWaitingRoomNavKey
 import mega.privacy.android.navigation.destination.MeetingNavKeyInfo
+import mega.privacy.android.navigation.destination.WaitingRoomNavKeyInfo
 import mega.privacy.mobile.analytics.event.ChatConversationAddParticipantsMenuToolbarEvent
 import mega.privacy.mobile.analytics.event.ChatConversationArchiveMenuToolbarEvent
 import mega.privacy.mobile.analytics.event.ChatConversationCallMenuToolbarEvent
@@ -96,8 +106,8 @@ import mega.privacy.android.shared.resources.R as sharedR
  * flag (`ApiFeatures.SingleActivityChatRoom`).
  *
  * Hosted by the app module's gated `ChatNavKey` and `ShowChatMessagesNavKey` destinations. It
- * hosts [ChatRoomInfoViewModel] and opens the call, the waiting room, the contact info and the
- * chat room close from its events. It opens the dialogs of
+ * hosts [ChatRoomInfoViewModel] and opens the call, the waiting room, the information of the chat
+ * room and the chat room close from its events. It opens the dialogs of
  * [chatRoomDialogDestinations] and runs the actions that they return. It opens the attach sheets of
  * [chatRoomAttachDestinations] and sends what the user picks.
  *
@@ -111,8 +121,6 @@ import mega.privacy.android.shared.resources.R as sharedR
  * @param appBarTexts Texts of the app bar that the app module supplies.
  * @param bottomBarTexts Texts of the bottom bar that the app module supplies.
  * @param callTexts Texts of the call buttons and the banner that the app module supplies.
- * @param onOpenWaitingRoom Opens the waiting room of the meeting of the chat room, because only a
- * host can start or join the meeting directly. It receives the id of the chat room.
  * @param messageListTexts Texts of the message list that the app module supplies.
  * @param attachTexts Texts of the attach sheets and the attach actions that the app module
  * supplies.
@@ -132,7 +140,6 @@ fun ChatRoomEntry(
     appBarTexts: ChatRoomAppBarTexts,
     bottomBarTexts: ChatRoomBottomBarTexts,
     callTexts: ChatRoomCallTexts,
-    onOpenWaitingRoom: (chatId: Long) -> Unit,
     messageListTexts: ChatMessageListTexts,
     attachTexts: ChatRoomAttachTexts,
     messageActionTexts: ChatMessageActionTexts,
@@ -196,7 +203,8 @@ fun ChatRoomEntry(
         hiltViewModel<ChatRoomAttachmentViewModel, ChatRoomAttachmentViewModel.Factory> { factory ->
             factory.create(chatId)
         }
-    val pdfViewerNavKeyMapper = remember { ChatPdfViewerNavKeyMapper() }
+    val fileNavKeyMapper = remember { ChatFileNavKeyMapper(ChatPdfViewerNavKeyMapper()) }
+    val context = LocalContext.current
     val noteToSelfTitle = stringResource(sharedR.string.chat_note_to_self_chat_title)
     var callAfterPermission by rememberSaveable { mutableStateOf(CallAfterPermission.AudioCall) }
     val callPermissionsLauncher = rememberLauncherForActivityResult(
@@ -283,7 +291,14 @@ fun ChatRoomEntry(
             EventEffect(
                 event = state.openWaitingRoomEvent,
                 onConsumed = viewModel::onOpenWaitingRoomEventConsumed,
-            ) { onOpenWaitingRoom(state.chatRoom.chatId) }
+            ) {
+                navigationHandler.navigate(
+                    LegacyWaitingRoomNavKey(
+                        chatId = state.chatRoom.chatId,
+                        waitingRoomInfo = WaitingRoomNavKeyInfo.OpenFromChat,
+                    )
+                )
+            }
         }
 
         ChatRoomInfoUiState.Loading -> Unit
@@ -320,7 +335,7 @@ fun ChatRoomEntry(
                 ChatRoomActionEvent.ShowForeignStorageOverQuota ->
                     navigationHandler.navigate(ChatRoomForeignStorageOverQuotaDialogNavKey)
 
-                else -> event.openFileNavKey(pdfViewerNavKeyMapper)
+                else -> event.openFileNavKey(fileNavKeyMapper)
                     ?.let(navigationHandler::navigate)
             }
         }
@@ -355,9 +370,7 @@ fun ChatRoomEntry(
                     }
                 }
 
-                ChatRoomMenuOption.Info -> if (!state.chatRoom.isGroup && !state.chatRoom.isNoteToSelf) {
-                    navigationHandler.navigate(ContactInfoNavKey(chatId = state.chatRoom.chatId))
-                }
+                ChatRoomMenuOption.Info -> navigationHandler.navigate(state.chatInfoNavKey())
 
                 ChatRoomMenuOption.Archive -> viewModel.onArchive(
                     title = if (state.chatRoom.isNoteToSelf) noteToSelfTitle else state.chatRoom.title
@@ -402,7 +415,25 @@ fun ChatRoomEntry(
                 ChatRoomCallAction.StartOrJoinMeeting ->
                     requestCallPermissions(CallAfterPermission.StartOrJoinMeeting)
 
-                ChatRoomCallAction.AnswerCall -> requestCallPermissions(CallAfterPermission.AnswerCall)
+                ChatRoomCallAction.AnswerCall -> {
+                    val isMicrophoneGranted = ContextCompat.checkSelfPermission(
+                        context,
+                        Manifest.permission.RECORD_AUDIO,
+                    ) == PackageManager.PERMISSION_GRANTED
+                    if (isMicrophoneGranted) {
+                        requestCallPermissions(CallAfterPermission.AnswerCall)
+                    } else {
+                        // The incoming call screen lets the user answer with the microphone off,
+                        // so that a denied microphone permission does not block the call.
+                        navigationHandler.navigate(
+                            LegacyMeetingNavKey(
+                                chatId = chatId,
+                                meetingInfo = MeetingNavKeyInfo.RingingCallWithMicrophoneOff,
+                            )
+                        )
+                    }
+                }
+
                 ChatRoomCallAction.JoinCallFromOtherCall -> {
                     val state = uiState as? ChatRoomInfoUiState.Data
                     if (state != null) {
@@ -524,8 +555,9 @@ fun ChatRoomEntry(
             actions = remember(actionsViewModel, voiceClipViewModel, navigationHandler) {
                 ChatMessageRowActions(
                     onFileClick = actionsViewModel::onOpenFile,
-                    // The giphy viewer has no destination in the single-activity app yet.
-                    onGiphyClick = { _, _ -> },
+                    onGiphyClick = { src, title ->
+                        navigationHandler.navigate(GiphyViewerNavKey(src = src, title = title))
+                    },
                     onNavigate = navigationHandler::navigate,
                     onContactLinkClick = { contact ->
                         if (contact.isContact) {
@@ -546,19 +578,51 @@ fun ChatRoomEntry(
 }
 
 /**
- * The destination that opens the file of a message, or null if the event does not open a file
- * or the file type has no destination yet. The chat image viewer has no destination yet, so the
- * image viewer event opens nothing.
+ * The destination that opens the information of the chat room: the chat information for a note
+ * to self chat or a pending scheduled meeting, the group information for another group and the
+ * contact information for a 1:1 chat.
  */
-private fun ChatRoomActionEvent.openFileNavKey(
-    pdfViewerNavKeyMapper: ChatPdfViewerNavKeyMapper,
-): NavKey? = when (this) {
-    is ChatRoomActionEvent.OpenPdf -> pdfViewerNavKeyMapper(message, content)
-    is ChatRoomActionEvent.OpenTextEditor ->
-        LegacyTextEditorNavKey(chatId = chatId, messageId = messageId)
+internal fun ChatRoomInfoUiState.Data.chatInfoNavKey(): NavKey {
+    val chatId = chatRoom.chatId
+    val scheduledMeetingId = scheduledMeetingId
+    return when {
+        chatRoom.isNoteToSelf -> ChatInfoNavKey(chatId = chatId)
+        isScheduledMeetingPending && chatRoom.isActive && scheduledMeetingId != null ->
+            ChatInfoNavKey(chatId = chatId, scheduledMeetingId = scheduledMeetingId)
 
-    else -> null
+        chatRoom.isGroup -> GroupChatInfoNavKey(chatId = chatId)
+        else -> ContactInfoNavKey(chatId = chatId)
+    }
 }
+
+/**
+ * The destination that opens the file of a message, or null if the event does not open a file.
+ */
+internal fun ChatRoomActionEvent.openFileNavKey(fileNavKeyMapper: ChatFileNavKeyMapper): NavKey? =
+    when (this) {
+        is ChatRoomActionEvent.OpenPdf -> fileNavKeyMapper(
+            message = message,
+            content = FileNodeContent.Pdf(content),
+            isZipBrowserRevampEnabled = false,
+        )
+
+        is ChatRoomActionEvent.OpenImageViewer -> fileNavKeyMapper(
+            message = message,
+            content = FileNodeContent.ImageForChat(messageIds),
+            isZipBrowserRevampEnabled = false,
+        )
+
+        is ChatRoomActionEvent.OpenMediaPlayer -> fileNavKeyMapper(
+            message = message,
+            content = FileNodeContent.AudioOrVideo(content),
+            isZipBrowserRevampEnabled = false,
+        )
+
+        is ChatRoomActionEvent.OpenTextEditor ->
+            LegacyTextEditorNavKey(chatId = chatId, messageId = messageId)
+
+        else -> null
+    }
 
 /**
  * The call action that runs after the user grants the call permissions.

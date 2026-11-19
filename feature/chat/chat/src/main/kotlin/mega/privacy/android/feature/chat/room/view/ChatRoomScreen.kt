@@ -572,6 +572,7 @@ internal fun previewChatRoomInfoUiState(
     callInThisChat = null,
     callsInOtherChats = persistentListOf(),
     isScheduledMeetingPending = false,
+    scheduledMeetingId = null,
     isParticipatingWithAnotherClient = false,
     isOneToOneCallBeingEnded = false,
     messageEvent = consumed(),

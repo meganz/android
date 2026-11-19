@@ -56,6 +56,8 @@ sealed interface ChatRoomInfoUiState {
      * @property callsInOtherChats Calls of other chat rooms that are not finished.
      * @property isScheduledMeetingPending True when the scheduled meeting of the chat room has
      * not ended yet.
+     * @property scheduledMeetingId Id of the scheduled meeting of the chat room. Null when the
+     * chat room has no scheduled meeting.
      * @property isParticipatingWithAnotherClient True when the user is in the call of the chat
      * room from another device.
      * @property isOneToOneCallBeingEnded True when the call of a 1:1 chat room is ending.
@@ -84,6 +86,7 @@ sealed interface ChatRoomInfoUiState {
         val callInThisChat: ChatCall?,
         val callsInOtherChats: ImmutableList<ChatCall>,
         val isScheduledMeetingPending: Boolean,
+        val scheduledMeetingId: Long?,
         val isParticipatingWithAnotherClient: Boolean,
         val isOneToOneCallBeingEnded: Boolean,
         val messageEvent: StateEventWithContent<ChatRoomInfoMessage>,

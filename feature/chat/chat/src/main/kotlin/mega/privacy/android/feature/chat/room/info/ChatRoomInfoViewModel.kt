@@ -290,6 +290,7 @@ class ChatRoomInfoViewModel @AssistedInject constructor(
             callInThisChat = call,
             callsInOtherChats = callDetails.callsInOtherChats.toImmutableList(),
             isScheduledMeetingPending = callDetails.isScheduledMeetingPending,
+            scheduledMeetingId = callDetails.scheduledMeetingId,
             isParticipatingWithAnotherClient = myUserHandle != null
                     && call?.status == ChatCallStatus.UserNoPresent
                     && call.peerIdParticipants?.contains(myUserHandle) == true,
@@ -535,6 +536,7 @@ class ChatRoomInfoViewModel @AssistedInject constructor(
             callInThisChat = callInThisChat,
             callsInOtherChats = callsInOtherChats,
             isScheduledMeetingPending = scheduledMeeting?.let { isScheduledMeetingPendingUseCase(it) } == true,
+            scheduledMeetingId = scheduledMeeting?.schedId,
             myUserHandle = myUserHandle,
         )
     }
@@ -957,6 +959,7 @@ class ChatRoomInfoViewModel @AssistedInject constructor(
         val callInThisChat: ChatCall?,
         val callsInOtherChats: List<ChatCall>,
         val isScheduledMeetingPending: Boolean,
+        val scheduledMeetingId: Long?,
         val myUserHandle: Long?,
     )
 

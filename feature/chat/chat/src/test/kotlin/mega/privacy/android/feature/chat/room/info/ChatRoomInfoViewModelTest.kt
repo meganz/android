@@ -1126,6 +1126,31 @@ class ChatRoomInfoViewModelTest {
         }
 
     @Test
+    fun `test that scheduledMeetingId is the id of the scheduled meeting of the chat room`() =
+        runTest {
+            val meeting = ChatScheduledMeeting(chatId = CHAT_ID, schedId = SCHED_ID, parentSchedId = -1L)
+            whenever { getScheduledMeetingByChatUseCase(CHAT_ID) } doReturn listOf(meeting)
+            stubChatRoom(chatRoom(isMeeting = true))
+
+            createViewModel().uiState.test {
+                assertThat(awaitData { it.scheduledMeetingId != null }.scheduledMeetingId)
+                    .isEqualTo(SCHED_ID)
+                cancelAndIgnoreRemainingEvents()
+            }
+        }
+
+    @Test
+    fun `test that scheduledMeetingId is null when the chat room has no scheduled meeting`() =
+        runTest {
+            stubChatRoom(chatRoom())
+
+            createViewModel().uiState.test {
+                assertThat(awaitData().scheduledMeetingId).isNull()
+                cancelAndIgnoreRemainingEvents()
+            }
+        }
+
+    @Test
     fun `test that isParticipatingWithAnotherClient is true when the user is in the call from another device`() =
         runTest {
             stubChatRoom(chatRoom(isGroup = false))

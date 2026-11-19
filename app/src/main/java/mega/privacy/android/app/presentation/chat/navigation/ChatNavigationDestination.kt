@@ -67,8 +67,6 @@ fun EntryProviderScope<NavKey>.chatLegacyDestination(
                     appBarTexts = rememberChatRoomAppBarTexts(),
                     bottomBarTexts = rememberChatRoomBottomBarTexts(),
                     callTexts = rememberChatRoomCallTexts(),
-                    // No destination opens the waiting room from a chat id.
-                    onOpenWaitingRoom = {},
                     messageListTexts = rememberChatMessageListTexts(),
                     attachTexts = rememberChatRoomAttachTexts(),
                     messageActionTexts = rememberChatMessageActionTexts(),
@@ -115,8 +113,6 @@ fun EntryProviderScope<NavKey>.showChatMessagesDestination(
                     appBarTexts = rememberChatRoomAppBarTexts(),
                     bottomBarTexts = rememberChatRoomBottomBarTexts(),
                     callTexts = rememberChatRoomCallTexts(),
-                    // No destination opens the waiting room from a chat id.
-                    onOpenWaitingRoom = {},
                     messageListTexts = rememberChatMessageListTexts(),
                     attachTexts = rememberChatRoomAttachTexts(),
                     messageActionTexts = rememberChatMessageActionTexts(),
