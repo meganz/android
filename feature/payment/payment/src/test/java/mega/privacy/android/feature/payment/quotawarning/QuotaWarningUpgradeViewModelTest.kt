@@ -2,6 +2,8 @@ package mega.privacy.android.feature.payment.quotawarning
 
 import app.cash.turbine.test
 import com.google.common.truth.Truth.assertThat
+import de.palm.composestateevents.consumed
+import de.palm.composestateevents.triggered
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.emptyFlow
@@ -39,6 +41,8 @@ import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.TestInstance
 import org.junit.jupiter.api.extension.ExtendWith
+import org.junit.jupiter.params.ParameterizedTest
+import org.junit.jupiter.params.provider.EnumSource
 import org.mockito.kotlin.any
 import org.mockito.kotlin.doSuspendableAnswer
 import org.mockito.kotlin.mock
@@ -107,6 +111,90 @@ class QuotaWarningUpgradeViewModelTest {
             isUserLoggedInUseCase = isUserLoggedInUseCase,
             localisedSubscriptionMapper = localisedSubscriptionMapper,
         )
+    }
+
+    @ParameterizedTest(name = "from {0}")
+    @EnumSource(value = StorageState::class, names = ["Orange", "Red", "PayWall"])
+    fun `test that storageQuotaFreedEvent is triggered when storage state changes to Green`(
+        previousState: StorageState,
+    ) = runTest {
+        whenever(monitorStorageStateUseCase()).thenReturn(
+            flowOf(previousState, StorageState.Change, StorageState.Green)
+        )
+        initViewModel()
+        advanceUntilIdle()
+
+        underTest.state.test {
+            assertThat(awaitItem().storageQuotaFreedEvent).isEqualTo(triggered)
+        }
+    }
+
+    @Test
+    fun `test that storageQuotaFreedEvent is not triggered when storage state starts at Green`() =
+        runTest {
+            whenever(monitorStorageStateUseCase()).thenReturn(
+                flowOf(
+                    StorageState.Unknown,
+                    StorageState.Green,
+                    StorageState.Change,
+                    StorageState.Green,
+                )
+            )
+            initViewModel()
+            advanceUntilIdle()
+
+            underTest.state.test {
+                assertThat(awaitItem().storageQuotaFreedEvent).isEqualTo(consumed)
+            }
+        }
+
+    @Test
+    fun `test that storageQuotaFreedEvent is not triggered when Change or Unknown arrives between Red states`() =
+        runTest {
+            whenever(monitorStorageStateUseCase()).thenReturn(
+                flowOf(
+                    StorageState.Red,
+                    StorageState.Change,
+                    StorageState.Unknown,
+                    StorageState.Red,
+                )
+            )
+            initViewModel()
+            advanceUntilIdle()
+
+            underTest.state.test {
+                assertThat(awaitItem().storageQuotaFreedEvent).isEqualTo(consumed)
+            }
+        }
+
+    @Test
+    fun `test that storageQuotaFreedEvent is not triggered when the user is not logged in`() =
+        runTest {
+            wheneverBlocking { isUserLoggedInUseCase() }.thenReturn(false)
+            whenever(monitorStorageStateUseCase()).thenReturn(
+                flowOf(StorageState.Red, StorageState.Green)
+            )
+            initViewModel()
+            advanceUntilIdle()
+
+            underTest.state.test {
+                assertThat(awaitItem().storageQuotaFreedEvent).isEqualTo(consumed)
+            }
+        }
+
+    @Test
+    fun `test that onStorageQuotaFreedEventConsumed resets storageQuotaFreedEvent`() = runTest {
+        whenever(monitorStorageStateUseCase()).thenReturn(
+            flowOf(StorageState.Red, StorageState.Green)
+        )
+        initViewModel()
+        advanceUntilIdle()
+
+        underTest.onStorageQuotaFreedEventConsumed()
+
+        underTest.state.test {
+            assertThat(awaitItem().storageQuotaFreedEvent).isEqualTo(consumed)
+        }
     }
 
     @Test

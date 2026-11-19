@@ -8,6 +8,7 @@ import androidx.compose.runtime.getValue
 import androidx.fragment.app.FragmentActivity
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dagger.hilt.android.AndroidEntryPoint
+import de.palm.composestateevents.EventEffect
 import mega.privacy.android.app.appstate.MegaActivity
 import mega.privacy.android.app.extensions.launchUrl
 import mega.privacy.android.app.presentation.container.MegaAppContainer
@@ -33,6 +34,12 @@ class OverDiskQuotaPaywallActivity : FragmentActivity() {
         setContent {
             val themeMode by viewModel.themeMode.collectAsStateWithLifecycle()
             val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+
+            EventEffect(
+                event = uiState.paywallLiftedEvent,
+                onConsumed = viewModel::onPaywallLiftedEventConsumed,
+                action = ::onDismiss,
+            )
 
             MegaAppContainer(themeMode = themeMode) {
                 OverDiskQuotaPaywallScreen(

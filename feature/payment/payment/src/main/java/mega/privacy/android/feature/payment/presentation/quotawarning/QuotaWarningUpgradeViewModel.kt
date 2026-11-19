@@ -3,6 +3,8 @@ package mega.privacy.android.feature.payment.presentation.quotawarning
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
+import de.palm.composestateevents.consumed
+import de.palm.composestateevents.triggered
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -10,7 +12,9 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.filterNotNull
+import kotlinx.coroutines.flow.firstOrNull
 import kotlinx.coroutines.flow.runningFold
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
@@ -107,11 +111,43 @@ class QuotaWarningUpgradeViewModel @Inject constructor(
             if (isLoggedIn) {
                 fetchEmail()
                 monitorAccountDetail()
+                monitorStorageQuotaFreed()
                 fetchLatestUsedInfo()
             } else {
                 monitorAnonymousRecommendation()
             }
         }
+    }
+
+    /**
+     * An upgrade made on another client is reported only as a storage state change, so the screen
+     * must close itself when the storage state changes from Orange, Red or PayWall to
+     * [StorageState.Green].
+     */
+    private fun monitorStorageQuotaFreed() {
+        viewModelScope.launch {
+            runCatching {
+                monitorStorageStateUseCase()
+                    .filter { it != StorageState.Unknown && it != StorageState.Change }
+                    .runningFold(emptyList<StorageState>()) { recent, current ->
+                        (recent + current).takeLast(2)
+                    }
+                    .firstOrNull {
+                        it.size == 2 && it[0].isRunningOut() && it[1] == StorageState.Green
+                    }
+            }.onSuccess { freed ->
+                if (freed != null) {
+                    _state.update { it.copy(storageQuotaFreedEvent = triggered) }
+                }
+            }.onFailure { Timber.e(it) }
+        }
+    }
+
+    /**
+     * Resets [QuotaWarningUpgradeState.storageQuotaFreedEvent] after the screen consumes the event.
+     */
+    fun onStorageQuotaFreedEventConsumed() {
+        _state.update { it.copy(storageQuotaFreedEvent = consumed) }
     }
 
     private fun fetchLatestUsedInfo() {

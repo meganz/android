@@ -1,5 +1,7 @@
 package mega.privacy.android.app.presentation.overdisk.model
 
+import de.palm.composestateevents.StateEvent
+import de.palm.composestateevents.consumed
 import mega.privacy.android.domain.entity.Product
 
 /**
@@ -12,6 +14,8 @@ import mega.privacy.android.domain.entity.Product
  * @property warningTimestamps over quota warning timestamps (Unix seconds).
  * @property deadlineTimestamp over quota deletion deadline (Unix seconds), negative if none.
  * @property products available pricing products, used to compute the required PRO plan.
+ * @property paywallLiftedEvent triggered when the storage state leaves PayWall, for example after
+ * an upgrade made on another client, so that the paywall can close.
  */
 data class OverDiskQuotaPaywallUiState(
     val isLoading: Boolean = true,
@@ -21,4 +25,5 @@ data class OverDiskQuotaPaywallUiState(
     val warningTimestamps: List<Long> = emptyList(),
     val deadlineTimestamp: Long = -1L,
     val products: List<Product> = emptyList(),
+    val paywallLiftedEvent: StateEvent = consumed,
 )

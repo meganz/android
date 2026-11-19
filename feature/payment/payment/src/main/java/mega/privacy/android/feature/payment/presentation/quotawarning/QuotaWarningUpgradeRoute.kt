@@ -8,6 +8,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import de.palm.composestateevents.EventEffect
 import mega.android.core.ui.extensions.LaunchedOnceEffect
 import mega.privacy.android.analytics.Analytics
 import mega.privacy.android.domain.entity.AccountType
@@ -66,6 +67,14 @@ fun QuotaWarningUpgradeRoute(
         if (uiState.isContentShown) {
             Analytics.tracker.trackEvent(events.screenView)
         }
+    }
+
+    EventEffect(
+        event = uiState.storageQuotaFreedEvent,
+        onConsumed = viewModel::onStorageQuotaFreedEventConsumed,
+    ) {
+        // A transfer quota warning stays valid when only the storage quota is freed.
+        if (type == QuotaWarningType.Storage) onBack()
     }
 
     LaunchedEffect(Unit) {

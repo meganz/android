@@ -2,6 +2,8 @@ package mega.privacy.android.app.presentation.overdisk
 
 import app.cash.turbine.test
 import com.google.common.truth.Truth.assertThat
+import de.palm.composestateevents.consumed
+import de.palm.composestateevents.triggered
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.emptyFlow
@@ -11,6 +13,7 @@ import kotlinx.coroutines.test.runTest
 import mega.privacy.android.core.test.extension.CoroutineMainDispatcherExtension
 import mega.privacy.android.domain.entity.MyAccountUpdate
 import mega.privacy.android.domain.entity.Product
+import mega.privacy.android.domain.entity.StorageState
 import mega.privacy.android.domain.entity.ThemeMode
 import mega.privacy.android.domain.entity.account.AccountDetail
 import mega.privacy.android.domain.entity.account.AccountStorageDetail
@@ -25,6 +28,7 @@ import mega.privacy.android.domain.usecase.account.GetSpecificAccountDetailUseCa
 import mega.privacy.android.domain.usecase.account.GetUserDataUseCase
 import mega.privacy.android.domain.usecase.account.MonitorAccountDetailUseCase
 import mega.privacy.android.domain.usecase.account.MonitorMyAccountUpdateUseCase
+import mega.privacy.android.domain.usecase.account.MonitorStorageStateUseCase
 import mega.privacy.android.domain.usecase.account.MonitorUpdateUserDataUseCase
 import mega.privacy.android.domain.usecase.contact.GetCurrentUserEmail
 import org.junit.jupiter.api.AfterEach
@@ -32,6 +36,8 @@ import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.TestInstance
 import org.junit.jupiter.api.extension.ExtendWith
+import org.junit.jupiter.params.ParameterizedTest
+import org.junit.jupiter.params.provider.EnumSource
 import org.mockito.kotlin.mock
 import org.mockito.kotlin.never
 import org.mockito.kotlin.reset
@@ -61,6 +67,7 @@ class OverDiskQuotaPaywallViewModelTest {
     private val monitorMyAccountUpdateUseCase: MonitorMyAccountUpdateUseCase = mock()
     private val monitorAccountDetailUseCase: MonitorAccountDetailUseCase = mock()
     private val monitorThemeModeUseCase: MonitorThemeModeUseCase = mock()
+    private val monitorStorageStateUseCase: MonitorStorageStateUseCase = mock()
 
     @BeforeEach
     fun setup() = runTest {
@@ -68,6 +75,7 @@ class OverDiskQuotaPaywallViewModelTest {
         whenever(monitorMyAccountUpdateUseCase()).thenReturn(myAccountUpdateFlow)
         whenever(monitorAccountDetailUseCase()).thenReturn(emptyFlow())
         whenever(monitorThemeModeUseCase()).thenReturn(flowOf(ThemeMode.System))
+        whenever(monitorStorageStateUseCase()).thenReturn(flowOf(StorageState.PayWall))
         whenever(getPricing(false)).thenReturn(Pricing(emptyList()))
         whenever(isDatabaseEntryStale()).thenReturn(false)
         whenever(getCurrentUserEmail()).thenReturn("")
@@ -203,6 +211,73 @@ class OverDiskQuotaPaywallViewModelTest {
         }
     }
 
+    @ParameterizedTest(name = "to {0}")
+    @EnumSource(value = StorageState::class, names = ["Green", "Orange", "Red"])
+    fun `test that paywallLiftedEvent is triggered when storage state leaves PayWall`(
+        newState: StorageState,
+    ) = runTest {
+        whenever(monitorStorageStateUseCase()).thenReturn(
+            flowOf(StorageState.PayWall, StorageState.Change, newState)
+        )
+
+        initializeViewModel()
+        advanceUntilIdle()
+
+        underTest.uiState.test {
+            assertThat(expectMostRecentItem().paywallLiftedEvent).isEqualTo(triggered)
+        }
+    }
+
+    @Test
+    fun `test that paywallLiftedEvent is not triggered when storage state stays at PayWall`() =
+        runTest {
+            whenever(monitorStorageStateUseCase()).thenReturn(
+                flowOf(
+                    StorageState.PayWall,
+                    StorageState.Change,
+                    StorageState.Unknown,
+                    StorageState.PayWall,
+                )
+            )
+
+            initializeViewModel()
+            advanceUntilIdle()
+
+            underTest.uiState.test {
+                assertThat(expectMostRecentItem().paywallLiftedEvent).isEqualTo(consumed)
+            }
+        }
+
+    @Test
+    fun `test that paywallLiftedEvent is not triggered when storage state never was PayWall`() =
+        runTest {
+            whenever(monitorStorageStateUseCase()).thenReturn(
+                flowOf(StorageState.Red, StorageState.Green)
+            )
+
+            initializeViewModel()
+            advanceUntilIdle()
+
+            underTest.uiState.test {
+                assertThat(expectMostRecentItem().paywallLiftedEvent).isEqualTo(consumed)
+            }
+        }
+
+    @Test
+    fun `test that onPaywallLiftedEventConsumed resets paywallLiftedEvent`() = runTest {
+        whenever(monitorStorageStateUseCase()).thenReturn(
+            flowOf(StorageState.PayWall, StorageState.Green)
+        )
+        initializeViewModel()
+        advanceUntilIdle()
+
+        underTest.onPaywallLiftedEventConsumed()
+
+        underTest.uiState.test {
+            assertThat(expectMostRecentItem().paywallLiftedEvent).isEqualTo(consumed)
+        }
+    }
+
     @AfterEach
     fun resetMocks() {
         reset(
@@ -218,6 +293,7 @@ class OverDiskQuotaPaywallViewModelTest {
             monitorMyAccountUpdateUseCase,
             monitorAccountDetailUseCase,
             monitorThemeModeUseCase,
+            monitorStorageStateUseCase,
         )
     }
 
@@ -235,6 +311,7 @@ class OverDiskQuotaPaywallViewModelTest {
             monitorMyAccountUpdateUseCase = monitorMyAccountUpdateUseCase,
             monitorAccountDetailUseCase = monitorAccountDetailUseCase,
             monitorThemeModeUseCase = monitorThemeModeUseCase,
+            monitorStorageStateUseCase = monitorStorageStateUseCase,
         )
     }
 }

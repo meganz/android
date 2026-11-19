@@ -3,20 +3,26 @@ package mega.privacy.android.app.presentation.overdisk
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
+import de.palm.composestateevents.consumed
+import de.palm.composestateevents.triggered
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.filter
+import kotlinx.coroutines.flow.firstOrNull
 import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.mapNotNull
 import kotlinx.coroutines.flow.merge
 import kotlinx.coroutines.flow.onEach
+import kotlinx.coroutines.flow.runningFold
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import mega.privacy.android.app.presentation.overdisk.model.OverDiskQuotaPaywallUiState
+import mega.privacy.android.domain.entity.StorageState
 import mega.privacy.android.domain.entity.ThemeMode
 import mega.privacy.android.domain.entity.billing.Pricing
 import mega.privacy.android.domain.usecase.GetPricing
@@ -29,6 +35,7 @@ import mega.privacy.android.domain.usecase.account.GetSpecificAccountDetailUseCa
 import mega.privacy.android.domain.usecase.account.GetUserDataUseCase
 import mega.privacy.android.domain.usecase.account.MonitorAccountDetailUseCase
 import mega.privacy.android.domain.usecase.account.MonitorMyAccountUpdateUseCase
+import mega.privacy.android.domain.usecase.account.MonitorStorageStateUseCase
 import mega.privacy.android.domain.usecase.account.MonitorUpdateUserDataUseCase
 import mega.privacy.android.domain.usecase.contact.GetCurrentUserEmail
 import timber.log.Timber
@@ -51,6 +58,7 @@ class OverDiskQuotaPaywallViewModel @Inject constructor(
     private val getNumberOfNodesUseCase: GetNumberOfNodesUseCase,
     private val getOverDiskQuotaDeadlineUseCase: GetOverDiskQuotaDeadlineUseCase,
     private val getOverDiskQuotaWarningTimestampsUseCase: GetOverDiskQuotaWarningTimestampsUseCase,
+    private val monitorStorageStateUseCase: MonitorStorageStateUseCase,
     monitorUpdateUserDataUseCase: MonitorUpdateUserDataUseCase,
     monitorMyAccountUpdateUseCase: MonitorMyAccountUpdateUseCase,
     monitorAccountDetailUseCase: MonitorAccountDetailUseCase,
@@ -90,6 +98,40 @@ class OverDiskQuotaPaywallViewModel @Inject constructor(
 
         requestStorageDetailIfNeeded()
         getUserData()
+        monitorPaywallLifted()
+    }
+
+    /**
+     * An upgrade made on another client is reported only as a storage state change, so the paywall
+     * must close itself when the storage state changes from [StorageState.PayWall] to another
+     * state.
+     */
+    private fun monitorPaywallLifted() {
+        viewModelScope.launch {
+            runCatching {
+                monitorStorageStateUseCase()
+                    .filter { it != StorageState.Unknown && it != StorageState.Change }
+                    .runningFold(emptyList<StorageState>()) { recent, current ->
+                        (recent + current).takeLast(2)
+                    }
+                    .firstOrNull {
+                        it.size == 2 &&
+                                it[0] == StorageState.PayWall &&
+                                it[1] != StorageState.PayWall
+                    }
+            }.onSuccess { lifted ->
+                if (lifted != null) {
+                    _uiState.update { it.copy(paywallLiftedEvent = triggered) }
+                }
+            }.onFailure { Timber.e(it) }
+        }
+    }
+
+    /**
+     * Resets [OverDiskQuotaPaywallUiState.paywallLiftedEvent] after the screen consumes the event.
+     */
+    fun onPaywallLiftedEventConsumed() {
+        _uiState.update { it.copy(paywallLiftedEvent = consumed) }
     }
 
     /**

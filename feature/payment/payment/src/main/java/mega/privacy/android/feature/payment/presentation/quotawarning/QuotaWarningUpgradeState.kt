@@ -1,5 +1,7 @@
 package mega.privacy.android.feature.payment.presentation.quotawarning
 
+import de.palm.composestateevents.StateEvent
+import de.palm.composestateevents.consumed
 import mega.privacy.android.domain.entity.AccountSubscriptionCycle
 import mega.privacy.android.domain.entity.AccountType
 import mega.privacy.android.domain.entity.StorageState
@@ -27,6 +29,9 @@ import mega.privacy.android.feature.payment.model.LocalisedSubscription
  * @property isConnected whether the device has an internet connection
  * @property hasLoadError whether fetching the available plans failed; stays false while a fetch is
  * still in flight, so [isLoading] keeps the skeleton up instead
+ * @property storageQuotaFreedEvent triggered when the storage state changes from Orange, Red or
+ * PayWall to [StorageState.Green], for example after an upgrade made on another client, so that
+ * the storage warning can close
  */
 data class QuotaWarningUpgradeState(
     val currentPlan: AccountType? = null,
@@ -46,6 +51,7 @@ data class QuotaWarningUpgradeState(
     val isLoading: Boolean = true,
     val isConnected: Boolean = true,
     val hasLoadError: Boolean = false,
+    val storageQuotaFreedEvent: StateEvent = consumed,
 ) {
     /**
      * Whether the current account is on a paid (Pro) plan. An unknown plan counts as free, matching
