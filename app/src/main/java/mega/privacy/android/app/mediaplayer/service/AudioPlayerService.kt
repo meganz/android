@@ -25,10 +25,6 @@ import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.datasource.DataSource
-import androidx.media3.datasource.DefaultDataSource
-import androidx.media3.datasource.DefaultHttpDataSource
-import androidx.media3.datasource.cache.CacheDataSource
-import androidx.media3.datasource.cache.SimpleCache
 import androidx.media3.exoplayer.DefaultLoadControl
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.source.MediaSource
@@ -65,6 +61,7 @@ import mega.privacy.android.app.appstate.global.quota.TransferOverQuotaEventQueu
 import mega.privacy.android.app.appstate.global.quota.TransferOverQuotaSource
 import mega.privacy.android.app.mediaplayer.AudioPlayQueueBuilder
 import mega.privacy.android.app.mediaplayer.AudioPlayQueueFilterDiff
+import mega.privacy.android.app.mediaplayer.facade.MediaDataSourceFactoryProvider
 import mega.privacy.android.app.mediaplayer.isStreamingOverQuotaError
 import mega.privacy.android.app.mediaplayer.isUnplayableContentError
 import mega.privacy.android.app.mediaplayer.isUnreadableStreamError
@@ -244,13 +241,12 @@ class AudioPlayerService : MediaSessionService(), LifecycleEventObserver {
     lateinit var transferOverQuotaEventQueue: TransferOverQuotaEventQueue
 
     /**
-     * Disk cache shared with the legacy players; null when the cache directory could not be
-     * initialised, in which case streaming reads go straight upstream. The cache is owned by the
-     * singleton component and must never be released here.
+     * Builds the streaming stack shared with the legacy players: 5 s HTTP timeouts, so that
+     * weak-network failures surface quickly into the playback-error flow, wrapped in the shared
+     * disk cache, so that replaying a streamed track is served from disk instead of the network.
      */
     @Inject
-    @JvmField
-    var simpleCache: SimpleCache? = null
+    lateinit var mediaDataSourceFactoryProvider: MediaDataSourceFactoryProvider
 
     private var player: ExoPlayer? = null
     private var mediaSession: MediaSession? = null
@@ -301,21 +297,6 @@ class AudioPlayerService : MediaSessionService(), LifecycleEventObserver {
     private val isPhaseTwoEnabled = CompletableDeferred<Boolean>()
     private var pausedByExternalCommand = false
 
-    private val cacheEventListener = object : CacheDataSource.EventListener {
-        override fun onCachedBytesRead(cacheSizeBytes: Long, cachedBytesRead: Long) {
-            Timber.d("[Cache] HIT: read ${cachedBytesRead / 1024} KB from disk (cache total: ${cacheSizeBytes / 1024 / 1024} MB)")
-        }
-
-        override fun onCacheIgnored(reason: Int) {
-            val reasonText = when (reason) {
-                CacheDataSource.CACHE_IGNORED_REASON_ERROR -> "cache read/write error, falling back to upstream"
-                CacheDataSource.CACHE_IGNORED_REASON_UNSET_LENGTH -> "unset length, cache bypassed"
-                else -> "unknown reason ($reason)"
-            }
-            Timber.d("[Cache] IGNORED: $reasonText")
-        }
-    }
-
     override fun onCreate() {
         super.onCreate()
         isRunning = true
@@ -345,7 +326,10 @@ class AudioPlayerService : MediaSessionService(), LifecycleEventObserver {
     private fun initializePlayer() {
         player = ExoPlayer.Builder(this)
             .setMediaSourceFactory(
-                buildAudioMediaSourceFactory(buildDataSourceFactory(), LOAD_ERROR_RETRY_COUNT)
+                buildAudioMediaSourceFactory(
+                    mediaDataSourceFactoryProvider.create(),
+                    LOAD_ERROR_RETRY_COUNT,
+                )
             )
             .setLoadControl(buildLoadControl())
             .setAudioAttributes(AudioAttributes.DEFAULT, true)
@@ -361,27 +345,6 @@ class AudioPlayerService : MediaSessionService(), LifecycleEventObserver {
                         .firstOrNull() ?: false
                 }
             }
-    }
-
-    /**
-     * Builds the streaming stack with the same characteristics as the legacy player: 5 s HTTP
-     * timeouts so weak-network failures surface quickly into the playback-error flow, wrapped in
-     * the shared disk cache so replaying a streamed track is served from disk instead of the
-     * network. Falls back to the plain upstream factory when the cache is unavailable.
-     */
-    private fun buildDataSourceFactory(): DataSource.Factory {
-        val upstreamFactory = DefaultDataSource.Factory(
-            this,
-            DefaultHttpDataSource.Factory()
-                .setConnectTimeoutMs(HTTP_TIMEOUT_MS)
-                .setReadTimeoutMs(HTTP_TIMEOUT_MS),
-        )
-        val cache = simpleCache ?: return upstreamFactory
-        return CacheDataSource.Factory()
-            .setCache(cache)
-            .setUpstreamDataSourceFactory(upstreamFactory)
-            .setFlags(CacheDataSource.FLAG_IGNORE_CACHE_ON_ERROR)
-            .setEventListener(cacheEventListener)
     }
 
     private fun buildLoadControl(): DefaultLoadControl {
@@ -1807,7 +1770,6 @@ class AudioPlayerService : MediaSessionService(), LifecycleEventObserver {
         // so the queue is rebuilt once instead of once per moved file.
         private val QUEUE_MOVE_REBUILD_DEBOUNCE = 500.milliseconds
 
-        private const val HTTP_TIMEOUT_MS = 5_000
         private const val LOAD_ERROR_RETRY_COUNT = 2
 
         // ExoPlayer buffer configuration for low-RAM devices (heap growth limit ≤ 128 MB);

@@ -12,6 +12,7 @@ import dagger.Provides
 import dagger.hilt.InstallIn
 import dagger.hilt.android.qualifiers.ApplicationContext
 import dagger.hilt.components.SingletonComponent
+import mega.privacy.android.app.mediaplayer.facade.MediaDataSourceFactoryProvider
 import mega.privacy.android.app.mediaplayer.facade.MediaPlayerFacade
 import mega.privacy.android.feature.mediaplayer.data.mapper.ExoPlayerRepeatModeMapper
 import mega.privacy.android.feature.mediaplayer.data.mapper.RepeatToggleModeByExoPlayerMapper
@@ -90,14 +91,14 @@ class MediaPlayerModule {
         crashReporter: CrashReporter,
         repeatToggleModeMapper: RepeatToggleModeByExoPlayerMapper,
         exoPlayerRepeatModeMapper: ExoPlayerRepeatModeMapper,
-        simpleCache: SimpleCache?,
+        mediaDataSourceFactoryProvider: MediaDataSourceFactoryProvider,
     ): MediaPlayerFacade =
         MediaPlayerFacade(
             context,
             crashReporter,
             repeatToggleModeMapper,
             exoPlayerRepeatModeMapper,
-            simpleCache
+            mediaDataSourceFactoryProvider,
         )
 
     /**
@@ -111,14 +112,14 @@ class MediaPlayerModule {
         crashReporter: CrashReporter,
         repeatToggleModeMapper: RepeatToggleModeByExoPlayerMapper,
         exoPlayerRepeatModeMapper: ExoPlayerRepeatModeMapper,
-        simpleCache: SimpleCache?,
+        mediaDataSourceFactoryProvider: MediaDataSourceFactoryProvider,
     ): MediaPlayerFacade =
         MediaPlayerFacade(
             context,
             crashReporter,
             repeatToggleModeMapper,
             exoPlayerRepeatModeMapper,
-            simpleCache
+            mediaDataSourceFactoryProvider,
         )
 
     /**

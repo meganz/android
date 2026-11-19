@@ -15,8 +15,8 @@ import javax.inject.Inject
 
 /**
  * Builds a [DataSource.Factory] that reads media over HTTP through a [CacheDataSource] on the
- * shared [SimpleCache], with the same cache, flags and timeouts as [MediaPlayerFacade]. A player
- * that uses it therefore reads the cache entries that the other players wrote.
+ * shared [SimpleCache]. All the players use it, so each player reads the cache entries that the
+ * other players wrote.
  */
 @OptIn(UnstableApi::class)
 class MediaDataSourceFactoryProvider @Inject constructor(

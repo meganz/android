@@ -28,10 +28,6 @@ import androidx.media3.common.util.ExperimentalApi
 import androidx.media3.common.util.RepeatModeUtil.REPEAT_TOGGLE_MODE_ALL
 import androidx.media3.common.util.RepeatModeUtil.REPEAT_TOGGLE_MODE_ONE
 import androidx.media3.common.util.UnstableApi
-import androidx.media3.datasource.DefaultDataSource
-import androidx.media3.datasource.DefaultHttpDataSource
-import androidx.media3.datasource.cache.CacheDataSource
-import androidx.media3.datasource.cache.SimpleCache
 import androidx.media3.exoplayer.DefaultLoadControl
 import androidx.media3.exoplayer.DefaultRenderersFactory
 import androidx.media3.exoplayer.ExoPlayer
@@ -81,7 +77,7 @@ class MediaPlayerFacade @Inject constructor(
     private val crashReporter: CrashReporter,
     private val repeatToggleModeMapper: RepeatToggleModeByExoPlayerMapper,
     private val exoPlayerRepeatModeMapper: ExoPlayerRepeatModeMapper,
-    private val simpleCache: SimpleCache?,
+    private val mediaDataSourceFactoryProvider: MediaDataSourceFactoryProvider,
 ) : MediaPlayerGateway {
 
     private lateinit var exoPlayer: ExoPlayer
@@ -104,39 +100,8 @@ class MediaPlayerFacade @Inject constructor(
 
     private val loggingTransferListener = LoggingTransferListener(bandwidthMeter)
 
-    private val upstreamDataSourceFactory by lazy {
-        val httpFactory = DefaultHttpDataSource.Factory()
-            .setConnectTimeoutMs(5_000)
-            .setReadTimeoutMs(5_000)
-        DefaultDataSource.Factory(context, httpFactory).setTransferListener(loggingTransferListener)
-    }
-
-    private val cacheEventListener = object : CacheDataSource.EventListener {
-        override fun onCachedBytesRead(cacheSizeBytes: Long, cachedBytesRead: Long) {
-            Timber.d("[Cache] HIT: read ${cachedBytesRead / 1024} KB from disk (cache total: ${cacheSizeBytes / 1024 / 1024} MB)")
-        }
-
-        override fun onCacheIgnored(reason: Int) {
-            val reasonText = when (reason) {
-                CacheDataSource.CACHE_IGNORED_REASON_ERROR -> "cache read/write error, falling back to upstream"
-                CacheDataSource.CACHE_IGNORED_REASON_UNSET_LENGTH -> "unset length, cache bypassed"
-                else -> "unknown reason ($reason)"
-            }
-            Timber.d("[Cache] IGNORED: $reasonText")
-        }
-    }
-
     private val dataSourceFactory by lazy {
-        val cache = simpleCache
-        if (cache != null) {
-            CacheDataSource.Factory()
-                .setCache(cache)
-                .setUpstreamDataSourceFactory(upstreamDataSourceFactory)
-                .setFlags(CacheDataSource.FLAG_IGNORE_CACHE_ON_ERROR)
-                .setEventListener(cacheEventListener)
-        } else {
-            upstreamDataSourceFactory
-        }
+        mediaDataSourceFactoryProvider.create(loggingTransferListener)
     }
 
     private val mediaSourceFactory by lazy {
