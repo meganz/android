@@ -39,6 +39,7 @@ import mega.privacy.android.domain.usecase.transfers.downloads.GetOrCreateDownlo
 import mega.privacy.android.domain.usecase.transfers.downloads.ShouldAskDownloadDestinationUseCase
 import mega.privacy.android.domain.usecase.viewtype.MonitorViewType
 import mega.privacy.android.domain.usecase.viewtype.SetViewType
+import mega.privacy.android.domain.usecase.zipbrowser.ClearUnusedZipStagingFoldersUseCase
 import mega.privacy.android.domain.usecase.zipbrowser.ExtractZipEntriesForUploadUseCase
 import mega.privacy.android.domain.usecase.zipbrowser.ExtractZipEntryToFileUseCase
 import mega.privacy.android.domain.usecase.zipbrowser.GetZipArchiveIndexUseCase
@@ -116,6 +117,7 @@ class ZipBrowserViewModelTest {
     private val validateZipPasswordUseCase = mock<ValidateZipPasswordUseCase>()
     private val zipExtractAllScheduler = mock<ZipExtractAllScheduler>()
     private lateinit var zipExtractAllCoordinator: ZipExtractAllCoordinator
+    private val clearUnusedZipStagingFoldersUseCase = mock<ClearUnusedZipStagingFoldersUseCase>()
 
     private val zipEntryNodeMapper = ZipEntryNodeMapper(getFileTypeInfoByNameUseCase)
     private lateinit var zipArchivePasswords: ZipArchivePasswords
@@ -168,8 +170,33 @@ class ZipBrowserViewModelTest {
             getDocumentEntityUseCase,
             validateZipPasswordUseCase,
             zipExtractAllScheduler,
+            clearUnusedZipStagingFoldersUseCase,
         )
     }
+
+    @Test
+    fun `test that uiState clears the unused staging folders of uploads when the root opens`() =
+        runTest {
+            underTest.uiState
+
+            verify(clearUnusedZipStagingFoldersUseCase).invoke(checksQueuedUploads = true)
+        }
+
+    @Test
+    fun `test that uiState does not clear the staging folders when a folder level opens`() =
+        runTest {
+            createViewModel(entryPath = "folder").uiState
+
+            verifyNoInteractions(clearUnusedZipStagingFoldersUseCase)
+        }
+
+    @Test
+    fun `test that uiState does not clear the staging folders before the screen reads it`() =
+        runTest {
+            createViewModel()
+
+            verifyNoInteractions(clearUnusedZipStagingFoldersUseCase)
+        }
 
     @Test
     fun `test that uiState lists the root entries with folders first then names ascending`() =
@@ -1616,6 +1643,7 @@ class ZipBrowserViewModelTest {
         validateZipPasswordUseCase = validateZipPasswordUseCase,
         zipExtractAllScheduler = zipExtractAllScheduler,
         zipExtractAllCoordinator = zipExtractAllCoordinator,
+        clearUnusedZipStagingFoldersUseCase = clearUnusedZipStagingFoldersUseCase,
         zipArchivePasswords = zipArchivePasswords,
         zipEntryPreviewSiblings = zipEntryPreviewSiblings,
         args = ZipBrowserViewModel.Args(

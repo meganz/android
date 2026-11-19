@@ -40,6 +40,7 @@ import java.security.MessageDigest
 import java.util.concurrent.ConcurrentHashMap
 import javax.inject.Inject
 import javax.inject.Singleton
+import kotlin.time.Duration
 
 @Singleton
 internal class ZipArchiveRepositoryImpl @Inject constructor(
@@ -173,6 +174,9 @@ internal class ZipArchiveRepositoryImpl @Inject constructor(
 
     override suspend fun newStagingFolderPath(): String =
         zipExtractionCache.newStagingFolder().absolutePath
+
+    override suspend fun clearUnusedStagingFolders(pathsInUse: Set<String>?, minAge: Duration) =
+        zipExtractionCache.clearUnusedStaging(pathsInUse, minAge)
 
     override suspend fun copyExtractedFile(
         sourcePath: String,

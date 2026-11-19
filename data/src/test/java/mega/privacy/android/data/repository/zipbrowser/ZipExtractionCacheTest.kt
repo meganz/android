@@ -17,6 +17,7 @@ import org.mockito.kotlin.stub
 import org.mockito.kotlin.doAnswer
 import org.mockito.kotlin.doReturn
 import java.io.File
+import kotlin.time.Duration.Companion.hours
 
 @OptIn(ExperimentalCoroutinesApi::class)
 @TestInstance(TestInstance.Lifecycle.PER_CLASS)
@@ -329,6 +330,74 @@ class ZipExtractionCacheTest {
         assertThat(first.startsWith(File(dir, "zip_browser"))).isFalse()
     }
 
+    @Test
+    fun `test that clearUnusedStaging deletes a folder without files even when its upload is queued`(
+        @TempDir dir: File,
+    ) = runTest {
+        val underTest = cache(dir, maxBytes = CAP)
+        val folder = underTest.newStagingFolder()
+        File(folder, "Photos/2024").mkdirs()
+
+        underTest.clearUnusedStaging(pathsInUse = setOf(File(folder, "Photos").path), minAge = 1.hours)
+
+        assertThat(folder.exists()).isFalse()
+    }
+
+    @Test
+    fun `test that clearUnusedStaging keeps a folder whose files a queued upload reads`(
+        @TempDir dir: File,
+    ) = runTest {
+        val underTest = cache(dir, maxBytes = CAP)
+        val folder = underTest.newStagingFolder()
+        val file = File(folder, "Photos/a.jpg").write(10)
+        folder.setLastModified(OLD)
+
+        underTest.clearUnusedStaging(pathsInUse = setOf(file.path), minAge = 1.hours)
+
+        assertThat(file.exists()).isTrue()
+    }
+
+    @Test
+    fun `test that clearUnusedStaging deletes an old folder with files that no upload reads`(
+        @TempDir dir: File,
+    ) = runTest {
+        val underTest = cache(dir, maxBytes = CAP)
+        val folder = underTest.newStagingFolder()
+        File(folder, "a.jpg").write(10)
+        folder.setLastModified(OLD)
+
+        underTest.clearUnusedStaging(pathsInUse = emptySet(), minAge = 1.hours)
+
+        assertThat(folder.exists()).isFalse()
+    }
+
+    @Test
+    fun `test that clearUnusedStaging keeps a recent folder with files that no upload reads yet`(
+        @TempDir dir: File,
+    ) = runTest {
+        val underTest = cache(dir, maxBytes = CAP)
+        val folder = underTest.newStagingFolder()
+        val file = File(folder, "a.jpg").write(10)
+
+        underTest.clearUnusedStaging(pathsInUse = emptySet(), minAge = 1.hours)
+
+        assertThat(file.exists()).isTrue()
+    }
+
+    @Test
+    fun `test that clearUnusedStaging keeps every folder with files when the queue is not known`(
+        @TempDir dir: File,
+    ) = runTest {
+        val underTest = cache(dir, maxBytes = CAP)
+        val folder = underTest.newStagingFolder()
+        val file = File(folder, "a.jpg").write(10)
+        folder.setLastModified(OLD)
+
+        underTest.clearUnusedStaging(pathsInUse = null, minAge = 1.hours)
+
+        assertThat(file.exists()).isTrue()
+    }
+
     private fun cache(
         dir: File,
         maxBytes: Long,
@@ -341,6 +410,7 @@ class ZipExtractionCacheTest {
             onBlocking { getOrCreateCacheFolder("zip_browser") } doReturn root
             onBlocking { getCacheFolder("zip_browser") } doReturn root
             onBlocking { getOrCreateCacheFolder("zip_browser_save") } doReturn staging
+            onBlocking { getCacheFolder("zip_browser_save") } doReturn staging
         }
         return ZipExtractionCache(
             cacheGateway = cacheGateway,
@@ -359,5 +429,6 @@ class ZipExtractionCacheTest {
     private companion object {
         const val ARCHIVE = "/storage/archive.zip"
         const val CAP = 1024L * 1024
+        const val OLD = 1_000_000L
     }
 }

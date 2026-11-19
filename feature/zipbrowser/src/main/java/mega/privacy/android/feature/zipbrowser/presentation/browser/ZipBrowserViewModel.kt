@@ -54,6 +54,7 @@ import mega.privacy.android.domain.usecase.transfers.downloads.GetOrCreateDownlo
 import mega.privacy.android.domain.usecase.transfers.downloads.ShouldAskDownloadDestinationUseCase
 import mega.privacy.android.domain.usecase.viewtype.MonitorViewType
 import mega.privacy.android.domain.usecase.viewtype.SetViewType
+import mega.privacy.android.domain.usecase.zipbrowser.ClearUnusedZipStagingFoldersUseCase
 import mega.privacy.android.domain.usecase.zipbrowser.ExtractZipEntriesForUploadUseCase
 import mega.privacy.android.domain.usecase.zipbrowser.ExtractZipEntryToFileUseCase
 import mega.privacy.android.domain.usecase.zipbrowser.GetZipArchiveIndexUseCase
@@ -112,6 +113,7 @@ internal class ZipBrowserViewModel @AssistedInject constructor(
     private val validateZipPasswordUseCase: ValidateZipPasswordUseCase,
     private val zipExtractAllScheduler: ZipExtractAllScheduler,
     private val zipExtractAllCoordinator: ZipExtractAllCoordinator,
+    private val clearUnusedZipStagingFoldersUseCase: ClearUnusedZipStagingFoldersUseCase,
     private val zipArchivePasswords: ZipArchivePasswords,
     private val zipEntryPreviewSiblings: ZipEntryPreviewSiblings,
     @Assisted private val args: Args,
@@ -160,6 +162,9 @@ internal class ZipBrowserViewModel @AssistedInject constructor(
     private val extractAllAlreadyRunningEventChannel = Channel<StateEvent>(Channel.BUFFERED)
 
     val uiState: StateFlow<ZipBrowserUiState> by lazy(LazyThreadSafetyMode.NONE) {
+        // The folders of the uploads from a zip file that ended are deleted when the screen first
+        // reads its state. The root level is enough, because every folder level opens below it.
+        if (args.entryPath == null) clearUnusedStagingFolders()
         val initialState = ZipBrowserUiState(listState = ZipBrowserListState.Loading(title))
         combine(
             listState(),
@@ -209,6 +214,14 @@ internal class ZipBrowserViewModel @AssistedInject constructor(
         }.catch { e ->
             Timber.e(e, "Failed to build the archive browser state")
         }.asUiStateFlow(viewModelScope, initialState)
+    }
+
+    private fun clearUnusedStagingFolders() {
+        viewModelScope.launch {
+            runCatching { clearUnusedZipStagingFoldersUseCase(checksQueuedUploads = true) }
+                .rethrowCancellation()
+                .onFailure { Timber.e(it, "Could not clear the unused zip staging folders") }
+        }
     }
 
     private var batchJob: Job? = null

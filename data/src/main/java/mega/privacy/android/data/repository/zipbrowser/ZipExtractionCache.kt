@@ -13,6 +13,7 @@ import java.util.UUID
 import javax.inject.Inject
 import javax.inject.Named
 import javax.inject.Singleton
+import kotlin.time.Duration
 
 /**
  * Holds the entries extracted out of archives. The total size is capped by [maxBytes], and the
@@ -122,6 +123,35 @@ internal class ZipExtractionCache @Inject constructor(
             ?: error("Could not create the zip staging folder")
         File(root, UUID.randomUUID().toString()).apply {
             if (!mkdirs()) error("Could not create a zip staging folder")
+        }
+    }
+
+    /**
+     * Deletes the staging folders that nothing reads from any more.
+     *
+     * An upload from the cache gives its files to the SDK as temporary sources, so the SDK deletes
+     * each file after it is uploaded, but not the folders that held the files. A folder that still
+     * holds a file belongs to an upload that is queued, failed or was cancelled.
+     *
+     * @param pathsInUse the local paths of the uploads that are still queued, or null when they
+     * are not known. Then only the folders that hold no file are deleted.
+     * @param minAge a folder that holds files and changed less than this long ago is kept
+     */
+    suspend fun clearUnusedStaging(pathsInUse: Set<String>?, minAge: Duration) {
+        withContext(ioDispatcher) {
+            val root = cacheGateway.getCacheFolder(STAGING_FOLDER).takeIf { it.exists() }
+                ?: return@withContext
+            // A queued upload can name its file by another form of the same path, such as
+            // /data/data/<package> for /data/user/0/<package>.
+            val usedPaths = pathsInUse?.map { File(it).canonicalFile }
+            val cutoff = System.currentTimeMillis() - minAge.inWholeMilliseconds
+            root.listFiles { file -> file.isDirectory }.orEmpty().forEach { folder ->
+                val holdsFiles = folder.walkTopDown().any { it.isFile }
+                val isUnused = !holdsFiles || usedPaths != null &&
+                        folder.lastModified() < cutoff &&
+                        usedPaths.none { it.startsWith(folder.canonicalFile) }
+                if (isUnused) folder.deleteRecursively()
+            }
         }
     }
 

@@ -4,6 +4,7 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.test.runTest
 import mega.privacy.android.domain.usecase.zipbrowser.ClearProtectedZipExtractionsUseCase
 import mega.privacy.android.domain.usecase.zipbrowser.ClearRemoteZipArchivesUseCase
+import mega.privacy.android.domain.usecase.zipbrowser.ClearUnusedZipStagingFoldersUseCase
 import org.junit.jupiter.api.BeforeAll
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
@@ -20,6 +21,7 @@ class ZipCacheCleanupInitialiserTest {
 
     private val clearProtectedZipExtractionsUseCase = mock<ClearProtectedZipExtractionsUseCase>()
     private val clearRemoteZipArchivesUseCase = mock<ClearRemoteZipArchivesUseCase>()
+    private val clearUnusedZipStagingFoldersUseCase = mock<ClearUnusedZipStagingFoldersUseCase>()
     private lateinit var underTest: ZipCacheCleanupInitialiser
 
     @BeforeAll
@@ -27,12 +29,17 @@ class ZipCacheCleanupInitialiserTest {
         underTest = ZipCacheCleanupInitialiser(
             clearProtectedZipExtractionsUseCase = clearProtectedZipExtractionsUseCase,
             clearRemoteZipArchivesUseCase = clearRemoteZipArchivesUseCase,
+            clearUnusedZipStagingFoldersUseCase = clearUnusedZipStagingFoldersUseCase,
         )
     }
 
     @BeforeEach
     fun resetMocks() {
-        reset(clearProtectedZipExtractionsUseCase, clearRemoteZipArchivesUseCase)
+        reset(
+            clearProtectedZipExtractionsUseCase,
+            clearRemoteZipArchivesUseCase,
+            clearUnusedZipStagingFoldersUseCase,
+        )
     }
 
     @Test
@@ -48,6 +55,25 @@ class ZipCacheCleanupInitialiserTest {
 
         verify(clearRemoteZipArchivesUseCase).invoke()
     }
+
+    @Test
+    fun `test that invoke clears only the staging folders without files`() = runTest {
+        underTest()
+
+        verify(clearUnusedZipStagingFoldersUseCase).invoke(checksQueuedUploads = false)
+    }
+
+    @Test
+    fun `test that invoke still clears the staging folders when clearing the remote archives fails`() =
+        runTest {
+            clearRemoteZipArchivesUseCase.stub {
+                onBlocking { invoke() } doThrow RuntimeException("boom")
+            }
+
+            underTest()
+
+            verify(clearUnusedZipStagingFoldersUseCase).invoke(checksQueuedUploads = false)
+        }
 
     @Test
     fun `test that invoke still clears the remote archives when clearing the protected extractions fails`() =

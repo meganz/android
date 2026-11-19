@@ -5,6 +5,7 @@ import mega.privacy.android.domain.entity.uri.UriPath
 import mega.privacy.android.domain.entity.zipbrowser.RemoteZipArchiveSource
 import mega.privacy.android.domain.entity.zipbrowser.ZipArchiveIndex
 import mega.privacy.android.domain.entity.zipbrowser.ZipExtractionState
+import kotlin.time.Duration
 
 /**
  * Reads archives for browsing, and extracts entries out of them one at a time.
@@ -53,6 +54,16 @@ interface ZipArchiveRepository {
      * A folder to extract into on the way to somewhere else, outside the bounded cache.
      */
     suspend fun newStagingFolderPath(): String
+
+    /**
+     * Deletes the staging folders that no upload reads from any more.
+     *
+     * @param pathsInUse the local paths of the uploads that are still queued, or null when they
+     * are not known. Then only the folders that hold no file are deleted.
+     * @param minAge a folder that holds files and changed less than this long ago is kept, because
+     * its upload can still be on its way to the queue
+     */
+    suspend fun clearUnusedStagingFolders(pathsInUse: Set<String>?, minAge: Duration)
 
     /**
      * Copies one extracted file into [destination] at [relativePath], creating the folders on the
