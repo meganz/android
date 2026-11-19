@@ -75,6 +75,20 @@ class BatchRenameDialogScreenshotTest {
         )
     }
 
+    @PreviewTest
+    @CombinedThemePreviews
+    @Composable
+    fun BatchRenameDialogExtensionChangeOneFile() {
+        Dialog(replaceTextState.copy(extensionChangeCount = 1), showExtensionConfirmation = true)
+    }
+
+    @PreviewTest
+    @CombinedThemePreviews
+    @Composable
+    fun BatchRenameDialogExtensionChangeFiles() {
+        Dialog(replaceTextState.copy(extensionChangeCount = 3), showExtensionConfirmation = true)
+    }
+
     /**
      * The phone height in landscape is close to the height that is left when the keyboard is
      * open in portrait, so the fields must scroll between the fixed title and buttons.
@@ -94,7 +108,10 @@ class BatchRenameDialogScreenshotTest {
     }
 
     @Composable
-    private fun Dialog(uiState: BatchRenameUiState) {
+    private fun Dialog(
+        uiState: BatchRenameUiState,
+        showExtensionConfirmation: Boolean = false,
+    ) {
         AndroidThemeForPreviews {
             BatchRenameDialogView(
                 uiState = uiState,
@@ -105,6 +122,7 @@ class BatchRenameDialogScreenshotTest {
                 onReplaceWithTextChanged = {},
                 onRename = {},
                 onCancel = {},
+                initialShowExtensionConfirmation = showExtensionConfirmation,
             )
         }
     }

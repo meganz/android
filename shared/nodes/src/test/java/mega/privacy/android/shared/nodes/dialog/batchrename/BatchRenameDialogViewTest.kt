@@ -20,10 +20,13 @@ import mega.privacy.android.shared.nodes.dialog.batchrename.model.BatchRenameInp
 import mega.privacy.android.shared.nodes.dialog.batchrename.model.BatchRenameMode
 import mega.privacy.android.shared.nodes.dialog.batchrename.model.BatchRenameTextField
 import mega.privacy.android.shared.nodes.dialog.batchrename.model.BatchRenameUiState
+import mega.privacy.android.shared.nodes.R as NodesR
 import mega.privacy.android.shared.resources.R as sharedR
 import mega.privacy.mobile.analytics.event.BatchRenameAddTextModeSelectedEvent
 import mega.privacy.mobile.analytics.event.BatchRenameAddTextRenameButtonPressedEvent
 import mega.privacy.mobile.analytics.event.BatchRenameDialogCancelledEvent
+import mega.privacy.mobile.analytics.event.BatchRenameExtensionChangeConfirmedEvent
+import mega.privacy.mobile.analytics.event.BatchRenameExtensionChangeDialogDisplayedEvent
 import mega.privacy.mobile.analytics.event.BatchRenameReplaceTextModeSelectedEvent
 import mega.privacy.mobile.analytics.event.BatchRenameReplaceTextRenameButtonPressedEvent
 import org.junit.Rule
@@ -245,5 +248,69 @@ class BatchRenameDialogViewTest {
 
         verify(onModeSelected).invoke(BatchRenameMode.AddText)
         assertThat(analyticsRule.events).containsExactly(BatchRenameAddTextModeSelectedEvent)
+    }
+
+    @Test
+    fun `test that rename does not show the extension confirmation when no extension changes`() {
+        setContent(addTextState)
+
+        composeTestRule.onNodeWithText(string(sharedR.string.context_rename)).performClick()
+
+        composeTestRule.onNodeWithTag(BATCH_RENAME_EXTENSION_DIALOG_TAG).assertDoesNotExist()
+        verify(onRename).invoke()
+    }
+
+    @Test
+    fun `test that rename shows the extension confirmation when an extension changes`() {
+        setContent(replaceState.copy(extensionChangeCount = 2))
+
+        composeTestRule.onNodeWithText(string(sharedR.string.context_rename)).performClick()
+
+        composeTestRule.onNodeWithTag(BATCH_RENAME_EXTENSION_DIALOG_TAG).assertIsDisplayed()
+        composeTestRule.onNodeWithTag(BATCH_RENAME_DIALOG_TAG).assertDoesNotExist()
+        verify(onRename, never()).invoke()
+        assertThat(analyticsRule.events).containsExactly(
+            BatchRenameReplaceTextRenameButtonPressedEvent,
+            BatchRenameExtensionChangeDialogDisplayedEvent,
+        ).inOrder()
+    }
+
+    @Test
+    fun `test that change anyway calls onRename and tracks the confirmed event`() {
+        setContent(replaceState.copy(extensionChangeCount = 2))
+        composeTestRule.onNodeWithText(string(sharedR.string.context_rename)).performClick()
+
+        composeTestRule.onNodeWithText(string(NodesR.string.action_change_anyway)).performClick()
+
+        verify(onRename).invoke()
+        assertThat(analyticsRule.events).contains(BatchRenameExtensionChangeConfirmedEvent)
+    }
+
+    @Test
+    fun `test that cancel on the extension confirmation goes back to the rename dialog`() {
+        setContent(replaceState.copy(extensionChangeCount = 2))
+        composeTestRule.onNodeWithText(string(sharedR.string.context_rename)).performClick()
+
+        composeTestRule.onNodeWithText(string(sharedR.string.general_dialog_cancel_button))
+            .performClick()
+
+        composeTestRule.onNodeWithTag(BATCH_RENAME_DIALOG_TAG).assertIsDisplayed()
+        composeTestRule.onNodeWithTag(BATCH_RENAME_EXTENSION_DIALOG_TAG).assertDoesNotExist()
+        verify(onRename, never()).invoke()
+        verify(onCancel, never()).invoke()
+        assertThat(analyticsRule.events).doesNotContain(BatchRenameDialogCancelledEvent)
+    }
+
+    @Test
+    fun `test that the extension confirmation shows the warning for one file`() {
+        setContent(replaceState.copy(extensionChangeCount = 1))
+        composeTestRule.onNodeWithText(string(sharedR.string.context_rename)).performClick()
+
+        composeTestRule.onNodeWithText(
+            context.resources.getQuantityString(
+                sharedR.plurals.batch_rename_file_extension_change_warning,
+                1,
+            )
+        ).assertIsDisplayed()
     }
 }

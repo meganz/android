@@ -40,6 +40,7 @@ import mega.android.core.ui.theme.spacing.LocalSpacing
 import mega.android.core.ui.theme.values.TextColor
 import mega.privacy.android.analytics.Analytics
 import mega.privacy.android.domain.entity.node.batchrename.BatchRenameTextPosition
+import mega.privacy.android.shared.nodes.R as NodesR
 import mega.privacy.android.shared.nodes.dialog.batchrename.model.BatchRenameMode
 import mega.privacy.android.shared.nodes.dialog.batchrename.model.BatchRenameTextField
 import mega.privacy.android.shared.nodes.dialog.batchrename.model.BatchRenameUiState
@@ -48,6 +49,8 @@ import mega.privacy.mobile.analytics.event.BatchRenameAddTextModeSelectedEvent
 import mega.privacy.mobile.analytics.event.BatchRenameAddTextRenameButtonPressedEvent
 import mega.privacy.mobile.analytics.event.BatchRenameDialogCancelledEvent
 import mega.privacy.mobile.analytics.event.BatchRenameDialogDisplayedEvent
+import mega.privacy.mobile.analytics.event.BatchRenameExtensionChangeConfirmedEvent
+import mega.privacy.mobile.analytics.event.BatchRenameExtensionChangeDialogDisplayedEvent
 import mega.privacy.mobile.analytics.event.BatchRenameReplaceTextModeSelectedEvent
 import mega.privacy.mobile.analytics.event.BatchRenameReplaceTextRenameButtonPressedEvent
 
@@ -106,13 +109,66 @@ internal fun BatchRenameDialog(
 }
 
 /**
- * The dialog body scrolls inside [BasicDialog] and the title and buttons stay visible, so that
- * every field can be reached in landscape when the keyboard is open.
+ * Shows the rename dialog, or the extension change confirmation after Rename when the rename
+ * changes the extension of a file. Cancel on the confirmation goes back to the rename dialog, so
+ * that the user keeps the input.
  *
- * @param onCancel Called when the user closes the dialog with Cancel, back or a tap outside it
+ * @param onCancel Called when the user closes the rename dialog with Cancel, back or a tap
+ * outside it
  */
 @Composable
 internal fun BatchRenameDialogView(
+    uiState: BatchRenameUiState,
+    onModeSelected: (BatchRenameMode) -> Unit,
+    onAddTextChanged: (String) -> Unit,
+    onAddTextPositionSelected: (BatchRenameTextPosition) -> Unit,
+    onFindTextChanged: (String) -> Unit,
+    onReplaceWithTextChanged: (String) -> Unit,
+    onRename: () -> Unit,
+    onCancel: () -> Unit,
+    initialShowExtensionConfirmation: Boolean = false,
+) {
+    var showExtensionConfirmation by rememberSaveable {
+        mutableStateOf(initialShowExtensionConfirmation)
+    }
+    if (showExtensionConfirmation) {
+        ExtensionChangeConfirmationDialog(
+            fileCount = uiState.extensionChangeCount,
+            onConfirm = {
+                Analytics.tracker.trackEvent(BatchRenameExtensionChangeConfirmedEvent)
+                onRename()
+            },
+            onCancel = { showExtensionConfirmation = false },
+        )
+    } else {
+        RenameInputDialog(
+            uiState = uiState,
+            onModeSelected = onModeSelected,
+            onAddTextChanged = onAddTextChanged,
+            onAddTextPositionSelected = onAddTextPositionSelected,
+            onFindTextChanged = onFindTextChanged,
+            onReplaceWithTextChanged = onReplaceWithTextChanged,
+            onRename = {
+                if (uiState.extensionChangeCount > 0) {
+                    // Tracked here and not when the confirmation composes, so that a rotation
+                    // does not send the event again.
+                    Analytics.tracker.trackEvent(BatchRenameExtensionChangeDialogDisplayedEvent)
+                    showExtensionConfirmation = true
+                } else {
+                    onRename()
+                }
+            },
+            onCancel = onCancel,
+        )
+    }
+}
+
+/**
+ * The dialog body scrolls inside [BasicDialog] and the title and buttons stay visible, so that
+ * every field can be reached in landscape when the keyboard is open.
+ */
+@Composable
+private fun RenameInputDialog(
     uiState: BatchRenameUiState,
     onModeSelected: (BatchRenameMode) -> Unit,
     onAddTextChanged: (String) -> Unit,
@@ -341,6 +397,27 @@ private fun <T> SelectorField(
     }
 }
 
+@Composable
+private fun ExtensionChangeConfirmationDialog(
+    fileCount: Int,
+    onConfirm: () -> Unit,
+    onCancel: () -> Unit,
+) {
+    BasicDialog(
+        modifier = Modifier.testTag(BATCH_RENAME_EXTENSION_DIALOG_TAG),
+        title = stringResource(NodesR.string.file_extension_change_title),
+        description = pluralStringResource(
+            sharedR.plurals.batch_rename_file_extension_change_warning,
+            fileCount,
+        ),
+        positiveButtonText = stringResource(NodesR.string.action_change_anyway),
+        negativeButtonText = stringResource(sharedR.string.general_dialog_cancel_button),
+        onPositiveButtonClicked = onConfirm,
+        onNegativeButtonClicked = onCancel,
+        onDismiss = onCancel,
+    )
+}
+
 private fun BatchRenameMode.labelRes() = when (this) {
     BatchRenameMode.AddText -> sharedR.string.batch_rename_mode_add_text
     BatchRenameMode.ReplaceText -> sharedR.string.batch_rename_mode_replace_text
@@ -362,6 +439,7 @@ private fun BatchRenameTextPosition.labelRes() = when (this) {
 }
 
 internal const val BATCH_RENAME_DIALOG_TAG = "batch_rename_dialog"
+internal const val BATCH_RENAME_EXTENSION_DIALOG_TAG = "batch_rename_dialog:extension_dialog"
 internal const val BATCH_RENAME_MODE_SELECTOR_TAG = "batch_rename_dialog:mode_selector"
 internal const val BATCH_RENAME_POSITION_SELECTOR_TAG = "batch_rename_dialog:position_selector"
 internal const val BATCH_RENAME_ADD_TEXT_FIELD_TAG = "batch_rename_dialog:add_text_field"

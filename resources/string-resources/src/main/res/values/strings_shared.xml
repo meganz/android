@@ -5332,4 +5332,9 @@
     <string name="batch_rename_position_label">Where</string>
     <!-- Batch rename dialog: example of the new name of the first selected item. The placeholder is the new name -->
     <string name="batch_rename_example">Example: %1$s</string>
+    <!-- Batch rename: text of the dialog that asks the user to confirm the rename when it changes the extension of one or more files. The quantity is the number of files whose extension changes -->
+    <plurals name="batch_rename_file_extension_change_warning">
+        <item quantity="one">You might not be able to open this file if you change its extension.</item>
+        <item quantity="other">You might not be able to open these files if you change their extensions.</item>
+    </plurals>
 </resources>
