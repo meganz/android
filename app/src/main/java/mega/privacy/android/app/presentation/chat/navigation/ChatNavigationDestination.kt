@@ -18,12 +18,14 @@ import mega.privacy.android.domain.featuretoggle.ApiFeatures
 import mega.privacy.android.feature.chat.navigation.ChatRoomEntry
 import mega.privacy.android.feature.chat.navigation.chatRoomAttachDestinations
 import mega.privacy.android.feature.chat.navigation.chatRoomDialogDestinations
+import mega.privacy.android.feature.chat.navigation.chatRoomMessageSheetDestinations
 import mega.privacy.android.feature.chat.room.view.ChatMessageActionTexts
 import mega.privacy.android.feature.chat.room.view.ChatRoomAppBarTexts
 import mega.privacy.android.feature.chat.room.view.ChatRoomAttachTexts
 import mega.privacy.android.feature.chat.room.view.ChatRoomBottomBarTexts
 import mega.privacy.android.feature.chat.room.view.ChatRoomCallTexts
 import mega.privacy.android.feature.chat.room.view.ChatRoomDialogTexts
+import mega.privacy.android.feature.chat.room.view.ChatRoomMessageSheetTexts
 import mega.privacy.android.feature.chat.room.view.list.ChatMessageListTexts
 import mega.privacy.android.navigation.contract.NavigationHandler
 import mega.privacy.android.navigation.contract.TransferHandler
@@ -124,8 +126,8 @@ fun EntryProviderScope<NavKey>.showChatMessagesDestination(
 }
 
 /**
- * Destinations for the dialogs and the attach sheets of the chat room that [ChatRoomEntry] opens.
- * The texts that only exist in the app module are supplied here.
+ * Destinations for the dialogs, the attach sheets and the message sheets of the chat room that
+ * [ChatRoomEntry] opens. The texts that only exist in the app module are supplied here.
  *
  * @param navigationHandler
  */
@@ -137,6 +139,11 @@ fun EntryProviderScope<NavKey>.chatRoomDialogsDestination(navigationHandler: Nav
     chatRoomAttachDestinations(
         navigationHandler = navigationHandler,
         texts = { rememberChatRoomAttachTexts() },
+    )
+    chatRoomMessageSheetDestinations(
+        navigationHandler = navigationHandler,
+        texts = { rememberChatRoomMessageSheetTexts() },
+        actionTexts = { rememberChatMessageActionTexts() },
     )
 }
 
@@ -304,6 +311,20 @@ private fun rememberChatMessageActionTexts(): ChatMessageActionTexts {
             sendMessage = resources.getString(R.string.context_send_message),
             retry = resources.getString(R.string.message_option_retry),
             resumeTransfers = resources.getString(R.string.option_resume_transfers),
+        )
+    }
+}
+
+/**
+ * The texts of the chat room message sheets that only exist in the app module.
+ */
+@Composable
+private fun rememberChatRoomMessageSheetTexts(): ChatRoomMessageSheetTexts {
+    val resources = LocalResources.current
+    return remember(resources) {
+        ChatRoomMessageSheetTexts(
+            notSentTitle = resources.getString(R.string.title_message_not_sent_options),
+            transfersPausedTitle = resources.getString(R.string.attachment_uploading_state_paused),
         )
     }
 }
