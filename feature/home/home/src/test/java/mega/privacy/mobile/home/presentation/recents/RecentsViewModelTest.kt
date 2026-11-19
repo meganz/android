@@ -688,4 +688,24 @@ class RecentsViewModelTest {
 
             assertThat(underTest.uiState.value.isLoading).isFalse()
         }
+
+    @Test
+    fun `test that recents reload when offline mode ends with an empty list`() =
+        runTest {
+            val offlineModeFlow = MutableStateFlow(true)
+            whenever(monitorOfflineModeUseCase()).thenReturn(offlineModeFlow)
+            whenever(getRecentActionsUseCase(any(), any())).thenReturn(emptyList())
+
+            initViewModel()
+            advanceUntilIdle()
+            assertThat(underTest.uiState.value.isEmpty).isTrue()
+
+            whenever(getRecentActionsUseCase(any(), any())).thenReturn(listOf(bucket1))
+            whenever(recentActionUiItemMapper(bucket1)).thenReturn(uiItem1)
+            offlineModeFlow.value = false
+            advanceUntilIdle()
+
+            verify(getRecentActionsUseCase, times(2)).invoke(any(), any())
+            assertThat(underTest.uiState.value.recentActionItems).containsExactly(uiItem1)
+        }
 }

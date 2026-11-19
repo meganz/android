@@ -6,6 +6,7 @@ import de.palm.composestateevents.consumed
 import de.palm.composestateevents.triggered
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runTest
@@ -303,6 +304,48 @@ class RecentsBucketViewModelTest {
             assertThat(state.isLoading).isFalse()
             assertThat(state.items).isEmpty()
             cancelAndIgnoreRemainingEvents()
+        }
+    }
+
+    @Test
+    fun `test that bucket loads when hidden nodes state never emits offline`() = runTest {
+        whenever(getRecentActionBucketByIdUseCase(any(), any())).thenReturn(null)
+        whenever(monitorHiddenNodesEnabledUseCase()).thenReturn(MutableSharedFlow())
+        whenever(monitorOfflineModeUseCase()).thenReturn(flowOf(true))
+        clearInvocations(getRecentActionBucketByIdUseCase)
+
+        try {
+            initViewModel()
+            advanceUntilIdle()
+
+            assertThat(underTest.uiState.value.isLoading).isFalse()
+            verify(getRecentActionBucketByIdUseCase).invoke(eq(testIdentifier), eq(false))
+        } finally {
+            whenever(monitorHiddenNodesEnabledUseCase()).thenReturn(flowOf(false))
+            whenever(monitorOfflineModeUseCase()).thenReturn(flowOf(false))
+        }
+    }
+
+    @Test
+    fun `test that bucket reloads when offline mode ends with an empty bucket`() = runTest {
+        val offlineMode = MutableStateFlow(true)
+        whenever(getRecentActionBucketByIdUseCase(any(), any())).thenReturn(null)
+        whenever(monitorOfflineModeUseCase()).thenReturn(offlineMode)
+
+        try {
+            initViewModel()
+            advanceUntilIdle()
+            assertThat(underTest.uiState.value.isEmpty).isTrue()
+            clearInvocations(getRecentActionBucketByIdUseCase)
+
+            offlineMode.value = false
+            advanceUntilIdle()
+
+            verify(getRecentActionBucketByIdUseCase).invoke(eq(testIdentifier), any())
+            assertThat(underTest.uiState.value.isOfflineMode).isFalse()
+            assertThat(underTest.uiState.value.isLoading).isFalse()
+        } finally {
+            whenever(monitorOfflineModeUseCase()).thenReturn(flowOf(false))
         }
     }
 

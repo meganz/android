@@ -4,6 +4,7 @@ import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.rememberLazyListState
@@ -19,6 +20,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
@@ -28,11 +30,14 @@ import de.palm.composestateevents.EventEffect
 import kotlinx.coroutines.launch
 import mega.android.core.ui.components.LocalSnackBarHostState
 import mega.android.core.ui.components.MegaScaffoldWithTopAppBarScrollBehavior
+import mega.android.core.ui.components.state.EmptyStateView
 import mega.android.core.ui.components.toolbar.AppBarNavigationType
 import mega.android.core.ui.components.toolbar.MegaTopAppBar
 import mega.android.core.ui.extensions.LaunchedOnceEffect
 import mega.android.core.ui.extensions.delayedTrue
 import mega.android.core.ui.modifiers.excludingBottomPadding
+import mega.android.core.ui.preview.CombinedThemePreviews
+import mega.android.core.ui.theme.AndroidThemeForPreviews
 import mega.privacy.android.analytics.Analytics
 import mega.privacy.android.core.nodecomponents.action.HandleNodeAction3
 import mega.privacy.android.core.nodecomponents.action.MultiNodeActionHandler
@@ -45,6 +50,7 @@ import mega.privacy.android.core.transfers.widget.TransfersToolbarWidget
 import mega.privacy.android.domain.entity.node.NodeSourceType
 import mega.privacy.android.domain.entity.node.TypedFileNode
 import mega.privacy.android.domain.entity.node.TypedNode
+import mega.privacy.android.icon.pack.R as IconPackR
 import mega.privacy.android.navigation.contract.TransferHandler
 import mega.privacy.android.navigation.contract.queue.snackbar.rememberSnackBarQueue
 import mega.privacy.android.navigation.contract.state.ReportSelectionMode
@@ -169,8 +175,10 @@ fun RecentsBucketScreen(
             onLongClick = { selection.toggle(it.id) },
         )
 
-        LaunchedEffect(uiState.isEmpty) {
-            if (uiState.isEmpty) {
+        LaunchedEffect(uiState.isEmpty, uiState.isOfflineMode) {
+            // Offline, an empty bucket means that the bucket could not load, not that its
+            // files were removed. The screen must stay open and show the offline empty state.
+            if (uiState.isEmpty && !uiState.isOfflineMode) {
                 onBack()
                 snackbarQueue.queueMessage(resources.getString(sharedR.string.home_recents_bucket_snackbar_files_unavailable))
             }
@@ -230,6 +238,16 @@ internal fun RecentsBucketScreenContent(
                         )
                     }
             }
+        }
+
+        uiState.isEmpty && uiState.isOfflineMode -> {
+            EmptyStateView(
+                modifier = modifier
+                    .fillMaxSize()
+                    .testTag(RECENTS_BUCKET_OFFLINE_EMPTY_TEST_TAG),
+                imagePainter = painterResource(id = IconPackR.drawable.ic_no_cloud),
+                title = stringResource(sharedR.string.sync_no_network_state),
+            )
         }
 
         uiState.isEmpty -> {
@@ -311,3 +329,27 @@ internal val TypedNodeItem<*>.isTakenDownFile: Boolean
  */
 internal fun TypedNodeItem<*>.shouldDisputeTakenDownOnClick(isInSelectionMode: Boolean): Boolean =
     !isInSelectionMode && isTakenDownFile
+
+@CombinedThemePreviews
+@Composable
+private fun RecentsBucketScreenContentOfflineEmptyPreview() {
+    AndroidThemeForPreviews {
+        val uiState = RecentsBucketUiState(
+            isLoading = false,
+            isOfflineMode = true,
+            nodeSourceType = NodeSourceType.CLOUD_DRIVE,
+            isSharedSource = false,
+        )
+        RecentsBucketScreenContent(
+            uiState = uiState,
+            listState = rememberLazyListState(),
+            selection = rememberNodeSelection(items = uiState.items),
+            onItemClicked = {},
+            onMenuClick = {},
+            onLongClick = {},
+            contentPadding = PaddingValues(),
+        )
+    }
+}
+
+internal const val RECENTS_BUCKET_OFFLINE_EMPTY_TEST_TAG = "recents_bucket:offline_empty"

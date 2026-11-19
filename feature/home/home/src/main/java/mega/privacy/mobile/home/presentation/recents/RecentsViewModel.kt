@@ -75,7 +75,12 @@ class RecentsViewModel @AssistedInject constructor(
             monitorOfflineModeUseCase()
                 .catch { Timber.e(it) }
                 .collect { isOfflineMode ->
+                    val wasOfflineMode = uiState.value.isOfflineMode
                     _uiState.update { it.copy(isOfflineMode = isOfflineMode) }
+                    if (wasOfflineMode && !isOfflineMode && uiState.value.isEmpty) {
+                        _uiState.update { it.copy(isNodesLoading = true) }
+                        loadRecents()
+                    }
                 }
         }
     }
