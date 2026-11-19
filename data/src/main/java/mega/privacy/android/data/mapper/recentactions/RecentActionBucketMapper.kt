@@ -1,6 +1,7 @@
 package mega.privacy.android.data.mapper.recentactions
 
 import mega.privacy.android.data.mapper.node.NodeMapper
+import mega.privacy.android.domain.entity.Offline
 import mega.privacy.android.domain.entity.RecentActionBucketUnTyped
 import mega.privacy.android.domain.entity.node.NodeId
 import mega.privacy.android.domain.extension.mapAsync
@@ -17,6 +18,7 @@ internal class RecentActionBucketMapper @Inject constructor(private val nodeMapp
     suspend operator fun invoke(
         megaRecentActionBucket: MegaRecentActionBucket,
         megaNodes: List<MegaNode>,
+        offlineItems: Map<String, Offline>,
     ): RecentActionBucketUnTyped {
         val systemZoneId = ZoneId.systemDefault()
         return RecentActionBucketUnTyped(
@@ -31,7 +33,9 @@ internal class RecentActionBucketMapper @Inject constructor(private val nodeMapp
             parentNodeId = NodeId(megaRecentActionBucket.parentHandle),
             isUpdate = megaRecentActionBucket.isUpdate,
             isMedia = megaRecentActionBucket.isMedia,
-            nodes = megaNodes.mapAsync { nodeMapper(it) }.filterNotNull(),
+            nodes = megaNodes.mapAsync {
+                nodeMapper(megaNode = it, offline = offlineItems[it.handle.toString()])
+            }.filterNotNull(),
         )
     }
 }

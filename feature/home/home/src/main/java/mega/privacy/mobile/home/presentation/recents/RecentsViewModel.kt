@@ -17,6 +17,8 @@ import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.conflate
 import kotlinx.coroutines.flow.debounce
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
@@ -26,6 +28,7 @@ import mega.privacy.android.domain.usecase.login.MonitorFetchNodesFinishUseCase
 import mega.privacy.android.domain.usecase.network.MonitorOfflineModeUseCase
 import mega.privacy.android.domain.usecase.node.MonitorNodeUpdatesUseCase
 import mega.privacy.android.domain.usecase.node.hiddennode.MonitorHiddenNodesEnabledUseCase
+import mega.privacy.android.domain.usecase.offline.MonitorOfflineNodeUpdatesUseCase
 import mega.privacy.android.domain.usecase.recentactions.ClearRecentActivityUseCase
 import mega.privacy.android.domain.usecase.recentactions.GetRecentActionsUseCase
 import mega.privacy.android.domain.usecase.recentactions.MonitorRecentActivityClearedUseCase
@@ -54,6 +57,7 @@ class RecentsViewModel @AssistedInject constructor(
     private val monitorRecentActivityClearedUseCase: MonitorRecentActivityClearedUseCase,
     private val snackbarEventQueue: SnackbarEventQueue,
     private val monitorOfflineModeUseCase: MonitorOfflineModeUseCase,
+    private val monitorOfflineNodeUpdatesUseCase: MonitorOfflineNodeUpdatesUseCase,
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(RecentsUiState())
@@ -65,6 +69,7 @@ class RecentsViewModel @AssistedInject constructor(
         monitorHiddenNodesState()
         monitorHideRecentActivity()
         monitorNodeUpdates()
+        monitorOfflineNodeUpdates()
         monitorFetchNodesFinish()
         monitorRecentActivityCleared()
         monitorOfflineMode()
@@ -140,6 +145,31 @@ class RecentsViewModel @AssistedInject constructor(
             monitorNodeUpdatesUseCase()
                 .catch { Timber.e(it) }
                 .conflate()
+                .debounce(500L)
+                .collect {
+                    loadRecents()
+                }
+        }
+    }
+
+    /**
+     * Reloads the recents when a file is saved for offline or removed from offline, because the
+     * offline check on tap reads isAvailableOffline from the loaded nodes.
+     */
+    @OptIn(FlowPreview::class)
+    private fun monitorOfflineNodeUpdates() {
+        viewModelScope.launch {
+            uiState
+                .map { it.isLoading }
+                .first { !it }
+
+            monitorOfflineNodeUpdatesUseCase()
+                .map { offlineNodes -> offlineNodes.mapTo(HashSet()) { it.handle } }
+                .distinctUntilChanged()
+                // The first emission is the current Offline table, which the loaded recents
+                // already use.
+                .drop(1)
+                .catch { Timber.e(it) }
                 .debounce(500L)
                 .collect {
                     loadRecents()

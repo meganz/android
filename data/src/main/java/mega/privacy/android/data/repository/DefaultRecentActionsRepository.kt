@@ -7,6 +7,7 @@ import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withContext
 import mega.privacy.android.data.extensions.getRequestListener
+import mega.privacy.android.data.gateway.MegaLocalRoomGateway
 import mega.privacy.android.data.gateway.api.MegaApiGateway
 import mega.privacy.android.data.mapper.recentactions.NodeInfoForRecentActionsMapper
 import mega.privacy.android.data.mapper.recentactions.RecentActionBucketMapper
@@ -28,6 +29,7 @@ internal class DefaultRecentActionsRepository @Inject constructor(
     private val recentActionsMapper: RecentActionsMapper,
     private val recentActionBucketMapper: RecentActionBucketMapper,
     private val nodeInfoForRecentActionsMapper: NodeInfoForRecentActionsMapper,
+    private val megaLocalRoomGateway: MegaLocalRoomGateway,
     @IoDispatcher private val ioDispatcher: CoroutineDispatcher,
 ) : RecentActionsRepository {
     private val recentActivityCleared = MutableSharedFlow<Unit>()
@@ -37,6 +39,7 @@ internal class DefaultRecentActionsRepository @Inject constructor(
         maxBucketCount: Int,
     ) = withContext(ioDispatcher) {
         runCatching {
+            val offlineItems = getOfflineItems()
             val list = getMegaRecentAction(excludeSensitives = excludeSensitives)
                 .take(maxBucketCount)
                 .map { bucket ->
@@ -44,7 +47,8 @@ internal class DefaultRecentActionsRepository @Inject constructor(
                 }.mapAsync {
                     recentActionBucketMapper(
                         megaRecentActionBucket = it.first,
-                        megaNodes = it.second
+                        megaNodes = it.second,
+                        offlineItems = offlineItems,
                     )
                 }
             return@withContext list
@@ -91,12 +95,16 @@ internal class DefaultRecentActionsRepository @Inject constructor(
             val bucket = megaApiGateway.copyBucket(result.get(0))
             recentActionBucketMapper(
                 megaRecentActionBucket = bucket,
-                megaNodes = megaApiGateway.getNodesFromMegaNodeList(bucket.nodes)
+                megaNodes = megaApiGateway.getNodesFromMegaNodeList(bucket.nodes),
+                offlineItems = getOfflineItems(),
             )
         } else {
             return@withContext null
         }
     }
+
+    private suspend fun getOfflineItems() =
+        megaLocalRoomGateway.getAllOfflineInfo().associateBy { it.handle }
 
     private suspend fun getMegaRecentAction(
         excludeSensitives: Boolean,

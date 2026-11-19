@@ -5,10 +5,12 @@ import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.runTest
+import mega.privacy.android.data.gateway.MegaLocalRoomGateway
 import mega.privacy.android.data.gateway.api.MegaApiGateway
 import mega.privacy.android.data.mapper.recentactions.NodeInfoForRecentActionsMapper
 import mega.privacy.android.data.mapper.recentactions.RecentActionBucketMapper
 import mega.privacy.android.data.mapper.recentactions.RecentActionsMapper
+import mega.privacy.android.domain.entity.Offline
 import mega.privacy.android.domain.entity.RecentActionBucketUnTyped
 import mega.privacy.android.domain.entity.node.FileNode
 import mega.privacy.android.domain.entity.node.NodeId
@@ -41,14 +43,27 @@ class DefaultRecentActionsRepositoryTest {
     private val recentActionsMapper = mock<RecentActionsMapper>()
     private val recentActionBucketMapper = mock<RecentActionBucketMapper>()
     private val nodeInfoForRecentActionsMapper = mock<NodeInfoForRecentActionsMapper>()
+    private val megaLocalRoomGateway = mock<MegaLocalRoomGateway>()
+    private val offline = Offline(
+        id = 1,
+        handle = "10",
+        path = "/",
+        name = "file.txt",
+        parentId = -1,
+        type = Offline.FILE,
+        origin = Offline.OTHER,
+        handleIncoming = "",
+    )
 
     @Before
-    fun setUp() {
+    fun setUp() = runTest {
+        whenever(megaLocalRoomGateway.getAllOfflineInfo()).thenReturn(listOf(offline))
         underTest = DefaultRecentActionsRepository(
             megaApiGateway = megaApiGateway,
             recentActionsMapper = recentActionsMapper,
             recentActionBucketMapper = recentActionBucketMapper,
             nodeInfoForRecentActionsMapper = nodeInfoForRecentActionsMapper,
+            megaLocalRoomGateway = megaLocalRoomGateway,
             ioDispatcher = UnconfinedTestDispatcher(),
         )
     }
@@ -88,7 +103,7 @@ class DefaultRecentActionsRepositoryTest {
         whenever(megaApiGateway.copyBucketList(any())).thenReturn(mock())
         whenever(recentActionsMapper(any())).thenReturn(list)
         whenever(megaApiGateway.getNodesFromMegaNodeList(any())).thenReturn(listOf(mock<MegaNode>()))
-        whenever(recentActionBucketMapper(any(), any())).thenReturn(recentActionBucket)
+        whenever(recentActionBucketMapper(any(), any(), any())).thenReturn(recentActionBucket)
 
         val result = underTest.getRecentActions(false, 500)
 
@@ -129,7 +144,7 @@ class DefaultRecentActionsRepositoryTest {
         whenever(megaApiGateway.copyBucketList(any())).thenReturn(mock())
         whenever(recentActionsMapper(any())).thenReturn(list)
         whenever(megaApiGateway.getNodesFromMegaNodeList(any())).thenReturn(listOf(mock<MegaNode>()))
-        whenever(recentActionBucketMapper(any(), any())).thenReturn(recentActionBucket)
+        whenever(recentActionBucketMapper(any(), any(), any())).thenReturn(recentActionBucket)
 
         val result = underTest.getRecentActions(false, maxBucketCount = 5)
 
@@ -172,7 +187,7 @@ class DefaultRecentActionsRepositoryTest {
             whenever(megaApiGateway.copyBucketList(any())).thenReturn(mock())
             whenever(recentActionsMapper(any())).thenReturn(list)
             whenever(megaApiGateway.getNodesFromMegaNodeList(any())).thenReturn(listOf(mock<MegaNode>()))
-            whenever(recentActionBucketMapper(any(), any())).thenReturn(recentActionBucket)
+            whenever(recentActionBucketMapper(any(), any(), any())).thenReturn(recentActionBucket)
 
             val result = underTest.getRecentActions(false, maxBucketCount = 10)
 
@@ -230,7 +245,7 @@ class DefaultRecentActionsRepositoryTest {
         whenever(megaApiGateway.copyBucketList(any())).thenReturn(mock())
         whenever(recentActionsMapper(any())).thenReturn(list)
         whenever(megaApiGateway.getNodesFromMegaNodeList(any())).thenReturn(listOf(mock<MegaNode>()))
-        whenever(recentActionBucketMapper(any(), any())).thenReturn(recentActionBucket)
+        whenever(recentActionBucketMapper(any(), any(), any())).thenReturn(recentActionBucket)
 
         underTest.getRecentActions(false, maxBucketCount = 5)
 
@@ -295,7 +310,7 @@ class DefaultRecentActionsRepositoryTest {
             userEmail = "user2@example.com",
             nodes = listOf(mock<FileNode>())
         )
-        whenever(recentActionBucketMapper(any(), any())).thenReturn(expectedBucket)
+        whenever(recentActionBucketMapper(any(), any(), any())).thenReturn(expectedBucket)
 
         val result = underTest.getRecentActionBucketById(targetId, false)
 
@@ -384,10 +399,75 @@ class DefaultRecentActionsRepositoryTest {
             whenever(megaApiGateway.copyBucketList(any())).thenReturn(bucketList)
             whenever(megaApiGateway.copyBucket(megaBucket)).thenReturn(copiedBucket)
             whenever(megaApiGateway.getNodesFromMegaNodeList(nodeList)).thenReturn(listOf(mock<MegaNode>()))
-            whenever(recentActionBucketMapper(any(), any())).thenReturn(mock())
+            whenever(recentActionBucketMapper(any(), any(), any())).thenReturn(mock())
 
             underTest.getRecentActionBucketById(targetId, false)
 
             verify(megaApiGateway).getRecentBucketById(eq(targetId), any(), any())
+        }
+
+    @Test
+    fun `test that getRecentActions passes the offline items to the bucket mapper`() = runTest {
+        val megaApiJava = mock<MegaApiJava>()
+        val request = mock<MegaRequest> { on { recentActions }.thenReturn(mock()) }
+        val error = mock<MegaError> { on { errorCode }.thenReturn(MegaError.API_OK) }
+        val bucket = mock<MegaRecentActionBucket> {
+            on { nodes } doReturn mock<MegaNodeList>()
+        }
+        whenever(megaApiGateway.copyBucket(bucket)).thenReturn(bucket)
+        whenever(megaApiGateway.getRecentActionsAsync(any(), any(), any(), any())).thenAnswer {
+            (it.arguments[3] as MegaRequestListenerInterface).onRequestFinish(
+                megaApiJava,
+                request,
+                error
+            )
+        }
+        whenever(megaApiGateway.copyBucketList(any())).thenReturn(mock())
+        whenever(recentActionsMapper(any())).thenReturn(listOf(bucket))
+        whenever(megaApiGateway.getNodesFromMegaNodeList(any())).thenReturn(listOf(mock<MegaNode>()))
+        whenever(recentActionBucketMapper(any(), any(), any())).thenReturn(mock())
+
+        underTest.getRecentActions(false, 500)
+
+        verify(recentActionBucketMapper).invoke(
+            megaRecentActionBucket = any(),
+            megaNodes = any(),
+            offlineItems = eq(mapOf(offline.handle to offline)),
+        )
+    }
+
+    @Test
+    fun `test that getRecentActionBucketById passes the offline items to the bucket mapper`() =
+        runTest {
+            val megaApiJava = mock<MegaApiJava>()
+            val nodeList = mock<MegaNodeList>()
+            val megaBucket = mock<MegaRecentActionBucket> {
+                on { nodes } doReturn nodeList
+            }
+            val bucketList = mock<MegaRecentActionBucketList> {
+                on { size() }.thenReturn(1)
+                on { get(0) }.thenReturn(megaBucket)
+            }
+            val request = mock<MegaRequest> { on { recentActions }.thenReturn(bucketList) }
+            val error = mock<MegaError> { on { errorCode }.thenReturn(MegaError.API_OK) }
+            whenever(megaApiGateway.getRecentBucketById(any(), any(), any())).thenAnswer {
+                (it.arguments[2] as MegaRequestListenerInterface).onRequestFinish(
+                    megaApiJava,
+                    request,
+                    error
+                )
+            }
+            whenever(megaApiGateway.copyBucketList(any())).thenReturn(bucketList)
+            whenever(megaApiGateway.copyBucket(megaBucket)).thenReturn(megaBucket)
+            whenever(megaApiGateway.getNodesFromMegaNodeList(nodeList)).thenReturn(listOf(mock<MegaNode>()))
+            whenever(recentActionBucketMapper(any(), any(), any())).thenReturn(mock())
+
+            underTest.getRecentActionBucketById("bucket-id", false)
+
+            verify(recentActionBucketMapper).invoke(
+                megaRecentActionBucket = any(),
+                megaNodes = any(),
+                offlineItems = eq(mapOf(offline.handle to offline)),
+            )
         }
 }

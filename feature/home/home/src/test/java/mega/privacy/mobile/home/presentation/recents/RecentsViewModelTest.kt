@@ -7,12 +7,14 @@ import de.palm.composestateevents.triggered
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runTest
 import mega.privacy.android.core.test.extension.CoroutineMainDispatcherExtension
+import mega.privacy.android.domain.entity.Offline
 import mega.privacy.android.domain.entity.RecentActionBucket
 import mega.privacy.android.domain.entity.TextFileTypeInfo
 import mega.privacy.android.domain.entity.node.NodeUpdate
@@ -21,6 +23,7 @@ import mega.privacy.android.domain.usecase.login.MonitorFetchNodesFinishUseCase
 import mega.privacy.android.domain.usecase.network.MonitorOfflineModeUseCase
 import mega.privacy.android.domain.usecase.node.MonitorNodeUpdatesUseCase
 import mega.privacy.android.domain.usecase.node.hiddennode.MonitorHiddenNodesEnabledUseCase
+import mega.privacy.android.domain.usecase.offline.MonitorOfflineNodeUpdatesUseCase
 import mega.privacy.android.domain.usecase.recentactions.ClearRecentActivityUseCase
 import mega.privacy.android.domain.usecase.recentactions.GetRecentActionsUseCase
 import mega.privacy.android.domain.usecase.recentactions.MonitorRecentActivityClearedUseCase
@@ -65,6 +68,7 @@ class RecentsViewModelTest {
     private val monitorRecentActivityClearedUseCase = mock<MonitorRecentActivityClearedUseCase>()
     private val snackbarEventQueue = mock<SnackbarEventQueue>()
     private val monitorOfflineModeUseCase = mock<MonitorOfflineModeUseCase>()
+    private val monitorOfflineNodeUpdatesUseCase = mock<MonitorOfflineNodeUpdatesUseCase>()
 
     private val bucket1 = createMockRecentActionBucket(
         timestamp = 1000L,
@@ -109,6 +113,7 @@ class RecentsViewModelTest {
         whenever(monitorNodeUpdatesUseCase()).thenReturn(emptyFlow())
         whenever(monitorRecentActivityClearedUseCase()).thenReturn(emptyFlow())
         whenever(monitorOfflineModeUseCase()).thenReturn(flowOf(false))
+        whenever(monitorOfflineNodeUpdatesUseCase()).thenReturn(emptyFlow())
     }
 
     private fun initViewModel() {
@@ -125,6 +130,7 @@ class RecentsViewModelTest {
             monitorRecentActivityClearedUseCase = monitorRecentActivityClearedUseCase,
             snackbarEventQueue = snackbarEventQueue,
             monitorOfflineModeUseCase = monitorOfflineModeUseCase,
+            monitorOfflineNodeUpdatesUseCase = monitorOfflineNodeUpdatesUseCase,
             maxBucketCount = 4
         )
     }
@@ -310,6 +316,7 @@ class RecentsViewModelTest {
             monitorRecentActivityClearedUseCase = monitorRecentActivityClearedUseCase,
             snackbarEventQueue = snackbarEventQueue,
             monitorOfflineModeUseCase = monitorOfflineModeUseCase,
+            monitorOfflineNodeUpdatesUseCase = monitorOfflineNodeUpdatesUseCase,
             maxBucketCount = testMaxBucketCount
         )
         advanceUntilIdle()
@@ -549,6 +556,54 @@ class RecentsViewModelTest {
             on { it.bucket }.thenReturn(bucket)
         }
     }
+
+    @Test
+    fun `test that loadRecents is called when a file is saved for offline after loading completes`() =
+        runTest {
+            val offlineNodesFlow = MutableStateFlow(emptyList<Offline>())
+            whenever(monitorOfflineNodeUpdatesUseCase()).thenReturn(offlineNodesFlow)
+            whenever(getRecentActionsUseCase(any(), any())).thenReturn(emptyList())
+
+            initViewModel()
+            advanceUntilIdle()
+
+            offlineNodesFlow.value = listOf(createOffline(handle = "10"))
+            advanceUntilIdle()
+            advanceTimeBy(600.milliseconds)
+
+            verify(getRecentActionsUseCase, times(2))
+                .invoke(excludeSensitives = false, maxBucketCount = 4)
+        }
+
+    @Test
+    fun `test that loadRecents is not called when offline updates keep the same saved files`() =
+        runTest {
+            val offline = createOffline(handle = "10")
+            val offlineNodesFlow = MutableStateFlow(listOf(offline))
+            whenever(monitorOfflineNodeUpdatesUseCase()).thenReturn(offlineNodesFlow)
+            whenever(getRecentActionsUseCase(any(), any())).thenReturn(emptyList())
+
+            initViewModel()
+            advanceUntilIdle()
+
+            offlineNodesFlow.value = listOf(offline.copy(lastModifiedTime = 123L))
+            advanceUntilIdle()
+            advanceTimeBy(600.milliseconds)
+
+            verify(getRecentActionsUseCase, times(1))
+                .invoke(excludeSensitives = false, maxBucketCount = 4)
+        }
+
+    private fun createOffline(handle: String) = Offline(
+        id = 1,
+        handle = handle,
+        path = "/",
+        name = "file.txt",
+        parentId = -1,
+        type = Offline.FILE,
+        origin = Offline.OTHER,
+        handleIncoming = "",
+    )
 
     @Test
     fun `test that recents are reloaded when recent activity is cleared`() = runTest {
