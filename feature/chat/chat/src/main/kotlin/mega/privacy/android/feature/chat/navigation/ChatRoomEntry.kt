@@ -12,6 +12,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
@@ -28,11 +29,17 @@ import androidx.paging.compose.collectAsLazyPagingItems
 import de.palm.composestateevents.EventEffect
 import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.filterNotNull
+import kotlinx.coroutines.launch
+import mega.android.core.ui.components.LocalSnackBarHostState
+import mega.android.core.ui.extensions.showAutoDurationSnackbar
 import mega.privacy.android.analytics.Analytics
 import mega.privacy.android.domain.entity.ChatRoomPermission
+import mega.privacy.android.domain.entity.chat.messages.NodeAttachmentMessage
 import mega.privacy.android.domain.entity.node.FileNodeContent
 import mega.privacy.android.feature.chat.files.mapper.ChatFileNavKeyMapper
 import mega.privacy.android.feature.chat.files.mapper.ChatPdfViewerNavKeyMapper
+import mega.privacy.android.feature.chat.files.navigation.rememberForwardDestinationsPicker
+import mega.privacy.android.feature.chat.files.navigation.rememberImportFolderPicker
 import mega.privacy.android.feature.chat.meeting.call.isJoined
 import mega.privacy.android.feature.chat.room.actions.ChatRoomActionsViewModel
 import mega.privacy.android.feature.chat.room.actions.model.ChatRoomActionEvent
@@ -66,6 +73,9 @@ import mega.privacy.android.feature.chat.room.view.ChatRoomScreen
 import mega.privacy.android.feature.chat.room.view.ChatRoomSelectionAppBar
 import mega.privacy.android.navigation.contract.NavigationHandler
 import mega.privacy.android.navigation.contract.TransferHandler
+import mega.privacy.android.shared.nodes.namecollision.NameCollisionOutcome
+import mega.privacy.android.shared.nodes.namecollision.NameCollisionResultEffect
+import mega.privacy.android.shared.nodes.namecollision.rememberNameCollisionLauncher
 import mega.privacy.android.navigation.destination.AddChatParticipantsNavKey
 import mega.privacy.android.navigation.destination.ChatInfoNavKey
 import mega.privacy.android.navigation.destination.ContactInfoNavKey
@@ -107,7 +117,8 @@ import mega.privacy.android.shared.resources.R as sharedR
  *
  * Hosted by the app module's gated `ChatNavKey` and `ShowChatMessagesNavKey` destinations. It
  * hosts [ChatRoomInfoViewModel] and opens the call, the waiting room, the information of the chat
- * room and the chat room close from its events. It opens the dialogs of
+ * room and the chat room close from its events. It runs the message actions of
+ * [ChatRoomActionsViewModel] in select mode. It opens the dialogs of
  * [chatRoomDialogDestinations] and runs the actions that they return. It opens the attach sheets of
  * [chatRoomAttachDestinations] and sends what the user picks.
  *
@@ -205,6 +216,8 @@ fun ChatRoomEntry(
         }
     val fileNavKeyMapper = remember { ChatFileNavKeyMapper(ChatPdfViewerNavKeyMapper()) }
     val context = LocalContext.current
+    val snackbarHostState = LocalSnackBarHostState.current
+    val coroutineScope = rememberCoroutineScope()
     val noteToSelfTitle = stringResource(sharedR.string.chat_note_to_self_chat_title)
     var callAfterPermission by rememberSaveable { mutableStateOf(CallAfterPermission.AudioCall) }
     val callPermissionsLauncher = rememberLauncherForActivityResult(
@@ -244,9 +257,7 @@ fun ChatRoomEntry(
                         requestCallPermissions(CallAfterPermission.EndAndAnswerCall)
 
                     is ChatRoomDialogResult.DeleteMessages -> actionsViewModel.onDeleteConfirmed(
-                        currentLoadedMessageItems
-                            .filter { it.id in result.messageIds }
-                            .map { it.message }
+                        currentLoadedMessageItems.messagesWithIds(result.messageIds)
                     )
 
                     null -> Unit
@@ -319,26 +330,80 @@ fun ChatRoomEntry(
         viewModel = attachmentViewModel,
     )
 
+    // The pickers need the app components, so they are created only when the message actions
+    // can run. A picker that is created later still gets its result after a process death,
+    // because the result waits in the activity result registry.
     (actionsUiState as? ChatRoomActionsUiState.Data)?.let { state ->
+        val pickForwardDestinations = rememberForwardDestinationsPicker(
+            onPicked = { messageIds, chatIds, contactIds ->
+                actionsViewModel.onForwardMessages(
+                    messages = currentLoadedMessageItems.messagesWithIds(messageIds),
+                    chatIds = chatIds,
+                    contactHandles = contactIds,
+                )
+            },
+        )
+        val pickImportFolder = rememberImportFolderPicker(
+            navigationHandler = navigationHandler,
+            onPicked = { messageIds, targetFolder ->
+                actionsViewModel.onImportFolderSelected(
+                    messages = currentLoadedMessageItems.messagesWithIds(messageIds)
+                        .filterIsInstance<NodeAttachmentMessage>(),
+                    parentHandle = targetFolder.longValue,
+                )
+            },
+        )
+        val nameCollisionLauncher = rememberNameCollisionLauncher(navigationHandler::navigate)
+        NameCollisionResultEffect(
+            monitorResult = navigationHandler::monitorResult,
+            clearResult = navigationHandler::clearResult,
+            onOutcome = { outcome ->
+                val message = when (outcome) {
+                    is NameCollisionOutcome.ActionCompleted -> outcome.result.message
+                    is NameCollisionOutcome.Failed ->
+                        context.getString(sharedR.string.general_text_error)
+                    // An import is a copy, so the screen never returns choices.
+                    is NameCollisionOutcome.Resolved -> null
+                }
+                message?.let {
+                    coroutineScope.launch { snackbarHostState?.showAutoDurationSnackbar(it) }
+                }
+            },
+        )
+
         EventEffect(
             event = state.actionEvent,
             onConsumed = actionsViewModel::onActionEventConsumed,
         ) { event ->
             when (event) {
-                is ChatRoomActionEvent.ConfirmDelete -> navigationHandler.navigate(
-                    ChatRoomDeleteMessagesDialogNavKey(
-                        chatId = chatId,
-                        messageIds = event.messages.map { it.msgId },
-                    )
-                )
+                is ChatRoomActionEvent.EditMessage ->
+                    composerViewModel.onEditMessage(event.messageId, event.content)
 
-                ChatRoomActionEvent.ShowForeignStorageOverQuota ->
-                    navigationHandler.navigate(ChatRoomForeignStorageOverQuotaDialogNavKey)
+                is ChatRoomActionEvent.CopyText -> event.copyToClipboard(context)
+                is ChatRoomActionEvent.PickForwardDestinations ->
+                    pickForwardDestinations(event.messages.map { it.msgId })
 
-                else -> event.openFileNavKey(fileNavKeyMapper)
+                is ChatRoomActionEvent.PickImportFolder ->
+                    pickImportFolder(event.messages.map { it.msgId })
+
+                is ChatRoomActionEvent.ResolveNameCollisions ->
+                    nameCollisionLauncher.launch(event.collisions)
+
+                is ChatRoomActionEvent.ShareFiles ->
+                    context.startActivity(event.toShareChooser(context))
+
+                is ChatRoomActionEvent.OpenWith ->
+                    context.startActivity(event.toOpenWithChooser(context))
+
+                else -> (event.actionNavKey(chatId)
+                    ?: event.openFileNavKey(fileNavKeyMapper))
                     ?.let(navigationHandler::navigate)
             }
         }
+        EventEffect(
+            event = state.transferEvent,
+            onConsumed = actionsViewModel::onTransferEventConsumed,
+        ) { event -> transferHandler.setTransferEvent(event) }
     }
 
     ChatRoomScreen(
@@ -540,7 +605,12 @@ fun ChatRoomEntry(
                         null
                     },
                     onSelectionChanged = { item, _ -> selectionState.toggleSelection(item.id) },
-                    onForwardClick = {},
+                    onForwardClick = { item ->
+                        actionsViewModel.onMessageAction(
+                            action = MessageAction.Forward,
+                            messages = listOf(item.message),
+                        )
+                    },
                     onNotSentClick = {},
                     onReactionClick = { item, emoji ->
                         item.reactions.firstOrNull { it.reaction == emoji }
@@ -667,6 +737,13 @@ private fun ChatRoomMenuOption.analyticsEvent() = when (this) {
     ChatRoomMenuOption.Mute -> ChatConversationMuteMenuToolbarEvent
     ChatRoomMenuOption.Unmute -> null
 }
+
+/**
+ * The messages of the loaded rows with the given ids. A message that is not loaded any more is
+ * left out.
+ */
+private fun List<ChatMessageItem>.messagesWithIds(messageIds: Collection<Long>) =
+    filter { it.id in messageIds }.map { it.message }
 
 /**
  * The analytics event of a message action that the user selected in the app bar in select mode.
