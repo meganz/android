@@ -32,13 +32,10 @@ import android.view.ViewGroup
 import android.view.inputmethod.InputMethodManager
 import android.widget.TextView
 import android.widget.Toast
-import androidx.annotation.DrawableRes
 import androidx.appcompat.app.ActionBar
 import androidx.appcompat.app.AlertDialog
 import androidx.core.content.ContextCompat
 import androidx.core.content.FileProvider
-import androidx.core.content.res.ResourcesCompat
-import androidx.core.graphics.drawable.DrawableCompat
 import androidx.recyclerview.widget.DefaultItemAnimator
 import androidx.recyclerview.widget.RecyclerView
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
@@ -984,25 +981,6 @@ object Util {
         } else {
             aB!!.elevation = 0f
         }
-    }
-
-    /**
-     * Gets a reference to a given drawable and prepares it for use with tinting through.
-     *
-     * @param resId the resource id for the given drawable
-     * @return a wrapped drawable ready fo use
-     * with [DrawableCompat]'s tinting methods
-     * @throws Resources.NotFoundException
-     */
-    @JvmStatic
-    @Throws(Resources.NotFoundException::class)
-    fun getWrappedDrawable(context: Context, @DrawableRes resId: Int): Drawable {
-        return DrawableCompat.wrap(
-            ResourcesCompat.getDrawable(
-                context.resources,
-                resId, null
-            )!!
-        )
     }
 
     /**
