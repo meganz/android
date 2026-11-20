@@ -1,4 +1,4 @@
-package mega.privacy.android.domain.usecase.transfers.chatuploads
+package mega.privacy.android.domain.usecase.transfers
 
 import kotlinx.coroutines.test.runTest
 import mega.privacy.android.domain.repository.TransferRepository

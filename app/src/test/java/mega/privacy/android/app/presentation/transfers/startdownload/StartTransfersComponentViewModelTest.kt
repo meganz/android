@@ -78,8 +78,8 @@ import mega.privacy.android.domain.usecase.transfers.GetFileNameFromStringUriUse
 import mega.privacy.android.domain.usecase.transfers.GetTransferByTagUseCase
 import mega.privacy.android.domain.usecase.transfers.active.ClearActiveTransfersIfFinishedUseCase
 import mega.privacy.android.domain.usecase.transfers.active.MonitorOngoingActiveTransfersUseCase
-import mega.privacy.android.domain.usecase.transfers.chatuploads.SetAskedResumeTransfersUseCase
-import mega.privacy.android.domain.usecase.transfers.chatuploads.ShouldAskForResumeTransfersUseCase
+import mega.privacy.android.domain.usecase.transfers.SetAskedResumeTransfersUseCase
+import mega.privacy.android.domain.usecase.transfers.ShouldAskForResumeTransfersUseCase
 import mega.privacy.android.domain.usecase.transfers.completed.DeleteCompletedTransfersByIdUseCase
 import mega.privacy.android.domain.usecase.transfers.downloads.GetCurrentDownloadSpeedUseCase
 import mega.privacy.android.domain.usecase.transfers.downloads.GetOrCreateDownloadLocationUseCase

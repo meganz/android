@@ -1,4 +1,4 @@
-package mega.privacy.android.domain.usecase.transfers.chatuploads
+package mega.privacy.android.domain.usecase.transfers
 
 import com.google.common.truth.Truth.assertThat
 import kotlinx.coroutines.flow.MutableStateFlow
