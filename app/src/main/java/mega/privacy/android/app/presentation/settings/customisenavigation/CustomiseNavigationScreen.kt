@@ -50,6 +50,7 @@ import mega.android.core.ui.components.divider.SubtleDivider
 import mega.android.core.ui.components.image.MegaIcon
 import mega.android.core.ui.components.list.FlexibleLineListItem
 import mega.android.core.ui.components.list.MegaReorderableLazyColumn
+import mega.android.core.ui.components.surface.SurfaceColor
 import mega.android.core.ui.components.toggle.Toggle
 import mega.android.core.ui.components.toolbar.AppBarNavigationType
 import mega.android.core.ui.components.toolbar.MegaTopAppBar
@@ -386,7 +387,10 @@ private fun NavigationPreviewBar(
     menuItem: NavigationItemUiModel,
     modifier: Modifier = Modifier,
 ) {
-    RoundCard(modifier = modifier.testTag(CustomiseNavigationScreenTestTags.PREVIEW_BAR)) {
+    RoundCard(
+        modifier = modifier.testTag(CustomiseNavigationScreenTestTags.PREVIEW_BAR),
+        background = SurfaceColor.PageBackground,
+    ) {
         Row(
             modifier = Modifier
                 .fillMaxSize()
