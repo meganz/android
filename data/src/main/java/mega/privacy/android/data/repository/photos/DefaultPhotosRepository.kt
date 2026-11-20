@@ -87,6 +87,7 @@ import mega.privacy.android.domain.entity.photos.ImageNodeInfo
 import mega.privacy.android.domain.entity.photos.TimelinePreferencesJSON
 import mega.privacy.android.domain.entity.search.SearchCategory
 import mega.privacy.android.domain.entity.search.SearchTarget
+import mega.privacy.android.domain.entity.search.SensitivityFilterOption
 import mega.privacy.android.domain.extension.getNodeMappingStrategy
 import mega.privacy.android.domain.extension.mapAsync
 import mega.privacy.android.domain.qualifier.ApplicationScope
@@ -413,6 +414,39 @@ internal class DefaultPhotosRepository @Inject constructor(
         val nodes = megaApiFacade.getNodesFromMegaNodeList(nodeList)
         PhotosPage(
             photos = nodes.mapNotNull { mapMegaNodeToPhotoItem(it) },
+            nodeCount = nodes.size,
+            hasMore = nodes.size == maxElements,
+        )
+    }
+
+    override suspend fun searchPhotosByPage(
+        query: String,
+        excludeSensitive: Boolean,
+        order: SortOrder,
+        maxElements: Int,
+        offset: Long,
+    ): PhotosPage = withContext(ioDispatcher) {
+        // `useAndForTextQuery = false` combines the text fields with OR, so that a node matches
+        // when its name, description or tags contain the query.
+        val filter = megaSearchFilterMapper(
+            searchQuery = query,
+            searchTarget = SearchTarget.ROOT_NODES,
+            searchCategory = SearchCategory.ALL_MEDIA,
+            description = query,
+            tag = query,
+            useAndForTextQuery = false,
+            sensitivityFilter = SensitivityFilterOption.NonSensitiveOnly.takeIf { excludeSensitive },
+        )
+        val nodes = megaApiFacade.searchWithFilter(
+            filter = filter,
+            order = sortOrderIntMapper(order),
+            megaCancelToken = cancelTokenProvider.getOrCreateCancelToken(),
+            megaSearchPage = megaSearchPageMapper(offset = offset, limit = maxElements.toLong()),
+        )
+        PhotosPage(
+            photos = nodes
+                .filter { isImageNodeValid(it) || isVideoNodeValid(it) }
+                .mapNotNull { mapMegaNodeToPhotoItem(it) },
             nodeCount = nodes.size,
             hasMore = nodes.size == maxElements,
         )

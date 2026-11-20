@@ -340,4 +340,23 @@ interface PhotosRepository {
         maxElements: Int,
         offset: Long,
     ): PhotosPage
+
+    /**
+     * Search one page of the photos and videos whose name, description or tags contain [query],
+     * with one SDK query. The page does not include nodes in the Rubbish Bin or SVG images.
+     *
+     * @param query the text to search for
+     * @param excludeSensitive true to exclude sensitive nodes and nodes in sensitive folders
+     * @param order the [SortOrder] to apply to the results
+     * @param maxElements the maximum number of nodes to read from the SDK
+     * @param offset the zero-based index of the first node to read
+     * @return the [PhotosPage] that starts at [offset]
+     */
+    suspend fun searchPhotosByPage(
+        query: String,
+        excludeSensitive: Boolean,
+        order: SortOrder,
+        maxElements: Int,
+        offset: Long,
+    ): PhotosPage
 }

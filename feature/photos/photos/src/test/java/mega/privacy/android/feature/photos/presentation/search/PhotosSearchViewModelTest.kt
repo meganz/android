@@ -3,28 +3,31 @@ package mega.privacy.android.feature.photos.presentation.search
 import app.cash.turbine.test
 import com.google.common.truth.Truth.assertThat
 import dagger.Lazy
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
 import mega.android.core.ui.model.LocalizedText
 import mega.privacy.android.domain.entity.AccountType
+import mega.privacy.android.domain.entity.SortOrder
 import mega.privacy.android.domain.entity.StaticImageFileTypeInfo
 import mega.privacy.android.domain.entity.account.AccountDetail
 import mega.privacy.android.domain.entity.account.AccountLevelDetail
 import mega.privacy.android.domain.entity.media.MediaAlbum
 import mega.privacy.android.domain.entity.photos.Photo
-import mega.privacy.android.domain.entity.photos.PhotoResult
-import mega.privacy.android.domain.entity.photos.TimelinePhotosResult
+import mega.privacy.android.domain.entity.photos.PhotosPage
 import mega.privacy.android.domain.usecase.GetBusinessStatusUseCase
 import mega.privacy.android.domain.usecase.RetrievePhotosRecentQueriesUseCase
 import mega.privacy.android.domain.usecase.SavePhotosRecentQueriesUseCase
 import mega.privacy.android.domain.usecase.account.MonitorAccountDetailUseCase
-import mega.privacy.android.domain.usecase.photos.MonitorTimelinePhotosUseCase
+import mega.privacy.android.domain.usecase.media.MonitorMediaScopeChangesUseCase
+import mega.privacy.android.domain.usecase.media.SearchMediaPhotosPageUseCase
 import mega.privacy.android.domain.usecase.setting.MonitorShowHiddenItemsUseCase
 import mega.privacy.android.feature.photos.mapper.AlbumUiStateMapper
 import mega.privacy.android.feature.photos.presentation.albums.model.AlbumUiState
@@ -32,8 +35,12 @@ import mega.privacy.android.feature.photos.provider.AlbumsDataProvider
 import org.junit.Before
 import org.junit.Test
 import org.mockito.kotlin.any
+import org.mockito.kotlin.clearInvocations
+import org.mockito.kotlin.doSuspendableAnswer
+import org.mockito.kotlin.eq
 import org.mockito.kotlin.inOrder
 import org.mockito.kotlin.mock
+import org.mockito.kotlin.never
 import org.mockito.kotlin.verify
 import org.mockito.kotlin.verifyNoInteractions
 import org.mockito.kotlin.whenever
@@ -60,10 +67,15 @@ internal class PhotosSearchViewModelTest {
 
     private val albumUiStateMapper: AlbumUiStateMapper = mock()
 
-    private val monitorTimelinePhotosUseCase: MonitorTimelinePhotosUseCase = mock()
+    private val searchMediaPhotosPageUseCase: SearchMediaPhotosPageUseCase = mock()
 
-    private val lazyMonitorTimelinePhotosUseCase: Lazy<MonitorTimelinePhotosUseCase> =
-        Lazy { monitorTimelinePhotosUseCase }
+    private val monitorMediaScopeChangesUseCase: MonitorMediaScopeChangesUseCase = mock()
+
+    private val mediaChanges = MutableSharedFlow<Unit>()
+
+    private val mainDispatcher = UnconfinedTestDispatcher()
+
+    private val emptyPage = PhotosPage(photos = emptyList(), nodeCount = 0, hasMore = false)
 
     private lateinit var photosSearchViewModel: PhotosSearchViewModel
 
@@ -76,13 +88,16 @@ internal class PhotosSearchViewModelTest {
 
     @Before
     fun setup() {
-        Dispatchers.setMain(UnconfinedTestDispatcher())
+        Dispatchers.setMain(mainDispatcher)
 
         wheneverBlocking { monitorShowHiddenItemsUseCase() }.thenReturn(flowOf(false))
         wheneverBlocking { monitorAccountDetailUseCase() }.thenReturn(flowOf(accountDetail))
         whenever(albumsDataProvider.order).thenReturn(0)
         whenever(albumsDataProvider.monitorAlbums()).thenReturn(flowOf(emptyList()))
-        whenever(monitorTimelinePhotosUseCase(any())).thenReturn(flowOf())
+        whenever(monitorMediaScopeChangesUseCase()).thenReturn(mediaChanges)
+        wheneverBlocking {
+            searchMediaPhotosPageUseCase(any(), any(), any(), any(), any())
+        }.thenReturn(emptyPage)
     }
 
     private fun initViewModel() {
@@ -95,7 +110,8 @@ internal class PhotosSearchViewModelTest {
             getBusinessStatusUseCase = getBusinessStatusUseCase,
             albumsProvider = albumsProvider,
             albumUiStateMapper = albumUiStateMapper,
-            monitorTimelinePhotosUseCase = lazyMonitorTimelinePhotosUseCase,
+            searchMediaPhotosPageUseCase = searchMediaPhotosPageUseCase,
+            monitorMediaScopeChangesUseCase = monitorMediaScopeChangesUseCase,
             context = mock(),
             applicationScope = CoroutineScope(UnconfinedTestDispatcher()),
         )
@@ -141,45 +157,336 @@ internal class PhotosSearchViewModelTest {
     }
 
     @Test
-    fun `test that photos are fetched from monitorTimelinePhotosUseCase`() = runTest {
-        val expectedPhoto = Photo.Image(
-            id = 1L,
-            albumPhotoId = null,
-            parentId = 0L,
-            name = "test_photo.jpg",
-            isFavourite = false,
-            creationTime = LocalDateTime.now(),
-            modificationTime = LocalDateTime.now(),
-            thumbnailFilePath = null,
-            previewFilePath = null,
-            fileTypeInfo = StaticImageFileTypeInfo(
-                mimeType = "image/jpeg",
-                extension = "jpg",
-            ),
-            size = 1024L,
-            isTakenDown = false,
-            isSensitive = false,
-            isSensitiveInherited = false,
-        )
-        val photoResult = PhotoResult(
-            photo = expectedPhoto,
-            isMarkedSensitive = false
-        )
-        val timelinePhotosResult = TimelinePhotosResult(
-            allPhotos = listOf(photoResult),
-            nonSensitivePhotos = listOf(photoResult),
-        )
-
-        whenever(retrievePhotosRecentQueriesUseCase()).thenReturn(listOf())
-        whenever(monitorTimelinePhotosUseCase(any())).thenReturn(flowOf(timelinePhotosResult))
+    fun `test that search shows the first page of the matching photos`() = runTest {
+        val photo = createPhoto(name = "vacation.jpg")
+        stubPage(offset = 0L, page = PhotosPage(photos = listOf(photo), nodeCount = 1, hasMore = false))
 
         initViewModel()
+        photosSearchViewModel.search("vacation")
+
         photosSearchViewModel.state.test {
             val state = awaitItem()
-            assertThat(state.photosSource).hasSize(1)
-            assertThat(state.photosSource.first()).isEqualTo(expectedPhoto)
+            assertThat(state.photos).containsExactly(photo)
+            assertThat(state.isSearchingPhotos).isFalse()
+        }
+        verify(searchMediaPhotosPageUseCase).invoke(
+            query = "vacation",
+            excludeSensitive = true,
+            order = SortOrder.ORDER_MODIFICATION_DESC,
+            offset = 0L,
+            pageSize = PhotosSearchViewModel.PAGE_SIZE,
+        )
+    }
+
+    @Test
+    fun `test that search does not query the photos when the query is blank`() = runTest {
+        whenever(retrievePhotosRecentQueriesUseCase()).thenReturn(emptyList())
+
+        initViewModel()
+        photosSearchViewModel.search(" ")
+
+        verify(searchMediaPhotosPageUseCase, never()).invoke(any(), any(), any(), any(), any())
+    }
+
+    @Test
+    fun `test that search includes sensitive photos when show hidden items is on`() = runTest {
+        whenever(retrievePhotosRecentQueriesUseCase()).thenReturn(emptyList())
+        wheneverBlocking { monitorShowHiddenItemsUseCase() }.thenReturn(flowOf(true))
+
+        initViewModel()
+        photosSearchViewModel.search("vacation")
+
+        verify(searchMediaPhotosPageUseCase).invoke(
+            query = "vacation",
+            excludeSensitive = false,
+            order = SortOrder.ORDER_MODIFICATION_DESC,
+            offset = 0L,
+            pageSize = PhotosSearchViewModel.PAGE_SIZE,
+        )
+    }
+
+    @Test
+    fun `test that search includes sensitive photos when the account is free`() = runTest {
+        whenever(retrievePhotosRecentQueriesUseCase()).thenReturn(emptyList())
+        whenever(accountLevelDetail.accountType).thenReturn(AccountType.FREE)
+
+        initViewModel()
+        photosSearchViewModel.search("vacation")
+
+        verify(searchMediaPhotosPageUseCase).invoke(
+            query = "vacation",
+            excludeSensitive = false,
+            order = SortOrder.ORDER_MODIFICATION_DESC,
+            offset = 0L,
+            pageSize = PhotosSearchViewModel.PAGE_SIZE,
+        )
+    }
+
+    @Test
+    fun `test that search reads the next page when a page has no photos and more nodes`() =
+        runTest {
+            val photo = createPhoto(name = "vacation.jpg")
+            stubPage(
+                offset = 0L,
+                page = PhotosPage(photos = emptyList(), nodeCount = 100, hasMore = true),
+            )
+            stubPage(
+                offset = 100L,
+                page = PhotosPage(photos = listOf(photo), nodeCount = 3, hasMore = false),
+            )
+
+            initViewModel()
+            photosSearchViewModel.search("vacation")
+
+            photosSearchViewModel.state.test {
+                assertThat(awaitItem().photos).containsExactly(photo)
+            }
+        }
+
+    @Test
+    fun `test that loadMorePhotos appends the next page`() = runTest {
+        val first = createPhoto(name = "vacation1.jpg", id = 1L)
+        val second = createPhoto(name = "vacation2.jpg", id = 2L)
+        stubPage(offset = 0L, page = PhotosPage(photos = listOf(first), nodeCount = 100, hasMore = true))
+        stubPage(offset = 100L, page = PhotosPage(photos = listOf(second), nodeCount = 1, hasMore = false))
+
+        initViewModel()
+        photosSearchViewModel.search("vacation")
+        photosSearchViewModel.loadMorePhotos()
+
+        photosSearchViewModel.state.test {
+            assertThat(awaitItem().photos).containsExactly(first, second).inOrder()
         }
     }
+
+    @Test
+    fun `test that loadMorePhotos does not query the photos when there is no next page`() =
+        runTest {
+            stubPage(
+                offset = 0L,
+                page = PhotosPage(
+                    photos = listOf(createPhoto(name = "a.jpg")),
+                    nodeCount = 1,
+                    hasMore = false,
+                ),
+            )
+
+            initViewModel()
+            photosSearchViewModel.search("a")
+            clearInvocations(searchMediaPhotosPageUseCase)
+            photosSearchViewModel.loadMorePhotos()
+
+            verify(searchMediaPhotosPageUseCase, never()).invoke(any(), any(), any(), any(), any())
+        }
+
+    @Test
+    fun `test that a media change searches the photos again`() = runTest {
+        val photo = createPhoto(name = "vacation.jpg")
+        stubPage(offset = 0L, page = emptyPage)
+
+        initViewModel()
+        photosSearchViewModel.search("vacation")
+        stubPage(offset = 0L, page = PhotosPage(photos = listOf(photo), nodeCount = 1, hasMore = false))
+        mediaChanges.emit(Unit)
+        mainDispatcher.scheduler.advanceTimeBy(1_000L)
+        mainDispatcher.scheduler.runCurrent()
+
+        photosSearchViewModel.state.test {
+            assertThat(awaitItem().photos).containsExactly(photo)
+        }
+    }
+
+    @Test
+    fun `test that a media change reads the photos again up to the loaded count`() = runTest {
+        stubPage(
+            offset = 0L,
+            page = PhotosPage(
+                photos = listOf(createPhoto(name = "a.jpg", id = 1L)),
+                nodeCount = 100,
+                hasMore = true,
+            ),
+        )
+        stubPage(
+            offset = 100L,
+            page = PhotosPage(
+                photos = listOf(createPhoto(name = "b.jpg", id = 2L)),
+                nodeCount = 100,
+                hasMore = true,
+            ),
+        )
+
+        initViewModel()
+        photosSearchViewModel.search("a")
+        photosSearchViewModel.loadMorePhotos()
+        clearInvocations(searchMediaPhotosPageUseCase)
+        mediaChanges.emit(Unit)
+        mainDispatcher.scheduler.advanceTimeBy(1_000L)
+        mainDispatcher.scheduler.runCurrent()
+
+        verify(searchMediaPhotosPageUseCase).invoke(any(), any(), any(), eq(0L), any())
+        verify(searchMediaPhotosPageUseCase).invoke(any(), any(), any(), eq(100L), any())
+    }
+
+    @Test
+    fun `test that a media change does not query the photos when the query is blank`() = runTest {
+        whenever(retrievePhotosRecentQueriesUseCase()).thenReturn(emptyList())
+
+        initViewModel()
+        mediaChanges.emit(Unit)
+        mainDispatcher.scheduler.advanceTimeBy(1_000L)
+        mainDispatcher.scheduler.runCurrent()
+
+        verify(searchMediaPhotosPageUseCase, never()).invoke(any(), any(), any(), any(), any())
+    }
+
+    @Test
+    fun `test that a media change removes a photo that is in two pages`() = runTest {
+        val first = createPhoto(name = "a.jpg", id = 1L)
+        val second = createPhoto(name = "b.jpg", id = 2L)
+        stubPage(
+            offset = 0L,
+            page = PhotosPage(photos = listOf(first), nodeCount = 100, hasMore = true),
+        )
+        stubPage(
+            offset = 100L,
+            page = PhotosPage(photos = listOf(first, second), nodeCount = 2, hasMore = false),
+        )
+
+        initViewModel()
+        photosSearchViewModel.search("a")
+        photosSearchViewModel.loadMorePhotos()
+        mediaChanges.emit(Unit)
+        mainDispatcher.scheduler.advanceTimeBy(1_000L)
+        mainDispatcher.scheduler.runCurrent()
+
+        photosSearchViewModel.state.test {
+            assertThat(awaitItem().photos).containsExactly(first, second).inOrder()
+        }
+    }
+
+    @Test
+    fun `test that search clears the previous photos when the new search fails`() = runTest {
+        val photo = createPhoto(name = "vacation.jpg")
+        stubPage(
+            offset = 0L,
+            page = PhotosPage(photos = listOf(photo), nodeCount = 1, hasMore = false),
+        )
+
+        initViewModel()
+        photosSearchViewModel.search("vacation")
+        wheneverBlocking {
+            searchMediaPhotosPageUseCase(any(), any(), any(), any(), any())
+        }.thenThrow(RuntimeException())
+        photosSearchViewModel.search("beach")
+
+        photosSearchViewModel.state.test {
+            val state = awaitItem()
+            assertThat(state.photos).isEmpty()
+            assertThat(state.isSearchingPhotos).isFalse()
+        }
+    }
+
+    @Test
+    fun `test that loadMorePhotos keeps the photos when the next page fails`() = runTest {
+        val photo = createPhoto(name = "vacation.jpg")
+        stubPage(
+            offset = 0L,
+            page = PhotosPage(photos = listOf(photo), nodeCount = 100, hasMore = true),
+        )
+        wheneverBlocking {
+            searchMediaPhotosPageUseCase(any(), any(), any(), eq(100L), any())
+        }.thenThrow(RuntimeException())
+
+        initViewModel()
+        photosSearchViewModel.search("vacation")
+        photosSearchViewModel.loadMorePhotos()
+
+        photosSearchViewModel.state.test {
+            assertThat(awaitItem().photos).containsExactly(photo)
+        }
+    }
+
+    @Test
+    fun `test that loadMorePhotos loads the next page when the running load ends`() = runTest {
+        val first = createPhoto(name = "a.jpg", id = 1L)
+        val second = createPhoto(name = "b.jpg", id = 2L)
+        val firstPage = CompletableDeferred<PhotosPage>()
+        whenever(retrievePhotosRecentQueriesUseCase()).thenReturn(emptyList())
+        wheneverBlocking {
+            searchMediaPhotosPageUseCase(any(), any(), any(), eq(0L), any())
+        }.doSuspendableAnswer { firstPage.await() }
+        wheneverBlocking {
+            searchMediaPhotosPageUseCase(any(), any(), any(), eq(100L), any())
+        }.thenReturn(PhotosPage(photos = listOf(second), nodeCount = 1, hasMore = false))
+
+        initViewModel()
+        photosSearchViewModel.search("a")
+        photosSearchViewModel.loadMorePhotos()
+        firstPage.complete(PhotosPage(photos = listOf(first), nodeCount = 100, hasMore = true))
+
+        photosSearchViewModel.state.test {
+            assertThat(awaitItem().photos).containsExactly(first, second).inOrder()
+        }
+    }
+
+    @Test
+    fun `test that search does not show the photos of the previous query when a new search starts`() =
+        runTest {
+            val photo = createPhoto(name = "beach.jpg", id = 2L)
+            val vacationPage = CompletableDeferred<PhotosPage>()
+            whenever(retrievePhotosRecentQueriesUseCase()).thenReturn(emptyList())
+            wheneverBlocking {
+                searchMediaPhotosPageUseCase(eq("vacation"), any(), any(), any(), any())
+            }.doSuspendableAnswer { vacationPage.await() }
+            wheneverBlocking {
+                searchMediaPhotosPageUseCase(eq("beach"), any(), any(), any(), any())
+            }.thenReturn(PhotosPage(photos = listOf(photo), nodeCount = 1, hasMore = false))
+
+            initViewModel()
+            photosSearchViewModel.search("vacation")
+            photosSearchViewModel.search("beach")
+            vacationPage.complete(
+                PhotosPage(
+                    photos = listOf(createPhoto(name = "vacation.jpg")),
+                    nodeCount = 1,
+                    hasMore = false,
+                )
+            )
+
+            photosSearchViewModel.state.test {
+                assertThat(awaitItem().photos).containsExactly(photo)
+            }
+        }
+
+    @Test
+    fun `test that account details search the photos again when the sensitive exclusion changes`() =
+        runTest {
+            val accountDetails = MutableSharedFlow<AccountDetail>()
+            wheneverBlocking { monitorAccountDetailUseCase() }.thenReturn(accountDetails)
+            stubPage(offset = 0L, page = emptyPage)
+            val freeLevelDetail = mock<AccountLevelDetail> {
+                on { accountType }.thenReturn(AccountType.FREE)
+            }
+            val freeAccountDetail = mock<AccountDetail> {
+                on { levelDetail }.thenReturn(freeLevelDetail)
+            }
+
+            initViewModel()
+            accountDetails.emit(accountDetail)
+            photosSearchViewModel.search("vacation")
+            clearInvocations(searchMediaPhotosPageUseCase)
+            accountDetails.emit(accountDetail)
+            verify(searchMediaPhotosPageUseCase, never()).invoke(any(), any(), any(), any(), any())
+            accountDetails.emit(freeAccountDetail)
+
+            verify(searchMediaPhotosPageUseCase).invoke(
+                query = "vacation",
+                excludeSensitive = false,
+                order = SortOrder.ORDER_MODIFICATION_DESC,
+                offset = 0L,
+                pageSize = PhotosSearchViewModel.PAGE_SIZE,
+            )
+        }
 
     @Test
     fun `test that contentState is WelcomeEmpty when query is blank and recentQueries is empty`() =
@@ -264,17 +571,10 @@ internal class PhotosSearchViewModelTest {
             isSensitive = false,
             isSensitiveInherited = false,
         )
-        val photoResult = PhotoResult(
-            photo = expectedPhoto,
-            isMarkedSensitive = false
+        stubPage(
+            offset = 0L,
+            page = PhotosPage(photos = listOf(expectedPhoto), nodeCount = 1, hasMore = false),
         )
-        val timelinePhotosResult = TimelinePhotosResult(
-            allPhotos = listOf(photoResult),
-            nonSensitivePhotos = listOf(photoResult),
-        )
-
-        whenever(retrievePhotosRecentQueriesUseCase()).thenReturn(emptyList())
-        whenever(monitorTimelinePhotosUseCase(any())).thenReturn(flowOf(timelinePhotosResult))
 
         initViewModel()
         photosSearchViewModel.search("vacation")
@@ -286,72 +586,19 @@ internal class PhotosSearchViewModelTest {
         }
     }
 
-    @Test
-    fun `test that search returns photos when query matches a tag`() = runTest {
-        stubPhotosSource(createPhoto(name = "IMG_0001.jpg", tags = listOf("vacation", "beach")))
-
-        initViewModel()
-        photosSearchViewModel.search("vacation")
-        photosSearchViewModel.state.test {
-            val state = awaitItem()
-            assertThat(state.photos).hasSize(1)
-            assertThat(state.contentState).isEqualTo(MediaContentState.SearchResults)
-        }
-    }
-
-    @Test
-    fun `test that search returns photos when query matches description ignoring case`() =
-        runTest {
-            stubPhotosSource(createPhoto(name = "IMG_0001.jpg", description = "Summer vacation"))
-
-            initViewModel()
-            photosSearchViewModel.search("VACATION")
-            photosSearchViewModel.state.test {
-                val state = awaitItem()
-                assertThat(state.photos).hasSize(1)
-                assertThat(state.contentState).isEqualTo(MediaContentState.SearchResults)
-            }
-        }
-
-    @Test
-    fun `test that search returns no photos when query matches neither name, tags nor description`() =
-        runTest {
-            stubPhotosSource(
-                createPhoto(
-                    name = "IMG_0001.jpg",
-                    tags = listOf("beach"),
-                    description = "Family trip",
-                )
-            )
-
-            initViewModel()
-            photosSearchViewModel.search("vacation")
-            photosSearchViewModel.state.test {
-                val state = awaitItem()
-                assertThat(state.photos).isEmpty()
-                assertThat(state.contentState).isEqualTo(MediaContentState.NoResults)
-            }
-        }
-
-    private fun stubPhotosSource(vararg photos: Photo) {
-        val photoResults = photos.map { PhotoResult(photo = it, isMarkedSensitive = false) }
-        wheneverBlocking { retrievePhotosRecentQueriesUseCase() }.thenReturn(emptyList())
-        whenever(monitorTimelinePhotosUseCase(any())).thenReturn(
-            flowOf(
-                TimelinePhotosResult(
-                    allPhotos = photoResults,
-                    nonSensitivePhotos = photoResults,
-                )
-            )
-        )
+    private suspend fun stubPage(offset: Long, page: PhotosPage) {
+        whenever(retrievePhotosRecentQueriesUseCase()).thenReturn(emptyList())
+        whenever(searchMediaPhotosPageUseCase(any(), any(), any(), eq(offset), any()))
+            .thenReturn(page)
     }
 
     private fun createPhoto(
         name: String,
+        id: Long = 1L,
         tags: List<String>? = null,
         description: String? = null,
     ) = Photo.Image(
-        id = 1L,
+        id = id,
         albumPhotoId = null,
         parentId = 0L,
         name = name,

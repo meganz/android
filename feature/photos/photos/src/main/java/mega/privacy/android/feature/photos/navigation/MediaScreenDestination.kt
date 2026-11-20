@@ -258,6 +258,7 @@ fun EntryProviderScope<NavKey>.mediaSearchScreen(
             },
             updateRecentQueries = photosSearchViewModel::updateRecentQueries,
             searchPhotos = photosSearchViewModel::search,
+            onLoadMorePhotos = photosSearchViewModel::loadMorePhotos,
             onCloseScreen = { navigationHandler.remove(args) },
         )
     }

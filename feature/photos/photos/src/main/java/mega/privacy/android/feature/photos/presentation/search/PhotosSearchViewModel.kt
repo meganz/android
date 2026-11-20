@@ -8,11 +8,14 @@ import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.FlowPreview
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.onEach
@@ -21,23 +24,26 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import mega.privacy.android.domain.entity.SortOrder
 import mega.privacy.android.domain.entity.account.AccountDetail
 import mega.privacy.android.domain.entity.account.business.BusinessAccountStatus
 import mega.privacy.android.domain.entity.photos.Photo
-import mega.privacy.android.domain.entity.photos.TimelinePhotosRequest
 import mega.privacy.android.domain.qualifier.ApplicationScope
 import mega.privacy.android.domain.qualifier.DefaultDispatcher
 import mega.privacy.android.domain.usecase.GetBusinessStatusUseCase
 import mega.privacy.android.domain.usecase.RetrievePhotosRecentQueriesUseCase
 import mega.privacy.android.domain.usecase.SavePhotosRecentQueriesUseCase
 import mega.privacy.android.domain.usecase.account.MonitorAccountDetailUseCase
-import mega.privacy.android.domain.usecase.photos.MonitorTimelinePhotosUseCase
+import mega.privacy.android.domain.usecase.media.MonitorMediaScopeChangesUseCase
+import mega.privacy.android.domain.usecase.media.SearchMediaPhotosPageUseCase
 import mega.privacy.android.domain.usecase.setting.MonitorShowHiddenItemsUseCase
 import mega.privacy.android.feature.photos.mapper.AlbumUiStateMapper
 import mega.privacy.android.feature.photos.presentation.albums.model.AlbumUiState
 import mega.privacy.android.feature.photos.provider.AlbumsDataProvider
 import timber.log.Timber
 import javax.inject.Inject
+import kotlin.coroutines.cancellation.CancellationException
+import kotlin.time.Duration.Companion.milliseconds
 
 @HiltViewModel
 class PhotosSearchViewModel @Inject constructor(
@@ -49,7 +55,8 @@ class PhotosSearchViewModel @Inject constructor(
     private val getBusinessStatusUseCase: GetBusinessStatusUseCase,
     private val albumsProvider: Lazy<Set<@JvmSuppressWildcards AlbumsDataProvider>>,
     private val albumUiStateMapper: AlbumUiStateMapper,
-    private val monitorTimelinePhotosUseCase: Lazy<MonitorTimelinePhotosUseCase>,
+    private val searchMediaPhotosPageUseCase: SearchMediaPhotosPageUseCase,
+    private val monitorMediaScopeChangesUseCase: MonitorMediaScopeChangesUseCase,
     @ApplicationContext private val context: Context,
     @ApplicationScope private val applicationScope: CoroutineScope,
 ) : ViewModel() {
@@ -62,6 +69,18 @@ class PhotosSearchViewModel @Inject constructor(
         .stateIn(viewModelScope, SharingStarted.Eagerly, PhotosSearchState())
 
     private var showHiddenItems: Boolean = false
+
+    private var photosJob: Job? = null
+
+    private var photosQuery: String = ""
+
+    private var isSensitiveExcluded: Boolean = false
+
+    private var loadedNodeCount: Long = 0L
+
+    private var nextOffset: Long? = null
+
+    private var isLoadMorePending: Boolean = false
 
     init {
         monitorAccountDetail()
@@ -83,7 +102,7 @@ class PhotosSearchViewModel @Inject constructor(
 
     private fun initialize() {
         monitorAlbums()
-        monitorPhotos()
+        monitorMediaChanges()
         retrieveQueries()
     }
 
@@ -108,21 +127,22 @@ class PhotosSearchViewModel @Inject constructor(
         searchAlbums(query = _state.value.query)
     }
 
-    private fun monitorPhotos() {
-        monitorTimelinePhotosUseCase
-            .get()
-            .invoke(TimelinePhotosRequest())
+    @OptIn(FlowPreview::class)
+    private fun monitorMediaChanges() {
+        monitorMediaScopeChangesUseCase()
+            .debounce(MEDIA_CHANGE_DEBOUNCE)
+            .onEach {
+                if (photosQuery.isNotBlank()) {
+                    // The photos are read again up to `loadedNodeCount` nodes, so that the user
+                    // does not lose the scroll position in the results.
+                    searchPhotos(
+                        query = photosQuery,
+                        minNodeCount = maxOf(PAGE_SIZE.toLong(), loadedNodeCount),
+                    )
+                }
+            }
             .catch { Timber.e(it) }
-            .map { result -> result.allPhotos.map { it.photo } }
-            .onEach(::updatePhotos)
             .launchIn(viewModelScope)
-    }
-
-    private fun updatePhotos(photos: List<Photo>) {
-        _state.update {
-            it.copy(photosSource = photos)
-        }
-        searchPhotos(query = _state.value.query)
     }
 
     fun updateQuery(query: String) {
@@ -165,33 +185,97 @@ class PhotosSearchViewModel @Inject constructor(
         }
     }
 
-    private fun searchPhotos(query: String) = viewModelScope.launch(defaultDispatcher) {
-        val accountType = _state.value.accountType
-        val isBusinessAccountExpired = getBusinessStatusUseCase() == BusinessAccountStatus.Expired
-
-        val photos = if (query.isBlank()) {
-            listOf()
-        } else {
-            _state.value.photosSource.filter {
-                it.name.contains(query, ignoreCase = true)
-                        || it.tags?.contains(query) == true
-                        || it.description?.contains(query, ignoreCase = true) == true
-            }.let { photos ->
-                if (showHiddenItems || accountType?.isPaid == false || isBusinessAccountExpired) {
-                    photos
-                } else {
-                    photos.filter { !it.isSensitive && !it.isSensitiveInherited }
-                }.sortedWith(compareByDescending<Photo> { it.modificationTime }
-                    .thenByDescending { it.id })
+    // The paging jobs run on the main dispatcher, so that the paging fields are only changed
+    // on one thread and a cancelled job cannot write its result after a newer search started.
+    private fun searchPhotos(query: String, minNodeCount: Long = PAGE_SIZE.toLong()) {
+        photosJob?.cancel()
+        if (query != photosQuery) {
+            loadedNodeCount = 0L
+            isLoadMorePending = false
+        }
+        photosQuery = query
+        nextOffset = null
+        photosJob = viewModelScope.launch {
+            if (query.isBlank()) {
+                _state.update { it.copy(photos = emptyList(), isSearchingPhotos = false) }
+                return@launch
             }
+            isSensitiveExcluded = shouldExcludeSensitive()
+            loadPages(startOffset = 0L, minNodeCount = minNodeCount, append = false)
         }
+    }
 
-        _state.update {
-            it.copy(
-                photos = photos,
-                isSearchingPhotos = false,
-            )
+    /**
+     * Loads the next page of the photos that match the current query.
+     */
+    fun loadMorePhotos() {
+        if (photosJob?.isActive == true) {
+            // The load-more request is kept in `isLoadMorePending`, because the list does not
+            // call `onLoadMorePhotos` again when the running load ends with the same item count.
+            isLoadMorePending = true
+            return
         }
+        val offset = nextOffset ?: return
+        photosJob = viewModelScope.launch {
+            loadPages(startOffset = offset, minNodeCount = PAGE_SIZE.toLong(), append = true)
+        }
+    }
+
+    private suspend fun loadPages(startOffset: Long, minNodeCount: Long, append: Boolean) {
+        try {
+            val photos = mutableListOf<Photo>()
+            var offset = startOffset
+            var hasMore: Boolean
+            // A page can have no photos when all its nodes are in the Rubbish Bin or are SVG
+            // images, so the next page is read until a photo is found or no node is left.
+            do {
+                val page = searchMediaPhotosPageUseCase(
+                    query = photosQuery,
+                    excludeSensitive = isSensitiveExcluded,
+                    order = SORT_ORDER,
+                    offset = offset,
+                    pageSize = PAGE_SIZE,
+                )
+                photos += page.photos
+                offset += page.nodeCount
+                hasMore = page.hasMore
+            } while (hasMore && (photos.isEmpty() || offset - startOffset < minNodeCount))
+
+            loadedNodeCount = offset
+            nextOffset = offset.takeIf { hasMore }
+            // A node change between two page reads moves the offsets, so the same photo can be
+            // in two pages. The list keys are the photo IDs and must be unique.
+            _state.update {
+                val merged = if (append) it.photos + photos else photos
+                it.copy(
+                    photos = merged.distinctBy { photo -> photo.id },
+                    isSearchingPhotos = false,
+                )
+            }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            Timber.e(e, "Failed to search the photos")
+            isLoadMorePending = false
+            _state.update {
+                it.copy(
+                    photos = if (append) it.photos else emptyList(),
+                    isSearchingPhotos = false,
+                )
+            }
+            return
+        }
+        val pendingOffset = nextOffset
+        if (isLoadMorePending && pendingOffset != null) {
+            isLoadMorePending = false
+            loadPages(startOffset = pendingOffset, minNodeCount = PAGE_SIZE.toLong(), append = true)
+        }
+    }
+
+    private suspend fun shouldExcludeSensitive(): Boolean {
+        val isBusinessAccountExpired = getBusinessStatusUseCase() == BusinessAccountStatus.Expired
+        val isPaid = _state.value.accountType?.isPaid
+        return !(showHiddenItems || isPaid == false || isBusinessAccountExpired)
     }
 
     fun updateRecentQueries(query: String) {
@@ -221,6 +305,9 @@ class PhotosSearchViewModel @Inject constructor(
                 accountType = accountDetail.levelDetail?.accountType,
                 isBusinessAccountExpired = isBusinessAccountExpired,
             )
+        }
+        if (photosQuery.isNotBlank() && shouldExcludeSensitive() != isSensitiveExcluded) {
+            search(query = _state.value.query)
         }
     }
 
@@ -272,5 +359,11 @@ class PhotosSearchViewModel @Inject constructor(
 
         state.photos.isEmpty() && state.albums.isEmpty() -> MediaContentState.NoResults
         else -> MediaContentState.SearchResults
+    }
+
+    companion object {
+        internal const val PAGE_SIZE = 100
+        private val SORT_ORDER = SortOrder.ORDER_MODIFICATION_DESC
+        private val MEDIA_CHANGE_DEBOUNCE = 500.milliseconds
     }
 }

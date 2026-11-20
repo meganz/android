@@ -19,6 +19,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
@@ -29,8 +30,10 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
@@ -51,6 +54,8 @@ import coil3.request.crossfade
 import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.toImmutableList
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.filter
 import mega.android.core.ui.components.MegaScaffoldWithTopAppBarScrollBehavior
 import mega.android.core.ui.components.MegaText
 import mega.android.core.ui.components.image.MegaIcon
@@ -99,6 +104,7 @@ fun MediaSearchScreenM3(
     updateSelectedQuery: (String?) -> Unit,
     updateRecentQueries: (String) -> Unit,
     searchPhotos: (String) -> Unit,
+    onLoadMorePhotos: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     MegaScaffoldWithTopAppBarScrollBehavior(
@@ -131,6 +137,7 @@ fun MediaSearchScreenM3(
                     onOpenAlbum(it.toAlbumContentNavKey())
                 },
                 onClickMenu = onShowMoreMenu,
+                onLoadMorePhotos = onLoadMorePhotos,
                 onSelectQuery = { query ->
                     updateSelectedQuery(query)
                     searchPhotos(query)
@@ -192,6 +199,7 @@ private fun MediaSearchContent(
     onClickPhoto: (Photo) -> Unit,
     onClickAlbum: (MediaAlbum) -> Unit,
     onClickMenu: (NodeId) -> Unit,
+    onLoadMorePhotos: () -> Unit,
     onSelectQuery: (String) -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -246,6 +254,7 @@ private fun MediaSearchContent(
                 onClickPhoto = onClickPhoto,
                 onClickAlbum = onClickAlbum,
                 onClickMenu = onClickMenu,
+                onLoadMorePhotos = onLoadMorePhotos,
             )
         }
     }
@@ -327,15 +336,32 @@ private fun MediaSearchResults(
     onClickPhoto: (Photo) -> Unit,
     onClickAlbum: (MediaAlbum) -> Unit,
     onClickMenu: (NodeId) -> Unit,
+    onLoadMorePhotos: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val isDarkTheme = isSystemInDarkTheme()
     val placeholder = remember(isDarkTheme) {
         if (isDarkTheme) R.drawable.ic_album_cover_d else R.drawable.ic_album_cover
     }
+    val listState = rememberLazyListState()
+    val currentOnLoadMorePhotos by rememberUpdatedState(onLoadMorePhotos)
+
+    LaunchedEffect(listState) {
+        snapshotFlow {
+            val layoutInfo = listState.layoutInfo
+            val lastVisibleIndex = layoutInfo.visibleItemsInfo.lastOrNull()?.index ?: 0
+            val isNearEnd =
+                lastVisibleIndex >= layoutInfo.totalItemsCount - LOAD_MORE_THRESHOLD_ITEMS
+            isNearEnd to layoutInfo.totalItemsCount
+        }
+            .distinctUntilChanged()
+            .filter { (isNearEnd, _) -> isNearEnd }
+            .collect { currentOnLoadMorePhotos() }
+    }
 
     LazyColumn(
         modifier = modifier,
+        state = listState,
         contentPadding = PaddingValues(vertical = 16.dp),
     ) {
         if (albums.isNotEmpty()) {
@@ -600,6 +626,8 @@ private fun MediaSearchLoadingPreview() {
         MediaSearchLoading()
     }
 }
+
+private const val LOAD_MORE_THRESHOLD_ITEMS = 10
 
 internal const val MEDIA_SEARCH_SCREEN_WELCOME_EMPTY = "media_search_screen:welcome_empty"
 internal const val MEDIA_SEARCH_SCREEN_RECENT_QUERIES = "media_search_screen:recent_queries"

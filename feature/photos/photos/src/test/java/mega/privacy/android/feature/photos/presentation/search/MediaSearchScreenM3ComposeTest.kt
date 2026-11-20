@@ -66,6 +66,7 @@ class MediaSearchScreenM3ComposeTest {
                 updateSelectedQuery = updateSelectedQuery,
                 updateRecentQueries = updateRecentQueries,
                 searchPhotos = searchPhotos,
+                onLoadMorePhotos = {},
                 modifier = Modifier,
             )
         }

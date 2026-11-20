@@ -22,7 +22,6 @@ data class PhotosSearchState(
     val recentQueries: List<String> = listOf(),
     val selectedQuery: String? = null,
     val photos: List<Photo> = listOf(),
-    val photosSource: List<Photo> = listOf(),
     val isSearchingPhotos: Boolean = false,
     val albums: List<AlbumUiState> = listOf(),
     val albumSource: List<AlbumUiState> = listOf(),

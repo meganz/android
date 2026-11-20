@@ -41,6 +41,7 @@ import mega.privacy.android.domain.entity.GifFileTypeInfo
 import mega.privacy.android.domain.entity.RawFileTypeInfo
 import mega.privacy.android.domain.entity.SortOrder
 import mega.privacy.android.domain.entity.StaticImageFileTypeInfo
+import mega.privacy.android.domain.entity.SvgFileTypeInfo
 import mega.privacy.android.domain.entity.UnknownFileTypeInfo
 import mega.privacy.android.domain.entity.VideoFileTypeInfo
 import mega.privacy.android.domain.entity.imageviewer.ImageResult
@@ -57,6 +58,7 @@ import mega.privacy.android.domain.entity.photos.PhotosPage
 import mega.privacy.android.domain.entity.photos.ImageNodeInfo
 import mega.privacy.android.domain.entity.search.SearchCategory
 import mega.privacy.android.domain.entity.search.SearchTarget
+import mega.privacy.android.domain.entity.search.SensitivityFilterOption
 import mega.privacy.android.domain.repository.NodeRepository
 import mega.privacy.android.domain.repository.PhotosRepository
 import mega.privacy.android.domain.usecase.login.MonitorFetchNodesFinishUseCase
@@ -70,6 +72,7 @@ import nz.mega.sdk.MegaNode
 import nz.mega.sdk.MegaNodeList
 import nz.mega.sdk.MegaRequest
 import nz.mega.sdk.MegaSearchFilter
+import nz.mega.sdk.MegaSearchPage
 import nz.mega.sdk.MegaStringMap
 import org.junit.Before
 import org.junit.Test
@@ -640,6 +643,101 @@ class DefaultPhotosRepositoryTest {
             )
 
             assertThat(actual).isEqualTo(PhotosPage(photos = emptyList(), nodeCount = 0, hasMore = false))
+        }
+
+    @Test
+    fun `test that searchPhotosByPage reads the page with the text query and the sensitivity filter`() =
+        runTest {
+            val filter = mock<MegaSearchFilter>()
+            val searchPage = mock<MegaSearchPage>()
+            val token = mock<MegaCancelToken>()
+            val imageNode = createMegaNode(handle = 1L, name = "beach.jpg")
+            whenever(
+                megaSearchFilterMapper(
+                    searchQuery = "beach",
+                    searchTarget = SearchTarget.ROOT_NODES,
+                    searchCategory = SearchCategory.ALL_MEDIA,
+                    description = "beach",
+                    tag = "beach",
+                    useAndForTextQuery = false,
+                    sensitivityFilter = SensitivityFilterOption.NonSensitiveOnly,
+                )
+            ).thenReturn(filter)
+            whenever(megaSearchPageMapper(offset = 100L, limit = 2L)).thenReturn(searchPage)
+            whenever(sortOrderIntMapper(SortOrder.ORDER_MODIFICATION_DESC)).thenReturn(8)
+            whenever(cancelTokenProvider.getOrCreateCancelToken()).thenReturn(token)
+            whenever(megaApiGateway.searchWithFilter(filter, 8, token, searchPage))
+                .thenReturn(listOf(imageNode))
+            whenever(nodeRepository.isNodeInRubbishBin(NodeId(1L))).thenReturn(false)
+            whenever(fileTypeInfoMapper(imageNode.name, imageNode.duration))
+                .thenReturn(defaultImageType)
+            val photo = mock<Photo.Image>()
+            whenever(photoMapper(imageNode, null, false, false)).thenReturn(photo)
+            underTest = createUnderTest()
+
+            val actual = underTest.searchPhotosByPage(
+                query = "beach",
+                excludeSensitive = true,
+                order = SortOrder.ORDER_MODIFICATION_DESC,
+                maxElements = 2,
+                offset = 100L,
+            )
+
+            assertThat(actual).isEqualTo(PhotosPage(photos = listOf(photo), nodeCount = 1, hasMore = false))
+        }
+
+    @Test
+    fun `test that searchPhotosByPage does not filter by sensitivity when excludeSensitive is false`() =
+        runTest {
+            whenever(cancelTokenProvider.getOrCreateCancelToken()).thenReturn(mock())
+            whenever(megaApiGateway.searchWithFilter(anyOrNull(), any(), any(), anyOrNull()))
+                .thenReturn(emptyList())
+            underTest = createUnderTest()
+
+            underTest.searchPhotosByPage(
+                query = "beach",
+                excludeSensitive = false,
+                order = SortOrder.ORDER_MODIFICATION_DESC,
+                maxElements = 2,
+                offset = 0L,
+            )
+
+            verify(megaSearchFilterMapper).invoke(
+                searchQuery = "beach",
+                searchTarget = SearchTarget.ROOT_NODES,
+                searchCategory = SearchCategory.ALL_MEDIA,
+                description = "beach",
+                tag = "beach",
+                useAndForTextQuery = false,
+                sensitivityFilter = null,
+            )
+        }
+
+    @Test
+    fun `test that searchPhotosByPage counts the nodes in the rubbish bin and the svg images but does not return them`() =
+        runTest {
+            val rubbishNode = createMegaNode(handle = 1L, name = "rubbish.jpg")
+            val svgNode = createMegaNode(handle = 2L, name = "icon.svg")
+            whenever(cancelTokenProvider.getOrCreateCancelToken()).thenReturn(mock())
+            whenever(megaApiGateway.searchWithFilter(anyOrNull(), any(), any(), anyOrNull()))
+                .thenReturn(listOf(rubbishNode, svgNode))
+            whenever(nodeRepository.isNodeInRubbishBin(NodeId(1L))).thenReturn(true)
+            whenever(nodeRepository.isNodeInRubbishBin(NodeId(2L))).thenReturn(false)
+            whenever(fileTypeInfoMapper(rubbishNode.name, rubbishNode.duration))
+                .thenReturn(defaultImageType)
+            whenever(fileTypeInfoMapper(svgNode.name, svgNode.duration))
+                .thenReturn(SvgFileTypeInfo(mimeType = "image/svg+xml", extension = "svg"))
+            underTest = createUnderTest()
+
+            val actual = underTest.searchPhotosByPage(
+                query = "i",
+                excludeSensitive = false,
+                order = SortOrder.ORDER_MODIFICATION_DESC,
+                maxElements = 2,
+                offset = 0L,
+            )
+
+            assertThat(actual).isEqualTo(PhotosPage(photos = emptyList(), nodeCount = 2, hasMore = true))
         }
 
     @Test
