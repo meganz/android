@@ -33,6 +33,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.semantics
@@ -47,6 +48,7 @@ import mega.privacy.android.feature.mediaplayer.videoplayer.presentation.model.L
 import mega.privacy.android.feature.mediaplayer.videoplayer.presentation.model.VideoPlayerLaunchSourceType
 import mega.privacy.android.feature.mediaplayer.videoplayer.presentation.model.VideoPlayerMoreOption
 import mega.privacy.android.feature.mediaplayer.videoplayer.presentation.model.VideoPlayerUiState
+import mega.privacy.android.feature.mediaplayer.videoplayer.presentation.model.VideoQueueTitle
 
 /**
  * Screen of the revamped video player.
@@ -261,7 +263,11 @@ private fun VideoPlayerContent(
             if (uiState.isQueueShown) {
                 BackHandler(onBack = onQueueBackClick)
                 VideoPlayerQueueContent(
-                    title = uiState.queueTitle,
+                    title = when (val title = uiState.queueTitle) {
+                        is VideoQueueTitle.Resource -> stringResource(title.id)
+                        is VideoQueueTitle.Text -> title.value
+                        null -> ""
+                    },
                     items = uiState.queueItems,
                     currentIndex = uiState.currentQueueIndex,
                     currentPositionMs = uiState.currentPositionMs,
@@ -323,7 +329,7 @@ private fun VideoPlayerScreenExternalFilePreview() {
                 canFastForward = true,
                 queueItems = emptyList(),
                 currentQueueIndex = 0,
-                queueTitle = "",
+                queueTitle = null,
                 isMoreOptionsShown = false,
                 isQueueShown = false,
             ),

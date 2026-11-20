@@ -9,6 +9,7 @@ import mega.privacy.android.feature.mediaplayer.data.model.VideoQueueItem
 import mega.privacy.android.feature.mediaplayer.videoplayer.presentation.model.VideoPlayerLaunchSourceType
 import mega.privacy.android.feature.mediaplayer.videoplayer.presentation.model.VideoPlayerMoreOption
 import mega.privacy.android.feature.mediaplayer.videoplayer.presentation.model.VideoPlayerUiState
+import mega.privacy.android.feature.mediaplayer.videoplayer.presentation.model.VideoQueueTitle
 
 /**
  * Baseline screenshots for [VideoPlayerScreen].
@@ -244,7 +245,7 @@ class VideoPlayerScreenshotTest {
                         )
                     },
                     currentQueueIndex = 2,
-                    queueTitle = "Videos",
+                    queueTitle = VideoQueueTitle.Text("Videos"),
                     isQueueShown = true,
                 ),
                 onSurfaceReady = {},
@@ -296,7 +297,7 @@ private fun videoState(
     canFastForward = transportEnabled,
     queueItems = emptyList(),
     currentQueueIndex = 0,
-    queueTitle = "",
+    queueTitle = null,
     isMoreOptionsShown = false,
     isQueueShown = false,
 )

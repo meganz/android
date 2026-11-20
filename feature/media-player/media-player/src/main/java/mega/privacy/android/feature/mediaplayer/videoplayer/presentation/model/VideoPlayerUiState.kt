@@ -66,7 +66,7 @@ sealed interface VideoPlayerUiState {
      * @property queueItems The play queue in the order the player will play it. The more options
      * sheet offers the queue only above [LARGEST_QUEUE_WITHOUT_PLAYLIST_ROW].
      * @property currentQueueIndex Where the playing item sits in [queueItems].
-     * @property queueTitle Title of the play queue, as the launch gave it; empty when it gave none.
+     * @property queueTitle Title of the play queue; null until it is known, and when it has none.
      * @property isMoreOptionsShown Whether the more options sheet is open.
      * @property isQueueShown Whether the queue covers the player. An overlay rather than a
      * destination of its own, so it shares this screen's player.
@@ -91,7 +91,7 @@ sealed interface VideoPlayerUiState {
         val canFastForward: Boolean,
         val queueItems: List<VideoQueueItem>,
         val currentQueueIndex: Int,
-        val queueTitle: String,
+        val queueTitle: VideoQueueTitle?,
         val isMoreOptionsShown: Boolean,
         val isQueueShown: Boolean,
     ) : VideoPlayerUiState

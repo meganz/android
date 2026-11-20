@@ -22,9 +22,11 @@ import mega.privacy.android.feature.mediaplayer.data.model.PlayerIndex
 import mega.privacy.android.feature.mediaplayer.data.model.VideoControllerState
 import mega.privacy.android.feature.mediaplayer.data.model.VideoQueueItem
 import mega.privacy.android.feature.mediaplayer.videoplayer.navigation.VideoPlayerLaunchSourceHolder
+import mega.privacy.android.feature.mediaplayer.videoplayer.presentation.mapper.VideoQueueTitleMapper
 import mega.privacy.android.feature.mediaplayer.videoplayer.presentation.model.VideoPlayerLaunchSource
 import mega.privacy.android.feature.mediaplayer.videoplayer.presentation.model.VideoPlayerLaunchSourceType
 import mega.privacy.android.feature.mediaplayer.videoplayer.presentation.model.VideoPlayerUiState
+import mega.privacy.android.feature.mediaplayer.videoplayer.presentation.model.VideoQueueTitle
 import nz.mega.sdk.MegaApiJava.INVALID_HANDLE
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
@@ -48,6 +50,7 @@ internal class VideoPlayerViewModelTest {
 
     private val launchSourceHolder = mock<VideoPlayerLaunchSourceHolder>()
     private val gateway = mock<VideoMediaControllerGateway>()
+    private val videoQueueTitleMapper = mock<VideoQueueTitleMapper>()
     private val httpServerStopUseCase = mock<HttpServerStopUseCase>()
     private val isParticipatingInChatCallUseCase = mock<IsParticipatingInChatCallUseCase>()
     private val textureView = mock<TextureView>()
@@ -61,6 +64,7 @@ internal class VideoPlayerViewModelTest {
         reset(
             launchSourceHolder,
             gateway,
+            videoQueueTitleMapper,
             textureView,
             audioPlayerInterruption,
             httpServerStopUseCase,
@@ -75,6 +79,7 @@ internal class VideoPlayerViewModelTest {
             launchId = LAUNCH_ID,
             launchSourceHolder = launchSourceHolder,
             gateway = gateway,
+            videoQueueTitleMapper = videoQueueTitleMapper,
             audioPlayerInterruption = audioPlayerInterruption,
             httpServerStopUseCase = httpServerStopUseCase,
             isParticipatingInChatCallUseCase = isParticipatingInChatCallUseCase,
@@ -1170,6 +1175,34 @@ internal class VideoPlayerViewModelTest {
                 cancelAndIgnoreRemainingEvents()
             }
         }
+
+    @Test
+    fun `test that uiState carries the queue title when the launch resolves to one`() = runTest {
+        val source = launchSource()
+        val title = VideoQueueTitle.Text("Holiday")
+        whenever(launchSourceHolder.peek(LAUNCH_ID)).thenReturn(source)
+        whenever(videoQueueTitleMapper(source)).thenReturn(title)
+        initViewModel()
+
+        underTest.uiState.test {
+            assertThat(awaitUntilData { it.queueTitle == title }).isNotNull()
+            cancelAndIgnoreRemainingEvents()
+        }
+    }
+
+    @Test
+    fun `test that uiState has no queue title when resolving it fails`() = runTest {
+        val source = launchSource()
+        whenever(launchSourceHolder.peek(LAUNCH_ID)).thenReturn(source)
+        whenever(videoQueueTitleMapper(source)).thenThrow(RuntimeException())
+        initViewModel()
+
+        underTest.uiState.test {
+            assertThat(awaitUntilData { true }.queueTitle).isNull()
+            cancelAndIgnoreRemainingEvents()
+        }
+        verify(videoQueueTitleMapper).invoke(source)
+    }
 
     @Test
     fun `test that opening the queue brings back controls that were hidden`() = runTest {

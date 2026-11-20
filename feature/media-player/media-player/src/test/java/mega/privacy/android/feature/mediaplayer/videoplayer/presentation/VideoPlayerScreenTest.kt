@@ -30,6 +30,7 @@ import mega.privacy.android.feature.mediaplayer.data.model.VideoQueueItem
 import mega.privacy.android.feature.mediaplayer.videoplayer.presentation.model.VideoPlayerLaunchSourceType
 import mega.privacy.android.feature.mediaplayer.videoplayer.presentation.model.VideoPlayerMoreOption
 import mega.privacy.android.feature.mediaplayer.videoplayer.presentation.model.VideoPlayerUiState
+import mega.privacy.android.feature.mediaplayer.videoplayer.presentation.model.VideoQueueTitle
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -62,6 +63,7 @@ class VideoPlayerScreenTest {
         queueItems: List<VideoQueueItem> = emptyList(),
         currentQueueIndex: Int = 0,
         isQueueShown: Boolean = false,
+        queueTitle: VideoQueueTitle? = VideoQueueTitle.Text(QUEUE_TITLE),
     ) = VideoPlayerUiState.Data(
         currentPlayingHandle = 1L,
         currentPlayingItemName = "video.mp4",
@@ -82,7 +84,7 @@ class VideoPlayerScreenTest {
         canFastForward = canFastForward,
         queueItems = queueItems,
         currentQueueIndex = currentQueueIndex,
-        queueTitle = QUEUE_TITLE,
+        queueTitle = queueTitle,
         isMoreOptionsShown = isMoreOptionsShown,
         isQueueShown = isQueueShown,
     )
@@ -675,6 +677,21 @@ class VideoPlayerScreenTest {
         setScreen(data(queueItems = queue(3)))
 
         composeTestRule.onNodeWithTag(VIDEO_PLAYER_QUEUE_TEST_TAG).assertDoesNotExist()
+    }
+
+    @Test
+    fun `test that the queue shows the section name when its title is a resource`() {
+        setScreen(
+            data(
+                queueItems = queue(3),
+                isQueueShown = true,
+                queueTitle = VideoQueueTitle.Resource(sharedR.string.section_recents),
+            ),
+            containerWidth = TRANSPORT_CONTAINER_WIDTH,
+            containerHeight = TRANSPORT_CONTAINER_HEIGHT,
+        )
+
+        composeTestRule.onNodeWithText(sharedR.string.section_recents).assertExists()
     }
 
     @Test

@@ -9,6 +9,7 @@ import dagger.assisted.AssistedFactory
 import dagger.assisted.AssistedInject
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlin.time.Duration.Companion.seconds
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -30,9 +31,11 @@ import mega.privacy.android.feature.mediaplayer.data.gateway.AudioPlayerInterrup
 import mega.privacy.android.feature.mediaplayer.data.gateway.VideoMediaControllerGateway
 import mega.privacy.android.feature.mediaplayer.data.model.VideoQueueItem
 import mega.privacy.android.feature.mediaplayer.videoplayer.navigation.VideoPlayerLaunchSourceHolder
+import mega.privacy.android.feature.mediaplayer.videoplayer.presentation.mapper.VideoQueueTitleMapper
 import mega.privacy.android.feature.mediaplayer.videoplayer.presentation.model.VideoPlayerLaunchSource
 import mega.privacy.android.feature.mediaplayer.videoplayer.presentation.model.VideoPlayerLaunchSourceType
 import mega.privacy.android.feature.mediaplayer.videoplayer.presentation.model.VideoPlayerUiState
+import mega.privacy.android.feature.mediaplayer.videoplayer.presentation.model.VideoQueueTitle
 import nz.mega.sdk.MegaApiJava.INVALID_HANDLE
 import timber.log.Timber
 
@@ -48,6 +51,7 @@ internal class VideoPlayerViewModel @AssistedInject constructor(
     @Assisted private val launchId: String,
     private val launchSourceHolder: VideoPlayerLaunchSourceHolder,
     private val gateway: VideoMediaControllerGateway,
+    private val videoQueueTitleMapper: VideoQueueTitleMapper,
     private val audioPlayerInterruption: AudioPlayerInterruptionGateway,
     private val httpServerStopUseCase: HttpServerStopUseCase,
     private val isParticipatingInChatCallUseCase: IsParticipatingInChatCallUseCase,
@@ -111,6 +115,8 @@ internal class VideoPlayerViewModel @AssistedInject constructor(
     /** Whether the play queue covers the player. */
     private val queueShown = MutableStateFlow(false)
 
+    private val queueTitle = MutableStateFlow<VideoQueueTitle?>(null)
+
     /**
      * The launch is resolved once; everything after it tracks the player.
      *
@@ -120,12 +126,14 @@ internal class VideoPlayerViewModel @AssistedInject constructor(
     val uiState: StateFlow<VideoPlayerUiState> by lazy(LazyThreadSafetyMode.NONE) {
         val resolved = resolvedState
         val state = if (resolved is VideoPlayerUiState.Data) {
+            launchSource?.let(::resolveQueueTitle)
             combine(
                 gateway.playerState,
                 controlsVisible,
                 moreOptionsShown,
                 queueShown,
-            ) { player, areControlsVisible, isMoreOptionsShown, isQueueShown ->
+                queueTitle,
+            ) { player, areControlsVisible, isMoreOptionsShown, isQueueShown, title ->
                 val name = player.currentMediaName ?: resolved.currentPlayingItemName
                 resolved.copy(
                     areControlsVisible = areControlsVisible,
@@ -151,6 +159,7 @@ internal class VideoPlayerViewModel @AssistedInject constructor(
                     canFastForward = player.canFastForward,
                     queueItems = player.queueItems,
                     currentQueueIndex = player.currentQueueIndex,
+                    queueTitle = title,
                     isMoreOptionsShown = isMoreOptionsShown,
                     isQueueShown = isQueueShown,
                 )
@@ -349,10 +358,22 @@ internal class VideoPlayerViewModel @AssistedInject constructor(
                 canFastForward = false,
                 queueItems = emptyList(),
                 currentQueueIndex = 0,
-                queueTitle = source.mediaQueueTitle.orEmpty(),
+                queueTitle = null,
                 isMoreOptionsShown = false,
                 isQueueShown = false,
             )
+        }
+    }
+
+    private fun resolveQueueTitle(source: VideoPlayerLaunchSource) {
+        viewModelScope.launch {
+            runCatching { videoQueueTitleMapper(source) }
+                .onSuccess { queueTitle.value = it }
+                .onFailure {
+                    if (it !is CancellationException) {
+                        Timber.e(it, "Failed to resolve the play queue title")
+                    }
+                }
         }
     }
 
