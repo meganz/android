@@ -16,6 +16,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.graphics.vector.rememberVectorPainter
@@ -27,6 +28,8 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import de.palm.composestateevents.EventEffect
 import kotlinx.collections.immutable.persistentListOf
 import kotlinx.collections.immutable.toImmutableList
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.launch
 import mega.android.core.ui.components.MegaScaffoldWithTopAppBarScrollBehavior
 import mega.android.core.ui.components.dialogs.BasicDialog
@@ -83,6 +86,21 @@ fun AlbumPhotosSelectionScreen(
 
     LaunchedEffect(Unit) {
         Analytics.tracker.trackEvent(AlbumPhotosSelectionScreenEvent)
+    }
+
+    // The pair includes `totalItemsCount` so that `distinctUntilChanged` emits again when a new
+    // page loads while the grid is still near the end, and the screen then asks for the next page.
+    LaunchedEffect(lazyGridState) {
+        snapshotFlow {
+            val layoutInfo = lazyGridState.layoutInfo
+            val lastVisibleIndex = layoutInfo.visibleItemsInfo.lastOrNull()?.index ?: -1
+            val isNearEnd = layoutInfo.totalItemsCount > 0 &&
+                    lastVisibleIndex >= layoutInfo.totalItemsCount - LOAD_MORE_THRESHOLD_ITEMS
+            isNearEnd to layoutInfo.totalItemsCount
+        }
+            .distinctUntilChanged()
+            .filter { (isNearEnd, _) -> isNearEnd }
+            .collect { viewModel.loadMorePhotos() }
     }
 
     LaunchedEffect(state.isInvalidAlbum) {
@@ -401,6 +419,13 @@ private fun EmptyStatePreview() {
         )
     }
 }
+
+/**
+ * The number of grid items before the end of the loaded photos at which the screen asks for the
+ * next page. 50 items are about 17 rows in the default portrait grid of 3 columns, and about 6 rows
+ * in the compact landscape grid of 9 columns.
+ */
+private const val LOAD_MORE_THRESHOLD_ITEMS = 50
 
 internal const val ALBUM_PHOTOS_SELECTION_SELECT_ALL_TEST_TAG = "album_photos_selection:select_all"
 internal const val ALBUM_PHOTOS_SELECTION_FILTER_TEST_TAG = "album_photos_selection:filter"
