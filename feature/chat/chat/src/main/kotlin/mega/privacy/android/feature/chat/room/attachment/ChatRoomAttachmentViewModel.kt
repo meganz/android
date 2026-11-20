@@ -18,6 +18,7 @@ import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.launch
 import mega.privacy.android.core.coroutine.asUiStateFlow
+import mega.privacy.android.domain.entity.chat.Giphy
 import mega.privacy.android.domain.entity.node.NodeId
 import mega.privacy.android.domain.entity.node.TypedFileNode
 import mega.privacy.android.domain.entity.pitag.PitagTrigger
@@ -27,14 +28,15 @@ import mega.privacy.android.domain.qualifier.ApplicationScope
 import mega.privacy.android.domain.usecase.GetNodeByIdUseCase
 import mega.privacy.android.domain.usecase.chat.message.AttachContactsUseCase
 import mega.privacy.android.domain.usecase.chat.message.AttachNodeUseCase
+import mega.privacy.android.domain.usecase.chat.message.SendGiphyMessageUseCase
 import mega.privacy.android.domain.usecase.file.TakePersistableReadPermissionUseCase
 import mega.privacy.android.feature.chat.room.attachment.model.ChatRoomAttachmentUiState
 import mega.privacy.android.feature.chat.runCatchingCancellable
 import timber.log.Timber
 
 /**
- * Sends the attachments that the user picks in a chat room: device files, cloud drive files and
- * contacts.
+ * Sends the attachments that the user picks in a chat room: device files, cloud drive files,
+ * contacts and GIFs.
  *
  * Device files are uploaded through the transfer handler, which also shows the messages about
  * the upload and the storage and transfer quota warnings. A scanned document is a device file
@@ -46,6 +48,7 @@ class ChatRoomAttachmentViewModel @AssistedInject constructor(
     private val getNodeByIdUseCase: GetNodeByIdUseCase,
     private val attachNodeUseCase: AttachNodeUseCase,
     private val attachContactsUseCase: AttachContactsUseCase,
+    private val sendGiphyMessageUseCase: SendGiphyMessageUseCase,
     @ApplicationScope private val applicationScope: CoroutineScope,
     @Assisted private val chatId: Long,
 ) : ViewModel() {
@@ -148,6 +151,28 @@ class ChatRoomAttachmentViewModel @AssistedInject constructor(
         applicationScope.launch {
             runCatchingCancellable { attachContactsUseCase(chatId, contactEmails) }
                 .onFailure { Timber.e(it, "Failed to attach the contacts to the chat") }
+        }
+    }
+
+    /**
+     * Sends a GIF to the chat.
+     *
+     * @param giphy The GIF picked by the user.
+     */
+    fun onSendGiphy(giphy: Giphy) {
+        applicationScope.launch {
+            runCatchingCancellable {
+                sendGiphyMessageUseCase(
+                    chatId = chatId,
+                    srcMp4 = giphy.mp4Src,
+                    srcWebp = giphy.webpSrc,
+                    sizeMp4 = giphy.mp4Size.toLong(),
+                    sizeWebp = giphy.webpSize.toLong(),
+                    width = giphy.width,
+                    height = giphy.height,
+                    title = giphy.title,
+                )
+            }.onFailure { Timber.e(it, "Failed to send the GIF to the chat") }
         }
     }
 

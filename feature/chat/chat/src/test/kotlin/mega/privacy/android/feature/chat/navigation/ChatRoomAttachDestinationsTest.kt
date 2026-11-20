@@ -18,6 +18,11 @@ import com.google.common.truth.Truth.assertThat
 import kotlinx.collections.immutable.persistentListOf
 import kotlinx.coroutines.flow.MutableStateFlow
 import mega.privacy.android.analytics.test.AnalyticsTestRule
+import mega.privacy.android.domain.entity.chat.Giphy
+import mega.privacy.android.feature.chat.giphy.GiphyPickerViewModel
+import mega.privacy.android.feature.chat.giphy.model.GiphyPickerUiState
+import mega.privacy.android.feature.chat.giphy.view.GIPHY_PICKER_ITEM_TAG
+import mega.privacy.android.feature.chat.giphy.view.GIPHY_VIEWER_SEND_TAG
 import mega.privacy.android.feature.chat.room.attachment.ChatGalleryViewModel
 import mega.privacy.android.feature.chat.room.attachment.model.ChatGalleryUiState
 import mega.privacy.android.feature.chat.room.view.CHAT_ROOM_ATTACH_CAMERA_TAG
@@ -32,8 +37,10 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.RuleChain
 import org.junit.runner.RunWith
+import org.mockito.kotlin.any
 import org.mockito.kotlin.doReturn
 import org.mockito.kotlin.mock
+import org.mockito.kotlin.never
 import org.mockito.kotlin.verify
 import kotlin.reflect.KClass
 
@@ -49,6 +56,21 @@ class ChatRoomAttachDestinationsTest {
     private val galleryViewModel = mock<ChatGalleryViewModel> {
         on { uiState } doReturn MutableStateFlow(
             ChatGalleryUiState(items = persistentListOf(), isLoading = false)
+        )
+    }
+
+    private val giphy = Giphy(
+        mp4Src = "https://giphy.mega.nz/a.mp4",
+        webpSrc = "https://giphy.mega.nz/a.webp",
+        title = "title",
+        mp4Size = 100,
+        webpSize = 200,
+        width = 300,
+        height = 400,
+    )
+    private val giphyPickerViewModel = mock<GiphyPickerViewModel> {
+        on { uiState } doReturn MutableStateFlow(
+            GiphyPickerUiState(gifs = persistentListOf(giphy), isLoading = false)
         )
     }
 
@@ -117,6 +139,29 @@ class ChatRoomAttachDestinationsTest {
         )
     }
 
+    @Test
+    fun `test that the giphy picker returns the send giphy result when the user sends the selected GIF`() {
+        setContent(ChatRoomGiphyPickerNavKey(CHAT_ID))
+
+        composeTestRule.onNodeWithTag("${GIPHY_PICKER_ITEM_TAG}0").performClick()
+        composeTestRule.onNodeWithTag(GIPHY_VIEWER_SEND_TAG).performClick()
+
+        verify(navigationHandler).returnResult(
+            ChatRoomAttachResult.KEY,
+            ChatRoomAttachResult.SendGiphy(chatId = CHAT_ID, giphy = giphy),
+        )
+    }
+
+    @Test
+    fun `test that the giphy picker does not send before the user confirms the selected GIF`() {
+        setContent(ChatRoomGiphyPickerNavKey(CHAT_ID))
+
+        composeTestRule.onNodeWithTag("${GIPHY_PICKER_ITEM_TAG}0").performClick()
+
+        composeTestRule.onNodeWithTag(GIPHY_VIEWER_SEND_TAG).assertExists()
+        verify(navigationHandler, never()).returnResult(any(), any<ChatRoomAttachResult>())
+    }
+
     private fun setContent(key: NavKey) {
         val entry = underTest(key)
         composeTestRule.setContent {
@@ -127,21 +172,24 @@ class ChatRoomAttachDestinationsTest {
     }
 
     /**
-     * The sheet gets its view model with Hilt. The test activity is not a Hilt entry point, so
-     * the owner already holds the mock view model and Hilt returns it.
+     * The entries get their view models with Hilt. The test activity is not a Hilt entry point,
+     * so the owner already holds the mock view models and Hilt returns them.
      */
     private fun viewModelStoreOwner() = object : ViewModelStoreOwner {
         override val viewModelStore = ViewModelStore().also { store ->
-            ViewModelProvider.create(
+            val viewModels = listOf(galleryViewModel, giphyPickerViewModel)
+            val provider = ViewModelProvider.create(
                 store = store,
                 factory = object : ViewModelProvider.Factory {
                     @Suppress("UNCHECKED_CAST")
                     override fun <T : ViewModel> create(
                         modelClass: KClass<T>,
                         extras: CreationExtras,
-                    ): T = galleryViewModel as T
+                    ): T = viewModels.first { modelClass.isInstance(it) } as T
                 },
-            )[ChatGalleryViewModel::class]
+            )
+            provider[ChatGalleryViewModel::class]
+            provider[GiphyPickerViewModel::class]
         }
     }
 

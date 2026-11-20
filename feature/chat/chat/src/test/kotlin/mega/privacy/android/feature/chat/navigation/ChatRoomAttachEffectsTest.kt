@@ -13,6 +13,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.flowOf
 import mega.android.core.ui.components.LocalSnackBarHostState
+import mega.privacy.android.domain.entity.chat.Giphy
 import mega.privacy.android.domain.entity.node.NodeId
 import mega.privacy.android.domain.entity.pitag.PitagTrigger
 import mega.privacy.android.domain.entity.transfer.event.TransferTriggerEvent
@@ -74,6 +75,33 @@ class ChatRoomAttachEffectsTest {
         setContent()
 
         verify(navigationHandler).navigate(ChatRoomAttachFileSheetNavKey(CHAT_ID))
+    }
+
+    @Test
+    fun `test that the gif option opens the giphy picker of the chat room`() {
+        setResult(ChatRoomAttachResult.Option(CHAT_ID, ChatRoomAttachOption.Gif))
+
+        setContent()
+
+        verify(navigationHandler).navigate(ChatRoomGiphyPickerNavKey(CHAT_ID))
+    }
+
+    @Test
+    fun `test that the send giphy result sends the GIF`() {
+        val giphy = Giphy(
+            mp4Src = null,
+            webpSrc = "https://giphy.mega.nz/a.webp",
+            title = null,
+            mp4Size = 1,
+            webpSize = 2,
+            width = 3,
+            height = 4,
+        )
+        setResult(ChatRoomAttachResult.SendGiphy(chatId = CHAT_ID, giphy = giphy))
+
+        setContent()
+
+        verify(viewModel).onSendGiphy(giphy)
     }
 
     @Test

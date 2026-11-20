@@ -4,6 +4,7 @@ import android.Manifest
 import android.content.Context
 import android.content.pm.PackageManager
 import android.os.Build
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.runtime.Composable
@@ -11,6 +12,8 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.Saver
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
 import androidx.core.content.ContextCompat
@@ -21,7 +24,13 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation3.runtime.EntryProviderScope
 import androidx.navigation3.runtime.NavKey
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.Json
+import mega.android.core.ui.theme.AndroidTheme
 import mega.privacy.android.analytics.Analytics
+import mega.privacy.android.domain.entity.chat.Giphy
+import mega.privacy.android.feature.chat.components.message.giphy.giphyUrl
+import mega.privacy.android.feature.chat.giphy.view.GiphyPickerScreen
+import mega.privacy.android.feature.chat.giphy.view.GiphyViewerScreen
 import mega.privacy.android.feature.chat.room.attachment.ChatGalleryViewModel
 import mega.privacy.android.feature.chat.room.view.ChatGalleryAccess
 import mega.privacy.android.feature.chat.room.view.ChatRoomAttachFileSheet
@@ -55,6 +64,14 @@ data class ChatRoomAttachSheetNavKey(val chatId: Long) : NavKey
  */
 @Serializable
 data class ChatRoomAttachFileSheetNavKey(val chatId: Long) : NavKey
+
+/**
+ * GIF picker that sends the selected GIF to a chat room.
+ *
+ * @property chatId Id of the chat room.
+ */
+@Serializable
+data class ChatRoomGiphyPickerNavKey(val chatId: Long) : NavKey
 
 /**
  * The attach action that the user selects in a chat room attach sheet. The sheet returns it under
@@ -99,6 +116,13 @@ sealed interface ChatRoomAttachResult {
      */
     data class DeviceFiles(override val chatId: Long) : ChatRoomAttachResult
 
+    /**
+     * Send a GIF.
+     *
+     * @property giphy The GIF that the user selected and confirmed.
+     */
+    data class SendGiphy(override val chatId: Long, val giphy: Giphy) : ChatRoomAttachResult
+
     companion object {
         /**
          * The key that the chat room attach sheets return their result under.
@@ -108,7 +132,7 @@ sealed interface ChatRoomAttachResult {
 }
 
 /**
- * Registers the attach sheets of the chat room.
+ * Registers the attach sheets and the GIF picker of the chat room.
  *
  * The sheets only return the action that the user selects. The chat room runs it, because the
  * pickers return their results to the chat room after the sheet has closed.
@@ -151,7 +175,54 @@ fun EntryProviderScope<NavKey>.chatRoomAttachDestinations(
             },
         )
     }
+
+    entry<ChatRoomGiphyPickerNavKey> { key ->
+        ChatRoomGiphyPickerEntry(
+            onSend = { giphy ->
+                navigationHandler.returnResult(
+                    ChatRoomAttachResult.KEY,
+                    ChatRoomAttachResult.SendGiphy(chatId = key.chatId, giphy = giphy),
+                )
+            },
+            onBack = navigationHandler::back,
+        )
+    }
 }
+
+/**
+ * The GIF picker, and the selected GIF full screen with the send button, the same as the legacy
+ * picker. Both steps are one entry, so that the result closes the whole picker.
+ */
+@Composable
+private fun ChatRoomGiphyPickerEntry(
+    onSend: (Giphy) -> Unit,
+    onBack: () -> Unit,
+) {
+    var selected by rememberSaveable(stateSaver = GiphySaver) { mutableStateOf<Giphy?>(null) }
+    val giphy = selected
+    if (giphy == null) {
+        GiphyPickerScreen(
+            onGifSelected = { selected = it },
+            onBack = onBack,
+        )
+    } else {
+        BackHandler { selected = null }
+        val imageUrl = remember(giphy) { giphyUrl(giphy.webpSrc) }
+        AndroidTheme(isDark = true, useLegacyStatusBarColor = false) {
+            GiphyViewerScreen(
+                imageUrl = imageUrl,
+                title = giphy.title,
+                showSendButton = true,
+                onSend = { onSend(giphy) },
+            )
+        }
+    }
+}
+
+private val GiphySaver = Saver<Giphy?, String>(
+    save = { giphy -> giphy?.let { Json.encodeToString(it) } },
+    restore = { json -> Json.decodeFromString<Giphy>(json) },
+)
 
 @Composable
 private fun ChatRoomAttachSheetEntry(

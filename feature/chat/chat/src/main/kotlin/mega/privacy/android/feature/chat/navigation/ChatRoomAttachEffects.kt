@@ -127,6 +127,8 @@ internal fun ChatRoomAttachEffects(
                     is ChatRoomAttachResult.DeviceFiles ->
                         deviceFilesLauncher.launch(arrayOf("*/*"))
 
+                    is ChatRoomAttachResult.SendGiphy -> viewModel.onSendGiphy(result.giphy)
+
                     is ChatRoomAttachResult.Option -> when (result.option) {
                         ChatRoomAttachOption.Gallery ->
                             galleryLauncher.launch(PickVisualMediaRequest())
@@ -144,9 +146,11 @@ internal fun ChatRoomAttachEffects(
                             }
                         }
 
-                        // The GIF picker, the document scanner and the location picker have no
-                        // destination in the single-activity app yet.
-                        ChatRoomAttachOption.Gif,
+                        ChatRoomAttachOption.Gif ->
+                            navigationHandler.navigate(ChatRoomGiphyPickerNavKey(chatId))
+
+                        // The document scanner and the location picker have no destination in
+                        // the single-activity app yet.
                         ChatRoomAttachOption.Scan,
                         ChatRoomAttachOption.Location,
                             -> Unit

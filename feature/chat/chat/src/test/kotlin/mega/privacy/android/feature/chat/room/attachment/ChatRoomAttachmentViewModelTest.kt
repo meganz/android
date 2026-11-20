@@ -12,6 +12,7 @@ import kotlinx.coroutines.cancel
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.runTest
 import mega.privacy.android.core.test.extension.CoroutineMainDispatcherExtension
+import mega.privacy.android.domain.entity.chat.Giphy
 import mega.privacy.android.domain.entity.node.NodeId
 import mega.privacy.android.domain.entity.node.TypedFileNode
 import mega.privacy.android.domain.entity.node.TypedFolderNode
@@ -21,6 +22,7 @@ import mega.privacy.android.domain.entity.uri.UriPath
 import mega.privacy.android.domain.usecase.GetNodeByIdUseCase
 import mega.privacy.android.domain.usecase.chat.message.AttachContactsUseCase
 import mega.privacy.android.domain.usecase.chat.message.AttachNodeUseCase
+import mega.privacy.android.domain.usecase.chat.message.SendGiphyMessageUseCase
 import mega.privacy.android.domain.usecase.file.TakePersistableReadPermissionUseCase
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.BeforeEach
@@ -50,6 +52,7 @@ class ChatRoomAttachmentViewModelTest {
     private val getNodeByIdUseCase = mock<GetNodeByIdUseCase>()
     private val attachNodeUseCase = mock<AttachNodeUseCase>()
     private val attachContactsUseCase = mock<AttachContactsUseCase>()
+    private val sendGiphyMessageUseCase = mock<SendGiphyMessageUseCase>()
 
     private val firstFile = UriPath("content://media/1")
     private val secondFile = UriPath("content://media/2")
@@ -62,6 +65,7 @@ class ChatRoomAttachmentViewModelTest {
             getNodeByIdUseCase = getNodeByIdUseCase,
             attachNodeUseCase = attachNodeUseCase,
             attachContactsUseCase = attachContactsUseCase,
+            sendGiphyMessageUseCase = sendGiphyMessageUseCase,
             applicationScope = applicationScope,
             chatId = CHAT_ID,
         )
@@ -75,6 +79,7 @@ class ChatRoomAttachmentViewModelTest {
             getNodeByIdUseCase,
             attachNodeUseCase,
             attachContactsUseCase,
+            sendGiphyMessageUseCase,
         )
     }
 
@@ -254,6 +259,32 @@ class ChatRoomAttachmentViewModelTest {
         underTest.onAttachContacts(emptyList())
 
         verifyNoInteractions(attachContactsUseCase)
+    }
+
+    @Test
+    fun `test that onSendGiphy sends the GIF to the chat`() = runTest {
+        val giphy = Giphy(
+            mp4Src = "https://giphy.mega.nz/a.mp4",
+            webpSrc = "https://giphy.mega.nz/a.webp",
+            title = "title",
+            mp4Size = 100,
+            webpSize = 200,
+            width = 300,
+            height = 400,
+        )
+
+        underTest.onSendGiphy(giphy)
+
+        verify(sendGiphyMessageUseCase).invoke(
+            chatId = CHAT_ID,
+            srcMp4 = "https://giphy.mega.nz/a.mp4",
+            srcWebp = "https://giphy.mega.nz/a.webp",
+            sizeMp4 = 100L,
+            sizeWebp = 200L,
+            width = 300,
+            height = 400,
+            title = "title",
+        )
     }
 
     private fun stubFileNode(nodeId: NodeId): TypedFileNode {
