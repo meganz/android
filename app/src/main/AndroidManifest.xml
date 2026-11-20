@@ -606,6 +606,7 @@
             android:name=".presentation.contactinfo.ContactInfoComposeActivity"
             android:windowSoftInputMode="adjustNothing" />
         <activity android:name=".main.VersionsFileActivity" />
+        <activity android:name=".presentation.versions.VersionsFileComposeActivity" />
         <activity android:name=".main.megachat.GroupChatInfoActivity" />
         <activity
             android:name=".presentation.pdfviewer.PdfViewerActivity"

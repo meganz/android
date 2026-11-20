@@ -5,7 +5,8 @@ import android.content.Context
 import android.content.Intent
 import androidx.activity.result.contract.ActivityResultContract
 import mega.privacy.android.app.main.VersionsFileActivity
-import mega.privacy.android.app.main.VersionsFileActivity.Companion.KEY_DELETE_VERSION_HISTORY
+import mega.privacy.android.app.presentation.versions.VersionsFileResultKeys.KEY_DELETE_NODE_HANDLE
+import mega.privacy.android.app.presentation.versions.VersionsFileResultKeys.KEY_DELETE_VERSION_HISTORY
 import mega.privacy.android.app.utils.Constants
 
 /**
@@ -23,7 +24,7 @@ class VersionsFileActivityContract :
         when {
             resultCode == Activity.RESULT_OK && intent?.extras != null
                     && intent.getBooleanExtra(KEY_DELETE_VERSION_HISTORY, false) -> {
-                intent.getLongExtra(VersionsFileActivity.KEY_DELETE_NODE_HANDLE, -1)
+                intent.getLongExtra(KEY_DELETE_NODE_HANDLE, -1)
             }
 
             else -> null

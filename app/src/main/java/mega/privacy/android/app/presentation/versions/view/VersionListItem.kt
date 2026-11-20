@@ -78,9 +78,11 @@ fun VersionListItem(
                     if (isInSelectionMode && isSelected) {
                         SelectedIndicator()
                     } else {
+                        val thumbnailSize =
+                            if (item.thumbnailData != null) THUMBNAIL_SIZE else LEADING_SIZE
                         NodeThumbnailView(
                             modifier = Modifier
-                                .size(LEADING_SIZE)
+                                .size(thumbnailSize)
                                 .testTag(VERSION_LIST_ITEM_THUMBNAIL_TAG),
                             layoutType = ThumbnailLayoutType.List,
                             data = item.thumbnailData,
@@ -192,6 +194,12 @@ internal fun previewVersionItem(isCurrentVersion: Boolean) = VersionItemUiModel(
 
 private val ROW_HEIGHT = 72.dp
 private val LEADING_SIZE = 48.dp
+
+/**
+ * A preview image is smaller than the 48 dp file type icon, as in the legacy screen, so that the
+ * rounded image does not touch the name.
+ */
+private val THUMBNAIL_SIZE = 36.dp
 private val MORE_BUTTON_SIZE = 48.dp
 
 /**

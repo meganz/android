@@ -5,6 +5,7 @@ import android.content.Context
 import android.content.Intent
 import androidx.activity.result.contract.ActivityResultContract
 import mega.privacy.android.app.main.VersionsFileActivity
+import mega.privacy.android.app.presentation.versions.VersionsFileResultKeys.KEY_DELETE_NODE_HANDLE
 import mega.privacy.android.app.utils.Constants
 import nz.mega.sdk.MegaApiJava.INVALID_HANDLE
 
@@ -23,7 +24,7 @@ class DeleteVersionsHistoryActivityContract :
         intent: Intent?,
     ): Long =
         if (resultCode == Activity.RESULT_OK && intent != null) {
-            intent.getLongExtra(VersionsFileActivity.KEY_DELETE_NODE_HANDLE, INVALID_HANDLE)
+            intent.getLongExtra(KEY_DELETE_NODE_HANDLE, INVALID_HANDLE)
         } else {
             INVALID_HANDLE
         }

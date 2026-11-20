@@ -37,6 +37,8 @@ import mega.privacy.android.app.presentation.imagepreview.model.ImagePreviewFetc
 import mega.privacy.android.app.presentation.imagepreview.model.ImagePreviewMenuSource
 import mega.privacy.android.app.presentation.transfers.starttransfer.StartDownloadViewModel
 import mega.privacy.android.app.presentation.transfers.starttransfer.view.createStartTransferView
+import mega.privacy.android.app.presentation.versions.VersionsFileResultKeys.KEY_DELETE_NODE_HANDLE
+import mega.privacy.android.app.presentation.versions.VersionsFileResultKeys.KEY_DELETE_VERSION_HISTORY
 import mega.privacy.android.app.presentation.versions.VersionsFileViewModel
 import mega.privacy.android.app.utils.Constants
 import mega.privacy.android.app.utils.Constants.VERSIONS_ADAPTER
@@ -981,9 +983,5 @@ class VersionsFileActivity : PasscodeActivity(), MegaRequestListenerInterface,
         private const val DELETING_VERSION_DIALOG_SHOWN = "DELETING_VERSION_DIALOG_SHOWN"
         private const val DELETING_HISTORY_VERSION_DIALOG_SHOWN =
             "DELETING_HISTORY_VERSION_DIALOG_SHOWN"
-
-        const val KEY_DELETE_VERSION_HISTORY = "deleteVersionHistory"
-        const val KEY_DELETE_NODE_HANDLE = "nodeHandle"
-
     }
 }
