@@ -63,6 +63,7 @@ import mega.privacy.android.domain.usecase.node.MoveNodesUseCase
 import mega.privacy.android.domain.usecase.node.backup.CheckBackupNodeTypeUseCase
 import mega.privacy.android.domain.usecase.node.hiddennode.GetShareFolderSensitiveWarningUseCase
 import mega.privacy.android.feature.sync.data.mapper.ListToStringWithDelimitersMapper
+import mega.privacy.android.feature_flags.AppFeatures
 import mega.privacy.android.domain.featuretoggle.ApiFeatures
 import mega.privacy.android.shared.resources.R as sharedR
 import timber.log.Timber
@@ -599,6 +600,14 @@ class NodeActionsViewModel @Inject constructor(
 
     suspend fun isHiddenNodesOnboarded(): Boolean = runCatching {
         isHiddenNodesOnboardedUseCase()
+    }.getOrDefault(false)
+
+    /**
+     * Returns true when [AppFeatures.VersionsFileComposeUI] is enabled, so that the versions menu
+     * action opens the Compose versions screen. Returns false when the flag read fails.
+     */
+    suspend fun isVersionsFileComposeEnabled(): Boolean = runCatching {
+        getFeatureFlagValueUseCase(AppFeatures.VersionsFileComposeUI)
     }.getOrDefault(false)
 
     /**

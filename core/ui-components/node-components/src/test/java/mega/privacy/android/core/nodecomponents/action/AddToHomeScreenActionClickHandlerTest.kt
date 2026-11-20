@@ -59,6 +59,7 @@ class AddToHomeScreenActionClickHandlerTest {
         addToAlbumLauncher = mock<ActivityResultLauncher<Pair<Array<Long>, Int>>>(),
         videoToPlaylistLauncher = mock<ActivityResultLauncher<Long>>(),
         versionsLauncher = mock<ActivityResultLauncher<Long>>(),
+        versionsComposeLauncher = mock<ActivityResultLauncher<Long>>(),
     )
 
     private val folder = mock<TypedFolderNode> {

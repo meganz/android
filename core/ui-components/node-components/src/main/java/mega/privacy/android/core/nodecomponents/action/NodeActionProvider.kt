@@ -24,6 +24,7 @@ data class SingleNodeActionProvider(
     override val addToAlbumLauncher: ActivityResultLauncher<Pair<Array<Long>, Int>>,
     override val videoToPlaylistLauncher: ActivityResultLauncher<Long>,
     val versionsLauncher: ActivityResultLauncher<Long>,
+    val versionsComposeLauncher: ActivityResultLauncher<Long>,
 ) : NodeActionProvider(
     viewModel = viewModel,
     context = context,

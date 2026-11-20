@@ -11,6 +11,7 @@ import mega.privacy.android.app.activities.contract.SelectFolderToCopyActivityCo
 import mega.privacy.android.app.activities.contract.SelectFolderToMoveActivityContract
 import mega.privacy.android.app.activities.contract.SendToChatActivityContract
 import mega.privacy.android.app.activities.contract.VersionsFileActivityContract
+import mega.privacy.android.app.activities.contract.VersionsFileComposeActivityContract
 import mega.privacy.android.app.activities.contract.VideoToPlaylistActivityContract
 import mega.privacy.android.app.main.legacycontact.AddContactActivity
 import mega.privacy.android.app.presentation.node.model.menuaction.AddToPlaylistMenuAction
@@ -80,6 +81,15 @@ class NodeActionHandler(
     private val versionsActivityLauncher =
         (activity as? AppCompatActivity)?.registerForActivityResult(
             VersionsFileActivityContract()
+        ) { result ->
+            result?.let {
+                nodeActionsViewModel.deleteVersionHistory(it)
+            }
+        }
+
+    private val versionsComposeActivityLauncher =
+        (activity as? AppCompatActivity)?.registerForActivityResult(
+            VersionsFileComposeActivityContract()
         ) { result ->
             result?.let {
                 nodeActionsViewModel.deleteVersionHistory(it)
@@ -192,7 +202,15 @@ class NodeActionHandler(
     fun handleAction(action: MenuAction, node: TypedNode) {
         nodeActionsViewModel.updateSelectedNodes(listOf(node))
         when (action) {
-            is VersionsMenuAction -> versionsActivityLauncher?.launch(node.id.longValue)
+            is VersionsMenuAction -> (activity as? AppCompatActivity)?.lifecycleScope?.launch {
+                val launcher = if (nodeActionsViewModel.isVersionsFileComposeEnabled()) {
+                    versionsComposeActivityLauncher
+                } else {
+                    versionsActivityLauncher
+                }
+                launcher?.launch(node.id.longValue)
+            }
+
             is MoveMenuAction -> launchMove(longArrayOf(node.id.longValue))
             is CopyMenuAction -> launchCopy(longArrayOf(node.id.longValue))
             is ShareFolderMenuAction -> launchShareFolder(listOf(node.id.longValue))

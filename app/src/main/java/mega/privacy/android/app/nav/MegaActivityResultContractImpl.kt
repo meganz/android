@@ -11,6 +11,7 @@ import mega.privacy.android.app.activities.contract.SelectFolderToCopyActivityCo
 import mega.privacy.android.app.activities.contract.SelectFolderToMoveActivityContract
 import mega.privacy.android.app.activities.contract.SendToChatActivityContract
 import mega.privacy.android.app.activities.contract.VersionsFileActivityContract
+import mega.privacy.android.app.activities.contract.VersionsFileComposeActivityContract
 import mega.privacy.android.app.activities.contract.VideoToPlaylistActivityContract
 import mega.privacy.android.app.camera.InAppCameraLauncher
 import mega.privacy.android.app.nav.contract.OpenMultipleDocumentsPersistable
@@ -29,6 +30,9 @@ class MegaActivityResultContractImpl @Inject constructor(
 
     override val versionsFileActivityResultContract: VersionsFileActivityContract =
         VersionsFileActivityContract()
+
+    override val versionsFileComposeActivityResultContract: VersionsFileComposeActivityContract =
+        VersionsFileComposeActivityContract()
 
     override val selectFolderToMoveActivityResultContract: SelectFolderToMoveActivityContract =
         SelectFolderToMoveActivityContract()

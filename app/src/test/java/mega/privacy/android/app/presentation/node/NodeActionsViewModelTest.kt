@@ -65,6 +65,7 @@ import mega.privacy.android.domain.usecase.node.MoveNodesUseCase
 import mega.privacy.android.domain.usecase.node.backup.CheckBackupNodeTypeUseCase
 import mega.privacy.android.domain.usecase.node.hiddennode.GetShareFolderSensitiveWarningUseCase
 import mega.privacy.android.feature.sync.data.mapper.ListToStringWithDelimitersMapper
+import mega.privacy.android.feature_flags.AppFeatures
 import mega.privacy.android.domain.featuretoggle.ApiFeatures
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.BeforeEach
@@ -196,6 +197,25 @@ class NodeActionsViewModelTest {
             getShareFolderSensitiveWarningUseCase,
         )
     }
+
+    @ParameterizedTest(name = "flag value: {0}")
+    @ValueSource(booleans = [true, false])
+    fun `test that isVersionsFileComposeEnabled returns the flag value`(enabled: Boolean) =
+        runTest {
+            whenever(getFeatureFlagValueUseCase(AppFeatures.VersionsFileComposeUI))
+                .thenReturn(enabled)
+
+            assertThat(viewModel.isVersionsFileComposeEnabled()).isEqualTo(enabled)
+        }
+
+    @Test
+    fun `test that isVersionsFileComposeEnabled returns false when the flag read fails`() =
+        runTest {
+            whenever(getFeatureFlagValueUseCase(AppFeatures.VersionsFileComposeUI))
+                .thenThrow(RuntimeException("flag read failed"))
+
+            assertThat(viewModel.isVersionsFileComposeEnabled()).isFalse()
+        }
 
     @Test
     fun `test that moveNodesUseCase is called when move node method is invoked`() =

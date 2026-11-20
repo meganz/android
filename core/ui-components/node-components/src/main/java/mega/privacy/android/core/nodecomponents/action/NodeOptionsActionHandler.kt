@@ -52,6 +52,12 @@ fun rememberSingleNodeActionHandler(
         viewModel.deleteVersionHistory(result)
     }
 
+    val versionsComposeLauncher = rememberLauncherForActivityResult(
+        contract = megaActivityResultContract.versionsFileComposeActivityResultContract
+    ) { result ->
+        viewModel.deleteVersionHistory(result)
+    }
+
     val moveLauncher = rememberLauncherForActivityResult(
         contract = megaActivityResultContract.selectFolderToMoveActivityResultContract
     ) { result ->
@@ -122,6 +128,7 @@ fun rememberSingleNodeActionHandler(
     val baseHandler = remember(
         viewModel,
         versionsLauncher,
+        versionsComposeLauncher,
         moveLauncher,
         copyLauncher,
         publicCopyLauncher,
@@ -144,6 +151,7 @@ fun rememberSingleNodeActionHandler(
                 navigationHandler = navigationHandler,
                 megaNavigator = megaNavigator,
                 versionsLauncher = versionsLauncher,
+                versionsComposeLauncher = versionsComposeLauncher,
                 moveLauncher = moveLauncher,
                 copyLauncher = copyLauncher,
                 publicCopyLauncher = publicCopyLauncher,

@@ -136,6 +136,7 @@ import mega.privacy.android.domain.usecase.offline.RemoveOfflineNodeUseCase
 import mega.privacy.android.domain.usecase.transfers.offline.CancelAndDeleteOfflineDownloadUseCase
 import mega.privacy.android.domain.usecase.shares.GetNodeShareDataUseCase
 import mega.privacy.android.domain.usecase.streaming.GetStreamingUriStringForNode
+import mega.privacy.android.feature_flags.AppFeatures
 import mega.privacy.android.navigation.MegaNavigator
 import mega.privacy.android.navigation.contract.NavigationHandler
 import mega.privacy.android.navigation.destination.CopyNavKey
@@ -237,6 +238,7 @@ class NodeActionClickHandlerTest {
     }
 
     private val mockVersionsLauncher = mock<ActivityResultLauncher<Long>>()
+    private val mockVersionsComposeLauncher = mock<ActivityResultLauncher<Long>>()
     private val mockMoveLauncher = mock<ActivityResultLauncher<LongArray>>()
     private val mockCopyLauncher = mock<ActivityResultLauncher<LongArray>>()
     private val mockPublicCopyLauncher = mock<ActivityResultLauncher<LongArray>>()
@@ -259,6 +261,7 @@ class NodeActionClickHandlerTest {
         sendToChatLauncher = mockSendToChatLauncher,
         hiddenNodesOnboardingLauncher = mockHiddenNodesOnboardingLauncher,
         versionsLauncher = mockVersionsLauncher,
+        versionsComposeLauncher = mockVersionsComposeLauncher,
         addToAlbumLauncher = mockAddToAlbumLauncher,
         videoToPlaylistLauncher = mockVideoToPlaylistLauncher
     )
@@ -276,6 +279,7 @@ class NodeActionClickHandlerTest {
         sendToChatLauncher = mockSendToChatLauncher,
         hiddenNodesOnboardingLauncher = mockHiddenNodesOnboardingLauncher,
         versionsLauncher = mockVersionsLauncher,
+        versionsComposeLauncher = mockVersionsComposeLauncher,
         addToAlbumLauncher = mockAddToAlbumLauncher,
         videoToPlaylistLauncher = mockVideoToPlaylistLauncher
     )
@@ -354,6 +358,7 @@ class NodeActionClickHandlerTest {
             mockUpdateNodeSensitiveUseCase,
             mockUpdateNodeFavoriteUseCase,
             mockVersionsLauncher,
+            mockVersionsComposeLauncher,
             mockMoveLauncher,
             mockCopyLauncher,
             mockPublicCopyLauncher,
@@ -367,7 +372,7 @@ class NodeActionClickHandlerTest {
     // VersionsAction Tests
     @Test
     fun `test VersionsAction canHandle returns true for VersionsMenuAction`() {
-        val action = VersionsActionClickHandler()
+        val action = VersionsActionClickHandler(mockGetFeatureFlagValueUseCase)
         val menuAction = mock<VersionsMenuAction>()
 
         assertThat(action.canHandle(menuAction)).isTrue()
@@ -375,21 +380,50 @@ class NodeActionClickHandlerTest {
 
     @Test
     fun `test VersionsAction canHandle returns false for other actions`() {
-        val action = VersionsActionClickHandler()
+        val action = VersionsActionClickHandler(mockGetFeatureFlagValueUseCase)
         val otherAction = mock<CopyMenuAction>()
 
         assertThat(action.canHandle(otherAction)).isFalse()
     }
 
     @Test
-    fun `test VersionsAction handle calls versionsLauncher with correct node id`() {
-        val action = VersionsActionClickHandler()
-        val menuAction = mock<VersionsMenuAction>()
+    fun `test that VersionsAction handle launches the compose launcher when the flag is enabled`() =
+        runTest {
+            whenever(mockGetFeatureFlagValueUseCase(AppFeatures.VersionsFileComposeUI))
+                .thenReturn(true)
+            val action = VersionsActionClickHandler(mockGetFeatureFlagValueUseCase)
 
-        action.handle(menuAction, mockFileNode, mockSingleNodeActionProvider)
+            action.handle(mock<VersionsMenuAction>(), mockFileNode, mockSingleNodeActionProvider)
 
-        verify(mockVersionsLauncher).launch(123L)
-    }
+            verify(mockVersionsComposeLauncher).launch(123L)
+            verifyNoInteractions(mockVersionsLauncher)
+        }
+
+    @Test
+    fun `test that VersionsAction handle launches the legacy launcher when the flag is disabled`() =
+        runTest {
+            whenever(mockGetFeatureFlagValueUseCase(AppFeatures.VersionsFileComposeUI))
+                .thenReturn(false)
+            val action = VersionsActionClickHandler(mockGetFeatureFlagValueUseCase)
+
+            action.handle(mock<VersionsMenuAction>(), mockFileNode, mockSingleNodeActionProvider)
+
+            verify(mockVersionsLauncher).launch(123L)
+            verifyNoInteractions(mockVersionsComposeLauncher)
+        }
+
+    @Test
+    fun `test that VersionsAction handle launches the legacy launcher when the flag read fails`() =
+        runTest {
+            whenever(mockGetFeatureFlagValueUseCase(AppFeatures.VersionsFileComposeUI))
+                .thenThrow(RuntimeException("flag read failed"))
+            val action = VersionsActionClickHandler(mockGetFeatureFlagValueUseCase)
+
+            action.handle(mock<VersionsMenuAction>(), mockFileNode, mockSingleNodeActionProvider)
+
+            verify(mockVersionsLauncher).launch(123L)
+            verifyNoInteractions(mockVersionsComposeLauncher)
+        }
 
     // MoveAction Tests
     @Test
@@ -2254,7 +2288,7 @@ class NodeActionClickHandlerTest {
     fun `test actions return false for wrong menu action types`() {
         val wrongAction = mock<MenuAction>()
 
-        assertThat(VersionsActionClickHandler().canHandle(wrongAction)).isFalse()
+        assertThat(VersionsActionClickHandler(mockGetFeatureFlagValueUseCase).canHandle(wrongAction)).isFalse()
         assertThat(MoveActionClickHandler().canHandle(wrongAction)).isFalse()
         assertThat(CopyActionClickHandler().canHandle(wrongAction)).isFalse()
         assertThat(ShareFolderActionClickHandler().canHandle(wrongAction)).isFalse()

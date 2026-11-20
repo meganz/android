@@ -26,6 +26,15 @@ interface MegaActivityResultContract {
     val versionsFileActivityResultContract: ActivityResultContract<Long, Long?>
 
     /**
+     * Contract for the Compose implementation of the file versions screen. The input and the
+     * output are the same as [versionsFileActivityResultContract].
+     *
+     * @return [ActivityResultContract] with input type [Long] (file handle) and output type [Long?]
+     *         (handle of the file whose version history must be deleted)
+     */
+    val versionsFileComposeActivityResultContract: ActivityResultContract<Long, Long?>
+
+    /**
      * Contract for selecting destination folder for move operations.
      *
      * @return [ActivityResultContract] with input type [LongArray] (node handles to move)
