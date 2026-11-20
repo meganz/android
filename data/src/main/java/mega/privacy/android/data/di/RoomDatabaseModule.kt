@@ -35,12 +35,16 @@ import mega.privacy.android.data.database.dao.RecentSearchDao
 import mega.privacy.android.data.database.dao.RecentlyUsedDao
 import mega.privacy.android.data.database.dao.RecentlyUsedTypeDao
 import mega.privacy.android.data.database.dao.RecentlyViewedLinkDao
+import mega.privacy.android.data.database.dao.RegisteredAccountDao
 import mega.privacy.android.data.database.dao.SyncShownNotificationDao
 import mega.privacy.android.data.database.dao.SyncSolvedIssuesDao
 import mega.privacy.android.data.database.dao.TextEditorScrollDao
 import mega.privacy.android.data.database.dao.TypedMessageDao
 import mega.privacy.android.data.database.dao.UserPausedSyncsDao
 import mega.privacy.android.data.database.dao.VideoRecentlyWatchedDao
+import mega.privacy.android.data.database.multiaccount.MULTI_ACCOUNT_DATABASE_NAME
+import mega.privacy.android.data.database.multiaccount.MULTI_ACCOUNT_DATABASE_PASSPHRASE
+import mega.privacy.android.data.database.multiaccount.MultiAccountDatabase
 import net.zetetic.database.sqlcipher.SupportOpenHelperFactory
 import timber.log.Timber
 import java.io.File
@@ -113,6 +117,57 @@ internal object RoomDatabaseModule {
             )
         }
     }
+
+    /**
+     * Reuses the passphrase of the other databases, because a second call to
+     * [SQLCipherManager.getPassphrase] on a fresh install could generate and store a different one.
+     */
+    @Provides
+    @Singleton
+    @Named(MULTI_ACCOUNT_DATABASE_PASSPHRASE)
+    internal fun provideMultiAccountDatabasePassphrase(
+        @Named("database_passphrase") passphrase: ByteArray?,
+        sqlCipherManager: SQLCipherManager,
+    ): ByteArray? = passphrase.takeUnless { sqlCipherManager.isPassphraseUnreadable() }
+
+    /**
+     * Unlike the other databases, the encrypted file is kept when the passphrase cannot be read,
+     * because it holds the only copy of the sessions of the other accounts. When the passphrase can
+     * be read but the file cannot be opened, the file is reset like MegaDatabase.
+     */
+    @Provides
+    @Singleton
+    internal fun provideMultiAccountDatabase(
+        @ApplicationContext applicationContext: Context,
+        @Named(MULTI_ACCOUNT_DATABASE_PASSPHRASE) passphrase: ByteArray?,
+        sqlCipherManager: SQLCipherManager,
+    ): MultiAccountDatabase {
+        if (passphrase == null) {
+            Timber.w("No passphrase, the multi-account database uses its unencrypted fallback")
+            return MultiAccountDatabase.initFallback(applicationContext)
+        }
+        return try {
+            sqlCipherManager.migrateToSecureDatabase(MULTI_ACCOUNT_DATABASE_NAME, passphrase)
+            MultiAccountDatabase.init(
+                applicationContext,
+                SupportOpenHelperFactory(passphrase, null, false),
+            )
+        } catch (e: Exception) {
+            // The passphrase can be read, so the file itself is damaged. The fallback is not used
+            // here, because the merger would merge it into itself and delete it.
+            Timber.e(e, "Failed to open the multi-account database, it is reset")
+            sqlCipherManager.destructSecureDatabase(MULTI_ACCOUNT_DATABASE_NAME)
+            MultiAccountDatabase.init(
+                applicationContext,
+                FrameworkSQLiteOpenHelperFactory(),
+            )
+        }
+    }
+
+    @Provides
+    @Singleton
+    internal fun provideRegisteredAccountDao(database: MultiAccountDatabase): RegisteredAccountDao =
+        database.registeredAccountDao()
 
     @Provides
     @Singleton

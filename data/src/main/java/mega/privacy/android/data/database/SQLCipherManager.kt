@@ -150,6 +150,13 @@ internal data class SQLCipherManager @Inject constructor(
         }
     }
 
+    /**
+     * Whether the passphrase file is encrypted and encryption is unavailable. [getPassphrase]
+     * returns the encrypted bytes in that case, which cannot open the database.
+     */
+    fun isPassphraseUnreadable(): Boolean = streamingAead == null && passphraseFile.exists() &&
+        passphraseFile.length() != PASSPHRASE_LENGTH.toLong()
+
     fun getPassphrase(): ByteArray {
         return if (passphraseFile.exists()) {
             Timber.d("Passphrase file exists")

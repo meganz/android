@@ -59,6 +59,7 @@ import mega.privacy.android.data.repository.LinksRepositoryImpl
 import mega.privacy.android.data.repository.MediaRecorderRepositoryImpl
 import mega.privacy.android.data.repository.MegaNodeRepository
 import mega.privacy.android.data.repository.MegaNodeRepositoryImpl
+import mega.privacy.android.data.repository.MultiAccountRepositoryImpl
 import mega.privacy.android.data.repository.NodeRepositoryImpl
 import mega.privacy.android.data.repository.PermissionRepositoryImpl
 import mega.privacy.android.data.repository.RegexRepositoryImpl
@@ -131,6 +132,7 @@ import mega.privacy.android.domain.repository.InitializationRepository
 import mega.privacy.android.domain.repository.LinksRepository
 import mega.privacy.android.domain.repository.MediaPlayerRepository
 import mega.privacy.android.domain.repository.MediaRecorderRepository
+import mega.privacy.android.domain.repository.MultiAccountRepository
 import mega.privacy.android.domain.repository.NetworkRepository
 import mega.privacy.android.domain.repository.NodeRepository
 import mega.privacy.android.domain.repository.NotificationsRepository
@@ -467,6 +469,10 @@ internal abstract class RepositoryModule {
     @Binds
     @Singleton
     abstract fun bindAgeSignalRepository(implementation: AgeSignalRepositoryImpl): AgeSignalRepository
+
+    @Binds
+    @Singleton
+    abstract fun bindMultiAccountRepository(implementation: MultiAccountRepositoryImpl): MultiAccountRepository
 
     @Binds
     @Singleton
