@@ -26,6 +26,7 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.text.AnnotatedString
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import com.google.common.truth.Truth.assertThat
 import dagger.hilt.android.testing.HiltAndroidTest
 import mega.privacy.android.app.R
 import mega.privacy.android.core.ui.test.fromId
@@ -75,11 +76,14 @@ class ChangePasswordComposeViewTest {
     }
 
     @Composable
-    private fun ChangePasswordViewWithNoActions(uiState: ChangePasswordUIState) {
+    private fun ChangePasswordViewWithNoActions(
+        uiState: ChangePasswordUIState,
+        onPasswordTextChanged: (String) -> Unit = {},
+    ) {
         ChangePasswordView(
             uiState = uiState,
             onSnackBarShown = {},
-            onPasswordTextChanged = {},
+            onPasswordTextChanged = onPasswordTextChanged,
             onConfirmPasswordTextChanged = {},
             onTnCLinkClickListener = {},
             onTriggerChangePassword = {},
@@ -116,6 +120,45 @@ class ChangePasswordComposeViewTest {
         composeTestRule.onNode(passwordField).assert(hasNewPassword)
         composeTestRule.onNode(confirmPasswordField).assert(hasNewPassword)
     }
+
+    @Test
+    fun `test that onPasswordTextChanged is called with the typed text when the user types a password`() {
+        val passwordChanges = mutableListOf<String>()
+        composeTestRule.setContent {
+            ChangePasswordViewWithNoActions(
+                uiState = ChangePasswordUIState(),
+                onPasswordTextChanged = { passwordChanges += it },
+            )
+        }
+
+        composeTestRule.onNode(passwordField()).performTextInput(NEW_PASSWORD)
+
+        composeTestRule.runOnIdle {
+            assertThat(passwordChanges.last()).isEqualTo(NEW_PASSWORD)
+        }
+    }
+
+    @Test
+    fun `test that onPasswordTextChanged is not called when the saved instance state is restored`() {
+        val passwordChanges = mutableListOf<String>()
+        val restorationTester = StateRestorationTester(composeTestRule)
+        restorationTester.setContent {
+            ChangePasswordViewWithNoActions(
+                uiState = ChangePasswordUIState(),
+                onPasswordTextChanged = { passwordChanges += it },
+            )
+        }
+        composeTestRule.onNode(passwordField()).performTextInput(NEW_PASSWORD)
+        val changeCountBeforeRestore = composeTestRule.runOnIdle { passwordChanges.size }
+
+        restorationTester.emulateSavedInstanceStateRestore()
+
+        composeTestRule.runOnIdle {
+            assertThat(passwordChanges).hasSize(changeCountBeforeRestore)
+        }
+    }
+
+    private fun passwordField() = hasSetTextAction() and hasAnyAncestor(hasTestTag(PASSWORD_TEST_TAG))
 
     @Test
     fun `test that on first load should render with correct state`() {

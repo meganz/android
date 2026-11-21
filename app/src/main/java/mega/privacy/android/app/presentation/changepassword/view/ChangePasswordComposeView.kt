@@ -19,7 +19,7 @@ import androidx.compose.foundation.layout.wrapContentSize
 import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.Button
 import androidx.compose.material.ButtonDefaults
@@ -38,8 +38,10 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
@@ -57,6 +59,7 @@ import androidx.compose.ui.tooling.preview.PreviewLightDark
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
+import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.launch
 import mega.privacy.android.app.R
 import mega.privacy.android.app.presentation.changepassword.extensions.toStrengthAttribute
@@ -200,8 +203,11 @@ fun ChangePasswordView(
         }
     ) { padding ->
         val context = LocalContext.current
-        var passwordText: String? by rememberSaveable { mutableStateOf(null) }
-        var confirmPasswordText: String? by rememberSaveable { mutableStateOf(null) }
+        val passwordState = rememberTextFieldState()
+        val confirmPasswordState = rememberTextFieldState()
+        var isPasswordEdited by rememberSaveable { mutableStateOf(false) }
+        val currentOnPasswordTextChanged by rememberUpdatedState(onPasswordTextChanged)
+        val currentOnConfirmPasswordTextChanged by rememberUpdatedState(onConfirmPasswordTextChanged)
         var isTnCChecked by remember { mutableStateOf(false) }
         var showParkAccountConfirmation by remember { mutableStateOf(false) }
         var parkAccountPassword by remember { mutableStateOf("") }
@@ -228,9 +234,28 @@ fun ChangePasswordView(
 
                 else -> {
                     saveAttempted = true
-                    onValidateOnSave(passwordText.orEmpty(), confirmPasswordText.orEmpty())
+                    onValidateOnSave(
+                        passwordState.text.toString(),
+                        confirmPasswordState.text.toString(),
+                    )
                 }
             }
+        }
+
+        // drop(1) skips the first value, because it is the initial or restored text and not a change by the user.
+        LaunchedEffect(passwordState) {
+            snapshotFlow { passwordState.text.toString() }
+                .drop(1)
+                .collect { value ->
+                    isPasswordEdited = true
+                    currentOnPasswordTextChanged(value)
+                }
+        }
+
+        LaunchedEffect(confirmPasswordState) {
+            snapshotFlow { confirmPasswordState.text.toString() }
+                .drop(1)
+                .collect { currentOnConfirmPasswordTextChanged() }
         }
 
         LaunchedEffect(uiState.snackBarMessage) {
@@ -248,7 +273,7 @@ fun ChangePasswordView(
 
         LaunchedEffect(uiState.isPromptedMultiFactorAuth) {
             if (uiState.isPromptedMultiFactorAuth) {
-                onPromptedMultiFactorAuth(passwordText.orEmpty())
+                onPromptedMultiFactorAuth(passwordState.text.toString())
             }
         }
 
@@ -287,12 +312,8 @@ fun ChangePasswordView(
                     .padding(top = 17.dp)
                     .testTag(PASSWORD_TEST_TAG),
                 hint = stringResource(id = passwordLabel),
-                onTextChange = { value ->
-                    passwordText = value
-                    onPasswordTextChanged(value)
-                },
-                text = passwordText.orEmpty(),
-                errorText = if ((passwordText != null || saveAttempted) && (uiState.isCurrentPassword || uiState.passwordError != null)) {
+                state = passwordState,
+                errorText = if ((isPasswordEdited || saveAttempted) && (uiState.isCurrentPassword || uiState.passwordError != null)) {
                     uiState.passwordError?.let { res ->
                         stringResource(id = res)
                     }.takeIf {
@@ -300,10 +321,10 @@ fun ChangePasswordView(
                     }
                 } else null,
                 imeAction = ImeAction.Next,
-                keyboardActions = KeyboardActions(onNext = { confirmPasswordFocusRequester.requestFocus() }),
+                onKeyboardAction = { confirmPasswordFocusRequester.requestFocus() },
                 onFocusChanged = { hasFocus ->
                     if (hasFocus.not() && uiState.isResetPasswordMode.not()) {
-                        onValidatePassword(passwordText.orEmpty())
+                        onValidatePassword(passwordState.text.toString())
                     }
                 }
             )
@@ -319,15 +340,10 @@ fun ChangePasswordView(
                     .testTag(CONFIRM_PASSWORD_TEST_TAG)
                     .focusRequester(confirmPasswordFocusRequester),
                 hint = stringResource(id = R.string.my_account_change_password_newPassword2),
-                onTextChange = { value ->
-                    confirmPasswordText = value
-                    onConfirmPasswordTextChanged()
-                },
-                text = confirmPasswordText.orEmpty(),
+                state = confirmPasswordState,
                 imeAction = ImeAction.Done,
                 errorText = uiState.confirmPasswordError?.let { res -> stringResource(id = res) }
                     .takeIf { uiState.confirmPasswordError != null },
-                keyboardActions = KeyboardActions(onNext = { onConfirmPasswordChange() }),
             )
 
             if (uiState.isParkAccountMode.not()) {
@@ -348,7 +364,7 @@ fun ChangePasswordView(
                 isEnabled = uiState.isCurrentPassword.not(),
                 isResetPasswordMode = uiState.isResetPasswordMode,
                 isPasswordValidated = uiState.isSaveValidationSuccessful,
-                passwordText = passwordText.orEmpty(),
+                passwordText = passwordState.text.toString(),
                 onTriggerResetPassword = if (uiState.isParkAccountMode) {
                     { password ->
                         parkAccountPassword = password
