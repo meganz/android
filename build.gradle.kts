@@ -15,6 +15,8 @@ extra["appVersion"] = "16.16"
 
 // Sdk and tools
 extra["compileSdkVersion"] = 37
+// Compose 1.13 requires compileSdk 37.1 or later.
+extra["compileSdkMinorVersion"] = 1
 extra["minSdkVersion"] = 28
 extra["targetSdkVersion"] = 37
 

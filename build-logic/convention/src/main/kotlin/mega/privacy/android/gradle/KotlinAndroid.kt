@@ -19,6 +19,8 @@ internal fun Project.configureKotlinAndroid(
     commonExtension.apply {
         val compileSdkVersion: Int by rootProject.extra
         compileSdk = compileSdkVersion
+        val compileSdkMinorVersion: Int by rootProject.extra
+        compileSdkMinor = compileSdkMinorVersion
 
         val buildTools: String by rootProject.extra
         buildToolsVersion = buildTools

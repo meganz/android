@@ -17,6 +17,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderDefaults
+import androidx.compose.material3.rememberSliderState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
@@ -78,10 +79,11 @@ fun VolumeSlider(
         modifier = modifier.height(ThumbSize.height),
         contentAlignment = Alignment.BottomStart,
     ) {
+        val sliderState = rememberSliderState(value = value, trackRange = 0f..MAX_VOLUME)
+        sliderState.value = value
         Slider(
-            value = value,
+            state = sliderState,
             onValueChange = onValueChange,
-            valueRange = 0f..MAX_VOLUME,
             colors = colors,
             interactionSource = interactionSource,
             thumb = {
@@ -92,7 +94,7 @@ fun VolumeSlider(
                 )
             },
             track = { sliderState ->
-                val range = sliderState.valueRange
+                val range = sliderState.trackRange
                 val trackFraction =
                     ((sliderState.value - range.start) / (range.endInclusive - range.start))
                         .coerceIn(0f, 1f)
