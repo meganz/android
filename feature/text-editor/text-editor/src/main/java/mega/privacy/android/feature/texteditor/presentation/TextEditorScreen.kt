@@ -364,6 +364,17 @@ fun TextEditorScreen(
         )
     }
 
+    if (uiState.isFolderLinkFileNotFound) {
+        BasicDialog(
+            title = stringResource(sharedR.string.file_preview_error_title),
+            description = stringResource(sharedR.string.error_fail_to_play_video_message),
+            positiveButtonText = stringResource(sharedR.string.error_dialog_confirm_button),
+            onPositiveButtonClicked = onBack,
+            onDismiss = onBack,
+            dismissOnClickOutside = false,
+        )
+    }
+
     val snackbarHostState = LocalSnackBarHostState.current ?: remember { SnackbarHostState() }
     val genericErrorMessage = stringResource(sharedR.string.general_request_failed_message)
     val lineTooltipTemplate = stringResource(sharedR.string.text_editor_fast_scroll_line_tooltip)
@@ -397,7 +408,7 @@ fun TextEditorScreen(
 
     // The error content replaces the document, so every action that would operate on it -- the
     // toolbar actions, the node options menu, the bottom bar -- has nothing to act on.
-    val hasError = uiState.errorEvent == triggered
+    val hasError = uiState.errorEvent == triggered || uiState.isFolderLinkFileNotFound
     // The results bar takes the bottom bar's place while search is active.
     val showBottomBar = uiState.mode != TextEditorMode.Edit
             && uiState.mode != TextEditorMode.Create
@@ -514,17 +525,21 @@ fun TextEditorScreen(
                     }
 
                     hasError -> {
-                        val messageRes = uiState.errorMessageRes
-                        TextEditorErrorContent(
-                            description = when {
-                                uiState.isNoInternetError ->
-                                    stringResource(sharedR.string.error_no_internet_message)
+                        // Only the file not found dialog shows, because "Try again"
+                        // cannot find a folder link file.
+                        if (!uiState.isFolderLinkFileNotFound) {
+                            val messageRes = uiState.errorMessageRes
+                            TextEditorErrorContent(
+                                description = when {
+                                    uiState.isNoInternetError ->
+                                        stringResource(sharedR.string.error_no_internet_message)
 
-                                messageRes != null -> stringResource(messageRes)
-                                else -> stringResource(sharedR.string.file_preview_error_description)
-                            },
-                            onRetry = if (uiState.isErrorRetryable) viewModel::retryLoad else null,
-                        )
+                                    messageRes != null -> stringResource(messageRes)
+                                    else -> stringResource(sharedR.string.file_preview_error_description)
+                                },
+                                onRetry = if (uiState.isErrorRetryable) viewModel::retryLoad else null,
+                            )
+                        }
                     }
 
                     // A Markdown file never falls through to the raw chunked view: while the

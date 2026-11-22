@@ -465,13 +465,20 @@ class TextEditorComposeViewModel @AssistedInject constructor(
                     setFileName(folderNode.name)
                 } else {
                     val exception = folderNodeResult.exceptionOrNull()
+                    // `exception` is null when the folder link session does not have the node, for
+                    // example after a restore, because only the folder link screen logs in again.
+                    if (exception == null) {
+                        Timber.w("Text editor: the folder link file is not found")
+                        _uiState.update { it.copy(isLoading = false, isFolderLinkFileNotFound = true) }
+                        return@launch
+                    }
                     Timber.e(exception, "Text editor: failed to resolve folder link node")
                     _uiState.update {
                         it.copy(
                             isLoading = false,
                             errorEvent = triggered,
-                            errorMessageRes = exception?.presentableMessageRes(),
-                            isErrorRetryable = exception?.isRetryableFailure ?: true,
+                            errorMessageRes = exception.presentableMessageRes(),
+                            isErrorRetryable = exception.isRetryableFailure,
                         )
                     }
                     return@launch

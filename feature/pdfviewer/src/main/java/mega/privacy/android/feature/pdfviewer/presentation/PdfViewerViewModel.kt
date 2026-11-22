@@ -305,7 +305,11 @@ internal class PdfViewerViewModel @AssistedInject constructor(
                     _state.update {
                         it.copy(
                             isLoading = false,
-                            error = PdfViewerError.StreamingError(error.message),
+                            error = if (error is FolderLinkFileNotFoundException) {
+                                PdfViewerError.FolderLinkFileNotFound
+                            } else {
+                                PdfViewerError.StreamingError(error.message)
+                            },
                         )
                     }
                 }
@@ -319,7 +323,7 @@ internal class PdfViewerViewModel @AssistedInject constructor(
 
         NodeSourceType.FOLDER_LINK -> getFolderLinkNodeContentUriUseCase(
             getPublicNodeByIdUseCase(NodeId(args.nodeHandle)) as? TypedFileNode
-                ?: throw IllegalStateException("The folder link file is not found")
+                ?: throw FolderLinkFileNotFoundException()
         )
 
         else -> getNodeContentUriUseCase(
@@ -1505,6 +1509,9 @@ internal class PdfViewerViewModel @AssistedInject constructor(
         const val INVALID_NODE_HANDLE = -1L
     }
 }
+
+private class FolderLinkFileNotFoundException :
+    IllegalStateException("The folder link file is not found")
 
 /**
  * The longest text, in UTF-16 values, that a copy writes to the clipboard. At 2 bytes a value it

@@ -759,6 +759,27 @@ class PdfViewerViewModelTest {
         }
 
     @Test
+    fun `test that init shows FolderLinkFileNotFound when the folder link file is not found`() =
+        runTest {
+            wheneverBlocking { getPublicNodeByIdUseCase(NodeId(12345L)) }.thenReturn(null)
+
+            underTest = initViewModel(
+                args = defaultArgs.copy(
+                    localOrExternalUri = null,
+                    nodeSourceType = NodeSourceType.FOLDER_LINK,
+                )
+            )
+            advanceUntilIdle()
+
+            underTest.state.test {
+                val state = awaitItem()
+                assertThat(state.isLoading).isFalse()
+                assertThat(state.error).isEqualTo(PdfViewerError.FolderLinkFileNotFound)
+            }
+            verifyNoInteractions(getFolderLinkNodeContentUriUseCase, getBoundedDataBytesFromUrlUseCase)
+        }
+
+    @Test
     fun `test that init resolves the content of a chat file when the node is not in the account`() =
         runTest {
             val chatFile = mock<ChatDefaultFile>()

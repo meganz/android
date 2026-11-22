@@ -39,6 +39,13 @@ internal sealed class PdfViewerError {
     data class StreamingError(val message: String?) : PdfViewerError()
 
     /**
+     * The file of a folder link is not found. This occurs after the app is restored, because the
+     * folder link session is not restored. "Try again" cannot fix it, so the viewer shows a dialog
+     * and goes back to the folder link, which logs in again.
+     */
+    data object FolderLinkFileNotFound : PdfViewerError()
+
+    /**
      * Generic error
      *
      * @param throwable Internal detail for logging/debugging only. Never displayed to the user.

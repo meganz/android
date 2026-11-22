@@ -42,6 +42,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.platform.LocalClipboard
 import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.platform.toClipEntry
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
@@ -58,6 +59,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import mega.android.core.ui.components.LocalSnackBarHostState
 import mega.android.core.ui.components.MegaScaffoldWithTopAppBarScrollBehavior
+import mega.android.core.ui.components.dialogs.BasicDialog
 import mega.android.core.ui.components.indicators.InfiniteProgressBarIndicator
 import mega.android.core.ui.model.menu.MenuActionWithIcon
 import mega.android.core.ui.preview.CombinedThemePreviews
@@ -393,18 +395,22 @@ internal fun PdfViewerScreen(
                         }
 
                         uiState.error != null && !uiState.isPasswordError -> {
-                            val verticalInset = maxOf(
-                                innerPadding.calculateTopPadding(),
-                                innerPadding.calculateBottomPadding(),
-                            )
-                            PdfViewerErrorContent(
-                                onRetry = onRetry,
-                                // The larger inset keeps the content centred and clear of both bars.
-                                modifier = Modifier
-                                    .fillMaxSize()
-                                    .verticalScroll(rememberScrollState())
-                                    .padding(vertical = verticalInset),
-                            )
+                            // Only the file not found dialog shows, because "Try again"
+                            // cannot find a folder link file.
+                            if (uiState.error !is PdfViewerError.FolderLinkFileNotFound) {
+                                val verticalInset = maxOf(
+                                    innerPadding.calculateTopPadding(),
+                                    innerPadding.calculateBottomPadding(),
+                                )
+                                PdfViewerErrorContent(
+                                    onRetry = onRetry,
+                                    // The larger inset keeps the content centred and clear of both bars.
+                                    modifier = Modifier
+                                        .fillMaxSize()
+                                        .verticalScroll(rememberScrollState())
+                                        .padding(vertical = verticalInset),
+                                )
+                            }
                         }
 
                         // Note: when isPasswordError=true, no branch matches intentionally.
@@ -528,6 +534,18 @@ internal fun PdfViewerScreen(
                 isAutoShowKeyboard = passwordDialogAutoKeyboard,
             )
         }
+
+        if (uiState.error is PdfViewerError.FolderLinkFileNotFound) {
+            BasicDialog(
+                modifier = Modifier.testTag(PDF_VIEWER_FILE_NOT_FOUND_DIALOG_TAG),
+                title = stringResource(sharedR.string.file_preview_error_title),
+                description = stringResource(sharedR.string.error_fail_to_play_video_message),
+                positiveButtonText = stringResource(sharedR.string.error_dialog_confirm_button),
+                onPositiveButtonClicked = onBack,
+                onDismiss = onBack,
+                dismissOnClickOutside = false,
+            )
+        }
     }
 }
 
@@ -540,6 +558,37 @@ private fun PdfViewerScreenErrorPreview() {
                 isLoading = false,
                 title = "Document.pdf",
                 error = PdfViewerError.FileNotFound,
+            ),
+            onBack = {},
+            onMoreClicked = {},
+            onPageChanged = { _, _ -> },
+            onLoadComplete = {},
+            onError = {},
+            onSubmitPassword = {},
+            onDismissPasswordDialog = {},
+            onPasswordInputChanged = {},
+            onRetry = {},
+            onUploadToCloudDrive = {},
+            onActivateSearch = {},
+            onDeactivateSearch = {},
+            onSearchQueryChanged = {},
+            onNavigateToNextMatch = {},
+            onNavigateToPreviousMatch = {},
+            bottomBarActions = emptyList(),
+            singleNodeActionHandler = SingleNodeActionHandler { _, _ -> },
+        )
+    }
+}
+
+@CombinedThemePreviews
+@Composable
+private fun PdfViewerScreenFolderLinkFileNotFoundPreview() {
+    AndroidThemeForPreviews {
+        PdfViewerScreen(
+            uiState = PdfViewerState(
+                isLoading = false,
+                title = "Document.pdf",
+                error = PdfViewerError.FolderLinkFileNotFound,
             ),
             onBack = {},
             onMoreClicked = {},
@@ -619,6 +668,7 @@ internal fun onDocumentTap(
     }
 }
 
+internal const val PDF_VIEWER_FILE_NOT_FOUND_DIALOG_TAG = "pdf_viewer:file_not_found_dialog"
 private const val PASSWORD_DIALOG_DELAY_MS = 500L
 private const val SYSTEM_BARS_HIDE_DELAY_MS = 1500L
 private const val PAGE_INDICATOR_AUTO_HIDE_MS = 2000L

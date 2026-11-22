@@ -373,6 +373,26 @@ class PdfViewerScreenTest {
     }
 
     @Test
+    fun `test that the file not found dialog replaces the error content when the folder link file is not found`() {
+        setContent(defaultState(error = PdfViewerError.FolderLinkFileNotFound))
+
+        composeTestRule.onNodeWithTag(PDF_VIEWER_FILE_NOT_FOUND_DIALOG_TAG, useUnmergedTree = true)
+            .assertIsDisplayed()
+        composeTestRule.onNodeWithTag(PDF_VIEWER_ERROR_CONTENT_TAG).assertDoesNotExist()
+    }
+
+    @Test
+    fun `test that onBack is invoked when the button of the file not found dialog is clicked`() {
+        setContent(defaultState(error = PdfViewerError.FolderLinkFileNotFound))
+
+        val confirmLabel =
+            composeTestRule.activity.getString(sharedR.string.error_dialog_confirm_button)
+        composeTestRule.onNodeWithText(confirmLabel).performClick()
+
+        verify(onBack).invoke()
+    }
+
+    @Test
     fun `test that onDismissPasswordDialog is invoked when cancel button is clicked on password dialog`() {
         setContent(defaultState(error = PdfViewerError.PasswordProtected))
 

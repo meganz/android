@@ -20,6 +20,7 @@ internal const val INVALID_NODE_HANDLE = -1L
  * @param errorMessageRes Optional localized message for a failure the UI can name; null falls back to the generic error copy. Cleared when the load is retried.
  * @param isNoInternetError True when the current error event was caused by no internet connectivity; UI shows the no-internet message instead of [errorMessageRes].
  * @param isErrorRetryable False when reloading can only reproduce the current error event (expired, disabled or terminated link); the UI drops the retry action.
+ * @param isFolderLinkFileNotFound True when the file of a folder link is not found. This occurs after the app is restored, because the folder link session is not restored. The UI shows a dialog that goes back to the folder link, which logs in again.
  * @param showDiscardDialog True when the discard-changes confirmation dialog should be shown (Edit/Create, unsaved changes).
  * @param exitAfterCreateDiscardEvent One-shot event when Create mode user confirms discard; UI should pop without save.
  * @param isRestoringContent True while content is being reverted/updated in background (e.g. discard); show loading overlay.
@@ -35,6 +36,7 @@ data class TextEditorComposeUiState(
     @StringRes val errorMessageRes: Int? = null,
     val isNoInternetError: Boolean = false,
     val isErrorRetryable: Boolean = true,
+    val isFolderLinkFileNotFound: Boolean = false,
     val mode: TextEditorMode = TextEditorMode.View,
     val showLineNumbers: Boolean = false,
     val showDiscardDialog: Boolean = false,

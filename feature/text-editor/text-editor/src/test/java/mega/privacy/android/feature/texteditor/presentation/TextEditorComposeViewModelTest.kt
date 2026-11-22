@@ -3434,7 +3434,7 @@ internal class TextEditorComposeViewModelTest {
     }
 
     @Test
-    fun `test that init shows error when folder link node cannot be resolved`() = runTest {
+    fun `test that init sets isFolderLinkFileNotFound when folder link node is not found`() = runTest {
         whenever(getPublicChildNodeFromIdUseCase(NodeId(FOLDER_LINK_HANDLE))).thenReturn(null)
 
         initUnderTest(nodeHandle = FOLDER_LINK_HANDLE, isFolderLink = true)
@@ -3446,7 +3446,22 @@ internal class TextEditorComposeViewModelTest {
         )
         val state = underTest.uiState.value
         assertThat(state.isLoading).isFalse()
+        assertThat(state.isFolderLinkFileNotFound).isTrue()
+        assertThat(state.errorEvent).isEqualTo(consumed)
+    }
+
+    @Test
+    fun `test that init shows error when folder link node lookup throws`() = runTest {
+        whenever(getPublicChildNodeFromIdUseCase(NodeId(FOLDER_LINK_HANDLE)))
+            .thenThrow(RuntimeException("lookup failed"))
+
+        initUnderTest(nodeHandle = FOLDER_LINK_HANDLE, isFolderLink = true)
+        advanceUntilIdle()
+
+        val state = underTest.uiState.value
+        assertThat(state.isLoading).isFalse()
         assertThat(state.errorEvent).isEqualTo(triggered)
+        assertThat(state.isFolderLinkFileNotFound).isFalse()
     }
 
     @Test
