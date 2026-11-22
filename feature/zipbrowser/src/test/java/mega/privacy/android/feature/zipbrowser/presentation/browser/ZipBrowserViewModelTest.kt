@@ -70,6 +70,8 @@ import mega.privacy.android.shared.nodes.model.NodeViewItem
 import mega.privacy.android.shared.nodes.model.ZipEntryTypedFileNode
 import mega.privacy.android.navigation.destination.ZipEntryPreviewNavKey
 import mega.privacy.android.feature.zipbrowser.presentation.preview.ZipEntryPreviewSiblings
+import mega.privacy.android.domain.entity.GifFileTypeInfo
+import mega.privacy.android.domain.entity.SvgFileTypeInfo
 import mega.privacy.android.domain.entity.StaticImageFileTypeInfo
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.BeforeEach
@@ -1255,6 +1257,32 @@ class ZipBrowserViewModelTest {
 
                 assertThat(zipEntryPreviewSiblings.peek(ARCHIVE, "b.jpg"))
                     .containsExactly("a.jpg", "b.jpg")
+                    .inOrder()
+            }
+        }
+
+    @Test
+    fun `test that putPreviewSiblings stores the GIF and SVG files of the folder with the other images`() =
+        runTest {
+            stubIndex(entry(0, "a.jpg"), entry(1, "b.gif"), entry(2, "c.svg"), entry(3, "d.pdf"))
+            whenever(getFileTypeInfoByNameUseCase(eq("a.jpg"), any()))
+                .thenReturn(StaticImageFileTypeInfo(mimeType = "image/jpeg", extension = "jpg"))
+            whenever(getFileTypeInfoByNameUseCase(eq("b.gif"), any()))
+                .thenReturn(GifFileTypeInfo(mimeType = "image/gif", extension = "gif"))
+            whenever(getFileTypeInfoByNameUseCase(eq("c.svg"), any()))
+                .thenReturn(SvgFileTypeInfo(mimeType = "image/svg+xml", extension = "svg"))
+            val key = ZipEntryPreviewNavKey(zipFilePath = ARCHIVE, entryPath = "a.jpg")
+
+            underTest.uiState.test {
+                val file = awaitData().items
+                    .map { it.node }
+                    .filterIsInstance<ZipEntryTypedFileNode>()
+                    .first { it.entryPath == "a.jpg" }
+
+                underTest.putPreviewSiblings(key, file)
+
+                assertThat(zipEntryPreviewSiblings.peek(ARCHIVE, "a.jpg"))
+                    .containsExactly("a.jpg", "b.gif", "c.svg")
                     .inOrder()
             }
         }

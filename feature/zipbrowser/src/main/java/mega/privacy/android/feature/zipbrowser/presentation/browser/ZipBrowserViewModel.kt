@@ -30,6 +30,7 @@ import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import mega.privacy.android.core.coroutine.asUiStateFlow
+import mega.privacy.android.domain.entity.ImageFileTypeInfo
 import mega.privacy.android.domain.entity.SortOrder
 import mega.privacy.android.domain.entity.node.NodeId
 import mega.privacy.android.domain.entity.node.NodeSourceType
@@ -772,16 +773,24 @@ internal class ZipBrowserViewModel @AssistedInject constructor(
 
     /**
      * The entries the preview can page through: the files of the current folder that open in the
-     * same kind of viewer, in the order the listing shows them.
+     * same kind of viewer, in the order the listing shows them. The pager shows every kind of
+     * image, so a GIF or an SVG file is a sibling of a JPEG file.
      */
     fun siblingPathsOf(file: ZipEntryTypedFileNode): List<String> =
         (uiState.value.listState as? ZipBrowserListState.Data)
             ?.items
             ?.map { it.node }
             ?.filterIsInstance<ZipEntryTypedFileNode>()
-            ?.filter { it.type::class == file.type::class }
+            ?.filter { it.opensInTheSameViewerAs(file) }
             ?.map { it.entryPath }
             .orEmpty()
+
+    private fun ZipEntryTypedFileNode.opensInTheSameViewerAs(file: ZipEntryTypedFileNode) =
+        if (file.type is ImageFileTypeInfo) {
+            type is ImageFileTypeInfo && !isNestedArchive
+        } else {
+            type::class == file.type::class
+        }
 
     private fun listState(): Flow<ZipBrowserListState> =
         combine(archiveIndex(), displayPreferences()) { indexResult, preferences ->
