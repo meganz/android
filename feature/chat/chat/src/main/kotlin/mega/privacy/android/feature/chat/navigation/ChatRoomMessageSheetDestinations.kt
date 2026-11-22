@@ -1,12 +1,21 @@
 package mega.privacy.android.feature.chat.navigation
 
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation3.runtime.EntryProviderScope
 import androidx.navigation3.runtime.NavKey
+import de.palm.composestateevents.EventEffect
 import kotlinx.collections.immutable.toImmutableList
 import kotlinx.serialization.Serializable
 import mega.privacy.android.analytics.Analytics
+import mega.privacy.android.feature.chat.components.reaction.ReactionsInfoView
 import mega.privacy.android.feature.chat.room.actions.model.MessageAction
+import mega.privacy.android.feature.chat.room.reactions.ChatReactionsInfoViewModel
+import mega.privacy.android.feature.chat.room.reactions.model.ChatReactionsInfoUiState
+import mega.privacy.android.feature.chat.room.reactions.model.ReactionUserClick
 import mega.privacy.android.feature.chat.room.view.ChatMessageActionTexts
 import mega.privacy.android.feature.chat.room.view.ChatRoomEmojiPickerSheet
 import mega.privacy.android.feature.chat.room.view.ChatRoomMessageNotSentSheet
@@ -14,6 +23,7 @@ import mega.privacy.android.feature.chat.room.view.ChatRoomMessageOptionsSheet
 import mega.privacy.android.feature.chat.room.view.ChatRoomMessageSheetTexts
 import mega.privacy.android.navigation.contract.NavigationHandler
 import mega.privacy.android.navigation.contract.bottomsheet.bottomSheetMetadata
+import mega.privacy.android.navigation.destination.ContactInfoNavKey
 import mega.privacy.mobile.analytics.event.ChatConversationAddToCloudDriveActionMenuItemEvent
 import mega.privacy.mobile.analytics.event.ChatConversationAvailableOfflineActionMenuItemEvent
 import mega.privacy.mobile.analytics.event.ChatConversationCopyActionMenuItemEvent
@@ -72,6 +82,22 @@ data class ChatRoomMessageNotSentSheetNavKey(
 ) : NavKey
 
 /**
+ * Sheet with the reactions of a message and the users who gave them.
+ *
+ * @property chatId Id of the chat room.
+ * @property messageId Id of the message.
+ * @property initialReaction The reaction that the sheet shows first.
+ */
+@Serializable
+data class ChatRoomReactionsInfoSheetNavKey(
+    val chatId: Long,
+    val messageId: Long,
+    val initialReaction: String,
+) : NavKey{
+    override fun toString() = "ChatRoomReactionsInfoSheetNavKey"
+}
+
+/**
  * What the user selected in a message sheet. The sheet returns it under [KEY], and the chat room
  * with the same [chatId] runs it.
  */
@@ -107,6 +133,15 @@ sealed interface ChatRoomMessageSheetResult {
         override val chatId: Long,
         override val messageId: Long,
         val reaction: String,
+    ) : ChatRoomMessageSheetResult
+
+    /**
+     * Tell the user that the current user was selected in the reactions information sheet,
+     * because the current user has no contact information.
+     */
+    data class ReactionUserIsMe(
+        override val chatId: Long,
+        override val messageId: Long,
     ) : ChatRoomMessageSheetResult
 
     companion object {
@@ -169,6 +204,49 @@ fun EntryProviderScope<NavKey>.chatRoomMessageSheetDestinations(
                     ),
                 )
             },
+        )
+    }
+
+    entry<ChatRoomReactionsInfoSheetNavKey>(metadata = bottomSheetMetadata()) { key ->
+        val viewModel = hiltViewModel<
+                ChatReactionsInfoViewModel,
+                ChatReactionsInfoViewModel.Factory,
+                > { factory ->
+            factory.create(
+                ChatReactionsInfoViewModel.Args(chatId = key.chatId, messageId = key.messageId)
+            )
+        }
+        val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+        val state = uiState as? ChatReactionsInfoUiState.Data ?: return@entry
+        if (state.reactions.isEmpty()) {
+            LaunchedEffect(Unit) { navigationHandler.back() }
+            return@entry
+        }
+        EventEffect(
+            event = state.userClickEvent,
+            onConsumed = viewModel::onUserClickEventConsumed,
+        ) { click ->
+            when (click) {
+                ReactionUserClick.Me -> navigationHandler.returnResult(
+                    ChatRoomMessageSheetResult.KEY,
+                    ChatRoomMessageSheetResult.ReactionUserIsMe(
+                        chatId = key.chatId,
+                        messageId = key.messageId,
+                    ),
+                )
+
+                is ReactionUserClick.Contact -> {
+                    navigationHandler.back()
+                    navigationHandler.navigate(ContactInfoNavKey(email = click.email))
+                }
+
+                ReactionUserClick.NotContact -> navigationHandler.back()
+            }
+        }
+        ReactionsInfoView(
+            currentReaction = key.initialReaction,
+            reactionList = state.reactions,
+            onUserClick = viewModel::onUserClick,
         )
     }
 

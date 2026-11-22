@@ -12,17 +12,14 @@ import de.palm.composestateevents.triggered
 import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.toImmutableList
 import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.coroutineScope
-import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.filter
-import kotlinx.coroutines.flow.mapLatest
 import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.launch
@@ -54,8 +51,6 @@ import mega.privacy.android.domain.usecase.chat.message.delete.DeleteMessagesUse
 import mega.privacy.android.domain.usecase.chat.message.forward.ForwardMessagesUseCase
 import mega.privacy.android.domain.usecase.chat.message.reactions.AddReactionUseCase
 import mega.privacy.android.domain.usecase.chat.message.reactions.DeleteReactionUseCase
-import mega.privacy.android.domain.usecase.contact.GetMyUserHandleUseCase
-import mega.privacy.android.domain.usecase.contact.GetParticipantFullNameUseCase
 import mega.privacy.android.domain.usecase.contact.InviteContactWithHandleUseCase
 import mega.privacy.android.domain.usecase.favourites.IsAvailableOfflineUseCase
 import mega.privacy.android.domain.usecase.node.GetNodeContentUriUseCase
@@ -72,7 +67,6 @@ import mega.privacy.android.feature.chat.room.actions.model.ChatRoomActionEvent
 import mega.privacy.android.feature.chat.room.actions.model.ChatRoomActionMessage
 import mega.privacy.android.feature.chat.room.actions.model.ChatRoomActionsUiState
 import mega.privacy.android.feature.chat.room.actions.model.MessageAction
-import mega.privacy.android.feature.chat.room.actions.model.ReactionsInfo
 import mega.privacy.android.feature.chat.runCatchingCancellable
 import timber.log.Timber
 import java.util.UUID
@@ -88,8 +82,6 @@ import java.util.UUID
 @HiltViewModel(assistedFactory = ChatRoomActionsViewModel.Factory::class)
 class ChatRoomActionsViewModel @AssistedInject constructor(
     private val monitorPausedTransfersUseCase: MonitorPausedTransfersUseCase,
-    private val getMyUserHandleUseCase: GetMyUserHandleUseCase,
-    private val getParticipantFullNameUseCase: GetParticipantFullNameUseCase,
     private val addReactionUseCase: AddReactionUseCase,
     private val deleteReactionUseCase: DeleteReactionUseCase,
     private val forwardMessagesUseCase: ForwardMessagesUseCase,
@@ -125,7 +117,6 @@ class ChatRoomActionsViewModel @AssistedInject constructor(
         fun create(chatId: Long): ChatRoomActionsViewModel
     }
 
-    private val reactionsInfoRequestChannel = Channel<ReactionsInfoRequest?>(Channel.BUFFERED)
     private val actionEventChannel =
         Channel<StateEventWithContent<ChatRoomActionEvent>>(Channel.BUFFERED)
     private val messageEventChannel =
@@ -147,14 +138,12 @@ class ChatRoomActionsViewModel @AssistedInject constructor(
                     Timber.e(it, "Failed to monitor the paused transfers")
                     emit(false)
                 },
-            monitorReactionsInfo(),
             actionEventChannel.receiveAsFlow().onStart { emit(consumed()) },
             messageEventChannel.receiveAsFlow().onStart { emit(consumed()) },
             transferEventChannel.receiveAsFlow().onStart { emit(consumed()) },
-        ) { areTransfersPaused, reactionsInfo, actionEvent, messageEvent, transferEvent ->
+        ) { areTransfersPaused, actionEvent, messageEvent, transferEvent ->
             ChatRoomActionsUiState.Data(
                 areTransfersPaused = areTransfersPaused,
-                reactionsInfo = reactionsInfo,
                 actionEvent = actionEvent,
                 messageEvent = messageEvent,
                 transferEvent = transferEvent,
@@ -162,44 +151,6 @@ class ChatRoomActionsViewModel @AssistedInject constructor(
         }.catch { Timber.e(it, "Failed to observe the chat room actions") }
             .asUiStateFlow(viewModelScope, ChatRoomActionsUiState.Loading)
     }
-
-    @OptIn(ExperimentalCoroutinesApi::class)
-    private fun monitorReactionsInfo(): Flow<ReactionsInfo?> =
-        reactionsInfoRequestChannel.receiveAsFlow()
-            .mapLatest { request -> request?.let { resolveReactionsInfo(it) } }
-            .onStart { emit(null) }
-
-    private suspend fun resolveReactionsInfo(request: ReactionsInfoRequest): ReactionsInfo {
-        val myUserHandle = runCatchingCancellable { getMyUserHandleUseCase() }
-            .onFailure { Timber.e(it, "Failed to get the user handle") }
-            .getOrNull()
-        val names = getFullNames(
-            request.reactions.flatMap { reaction -> reaction.userList.map { it.userHandle } }
-                .distinct()
-        )
-        return ReactionsInfo(
-            initialReaction = request.initialReaction,
-            reactions = request.reactions.map { reaction ->
-                reaction.copy(
-                    userList = reaction.userList.map { user ->
-                        user.copy(name = names[user.userHandle].orEmpty())
-                    }
-                )
-            }.toImmutableList(),
-            myUserHandle = myUserHandle,
-        )
-    }
-
-    private suspend fun getFullNames(userHandles: List<Long>): Map<Long, String?> =
-        coroutineScope {
-            userHandles.map { userHandle ->
-                async {
-                    userHandle to runCatchingCancellable { getParticipantFullNameUseCase(userHandle) }
-                        .onFailure { Timber.e(it, "Failed to get the participant name") }
-                        .getOrNull()
-                }
-            }.awaitAll().toMap()
-        }
 
     private fun monitorLeaveChat() {
         viewModelScope.launch {
@@ -676,24 +627,6 @@ class ChatRoomActionsViewModel @AssistedInject constructor(
     }
 
     /**
-     * Shows the reactions information sheet for the reactions of a message.
-     *
-     * @param initialReaction The reaction that the user clicked, which the sheet shows first.
-     * @param reactions The reactions of the message.
-     */
-    fun onShowReactionsInfo(initialReaction: String, reactions: List<UIReaction>) {
-        if (initialReaction.isEmpty() || reactions.isEmpty()) return
-        reactionsInfoRequestChannel.trySend(ReactionsInfoRequest(initialReaction, reactions))
-    }
-
-    /**
-     * Clears the reactions information once the sheet is closed.
-     */
-    fun onReactionsInfoDismissed() {
-        reactionsInfoRequestChannel.trySend(null)
-    }
-
-    /**
      * Clears the action event once the screen has handled it.
      */
     fun onActionEventConsumed() {
@@ -713,11 +646,6 @@ class ChatRoomActionsViewModel @AssistedInject constructor(
     fun onTransferEventConsumed() {
         transferEventChannel.trySend(consumed())
     }
-
-    private data class ReactionsInfoRequest(
-        val initialReaction: String,
-        val reactions: List<UIReaction>,
-    )
 
     private companion object {
         const val ANY_MIME_TYPE = "*/*"

@@ -70,6 +70,7 @@ import mega.privacy.android.feature.chat.room.view.ChatRoomBottomBarTexts
 import mega.privacy.android.feature.chat.room.view.ChatRoomCallAction
 import mega.privacy.android.feature.chat.room.view.ChatRoomCallTexts
 import mega.privacy.android.feature.chat.room.view.ChatMessageActionTexts
+import mega.privacy.android.feature.chat.room.view.ChatRoomMessageSheetTexts
 import mega.privacy.android.feature.chat.room.view.ChatRoomScreen
 import mega.privacy.android.feature.chat.room.view.ChatRoomSelectionAppBar
 import mega.privacy.android.navigation.contract.NavigationHandler
@@ -140,6 +141,7 @@ import mega.privacy.android.shared.resources.R as sharedR
  * supplies.
  * @param messageActionTexts Texts of the message actions and of select mode that the app module
  * supplies.
+ * @param messageSheetTexts Texts of the message sheets that the app module supplies.
  * @param onBack Leaves the chat room.
  */
 @SuppressLint("ComposeViewModelInjection")
@@ -157,6 +159,7 @@ fun ChatRoomEntry(
     messageListTexts: ChatMessageListTexts,
     attachTexts: ChatRoomAttachTexts,
     messageActionTexts: ChatMessageActionTexts,
+    messageSheetTexts: ChatRoomMessageSheetTexts,
     onBack: () -> Unit,
 ) {
     val viewModel = hiltViewModel<ChatRoomInfoViewModel, ChatRoomInfoViewModel.Factory> { factory ->
@@ -277,6 +280,12 @@ fun ChatRoomEntry(
                     .takeResult<ChatRoomMessageSheetResult>(ChatRoomMessageSheetResult.KEY)
                     ?.takeIf { it.chatId == chatId }
                 when (result) {
+                    is ChatRoomMessageSheetResult.ReactionUserIsMe -> coroutineScope.launch {
+                        snackbarHostState?.showAutoDurationSnackbar(
+                            messageSheetTexts.reactionUserIsMe
+                        )
+                    }
+
                     is ChatRoomMessageSheetResult.ReactionSelected ->
                         actionsViewModel.onAddReaction(result.messageId, result.reaction)
 
@@ -659,7 +668,15 @@ fun ChatRoomEntry(
                             ?.let { actionsViewModel.onReactionClicked(item.id, it) }
                     },
                     onReactionLongClick = { item, emoji ->
-                        actionsViewModel.onShowReactionsInfo(emoji, item.reactions)
+                        if (emoji.isNotEmpty() && item.reactions.isNotEmpty()) {
+                            navigationHandler.navigate(
+                                ChatRoomReactionsInfoSheetNavKey(
+                                    chatId = chatId,
+                                    messageId = item.id,
+                                    initialReaction = emoji,
+                                )
+                            )
+                        }
                     },
                     onMoreReactionsClick = { item ->
                         navigationHandler.navigate(

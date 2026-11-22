@@ -33,11 +33,14 @@ import mega.privacy.android.feature.chat.room.actions.model.MessageAction
  * @property notSentTitle Title of the sheet of a message that was not sent.
  * @property transfersPausedTitle Title of the sheet of an attachment that waits, because the
  * transfers are paused.
+ * @property reactionUserIsMe Message that tells the user that the current user was selected in
+ * the reactions information sheet.
  */
 @Immutable
 data class ChatRoomMessageSheetTexts(
     val notSentTitle: String,
     val transfersPausedTitle: String,
+    val reactionUserIsMe: String,
 )
 
 /**
@@ -240,6 +243,7 @@ private fun ChatRoomMessageNotSentSheetPreview() {
 internal fun previewChatRoomMessageSheetTexts() = ChatRoomMessageSheetTexts(
     notSentTitle = "Message not sent",
     transfersPausedTitle = "Transfers paused",
+    reactionUserIsMe = "No options available, you have selected yourself",
 )
 
 /**
