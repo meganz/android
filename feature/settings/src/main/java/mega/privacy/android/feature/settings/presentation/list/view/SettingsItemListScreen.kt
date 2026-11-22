@@ -5,7 +5,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
@@ -14,7 +14,9 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.testTagsAsResourceId
 import kotlinx.collections.immutable.ImmutableList
 import mega.android.core.ui.components.MegaScaffold
-import mega.android.core.ui.components.list.PrimaryHeaderListItem
+import mega.android.core.ui.components.settings.SettingsCardHeader
+import mega.android.core.ui.components.settings.SettingsCardItem
+import mega.android.core.ui.components.settings.SettingsCardItemPosition
 import mega.android.core.ui.components.toolbar.AppBarNavigationType
 import mega.android.core.ui.components.toolbar.MegaTopAppBar
 import mega.android.core.ui.preview.CombinedThemePreviews
@@ -72,7 +74,10 @@ fun SettingsItemListScreen(
 
 /**
  * Adds each section to the list: the header of the section, if the section has one, and then the
- * rows of the section.
+ * rows of the section in one card.
+ *
+ * Each row is a separate list item, so that the list composes only the visible rows. Each row
+ * gets its [SettingsCardItemPosition], so that together the rows show as one card.
  *
  * @param sections Sections to add, in the order to show them
  * @param itemContent Renders one [SettingsItem] with the given modifier
@@ -84,15 +89,17 @@ internal fun LazyListScope.settingsSections(
     sections.forEach { section ->
         section.titleId?.let { titleId ->
             item(key = settingsSectionHeaderTag(section.section)) {
-                PrimaryHeaderListItem(
+                SettingsCardHeader(
                     modifier = Modifier.testTag(settingsSectionHeaderTag(section.section)),
                     text = stringResource(titleId),
-                    enableClick = false,
                 )
             }
         }
-        items(items = section.items, key = { it.key }) { item ->
-            itemContent(item, Modifier.fillMaxWidth())
+        val count = section.items.size
+        itemsIndexed(items = section.items, key = { _, item -> item.key }) { index, item ->
+            SettingsCardItem(position = SettingsCardItemPosition.of(index, count)) {
+                itemContent(item, Modifier.fillMaxWidth())
+            }
         }
     }
 }
