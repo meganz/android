@@ -518,6 +518,29 @@ internal class VideoMediaControllerFacade @Inject constructor(
     }
 
     @MainThread
+    override fun removeItems(indices: Set<PlayerIndex>) {
+        if (isReleased) return
+        val ctrl = controller ?: return
+        val playing = ctrl.currentMediaItemIndex
+        val count = ctrl.mediaItemCount
+        val targets = indices.map { it.value }.filter { it in 0 until count && it != playing }
+        // From the highest index down, so that a removal does not move an index that is still to go.
+        // One call for each run of neighbours, because every call rebuilds the queue.
+        descendingRuns(targets).forEach { run -> ctrl.removeMediaItems(run.first, run.last + 1) }
+    }
+
+    private fun descendingRuns(indices: List<Int>): List<IntRange> =
+        indices.sortedDescending().fold(mutableListOf<IntRange>()) { runs, index ->
+            val current = runs.lastOrNull()
+            if (current != null && current.first == index + 1) {
+                runs[runs.lastIndex] = index..current.last
+            } else {
+                runs += index..index
+            }
+            runs
+        }
+
+    @MainThread
     override fun skipToPrevious() {
         if (isReleased) return
         val ctrl = controller ?: return

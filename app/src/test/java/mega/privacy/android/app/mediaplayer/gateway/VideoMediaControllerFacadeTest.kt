@@ -33,9 +33,11 @@ import org.mockito.kotlin.atLeastOnce
 import org.mockito.kotlin.clearInvocations
 import org.mockito.kotlin.doThrow
 import org.mockito.kotlin.eq
+import org.mockito.kotlin.inOrder
 import org.mockito.kotlin.mock
 import org.mockito.kotlin.never
 import org.mockito.kotlin.reset
+import org.mockito.kotlin.times
 import org.mockito.kotlin.verify
 import org.mockito.kotlin.whenever
 import java.util.stream.Stream
@@ -946,6 +948,104 @@ internal class VideoMediaControllerFacadeTest {
         underTest.seekToItem(PlayerIndex(3))
 
         verify(controller, never()).seekTo(any<Int>(), any())
+    }
+
+    @Test
+    fun `test that removeItems removes the items from the highest index down`() = runTest {
+        connected()
+        whenever(controller.mediaItemCount).thenReturn(4)
+        whenever(controller.currentMediaItemIndex).thenReturn(0)
+
+        underTest.removeItems(setOf(PlayerIndex(1), PlayerIndex(3)))
+
+        inOrder(controller) {
+            verify(controller).removeMediaItems(3, 4)
+            verify(controller).removeMediaItems(1, 2)
+        }
+        verify(controller, times(2)).removeMediaItems(any(), any())
+    }
+
+    @Test
+    fun `test that removeItems removes neighbouring items in one call`() = runTest {
+        connected()
+        whenever(controller.mediaItemCount).thenReturn(5)
+        whenever(controller.currentMediaItemIndex).thenReturn(0)
+
+        underTest.removeItems(setOf(PlayerIndex(2), PlayerIndex(4), PlayerIndex(3), PlayerIndex(1)))
+
+        verify(controller).removeMediaItems(1, 5)
+        verify(controller, times(1)).removeMediaItems(any(), any())
+    }
+
+    @Test
+    fun `test that removeItems removes each run of neighbouring items in its own call`() = runTest {
+        connected()
+        whenever(controller.mediaItemCount).thenReturn(6)
+        whenever(controller.currentMediaItemIndex).thenReturn(5)
+
+        underTest.removeItems(setOf(PlayerIndex(0), PlayerIndex(1), PlayerIndex(3), PlayerIndex(4)))
+
+        inOrder(controller) {
+            verify(controller).removeMediaItems(3, 5)
+            verify(controller).removeMediaItems(0, 2)
+        }
+        verify(controller, times(2)).removeMediaItems(any(), any())
+    }
+
+    @Test
+    fun `test that removeItems keeps the item that is playing`() = runTest {
+        connected()
+        whenever(controller.mediaItemCount).thenReturn(3)
+        whenever(controller.currentMediaItemIndex).thenReturn(1)
+
+        underTest.removeItems(setOf(PlayerIndex(0), PlayerIndex(1), PlayerIndex(2)))
+
+        inOrder(controller) {
+            verify(controller).removeMediaItems(2, 3)
+            verify(controller).removeMediaItems(0, 1)
+        }
+        verify(controller, times(2)).removeMediaItems(any(), any())
+    }
+
+    @Test
+    fun `test that removeItems ignores an index the player does not hold`() = runTest {
+        connected()
+        whenever(controller.mediaItemCount).thenReturn(3)
+        whenever(controller.currentMediaItemIndex).thenReturn(0)
+
+        underTest.removeItems(setOf(PlayerIndex(-1), PlayerIndex(1), PlayerIndex(5)))
+
+        verify(controller).removeMediaItems(1, 2)
+        verify(controller, times(1)).removeMediaItems(any(), any())
+    }
+
+    @Test
+    fun `test that removeItems does nothing for an empty set`() = runTest {
+        connected()
+        whenever(controller.mediaItemCount).thenReturn(2)
+        whenever(controller.currentMediaItemIndex).thenReturn(0)
+
+        underTest.removeItems(emptySet())
+
+        verify(controller, never()).removeMediaItems(any(), any())
+    }
+
+    @Test
+    fun `test that removeItems does nothing before the controller connects`() = runTest {
+        underTest.removeItems(setOf(PlayerIndex(1)))
+        connected()
+
+        verify(controller, never()).removeMediaItems(any(), any())
+    }
+
+    @Test
+    fun `test that removeItems does nothing after release`() = runTest {
+        connected()
+        underTest.release()
+
+        underTest.removeItems(setOf(PlayerIndex(1)))
+
+        verify(controller, never()).removeMediaItems(any(), any())
     }
 
     private fun playbackStates(): Stream<Arguments> = Stream.of(

@@ -93,6 +93,14 @@ interface VideoMediaControllerGateway {
     fun seekToItem(index: PlayerIndex)
 
     /**
+     * Removes the items at [indices] from the queue. An index that the player does not hold is
+     * ignored, and the item that is playing stays in the queue. The items that stay get new
+     * indices, so an index from before the call must not be used again. A call before the
+     * controller connects, or after [release], is ignored.
+     */
+    fun removeItems(indices: Set<PlayerIndex>)
+
+    /**
      * Skips to the previous item in the queue, or restarts the current one when playback is past
      * its first few seconds — Media3 `seekToPrevious` semantics. Until the queue is built, every
      * press takes the second path.
