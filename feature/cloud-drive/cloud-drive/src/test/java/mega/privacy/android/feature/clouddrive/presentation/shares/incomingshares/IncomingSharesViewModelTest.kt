@@ -38,6 +38,8 @@ import mega.privacy.android.domain.usecase.folderpreference.SetFolderViewTypeUse
 import mega.privacy.android.domain.usecase.network.MonitorOfflineModeEnabledUseCase
 import mega.privacy.android.domain.usecase.node.MonitorNodeUpdatesByIdUseCase
 import mega.privacy.android.domain.usecase.node.sort.MonitorOthersSortOrderUseCase
+import mega.privacy.android.domain.usecase.node.sort.MonitorSharedItemsSortOrderUseCase
+import mega.privacy.android.domain.usecase.node.sort.SetSharedItemsSortOrderUseCase
 import mega.privacy.android.domain.usecase.shares.GetIncomingSharesChildrenNodeUseCase
 import mega.privacy.android.domain.usecase.viewtype.MonitorViewType
 import mega.privacy.android.domain.usecase.viewtype.SetViewType
@@ -90,6 +92,8 @@ class IncomingSharesViewModelTest {
     private val snackbarEventQueue: SnackbarEventQueue = mock()
     private val getFeatureFlagValueUseCase: GetFeatureFlagValueUseCase = mock()
     private val sharedItemsTabSortOrderMapper: SharedItemsTabSortOrderMapper = mock()
+    private val monitorSharedItemsSortOrderUseCase: MonitorSharedItemsSortOrderUseCase = mock()
+    private val setSharedItemsSortOrderUseCase: SetSharedItemsSortOrderUseCase = mock()
     private val nodeSourceUiPolicyRegistry =
         NodeSourceUiPolicyRegistryImpl(BuiltInNodeSourceUiPolicies.policies)
     private val folderNodeHandle = 123L
@@ -125,6 +129,8 @@ class IncomingSharesViewModelTest {
             snackbarEventQueue,
             getFeatureFlagValueUseCase,
             sharedItemsTabSortOrderMapper,
+            monitorSharedItemsSortOrderUseCase,
+            setSharedItemsSortOrderUseCase,
         )
     }
 
@@ -146,6 +152,8 @@ class IncomingSharesViewModelTest {
         snackbarEventQueue = snackbarEventQueue,
         getFeatureFlagValueUseCase = getFeatureFlagValueUseCase,
         sharedItemsTabSortOrderMapper = sharedItemsTabSortOrderMapper,
+        monitorSharedItemsSortOrderUseCase = monitorSharedItemsSortOrderUseCase,
+        setSharedItemsSortOrderUseCase = setSharedItemsSortOrderUseCase,
         nodeSourceUiPolicyRegistry = nodeSourceUiPolicyRegistry,
     )
 
@@ -423,7 +431,7 @@ class IncomingSharesViewModelTest {
             val savedSortOrder = SortOrder.ORDER_SIZE_DESC
             val expectedSortConfiguration =
                 NodeSortConfiguration(NodeSortOption.Size, SortDirection.Descending)
-            whenever(monitorOthersSortOrderUseCase()).thenReturn(flowOf(savedSortOrder))
+            whenever(monitorSharedItemsSortOrderUseCase()).thenReturn(flowOf(savedSortOrder))
             whenever(
                 sharedItemsTabSortOrderMapper(
                     savedSortOrder,
@@ -450,7 +458,7 @@ class IncomingSharesViewModelTest {
         runTest {
             setupTestData(emptyList(), isSharedItemsSortOrderEnabled = true)
             val savedSortOrder = SortOrder.ORDER_LINK_CREATION_ASC
-            whenever(monitorOthersSortOrderUseCase()).thenReturn(flowOf(savedSortOrder))
+            whenever(monitorSharedItemsSortOrderUseCase()).thenReturn(flowOf(savedSortOrder))
             whenever(
                 sharedItemsTabSortOrderMapper(
                     savedSortOrder,
@@ -467,7 +475,7 @@ class IncomingSharesViewModelTest {
                 assertThat(state.selectedSortConfiguration).isEqualTo(NodeSortConfiguration.default)
             }
             verify(getIncomingSharesChildrenNodeUseCase).invoke(-1L, SortOrder.ORDER_DEFAULT_ASC)
-            verifyNoInteractions(setOthersSortOrder, setFolderSortOrderUseCase)
+            verifyNoInteractions(setSharedItemsSortOrderUseCase, setFolderSortOrderUseCase)
         }
 
     @Test
@@ -485,7 +493,7 @@ class IncomingSharesViewModelTest {
             underTest.setSortOrder(sortConfiguration)
             advanceUntilIdle()
 
-            verify(setOthersSortOrder).invoke(SortOrder.ORDER_SIZE_ASC)
+            verify(setSharedItemsSortOrderUseCase).invoke(SortOrder.ORDER_SIZE_ASC)
             verifyNoInteractions(setFolderSortOrderUseCase)
         }
 

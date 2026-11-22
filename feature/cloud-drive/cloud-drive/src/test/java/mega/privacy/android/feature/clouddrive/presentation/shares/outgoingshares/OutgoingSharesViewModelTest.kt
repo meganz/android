@@ -15,6 +15,8 @@ import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
+import mega.privacy.android.domain.usecase.node.sort.MonitorSharedItemsSortOrderUseCase
+import mega.privacy.android.domain.usecase.node.sort.SetSharedItemsSortOrderUseCase
 import mega.privacy.android.shared.nodes.mapper.NodeSortConfigurationUiMapper
 import mega.privacy.android.shared.nodes.mapper.NodeViewItemMapper
 import mega.privacy.android.shared.nodes.mapper.SharedItemsTabSortOrderMapper
@@ -36,7 +38,6 @@ import mega.privacy.android.domain.entity.node.shares.ShareNode
 import mega.privacy.android.domain.entity.preference.FolderPreferenceKeys
 import mega.privacy.android.domain.entity.preference.ViewType
 import mega.privacy.android.domain.usecase.SetCloudSortOrder
-import mega.privacy.android.domain.usecase.SetOthersSortOrder
 import mega.privacy.android.domain.usecase.contact.GetContactVerificationWarningUseCase
 import mega.privacy.android.domain.usecase.featureflag.GetFeatureFlagValueUseCase
 import mega.privacy.android.domain.usecase.folderpreference.MonitorFolderSortOrderUseCase
@@ -44,7 +45,6 @@ import mega.privacy.android.domain.usecase.folderpreference.MonitorFolderViewTyp
 import mega.privacy.android.domain.usecase.folderpreference.SetFolderSortOrderUseCase
 import mega.privacy.android.domain.usecase.folderpreference.SetFolderViewTypeUseCase
 import mega.privacy.android.domain.usecase.node.MonitorNodeUpdatesByIdUseCase
-import mega.privacy.android.domain.usecase.node.sort.MonitorOthersSortOrderUseCase
 import mega.privacy.android.domain.usecase.node.sort.MonitorSortCloudOrderUseCase
 import mega.privacy.android.domain.usecase.shares.GetOutgoingSharesChildrenNodeUseCase
 import mega.privacy.android.domain.usecase.viewtype.MonitorViewType
@@ -84,10 +84,10 @@ class OutgoingSharesViewModelTest {
     private val setCloudSortOrder: SetCloudSortOrder = mock()
     private val nodeSortConfigurationUiMapper: NodeSortConfigurationUiMapper = mock()
     private val getContactVerificationWarningUseCase: GetContactVerificationWarningUseCase = mock()
-    private val monitorOthersSortOrderUseCase: MonitorOthersSortOrderUseCase = mock()
-    private val setOthersSortOrder: SetOthersSortOrder = mock()
     private val getFeatureFlagValueUseCase: GetFeatureFlagValueUseCase = mock()
     private val sharedItemsTabSortOrderMapper: SharedItemsTabSortOrderMapper = mock()
+    private val monitorSharedItemsSortOrderUseCase: MonitorSharedItemsSortOrderUseCase = mock()
+    private val setSharedItemsSortOrderUseCase: SetSharedItemsSortOrderUseCase = mock()
     private val nodeSourceUiPolicyRegistry =
         NodeSourceUiPolicyRegistryImpl(BuiltInNodeSourceUiPolicies.policies)
     private val folderNodeHandle = 123L
@@ -118,10 +118,10 @@ class OutgoingSharesViewModelTest {
             setCloudSortOrder,
             nodeSortConfigurationUiMapper,
             getContactVerificationWarningUseCase,
-            monitorOthersSortOrderUseCase,
-            setOthersSortOrder,
             getFeatureFlagValueUseCase,
             sharedItemsTabSortOrderMapper,
+            monitorSharedItemsSortOrderUseCase,
+            setSharedItemsSortOrderUseCase,
         )
     }
 
@@ -139,10 +139,10 @@ class OutgoingSharesViewModelTest {
         setCloudSortOrderUseCase = setCloudSortOrder,
         nodeSortConfigurationUiMapper = nodeSortConfigurationUiMapper,
         getContactVerificationWarningUseCase = getContactVerificationWarningUseCase,
-        monitorOthersSortOrderUseCase = monitorOthersSortOrderUseCase,
-        setOthersSortOrder = setOthersSortOrder,
         getFeatureFlagValueUseCase = getFeatureFlagValueUseCase,
         sharedItemsTabSortOrderMapper = sharedItemsTabSortOrderMapper,
+        monitorSharedItemsSortOrderUseCase = monitorSharedItemsSortOrderUseCase,
+        setSharedItemsSortOrderUseCase = setSharedItemsSortOrderUseCase,
         nodeSourceUiPolicyRegistry = nodeSourceUiPolicyRegistry,
     )
 
@@ -408,7 +408,7 @@ class OutgoingSharesViewModelTest {
             val savedSortOrder = SortOrder.ORDER_SIZE_DESC
             val expectedSortConfiguration =
                 NodeSortConfiguration(NodeSortOption.Size, SortDirection.Descending)
-            whenever(monitorOthersSortOrderUseCase()).thenReturn(flowOf(savedSortOrder))
+            whenever(monitorSharedItemsSortOrderUseCase()).thenReturn(flowOf(savedSortOrder))
             whenever(
                 sharedItemsTabSortOrderMapper(
                     savedSortOrder,
@@ -435,7 +435,7 @@ class OutgoingSharesViewModelTest {
         runTest {
             setupTestData(emptyList(), isSharedItemsSortOrderEnabled = true)
             val savedSortOrder = SortOrder.ORDER_CREATION_ASC
-            whenever(monitorOthersSortOrderUseCase()).thenReturn(flowOf(savedSortOrder))
+            whenever(monitorSharedItemsSortOrderUseCase()).thenReturn(flowOf(savedSortOrder))
             whenever(
                 sharedItemsTabSortOrderMapper(
                     savedSortOrder,
@@ -452,7 +452,7 @@ class OutgoingSharesViewModelTest {
                 assertThat(state.selectedSortConfiguration).isEqualTo(NodeSortConfiguration.default)
             }
             verify(getOutgoingSharesChildrenNodeUseCase).invoke(-1L, SortOrder.ORDER_DEFAULT_ASC)
-            verifyNoInteractions(setOthersSortOrder, setFolderSortOrderUseCase)
+            verifyNoInteractions(setSharedItemsSortOrderUseCase, setFolderSortOrderUseCase)
         }
 
     @Test
@@ -470,7 +470,7 @@ class OutgoingSharesViewModelTest {
             underTest.setSortOrder(sortConfiguration)
             advanceUntilIdle()
 
-            verify(setOthersSortOrder).invoke(SortOrder.ORDER_SIZE_ASC)
+            verify(setSharedItemsSortOrderUseCase).invoke(SortOrder.ORDER_SIZE_ASC)
             verifyNoInteractions(setFolderSortOrderUseCase)
         }
 
@@ -489,7 +489,7 @@ class OutgoingSharesViewModelTest {
             underTest.setSortOrder(sortConfiguration)
             advanceUntilIdle()
 
-            verify(setOthersSortOrder).invoke(SortOrder.ORDER_SHARE_CREATION_DESC)
+            verify(setSharedItemsSortOrderUseCase).invoke(SortOrder.ORDER_SHARE_CREATION_DESC)
         }
 
     @Test
@@ -513,7 +513,7 @@ class OutgoingSharesViewModelTest {
                 currentViewType = any(),
                 orElse = any(),
             )
-            verifyNoInteractions(setOthersSortOrder)
+            verifyNoInteractions(setSharedItemsSortOrderUseCase)
         }
 
     @Test

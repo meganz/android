@@ -20,7 +20,6 @@ import mega.privacy.android.domain.entity.node.NodeSourceType
 import mega.privacy.android.domain.entity.preference.FolderPreferenceKeys
 import mega.privacy.android.domain.entity.preference.ViewType
 import mega.privacy.android.domain.usecase.SetCloudSortOrder
-import mega.privacy.android.domain.usecase.SetOthersSortOrder
 import mega.privacy.android.domain.usecase.featureflag.GetFeatureFlagValueUseCase
 import mega.privacy.android.domain.usecase.folderpreference.MonitorFolderSortOrderUseCase
 import mega.privacy.android.domain.usecase.folderpreference.MonitorFolderViewTypeUseCase
@@ -29,6 +28,8 @@ import mega.privacy.android.domain.usecase.folderpreference.SetFolderViewTypeUse
 import mega.privacy.android.domain.usecase.node.MonitorNodeUpdatesByIdUseCase
 import mega.privacy.android.domain.usecase.node.publiclink.GetPublicLinksUseCase
 import mega.privacy.android.domain.usecase.node.sort.MonitorLinksSortOrderUseCase
+import mega.privacy.android.domain.usecase.node.sort.MonitorSharedItemsSortOrderUseCase
+import mega.privacy.android.domain.usecase.node.sort.SetSharedItemsSortOrderUseCase
 import mega.privacy.android.domain.usecase.viewtype.MonitorViewType
 import mega.privacy.android.domain.usecase.viewtype.SetViewType
 import mega.privacy.android.feature.clouddrive.presentation.shares.links.model.LinksAction
@@ -55,9 +56,10 @@ class LinksViewModel @Inject constructor(
     private val monitorLinksSortOrderUseCase: MonitorLinksSortOrderUseCase,
     private val setCloudSortOrder: SetCloudSortOrder,
     private val nodeSortConfigurationUiMapper: NodeSortConfigurationUiMapper,
-    private val setOthersSortOrder: SetOthersSortOrder,
     private val getFeatureFlagValueUseCase: GetFeatureFlagValueUseCase,
     private val sharedItemsTabSortOrderMapper: SharedItemsTabSortOrderMapper,
+    private val monitorSharedItemsSortOrderUseCase: MonitorSharedItemsSortOrderUseCase,
+    private val setSharedItemsSortOrderUseCase: SetSharedItemsSortOrderUseCase,
     nodeSourceUiPolicyRegistry: NodeSourceUiPolicyRegistry,
 ) : ViewModel() {
 
@@ -86,8 +88,7 @@ class LinksViewModel @Inject constructor(
     private fun monitorSortOrder() {
         viewModelScope.launch {
             val sortOrders = if (isSharedItemsSortOrderEnabled()) {
-                monitorLinksSortOrderUseCase()
-                    .filterNotNull()
+                monitorSharedItemsSortOrderUseCase()
                     .map { sharedItemsTabSortOrderMapper(it, uiState.value.sortOptions) }
             } else {
                 monitorFolderSortOrderUseCase(
@@ -186,7 +187,7 @@ class LinksViewModel @Inject constructor(
             runCatching {
                 val order = nodeSortConfigurationUiMapper(sortConfiguration).toLinkCreationOrder()
                 if (isSharedItemsSortOrderEnabled()) {
-                    setOthersSortOrder(order)
+                    setSharedItemsSortOrderUseCase(order)
                 } else {
                     setFolderSortOrderUseCase(
                         folderKey = FolderPreferenceKeys.LINKS,

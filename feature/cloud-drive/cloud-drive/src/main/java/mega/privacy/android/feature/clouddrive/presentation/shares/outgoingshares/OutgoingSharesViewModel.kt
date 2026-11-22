@@ -27,7 +27,6 @@ import mega.privacy.android.domain.entity.preference.ViewType
 import mega.privacy.android.domain.entity.SortOrder
 import mega.privacy.android.domain.featuretoggle.ApiFeatures
 import mega.privacy.android.domain.usecase.SetCloudSortOrder
-import mega.privacy.android.domain.usecase.SetOthersSortOrder
 import mega.privacy.android.domain.usecase.contact.GetContactVerificationWarningUseCase
 import mega.privacy.android.domain.usecase.featureflag.GetFeatureFlagValueUseCase
 import mega.privacy.android.domain.usecase.folderpreference.MonitorFolderSortOrderUseCase
@@ -35,8 +34,9 @@ import mega.privacy.android.domain.usecase.folderpreference.MonitorFolderViewTyp
 import mega.privacy.android.domain.usecase.folderpreference.SetFolderSortOrderUseCase
 import mega.privacy.android.domain.usecase.folderpreference.SetFolderViewTypeUseCase
 import mega.privacy.android.domain.usecase.node.MonitorNodeUpdatesByIdUseCase
-import mega.privacy.android.domain.usecase.node.sort.MonitorOthersSortOrderUseCase
+import mega.privacy.android.domain.usecase.node.sort.MonitorSharedItemsSortOrderUseCase
 import mega.privacy.android.domain.usecase.node.sort.MonitorSortCloudOrderUseCase
+import mega.privacy.android.domain.usecase.node.sort.SetSharedItemsSortOrderUseCase
 import mega.privacy.android.domain.usecase.shares.GetOutgoingSharesChildrenNodeUseCase
 import mega.privacy.android.domain.usecase.viewtype.MonitorViewType
 import mega.privacy.android.domain.usecase.viewtype.SetViewType
@@ -60,10 +60,10 @@ class OutgoingSharesViewModel @Inject constructor(
     private val setCloudSortOrderUseCase: SetCloudSortOrder,
     private val nodeSortConfigurationUiMapper: NodeSortConfigurationUiMapper,
     private val getContactVerificationWarningUseCase: GetContactVerificationWarningUseCase,
-    private val monitorOthersSortOrderUseCase: MonitorOthersSortOrderUseCase,
-    private val setOthersSortOrder: SetOthersSortOrder,
     private val getFeatureFlagValueUseCase: GetFeatureFlagValueUseCase,
     private val sharedItemsTabSortOrderMapper: SharedItemsTabSortOrderMapper,
+    private val monitorSharedItemsSortOrderUseCase: MonitorSharedItemsSortOrderUseCase,
+    private val setSharedItemsSortOrderUseCase: SetSharedItemsSortOrderUseCase,
     nodeSourceUiPolicyRegistry: NodeSourceUiPolicyRegistry,
 ) : ViewModel() {
 
@@ -184,8 +184,7 @@ class OutgoingSharesViewModel @Inject constructor(
     private fun monitorSortOrder() {
         viewModelScope.launch {
             val sortOrders = if (isSharedItemsSortOrderEnabled()) {
-                monitorOthersSortOrderUseCase()
-                    .filterNotNull()
+                monitorSharedItemsSortOrderUseCase()
                     .map { sharedItemsTabSortOrderMapper(it, uiState.value.sortOptions) }
             } else {
                 monitorFolderSortOrderUseCase(
@@ -219,7 +218,7 @@ class OutgoingSharesViewModel @Inject constructor(
             runCatching {
                 val order = nodeSortConfigurationUiMapper(sortConfiguration)
                 if (isSharedItemsSortOrderEnabled()) {
-                    setOthersSortOrder(order.toShareCreationOrder())
+                    setSharedItemsSortOrderUseCase(order.toShareCreationOrder())
                 } else {
                     setFolderSortOrderUseCase(
                         folderKey = FolderPreferenceKeys.OUTGOING_SHARES,

@@ -23,7 +23,6 @@ import mega.privacy.android.domain.entity.node.TypedNode
 import mega.privacy.android.domain.entity.preference.FolderPreferenceKeys
 import mega.privacy.android.domain.entity.preference.ViewType
 import mega.privacy.android.domain.usecase.SetCloudSortOrder
-import mega.privacy.android.domain.usecase.SetOthersSortOrder
 import mega.privacy.android.domain.usecase.featureflag.GetFeatureFlagValueUseCase
 import mega.privacy.android.domain.usecase.folderpreference.MonitorFolderSortOrderUseCase
 import mega.privacy.android.domain.usecase.folderpreference.MonitorFolderViewTypeUseCase
@@ -32,6 +31,8 @@ import mega.privacy.android.domain.usecase.folderpreference.SetFolderViewTypeUse
 import mega.privacy.android.domain.usecase.node.MonitorNodeUpdatesByIdUseCase
 import mega.privacy.android.domain.usecase.node.publiclink.GetPublicLinksUseCase
 import mega.privacy.android.domain.usecase.node.sort.MonitorLinksSortOrderUseCase
+import mega.privacy.android.domain.usecase.node.sort.MonitorSharedItemsSortOrderUseCase
+import mega.privacy.android.domain.usecase.node.sort.SetSharedItemsSortOrderUseCase
 import mega.privacy.android.domain.usecase.viewtype.MonitorViewType
 import mega.privacy.android.domain.usecase.viewtype.SetViewType
 import mega.privacy.android.feature.clouddrive.presentation.shares.links.model.LinksAction
@@ -77,9 +78,10 @@ class LinksViewModelTest {
     private val monitorLinksSortOrderUseCase: MonitorLinksSortOrderUseCase = mock()
     private val setCloudSortOrder: SetCloudSortOrder = mock()
     private val nodeSortConfigurationUiMapper: NodeSortConfigurationUiMapper = mock()
-    private val setOthersSortOrder: SetOthersSortOrder = mock()
     private val getFeatureFlagValueUseCase: GetFeatureFlagValueUseCase = mock()
     private val sharedItemsTabSortOrderMapper: SharedItemsTabSortOrderMapper = mock()
+    private val monitorSharedItemsSortOrderUseCase: MonitorSharedItemsSortOrderUseCase = mock()
+    private val setSharedItemsSortOrderUseCase: SetSharedItemsSortOrderUseCase = mock()
     private val nodeSourceUiPolicyRegistry =
         NodeSourceUiPolicyRegistryImpl(BuiltInNodeSourceUiPolicies.policies)
 
@@ -107,9 +109,10 @@ class LinksViewModelTest {
             monitorLinksSortOrderUseCase,
             setCloudSortOrder,
             nodeSortConfigurationUiMapper,
-            setOthersSortOrder,
             getFeatureFlagValueUseCase,
             sharedItemsTabSortOrderMapper,
+            monitorSharedItemsSortOrderUseCase,
+            setSharedItemsSortOrderUseCase,
         )
     }
 
@@ -126,9 +129,10 @@ class LinksViewModelTest {
         monitorLinksSortOrderUseCase = monitorLinksSortOrderUseCase,
         setCloudSortOrder = setCloudSortOrder,
         nodeSortConfigurationUiMapper = nodeSortConfigurationUiMapper,
-        setOthersSortOrder = setOthersSortOrder,
         getFeatureFlagValueUseCase = getFeatureFlagValueUseCase,
         sharedItemsTabSortOrderMapper = sharedItemsTabSortOrderMapper,
+        monitorSharedItemsSortOrderUseCase = monitorSharedItemsSortOrderUseCase,
+        setSharedItemsSortOrderUseCase = setSharedItemsSortOrderUseCase,
         nodeSourceUiPolicyRegistry = nodeSourceUiPolicyRegistry,
     )
 
@@ -400,7 +404,7 @@ class LinksViewModelTest {
             val savedSortOrder = SortOrder.ORDER_SIZE_DESC
             val expectedSortConfiguration =
                 NodeSortConfiguration(NodeSortOption.Size, SortDirection.Descending)
-            whenever(monitorLinksSortOrderUseCase()).thenReturn(flowOf(savedSortOrder))
+            whenever(monitorSharedItemsSortOrderUseCase()).thenReturn(flowOf(savedSortOrder))
             whenever(
                 sharedItemsTabSortOrderMapper(
                     savedSortOrder,
@@ -427,7 +431,7 @@ class LinksViewModelTest {
         runTest {
             setupTestData(emptyList(), isSharedItemsSortOrderEnabled = true)
             val savedSortOrder = SortOrder.ORDER_CREATION_DESC
-            whenever(monitorLinksSortOrderUseCase()).thenReturn(flowOf(savedSortOrder))
+            whenever(monitorSharedItemsSortOrderUseCase()).thenReturn(flowOf(savedSortOrder))
             whenever(
                 sharedItemsTabSortOrderMapper(
                     savedSortOrder,
@@ -444,7 +448,7 @@ class LinksViewModelTest {
                 assertThat(state.selectedSortConfiguration).isEqualTo(NodeSortConfiguration.default)
             }
             verify(getPublicLinksUseCase).invoke(SortOrder.ORDER_DEFAULT_ASC)
-            verifyNoInteractions(setOthersSortOrder, setFolderSortOrderUseCase)
+            verifyNoInteractions(setSharedItemsSortOrderUseCase, setFolderSortOrderUseCase)
         }
 
     @Test
@@ -462,7 +466,7 @@ class LinksViewModelTest {
             underTest.setSortOrder(sortConfiguration)
             advanceUntilIdle()
 
-            verify(setOthersSortOrder).invoke(SortOrder.ORDER_SIZE_ASC)
+            verify(setSharedItemsSortOrderUseCase).invoke(SortOrder.ORDER_SIZE_ASC)
             verifyNoInteractions(setFolderSortOrderUseCase)
         }
 
@@ -481,7 +485,7 @@ class LinksViewModelTest {
             underTest.setSortOrder(sortConfiguration)
             advanceUntilIdle()
 
-            verify(setOthersSortOrder).invoke(SortOrder.ORDER_LINK_CREATION_ASC)
+            verify(setSharedItemsSortOrderUseCase).invoke(SortOrder.ORDER_LINK_CREATION_ASC)
         }
 
     @Test

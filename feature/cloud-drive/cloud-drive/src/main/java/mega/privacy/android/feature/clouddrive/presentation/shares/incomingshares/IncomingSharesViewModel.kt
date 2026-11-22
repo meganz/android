@@ -33,6 +33,8 @@ import mega.privacy.android.domain.usecase.folderpreference.SetFolderSortOrderUs
 import mega.privacy.android.domain.usecase.folderpreference.SetFolderViewTypeUseCase
 import mega.privacy.android.domain.usecase.node.MonitorNodeUpdatesByIdUseCase
 import mega.privacy.android.domain.usecase.node.sort.MonitorOthersSortOrderUseCase
+import mega.privacy.android.domain.usecase.node.sort.MonitorSharedItemsSortOrderUseCase
+import mega.privacy.android.domain.usecase.node.sort.SetSharedItemsSortOrderUseCase
 import mega.privacy.android.domain.usecase.shares.GetIncomingSharesChildrenNodeUseCase
 import mega.privacy.android.domain.usecase.viewtype.MonitorViewType
 import mega.privacy.android.domain.usecase.viewtype.SetViewType
@@ -67,6 +69,8 @@ class IncomingSharesViewModel @Inject constructor(
     private val snackbarEventQueue: SnackbarEventQueue,
     private val getFeatureFlagValueUseCase: GetFeatureFlagValueUseCase,
     private val sharedItemsTabSortOrderMapper: SharedItemsTabSortOrderMapper,
+    private val monitorSharedItemsSortOrderUseCase: MonitorSharedItemsSortOrderUseCase,
+    private val setSharedItemsSortOrderUseCase: SetSharedItemsSortOrderUseCase,
     nodeSourceUiPolicyRegistry: NodeSourceUiPolicyRegistry,
 ) : ViewModel() {
 
@@ -199,8 +203,7 @@ class IncomingSharesViewModel @Inject constructor(
     private fun monitorSortOrder() {
         viewModelScope.launch {
             val sortOrders = if (isSharedItemsSortOrderEnabled()) {
-                monitorOthersSortOrderUseCase()
-                    .filterNotNull()
+                monitorSharedItemsSortOrderUseCase()
                     .map { sharedItemsTabSortOrderMapper(it, uiState.value.sortOptions) }
             } else {
                 monitorFolderSortOrderUseCase(
@@ -231,7 +234,7 @@ class IncomingSharesViewModel @Inject constructor(
             runCatching {
                 val order = nodeSortConfigurationUiMapper(sortConfiguration)
                 if (isSharedItemsSortOrderEnabled()) {
-                    setOthersSortOrder(order)
+                    setSharedItemsSortOrderUseCase(order)
                 } else {
                     setFolderSortOrderUseCase(
                         folderKey = FolderPreferenceKeys.INCOMING_SHARES,
