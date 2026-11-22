@@ -2,6 +2,7 @@ package mega.privacy.android.feature.clouddrive.presentation.search
 
 import android.annotation.SuppressLint
 import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -20,9 +21,11 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import de.palm.composestateevents.EventEffect
 import mega.android.core.ui.components.LocalSnackBarHostState
 import mega.android.core.ui.model.LocalizedText
+import mega.android.core.ui.model.menu.MenuActionWithIcon
 import mega.android.core.ui.modifiers.calculateSafeBottomPadding
 import mega.privacy.android.analytics.Analytics
 import mega.privacy.android.core.nodecomponents.action.HandleNodeAction3
+import mega.privacy.android.core.nodecomponents.action.MultiNodeActionHandler
 import mega.privacy.android.core.nodecomponents.action.NodeOptionsActionViewModel
 import mega.privacy.android.core.nodecomponents.action.NodeSourceData
 import mega.privacy.android.core.nodecomponents.action.rememberMultiNodeActionHandler
@@ -32,6 +35,7 @@ import mega.privacy.android.core.nodecomponents.sheet.options.NodeOptionsBottomS
 import mega.privacy.android.domain.entity.AudioFileTypeInfo
 import mega.privacy.android.domain.entity.node.TypedFileNode
 import mega.privacy.android.domain.entity.node.TypedFolderNode
+import mega.privacy.android.domain.entity.node.TypedNode
 import mega.privacy.android.domain.entity.preference.ViewType
 import mega.privacy.android.domain.entity.transfer.event.TransferTriggerEvent
 import mega.privacy.android.feature.clouddrive.presentation.search.model.SearchFilterType
@@ -41,6 +45,7 @@ import mega.privacy.android.feature.clouddrive.presentation.search.model.filterO
 import mega.privacy.android.feature.clouddrive.presentation.search.model.SearchUiState
 import mega.privacy.android.icon.pack.R as IconPackR
 import mega.privacy.android.navigation.contract.NavigationHandler
+import mega.privacy.android.navigation.contract.state.LocalMiniAudioPlayer
 import mega.privacy.android.navigation.destination.CloudDriveNavKey
 import mega.privacy.android.navigation.destination.FolderLinkNavKey
 import mega.privacy.android.navigation.extensions.rememberMegaNavigator
@@ -149,10 +154,10 @@ fun SearchScreen(
         } else null,
         bottomBar = {
             @SuppressLint("ComposeViewModelForwarding")
-            NodeSelectionModeBottomBar(
+            SearchBottomBar(
+                isInSelectionMode = selection.isInSelectionMode,
                 availableActions = nodeActionState.availableActions,
                 visibleActions = nodeActionState.visibleActions,
-                visible = nodeActionState.visibleActions.isNotEmpty() && selection.isInSelectionMode,
                 multiNodeActionHandler = selectionModeActionHandler,
                 selectedNodes = selection.selectedNodes,
                 isSelecting = selection.isSelecting,
@@ -289,6 +294,37 @@ fun SearchScreen(
             onDismissRequest = {
                 showSortBottomSheet = false
             }
+        )
+    }
+}
+
+/**
+ * Bottom bar of the search screen: the mini audio player, above the selection mode actions.
+ *
+ * Takes no modifier and sets no width on purpose. The bar must measure 0x0 while both children
+ * are absent, or the scaffold stops insetting the content by the navigation bar.
+ */
+@Composable
+internal fun SearchBottomBar(
+    isInSelectionMode: Boolean,
+    availableActions: List<MenuActionWithIcon>,
+    visibleActions: List<MenuActionWithIcon>,
+    multiNodeActionHandler: MultiNodeActionHandler,
+    selectedNodes: List<TypedNode>,
+    isSelecting: Boolean,
+) {
+    Column {
+        if (!isInSelectionMode) {
+            // Nothing else sits below the bar here, so it reserves the navigation bar.
+            LocalMiniAudioPlayer.current(Modifier.fillMaxWidth(), true)
+        }
+        NodeSelectionModeBottomBar(
+            availableActions = availableActions,
+            visibleActions = visibleActions,
+            visible = visibleActions.isNotEmpty() && isInSelectionMode,
+            multiNodeActionHandler = multiNodeActionHandler,
+            selectedNodes = selectedNodes,
+            isSelecting = isSelecting,
         )
     }
 }
