@@ -12,6 +12,7 @@ import mega.privacy.android.core.nodecomponents.menu.menuaction.ShareMenuAction
 import mega.privacy.android.core.nodecomponents.menu.menuaction.TrashMenuAction
 import mega.privacy.android.app.utils.Constants.FILE_LINK_ADAPTER
 import mega.privacy.android.app.utils.Constants.FOLDER_LINK_ADAPTER
+import mega.privacy.android.app.utils.Constants.ZIP_ADAPTER
 import mega.privacy.android.core.nodecomponents.sheet.options.NodeOptionsBottomSheetResult
 import mega.privacy.android.domain.entity.node.TypedNode
 import mega.privacy.android.domain.entity.texteditor.TextEditorMode
@@ -200,6 +201,32 @@ internal class TextEditorNodeOptionsResultHandlerTest {
                 )
             )
         ).isFalse()
+    }
+
+    @Test
+    fun `test that buildTextEditorViewModelArgs hides Share for a zip entry`() {
+        val args = buildTextEditorViewModelArgs(
+            LegacyTextEditorNavKey(
+                localPath = "/cache/zip/notes.txt",
+                fileName = "notes.txt",
+                nodeSourceType = ZIP_ADAPTER,
+            )
+        )
+
+        assertThat(args.showShare).isFalse()
+    }
+
+    @Test
+    fun `test that buildTextEditorViewModelArgs keeps Share for an offline file`() {
+        val args = buildTextEditorViewModelArgs(
+            LegacyTextEditorNavKey(
+                localPath = "/storage/offline/file.txt",
+                fileName = "file.txt",
+                nodeSourceType = NodeSourceTypeInt.OFFLINE_ADAPTER,
+            )
+        )
+
+        assertThat(args.showShare).isTrue()
     }
 
     @Test

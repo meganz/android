@@ -102,7 +102,7 @@ private fun shouldShowDownload(nodeSourceType: Int?): Boolean {
 /**
  * True when Share should be shown for this source type.
  * Rubbish bin hides Share (only Remove + line numbers);
- * also hidden for folder link, versions, incoming shares, and chat.
+ * also hidden for folder link, versions, incoming shares, chat, and zip entries.
  */
 internal fun shouldShowShare(nodeSourceType: Int?): Boolean {
     if (nodeSourceType == null) return true
@@ -112,6 +112,7 @@ internal fun shouldShowShare(nodeSourceType: Int?): Boolean {
         VERSIONS_ADAPTER,
         INCOMING_SHARES_ADAPTER,
         FROM_CHAT,
+        ZIP_ADAPTER,
     )
 }
 
