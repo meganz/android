@@ -1,9 +1,12 @@
 package mega.privacy.android.data.facade
 
+import android.content.Context
 import com.google.common.truth.Truth.assertThat
 import kotlinx.coroutines.test.runTest
 import mega.privacy.android.data.database.dao.RegisteredAccountDao
 import mega.privacy.android.data.database.entity.multiaccount.RegisteredAccountEntity
+import mega.privacy.android.data.database.multiaccount.MULTI_ACCOUNT_DATABASE_NAME
+import mega.privacy.android.data.database.multiaccount.MULTI_ACCOUNT_FALLBACK_DATABASE_NAME
 import mega.privacy.android.data.database.multiaccount.MultiAccountFallbackMerger
 import mega.privacy.android.data.mapper.multiaccount.RegisteredAccountEntityMapper
 import mega.privacy.android.data.mapper.multiaccount.RegisteredAccountModelMapper
@@ -13,21 +16,29 @@ import mega.privacy.android.domain.entity.user.UserId
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.TestInstance
+import org.junit.jupiter.api.io.TempDir
 import org.mockito.kotlin.any
 import org.mockito.kotlin.eq
 import org.mockito.kotlin.inOrder
 import org.mockito.kotlin.mock
 import org.mockito.kotlin.reset
 import org.mockito.kotlin.verify
+import org.mockito.kotlin.verifyNoInteractions
 import org.mockito.kotlin.verifyNoMoreInteractions
 import org.mockito.kotlin.whenever
+import java.io.File
 
 @TestInstance(TestInstance.Lifecycle.PER_CLASS)
 class RegisteredAccountsFacadeTest {
 
+    @TempDir
+    lateinit var databaseDir: File
+
+    private val context = mock<Context>()
     private val registeredAccountDao = mock<RegisteredAccountDao>()
     private val multiAccountFallbackMerger = mock<MultiAccountFallbackMerger>()
     private val underTest = RegisteredAccountsFacade(
+        context = context,
         registeredAccountDao = { registeredAccountDao },
         multiAccountFallbackMerger = { multiAccountFallbackMerger },
         registeredAccountModelMapper = RegisteredAccountModelMapper(),
@@ -36,7 +47,11 @@ class RegisteredAccountsFacadeTest {
 
     @BeforeEach
     fun resetMocks() {
-        reset(registeredAccountDao, multiAccountFallbackMerger)
+        reset(context, registeredAccountDao, multiAccountFallbackMerger)
+        databaseDir.listFiles()?.forEach { it.delete() }
+        whenever(context.getDatabasePath(any())).thenAnswer {
+            File(databaseDir, it.getArgument<String>(0))
+        }
     }
 
     @Test
@@ -102,11 +117,30 @@ class RegisteredAccountsFacadeTest {
     }
 
     @Test
-    fun `test that removeAccount deletes the account`() = runTest {
+    fun `test that removeAccount deletes the account when the database exists`() = runTest {
+        File(databaseDir, MULTI_ACCOUNT_DATABASE_NAME).createNewFile()
+
         underTest.removeAccount(UserId(111L))
 
         verify(registeredAccountDao).deleteByUserHandle(111L)
         verifyNoMoreInteractions(registeredAccountDao)
+    }
+
+    @Test
+    fun `test that removeAccount deletes the account when only the fallback database exists`() =
+        runTest {
+            File(databaseDir, MULTI_ACCOUNT_FALLBACK_DATABASE_NAME).createNewFile()
+
+            underTest.removeAccount(UserId(111L))
+
+            verify(registeredAccountDao).deleteByUserHandle(111L)
+        }
+
+    @Test
+    fun `test that removeAccount does not open the database when no database exists`() = runTest {
+        underTest.removeAccount(UserId(111L))
+
+        verifyNoInteractions(registeredAccountDao, multiAccountFallbackMerger)
     }
 
     private val entity = RegisteredAccountEntity(

@@ -30,7 +30,8 @@ internal interface RegisteredAccountsGateway {
     )
 
     /**
-     * Remove the account with [userId].
+     * Remove the account with [userId]. When no account was registered on this device, the
+     * database is not created.
      */
     suspend fun removeAccount(userId: UserId)
 }

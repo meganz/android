@@ -44,8 +44,12 @@ class LocalLogoutAppUseCase @Inject constructor(
 
     /**
      * Invoke.
+     *
+     * @param isAccountSwitch True for an account switch, which keeps the stored credentials until
+     * the next account signs in. It also keeps the SDK cache, because the SDK has one cache for
+     * each session.
      */
-    suspend operator fun invoke() {
+    suspend operator fun invoke(isAccountSwitch: Boolean = false) {
         clearRestoreData()
         pdfRepository.deleteAllLastPageViewedInPdf()
         bannerRepository.clearCache()
@@ -61,8 +65,8 @@ class LocalLogoutAppUseCase @Inject constructor(
         with(accountRepository) {
             resetAccountAuth()
             cancelAllNotifications()
-            clearAppDataAndCache()
-            clearAccountPreferences()
+            clearAppDataAndCache(clearSdkCache = !isAccountSwitch)
+            clearAccountPreferences(clearCredentials = !isAccountSwitch)
             clearSharedPreferences()
             resetAccountInfo()
         }

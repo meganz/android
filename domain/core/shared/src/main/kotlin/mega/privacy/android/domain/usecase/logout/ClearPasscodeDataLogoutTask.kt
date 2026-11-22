@@ -13,6 +13,10 @@ class ClearPasscodeDataLogoutTask @Inject constructor(
     private val passcodeRepository: PasscodeRepository,
     private val disablePasscodeUseCase: DisablePasscodeUseCase,
 ) : LogoutTask {
+
+    // The passcode protects the device, so an account switch must keep it.
+    override val runsOnAccountSwitch = false
+
     /**
      * Invoke
      *

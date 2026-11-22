@@ -8,6 +8,12 @@ package mega.privacy.android.domain.usecase.logout
  */
 interface LogoutTask {
     /**
+     * True when the task also runs on an account switch, which clears the local data like a
+     * logout but keeps the session of the outgoing account valid.
+     */
+    val runsOnAccountSwitch: Boolean get() = true
+
+    /**
      * Called before logout
      */
     suspend fun onPreLogout() {}

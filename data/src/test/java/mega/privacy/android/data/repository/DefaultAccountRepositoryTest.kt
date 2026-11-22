@@ -1063,7 +1063,22 @@ class DefaultAccountRepositoryTest {
             mockGetUserDataSuccess()
             underTest.saveAccountCredentials()
             verify(credentialsPreferencesGateway).saveSession(session)
+            verify(credentialsPreferencesGateway).saveEmail(email)
             verify(ephemeralCredentialsGateway).clear()
+        }
+
+    @Test
+    fun `test that saveAccountCredentials keeps the stored email when the email of the user is blank`() =
+        runTest {
+            val user = mock<MegaUser> {
+                on { email }.thenReturn("")
+                on { handle }.thenReturn(1536456L)
+            }
+            whenever(megaApiGateway.myUser).thenReturn(user)
+            whenever(megaApiGateway.dumpSession).thenReturn("AFasdffW456sdfg")
+            mockGetUserDataSuccess()
+            underTest.saveAccountCredentials()
+            verify(credentialsPreferencesGateway, never()).saveEmail(any())
         }
 
     private fun mockGetUserDataSuccess() {
@@ -1379,6 +1394,24 @@ class DefaultAccountRepositoryTest {
             verify(cacheGateway).clearCacheDirectory()
             verify(cacheGateway).clearAppData(excludeFileNames)
             verify(cacheGateway).clearSdkCache()
+        }
+
+    @Test
+    fun `test that clearAppDataAndCache keeps the SDK cache when clearSdkCache is false`() =
+        runTest {
+            underTest.clearAppDataAndCache(clearSdkCache = false)
+            verify(cacheGateway).clearCacheDirectory()
+            verify(cacheGateway).clearAppData(excludeFileNames)
+            verify(cacheGateway, never()).clearSdkCache()
+        }
+
+    @Test
+    fun `test that clearAccountPreferences keeps the credentials when clearCredentials is false`() =
+        runTest {
+            underTest.clearAccountPreferences(clearCredentials = false)
+            verify(credentialsPreferencesGateway, never()).clear()
+            verify(localStorageGateway).clearPreferences()
+            verify(megaLocalRoomGateway).clearOffline()
         }
 
     @Test

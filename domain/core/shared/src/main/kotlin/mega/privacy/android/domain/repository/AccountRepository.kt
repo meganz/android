@@ -375,8 +375,10 @@ interface AccountRepository {
 
     /**
      * Clears the account data and preferences.
+     *
+     * @param clearCredentials False to keep the stored credentials, for an account switch.
      */
-    suspend fun clearAccountPreferences()
+    suspend fun clearAccountPreferences(clearCredentials: Boolean = true)
 
     /**
      * Clears shared preferences.
@@ -385,8 +387,11 @@ interface AccountRepository {
 
     /**
      * Clears app data and cache.
+     *
+     * @param clearSdkCache False to keep the SDK cache, for an account switch. The SDK keeps one
+     * cache for each session, so a switch back to an account can reuse it.
      */
-    suspend fun clearAppDataAndCache()
+    suspend fun clearAppDataAndCache(clearSdkCache: Boolean = true)
 
     /**
      * Cancels all notifications.

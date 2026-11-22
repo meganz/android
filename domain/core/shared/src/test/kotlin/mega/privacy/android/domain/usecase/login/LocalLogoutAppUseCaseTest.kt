@@ -136,6 +136,17 @@ class LocalLogoutAppUseCaseTest {
         }
 
     @Test
+    fun `test that invoke keeps the credentials and the SDK cache for an account switch`() =
+        runTest {
+            underTest.invoke(isAccountSwitch = true)
+
+            verify(accountRepository).clearAppDataAndCache(clearSdkCache = false)
+            verify(accountRepository).clearAccountPreferences(clearCredentials = false)
+            verify(accountRepository).clearSharedPreferences()
+            verify(transferRepository).cancelTransfers()
+        }
+
+    @Test
     fun `test that invoke completes the logout when clearing the restore data and opt-in fails`() =
         runTest {
             whenever(clearRestoreDataAndOptInUseCase()).thenThrow(

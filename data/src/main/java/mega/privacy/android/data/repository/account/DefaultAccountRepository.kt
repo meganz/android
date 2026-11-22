@@ -745,6 +745,9 @@ internal class DefaultAccountRepository @Inject constructor(
         val session = megaApiGateway.dumpSession
         session?.let { credentialsPreferencesGateway.get().saveSession(it) }
         myUserHandle?.let { credentialsPreferencesGateway.get().saveMyHandle(it.toString()) }
+        // An account switch keeps the stored credentials, so the email of the new session is saved
+        // too.
+        email?.takeIf { it.isNotBlank() }?.let { credentialsPreferencesGateway.get().saveEmail(it) }
         ephemeralCredentialsGateway.get().clear()
         accountSessionMapper(email, session, myUserHandle)
     }
@@ -818,7 +821,7 @@ internal class DefaultAccountRepository @Inject constructor(
         megaApiFolderGateway.setAccountAuth(null)
     }
 
-    override suspend fun clearAccountPreferences() = withContext(ioDispatcher) {
+    override suspend fun clearAccountPreferences(clearCredentials: Boolean) = withContext(ioDispatcher) {
         localStorageGateway.clearPreferences()
         saveFirstLaunchDone()
         with(localStorageGateway) {
@@ -828,7 +831,7 @@ internal class DefaultAccountRepository @Inject constructor(
             clearAttributes()
         }
         chatSettingsPreferenceGateway.clearPreferences()
-        credentialsPreferencesGateway.get().clear()
+        if (clearCredentials) credentialsPreferencesGateway.get().clear()
         megaLocalRoomGateway.deleteAllBackups()
         megaLocalRoomGateway.deleteAllCompletedTransfers()
         megaLocalRoomGateway.clearOffline()
@@ -854,11 +857,11 @@ internal class DefaultAccountRepository @Inject constructor(
         }
     }
 
-    override suspend fun clearAppDataAndCache() = withContext(ioDispatcher) {
+    override suspend fun clearAppDataAndCache(clearSdkCache: Boolean) = withContext(ioDispatcher) {
         with(cacheGateway) {
             clearCacheDirectory()
             clearAppData(excludeFileNames)
-            clearSdkCache()
+            if (clearSdkCache) clearSdkCache()
         }
     }
 

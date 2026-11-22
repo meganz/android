@@ -12,6 +12,7 @@ import mega.privacy.android.domain.usecase.logout.ClearPlaybackDataLogoutTask
 import mega.privacy.android.domain.usecase.logout.ClearRestoreDataLogoutTask
 import mega.privacy.android.domain.usecase.logout.ClearViewedLinksLogoutTask
 import mega.privacy.android.domain.usecase.logout.LogoutTask
+import mega.privacy.android.domain.usecase.logout.RemoveRegisteredAccountLogoutTask
 import mega.privacy.android.domain.usecase.logout.ResetHomeWidgetConfigurationsLogoutTask
 
 @Module
@@ -57,6 +58,12 @@ internal abstract class InternalLogoutModule {
         @IntoSet
         fun provideClearBackgroundWorkRunTimingLogoutTask(
             task: ClearBackgroundWorkRunTimingLogoutTask,
+        ): LogoutTask = task
+
+        @Provides
+        @IntoSet
+        fun provideRemoveRegisteredAccountLogoutTask(
+            task: RemoveRegisteredAccountLogoutTask,
         ): LogoutTask = task
     }
 }
