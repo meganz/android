@@ -11,9 +11,9 @@ import mega.privacy.android.feature.settings.presentation.advanced.AdvancedSetti
 import mega.privacy.android.feature.settings.presentation.filemanagement.FileManagementSettingsItem
 import mega.privacy.android.feature.settings.presentation.filemanagement.SortingAndViewModeSettingsItem
 import mega.privacy.android.feature.settings.presentation.security.SecuritySettingsItem
-import mega.privacy.android.navigation.contract.settings.AboutSettings
 import mega.privacy.android.navigation.contract.settings.FileManagementSettings
 import mega.privacy.android.navigation.contract.settings.RootSettings
+import mega.privacy.android.navigation.contract.settings.SecuritySettings
 import mega.privacy.android.navigation.contract.settings.SettingsItem
 
 /**
@@ -50,6 +50,6 @@ object ContributedSettingsItemModule {
 
     @Provides
     @IntoSet
-    @AboutSettings
+    @SecuritySettings
     fun provideCookieSettingsItem(): SettingsItem = CookieSettingsItem
 }

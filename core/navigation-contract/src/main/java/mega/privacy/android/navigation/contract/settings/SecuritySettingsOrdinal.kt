@@ -38,4 +38,9 @@ object SecuritySettingsOrdinal {
      * Position of the Hide recent activity item.
      */
     const val HIDE_RECENT_ACTIVITY = 60
+
+    /**
+     * Position of the Cookie settings item.
+     */
+    const val COOKIE_SETTINGS = 70
 }

@@ -33,7 +33,7 @@ class SecuritySettingsItemTest {
 
     private val navigationHandler = mock<NavigationHandler>()
 
-    private fun securityTitle() = composeRule.activity.getString(sharedR.string.settings_section_security)
+    private fun securityTitle() = composeRule.activity.getString(sharedR.string.settings_security_and_privacy_title)
 
     private fun initComposeRuleContent() {
         composeRule.setContent {

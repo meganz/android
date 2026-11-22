@@ -27,7 +27,7 @@ class SettingsFeatureGraph : FeatureDestination {
                 navigationHandler = navigationHandler,
             )
             settingsItemListScreen<SecuritySettingsNavKey, SecuritySettingsViewModel>(
-                titleId = sharedR.string.settings_section_security,
+                titleId = sharedR.string.settings_security_and_privacy_title,
                 navigationHandler = navigationHandler,
             )
             settingsItemListScreen<AdvancedSettingsNavKey, AdvancedSettingsViewModel>(

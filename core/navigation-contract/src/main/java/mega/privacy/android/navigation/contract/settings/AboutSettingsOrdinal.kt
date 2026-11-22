@@ -20,11 +20,6 @@ object AboutSettingsOrdinal {
     const val COOKIE_POLICY = 20
 
     /**
-     * Position of the Cookie settings item.
-     */
-    const val COOKIE_SETTINGS = 30
-
-    /**
      * Position of the Terms of service item.
      */
     const val TERMS_OF_SERVICE = 40

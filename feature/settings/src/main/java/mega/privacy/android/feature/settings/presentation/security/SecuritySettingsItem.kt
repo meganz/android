@@ -18,7 +18,7 @@ import mega.privacy.android.shared.resources.R as sharedR
 import mega.privacy.mobile.analytics.event.SecuritySettingsItemSelectedEvent
 
 /**
- * Row of the settings landing screen that opens the Security settings screen.
+ * Row of the settings landing screen that opens the Security and privacy settings screen.
  */
 internal object SecuritySettingsItem : SettingsItem {
     override val key = SECURITY_SETTINGS_ITEM_KEY
@@ -44,7 +44,7 @@ internal fun SecuritySettingsRow(
 ) {
     SettingsNavigationItem(
         key = SECURITY_SETTINGS_ITEM_KEY,
-        title = stringResource(sharedR.string.settings_section_security),
+        title = stringResource(sharedR.string.settings_security_and_privacy_title),
         modifier = modifier,
         leadingIcon = rememberVectorPainter(IconPack.Medium.Thin.Outline.Lock),
         onClicked = { onClick() },

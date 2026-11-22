@@ -5158,7 +5158,7 @@
     <string name="settings_section_more">More</string>
     <!-- Title of the About settings screen, and of the row on the Settings screen that opens it. The screen has information about the app, for example the app version and the privacy policy -->
     <string name="settings_section_about">About</string>
-    <!-- Title of the row on the About settings screen that opens the cookie settings -->
+    <!-- Title of the row on the Security and privacy settings screen that opens the cookie settings -->
     <string name="settings_item_cookie_settings">Cookie settings</string>
     <!-- Title of the Advanced settings screen, and of the row on the Settings screen that opens it. The screen has the advanced settings, for example the settings of transfers -->
     <string name="settings_section_advanced">Advanced</string>
@@ -5345,4 +5345,6 @@
     <string name="video_player_queue_now_playing_paused_header">Now playing (paused)</string>
     <!-- Header in the play queue of the video player, shown above the videos that will play after the current one. -->
     <string name="video_player_queue_next_header">Next</string>
+    <!-- Title of the Security and privacy settings screen, and of the row on the Settings screen that opens it. The screen has the settings for the sign-in, the recovery key, the app lock, the cookies and the ads -->
+    <string name="settings_security_and_privacy_title">Security and privacy</string>
 </resources>

@@ -161,7 +161,7 @@ enum class HelpAndFeedbackSettingsSection : SettingsSection {
  */
 enum class AboutSettingsSection : SettingsSection {
     /**
-     * Legal documents and settings, for example the Privacy policy.
+     * Legal documents, for example the Privacy policy.
      */
     Legal,
 
