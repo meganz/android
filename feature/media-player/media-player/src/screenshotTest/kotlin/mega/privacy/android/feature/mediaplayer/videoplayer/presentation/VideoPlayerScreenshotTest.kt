@@ -48,6 +48,8 @@ class VideoPlayerScreenshotTest {
                 onMoreOptionsDismiss = {},
                 onPlayQueueClick = {},
                 onQueueBackClick = {},
+                onQueueSelectClick = {},
+                onQueueRemoveClick = {},
                 onQueueItemClick = {},
             )
         }
@@ -75,6 +77,8 @@ class VideoPlayerScreenshotTest {
                 onMoreOptionsDismiss = {},
                 onPlayQueueClick = {},
                 onQueueBackClick = {},
+                onQueueSelectClick = {},
+                onQueueRemoveClick = {},
                 onQueueItemClick = {},
             )
         }
@@ -102,6 +106,8 @@ class VideoPlayerScreenshotTest {
                 onMoreOptionsDismiss = {},
                 onPlayQueueClick = {},
                 onQueueBackClick = {},
+                onQueueSelectClick = {},
+                onQueueRemoveClick = {},
                 onQueueItemClick = {},
             )
         }
@@ -140,6 +146,8 @@ class VideoPlayerScreenshotTest {
                 onMoreOptionsDismiss = {},
                 onPlayQueueClick = {},
                 onQueueBackClick = {},
+                onQueueSelectClick = {},
+                onQueueRemoveClick = {},
                 onQueueItemClick = {},
             )
         }
@@ -171,6 +179,8 @@ class VideoPlayerScreenshotTest {
                 onMoreOptionsDismiss = {},
                 onPlayQueueClick = {},
                 onQueueBackClick = {},
+                onQueueSelectClick = {},
+                onQueueRemoveClick = {},
                 onQueueItemClick = {},
                 onSaveToMegaClick = {},
             )
@@ -207,6 +217,8 @@ class VideoPlayerScreenshotTest {
                 onMoreOptionsDismiss = {},
                 onPlayQueueClick = {},
                 onQueueBackClick = {},
+                onQueueSelectClick = {},
+                onQueueRemoveClick = {},
                 onQueueItemClick = {},
             )
         }
@@ -263,6 +275,96 @@ class VideoPlayerScreenshotTest {
                 onMoreOptionsDismiss = {},
                 onPlayQueueClick = {},
                 onQueueBackClick = {},
+                onQueueSelectClick = {},
+                onQueueRemoveClick = {},
+                onQueueItemClick = {},
+            )
+        }
+    }
+
+    /** The play queue in select mode before a video is selected. */
+    @PreviewTest
+    @CombinedThemePreviews
+    @Composable
+    fun VideoPlayerQueueSelectMode() {
+        AndroidThemeForPreviews {
+            VideoPlayerScreen(
+                uiState = videoState(isLoading = false).copy(
+                    queueItems = List(5) { index ->
+                        VideoQueueItem(
+                            name = "video$index.mp4",
+                            handle = index.toLong(),
+                            durationMs = 225_000L,
+                            playerIndex = PlayerIndex(index),
+                        )
+                    },
+                    currentQueueIndex = 2,
+                    queueTitle = VideoQueueTitle.Text("Videos"),
+                    isQueueShown = true,
+                    isQueueInSelectMode = true,
+                    selectedQueueHandles = emptySet(),
+                ),
+                onSurfaceReady = {},
+                onSurfaceReleased = {},
+                onPlayPauseClick = {},
+                onSeekTo = {},
+                onPreviousClick = {},
+                onRewindClick = {},
+                onFastForwardClick = {},
+                onNextClick = {},
+                onPlayerTap = {},
+                onBackClick = {},
+                onMoreActionsClick = {},
+                onMoreOptionsClick = {},
+                onMoreOptionsDismiss = {},
+                onPlayQueueClick = {},
+                onQueueBackClick = {},
+                onQueueSelectClick = {},
+                onQueueRemoveClick = {},
+                onQueueItemClick = {},
+            )
+        }
+    }
+
+    /** The play queue in select mode with a video selected on each side of the playing one. */
+    @PreviewTest
+    @CombinedThemePreviews
+    @Composable
+    fun VideoPlayerQueueSelectedItems() {
+        AndroidThemeForPreviews {
+            VideoPlayerScreen(
+                uiState = videoState(isLoading = false).copy(
+                    queueItems = List(5) { index ->
+                        VideoQueueItem(
+                            name = "video$index.mp4",
+                            handle = index.toLong(),
+                            durationMs = 225_000L,
+                            playerIndex = PlayerIndex(index),
+                        )
+                    },
+                    currentQueueIndex = 2,
+                    queueTitle = VideoQueueTitle.Text("Videos"),
+                    isQueueShown = true,
+                    isQueueInSelectMode = true,
+                    selectedQueueHandles = setOf(0L, 3L),
+                ),
+                onSurfaceReady = {},
+                onSurfaceReleased = {},
+                onPlayPauseClick = {},
+                onSeekTo = {},
+                onPreviousClick = {},
+                onRewindClick = {},
+                onFastForwardClick = {},
+                onNextClick = {},
+                onPlayerTap = {},
+                onBackClick = {},
+                onMoreActionsClick = {},
+                onMoreOptionsClick = {},
+                onMoreOptionsDismiss = {},
+                onPlayQueueClick = {},
+                onQueueBackClick = {},
+                onQueueSelectClick = {},
+                onQueueRemoveClick = {},
                 onQueueItemClick = {},
             )
         }
@@ -300,4 +402,6 @@ private fun videoState(
     queueTitle = null,
     isMoreOptionsShown = false,
     isQueueShown = false,
+    isQueueInSelectMode = false,
+    selectedQueueHandles = emptySet(),
 )

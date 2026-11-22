@@ -21,6 +21,7 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.flow.updateAndGet
 import kotlinx.coroutines.launch
 import mega.privacy.android.core.coroutine.asUiStateFlow
@@ -117,6 +118,9 @@ internal class VideoPlayerViewModel @AssistedInject constructor(
 
     private val queueTitle = MutableStateFlow<VideoQueueTitle?>(null)
 
+    /** Node handles of the selected rows; null when the queue is not in select mode. */
+    private val queueSelection = MutableStateFlow<Set<Long>?>(null)
+
     /**
      * The launch is resolved once; everything after it tracks the player.
      *
@@ -132,8 +136,8 @@ internal class VideoPlayerViewModel @AssistedInject constructor(
                 controlsVisible,
                 moreOptionsShown,
                 queueShown,
-                queueTitle,
-            ) { player, areControlsVisible, isMoreOptionsShown, isQueueShown, title ->
+                queueTitle.combine(queueSelection, ::Pair),
+            ) { player, areControlsVisible, isMoreOptionsShown, isQueueShown, (title, selection) ->
                 val name = player.currentMediaName ?: resolved.currentPlayingItemName
                 resolved.copy(
                     areControlsVisible = areControlsVisible,
@@ -162,6 +166,8 @@ internal class VideoPlayerViewModel @AssistedInject constructor(
                     queueTitle = title,
                     isMoreOptionsShown = isMoreOptionsShown,
                     isQueueShown = isQueueShown,
+                    isQueueInSelectMode = selection != null,
+                    selectedQueueHandles = selection.orEmpty(),
                 )
             }
         } else {
@@ -193,6 +199,20 @@ internal class VideoPlayerViewModel @AssistedInject constructor(
                 .distinctUntilChanged()
                 .catch { Timber.e(it, "Failed to follow playback for the controls timer") }
                 .collect { playing -> if (playing) scheduleAutoHide() else autoHideJob?.cancel() }
+        }
+        // A row that left the queue, or that started to play, must not stay selected.
+        viewModelScope.launch {
+            gateway.playerState
+                .map { it.queueItems to it.currentQueueIndex }
+                .distinctUntilChanged()
+                .map { (items, playingIndex) ->
+                    val playing = items.getOrNull(playingIndex)?.handle
+                    items.mapNotNullTo(mutableSetOf()) { item ->
+                        item.handle?.takeIf { it != playing }
+                    }
+                }
+                .catch { Timber.e(it, "Failed to follow the queue for the selection") }
+                .collect { selectable -> queueSelection.update { it?.intersect(selectable) } }
         }
     }
 
@@ -255,6 +275,7 @@ internal class VideoPlayerViewModel @AssistedInject constructor(
      */
     fun onQueueDismissed() {
         queueShown.value = false
+        queueSelection.value = null
         if (resumePlaybackOnQueueClose) {
             resumePlaybackOnQueueClose = false
             gateway.play()
@@ -262,18 +283,58 @@ internal class VideoPlayerViewModel @AssistedInject constructor(
         restartAutoHideIfRunning()
     }
 
+    /** Leaves the select mode when the queue is in it, and closes the queue when it is not. */
+    fun onQueueBackClick() {
+        if (queueSelection.value != null) queueSelection.value = null else onQueueDismissed()
+    }
+
+    /** Puts the queue in select mode, where a tap on a row selects it. */
+    fun onQueueSelectClick() {
+        if (queueShown.value) queueSelection.value = emptySet()
+    }
+
+    /** Removes the selected rows from the queue and leaves the select mode. */
+    fun onQueueRemoveClick() = withResolvedLaunch {
+        val selected = queueSelection.value ?: return@withResolvedLaunch
+        val state = uiState.value as? VideoPlayerUiState.Data ?: return@withResolvedLaunch
+        queueSelection.value = null
+        // Read from the queue as it is now, because a player index changes when a row is removed.
+        val indices = state.queueItems.filter { it.handle in selected }
+            .mapTo(mutableSetOf()) { it.playerIndex }
+        if (indices.isNotEmpty()) gateway.removeItems(indices)
+    }
+
+    /**
+     * Selects [item], or takes it out of the selection. The playing item cannot be selected, as
+     * in the live player.
+     */
+    private fun toggleQueueSelection(item: VideoQueueItem) {
+        val handle = item.handle ?: return
+        val state = uiState.value as? VideoPlayerUiState.Data ?: return
+        val playing = state.queueItems.getOrNull(state.currentQueueIndex)
+        if (playing?.playerIndex == item.playerIndex) return
+        queueSelection.update { selection ->
+            selection?.let { if (handle in it) it - handle else it + handle }
+        }
+    }
+
     /**
      * Plays the item the user tapped from its start and closes the queue. The playing item
-     * starts again too. Does nothing during a chat call. Both as the live player does.
+     * starts again too. Does nothing during a chat call. Both as the live player does. In select
+     * mode the tap selects the item.
      */
     fun onQueueItemClick(item: VideoQueueItem) = withResolvedLaunch {
+        if (queueSelection.value != null) {
+            toggleQueueSelection(item)
+            return@withResolvedLaunch
+        }
         viewModelScope.launch {
             val isInCall = runCatching { isParticipatingInChatCallUseCase() }
                 .onFailure { Timber.e(it, "Failed to check the chat call state") }
                 .getOrDefault(false)
             // runCatching also catches the cancellation of a cleared ViewModel.
             ensureActive()
-            if (isInCall || !queueShown.value) return@launch
+            if (isInCall || !queueShown.value || queueSelection.value != null) return@launch
             val state = uiState.value as? VideoPlayerUiState.Data ?: return@launch
             val current = state.queueItems.getOrNull(state.currentQueueIndex)
             gateway.seekToItem(item.playerIndex)
@@ -361,6 +422,8 @@ internal class VideoPlayerViewModel @AssistedInject constructor(
                 queueTitle = null,
                 isMoreOptionsShown = false,
                 isQueueShown = false,
+                isQueueInSelectMode = false,
+                selectedQueueHandles = emptySet(),
             )
         }
     }

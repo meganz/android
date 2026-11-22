@@ -70,6 +70,8 @@ sealed interface VideoPlayerUiState {
      * @property isMoreOptionsShown Whether the more options sheet is open.
      * @property isQueueShown Whether the queue covers the player. An overlay rather than a
      * destination of its own, so it shares this screen's player.
+     * @property isQueueInSelectMode Whether a tap on a row of the queue selects it.
+     * @property selectedQueueHandles Node handles of the selected rows of the queue.
      */
     data class Data(
         val currentPlayingHandle: Long,
@@ -94,6 +96,8 @@ sealed interface VideoPlayerUiState {
         val queueTitle: VideoQueueTitle?,
         val isMoreOptionsShown: Boolean,
         val isQueueShown: Boolean,
+        val isQueueInSelectMode: Boolean,
+        val selectedQueueHandles: Set<Long>,
     ) : VideoPlayerUiState
 
     /**

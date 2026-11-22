@@ -110,7 +110,9 @@ internal fun VideoPlayerRoute(
         onMoreOptionsClick = viewModel::onMoreOptionsClick,
         onMoreOptionsDismiss = viewModel::onMoreOptionsDismissed,
         onPlayQueueClick = viewModel::onPlayQueueClick,
-        onQueueBackClick = viewModel::onQueueDismissed,
+        onQueueBackClick = viewModel::onQueueBackClick,
+        onQueueSelectClick = viewModel::onQueueSelectClick,
+        onQueueRemoveClick = viewModel::onQueueRemoveClick,
         onQueueItemClick = viewModel::onQueueItemClick,
         onSaveToMegaClick = onSaveToMegaClick,
     )

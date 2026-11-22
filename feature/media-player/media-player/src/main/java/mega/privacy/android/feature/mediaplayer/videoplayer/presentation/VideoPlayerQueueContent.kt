@@ -30,12 +30,15 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import mega.android.core.ui.components.MegaText
 import mega.android.core.ui.components.image.MegaIcon
 import mega.android.core.ui.components.toolbar.AppBarNavigationType
 import mega.android.core.ui.components.toolbar.MegaTopAppBar
 import mega.android.core.ui.model.menu.MenuActionString
+import mega.android.core.ui.model.menu.MenuActionWithoutIcon
 import mega.android.core.ui.theme.values.IconColor
 import mega.android.core.ui.theme.values.TextColor
 import mega.privacy.android.domain.entity.node.thumbnail.ThumbnailRequest
@@ -44,14 +47,18 @@ import mega.privacy.android.feature.mediaplayer.data.model.VideoQueueItem
 import mega.privacy.android.icon.pack.IconPack
 import mega.privacy.android.shared.nodes.components.NodeThumbnailView
 import mega.privacy.android.shared.nodes.components.ThumbnailLayoutType
-import mega.privacy.android.core.R as coreR
 import mega.privacy.android.icon.pack.R as iconPackR
 import mega.privacy.android.shared.resources.R as sharedR
 
-internal data object VideoPlayerQueueMoreMenuAction : MenuActionString(
-    icon = IconPack.Medium.Thin.Outline.MoreVertical,
-    descriptionRes = coreR.string.label_more,
-    testTag = VIDEO_PLAYER_QUEUE_MORE_BUTTON_TEST_TAG,
+internal data object VideoPlayerQueueSelectMenuAction : MenuActionWithoutIcon(
+    descriptionRes = sharedR.string.general_select,
+    testTag = VIDEO_PLAYER_QUEUE_SELECT_ACTION_TEST_TAG,
+)
+
+internal data object VideoPlayerQueueRemoveMenuAction : MenuActionString(
+    icon = IconPack.Medium.Thin.Outline.X,
+    descriptionRes = sharedR.string.general_remove,
+    testTag = VIDEO_PLAYER_QUEUE_REMOVE_ACTION_TEST_TAG,
 )
 
 /**
@@ -59,14 +66,16 @@ internal data object VideoPlayerQueueMoreMenuAction : MenuActionString(
  * the screen's player. Laid out as the live queue is: what has played, what is playing and what
  * is next, each under its own header.
  *
- * The playing row always reads as paused, as the live queue's does. The more button and the
- * reorder handles do nothing yet.
+ * The playing row always reads as paused, as the live queue's does. The reorder handles do
+ * nothing yet.
  *
  * @param items The queue, in play order.
  * @param currentIndex Which row is playing.
  * @param currentPositionMs How far into the playing item playback is.
  * @param currentDurationMs Length of the playing item as the player reports it, used when the
  * item carries none.
+ * @param isSelectMode Whether a tap on a row selects it.
+ * @param selectedHandles Node handles of the selected rows.
  */
 @Composable
 internal fun VideoPlayerQueueContent(
@@ -75,7 +84,11 @@ internal fun VideoPlayerQueueContent(
     currentIndex: Int,
     currentPositionMs: Long,
     currentDurationMs: Long,
+    isSelectMode: Boolean,
+    selectedHandles: Set<Long>,
     onBackClick: () -> Unit,
+    onSelectClick: () -> Unit,
+    onRemoveClick: () -> Unit,
     onItemClick: (VideoQueueItem) -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -95,12 +108,29 @@ internal fun VideoPlayerQueueContent(
             .pointerInput(Unit) { detectTapGestures { } }
             .testTag(VIDEO_PLAYER_QUEUE_TEST_TAG),
     ) {
-        MegaTopAppBar(
-            title = title,
-            navigationType = AppBarNavigationType.Back(onBackClick),
-            actions = listOf(VideoPlayerQueueMoreMenuAction),
-            onActionPressed = {},
-        )
+        if (isSelectMode) {
+            MegaTopAppBar(
+                title = if (selectedHandles.isEmpty()) {
+                    stringResource(sharedR.string.video_player_queue_select_title)
+                } else {
+                    selectedHandles.size.toString()
+                },
+                navigationType = AppBarNavigationType.Back(onBackClick),
+                actions = if (selectedHandles.isEmpty()) {
+                    emptyList()
+                } else {
+                    listOf(VideoPlayerQueueRemoveMenuAction)
+                },
+                onActionPressed = { if (it == VideoPlayerQueueRemoveMenuAction) onRemoveClick() },
+            )
+        } else {
+            MegaTopAppBar(
+                title = title,
+                navigationType = AppBarNavigationType.Back(onBackClick),
+                actions = listOf(VideoPlayerQueueSelectMenuAction),
+                onActionPressed = { if (it == VideoPlayerQueueSelectMenuAction) onSelectClick() },
+            )
+        }
         LazyColumn(
             state = listState,
             modifier = Modifier.fillMaxWidth(),
@@ -120,6 +150,8 @@ internal fun VideoPlayerQueueContent(
                     section = section,
                     isFirst = index == 0,
                     isLast = index == items.lastIndex,
+                    isSelectable = isSelectMode && !isCurrent && item.handle != null,
+                    isSelected = item.handle in selectedHandles,
                     subtitle = if (isCurrent) {
                         val duration = item.durationMs ?: currentDurationMs.takeIf { it > 0 } ?: 0L
                         "${formatPlaybackTime(currentPositionMs)} / ${formatPlaybackTime(duration)}"
@@ -141,6 +173,8 @@ private fun QueueRow(
     section: QueueSection,
     isFirst: Boolean,
     isLast: Boolean,
+    isSelectable: Boolean,
+    isSelected: Boolean,
     subtitle: String,
     onClick: () -> Unit,
 ) {
@@ -169,10 +203,24 @@ private fun QueueRow(
                 .fillMaxWidth()
                 .heightIn(min = ROW_MIN_HEIGHT)
                 .clickable(onClick = onClick)
+                .semantics { if (isSelectable) selected = isSelected }
                 .testTag(VIDEO_PLAYER_QUEUE_ITEM_TEST_TAG),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            QueueThumbnail(item = item, showsPausedBadge = isCurrent)
+            if (isSelected) {
+                MegaIcon(
+                    imageVector = IconPack.Medium.Thin.Solid.CheckCircle,
+                    tint = IconColor.OnColor,
+                    contentDescription = null,
+                    modifier = Modifier
+                        .padding(start = ROW_HORIZONTAL_PADDING)
+                        .size(THUMBNAIL_SIZE)
+                        .padding(SELECTED_ICON_INSET)
+                        .testTag(VIDEO_PLAYER_QUEUE_SELECTED_ICON_TEST_TAG),
+                )
+            } else {
+                QueueThumbnail(item = item, showsPausedBadge = isCurrent)
+            }
             Column(
                 modifier = Modifier
                     .weight(1f)
@@ -294,6 +342,9 @@ private val THUMBNAIL_SIZE = 48.dp
 
 private val THUMBNAIL_CORNER_RADIUS = 5.dp
 
+/** Leaves the circle of the icon at the 40 dp of the live queue's. */
+private val SELECTED_ICON_INSET = 1.5.dp
+
 private val PAUSED_BADGE_SIZE = 24.dp
 
 private val PAUSED_ICON_SIZE = 12.dp
@@ -305,8 +356,14 @@ private val DIVIDER_THICKNESS = 1.dp
 /** Test tag for the play queue drawn over the player. */
 const val VIDEO_PLAYER_QUEUE_TEST_TAG = "video_player:queue"
 
-/** Test tag for the more button of the queue's top bar. */
-const val VIDEO_PLAYER_QUEUE_MORE_BUTTON_TEST_TAG = "video_player:queue_more_button"
+/** Test tag for the select option in the menu of the queue's top bar. */
+const val VIDEO_PLAYER_QUEUE_SELECT_ACTION_TEST_TAG = "video_player:queue_select_action"
+
+/** Test tag for the remove action of the queue's top bar in select mode. */
+const val VIDEO_PLAYER_QUEUE_REMOVE_ACTION_TEST_TAG = "video_player:queue_remove_action"
+
+/** Test tag for the icon that replaces the thumbnail of a selected row. */
+const val VIDEO_PLAYER_QUEUE_SELECTED_ICON_TEST_TAG = "video_player:queue_selected_icon"
 
 /** Test tag for a section header of the queue. */
 const val VIDEO_PLAYER_QUEUE_HEADER_TEST_TAG = "video_player:queue_header"

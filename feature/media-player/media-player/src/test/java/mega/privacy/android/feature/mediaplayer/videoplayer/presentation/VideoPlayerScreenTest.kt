@@ -10,6 +10,8 @@ import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.click
 import androidx.compose.ui.test.getBoundsInRoot
+import androidx.compose.ui.test.isNotSelected
+import androidx.compose.ui.test.isSelected
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onAllNodesWithText
@@ -24,6 +26,7 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.google.common.truth.Truth.assertThat
 import mega.privacy.android.feature.mediaplayer.components.VIDEO_PLAYER_SEEK_BAR_TEST_TAG
 import mega.privacy.android.feature.mediaplayer.components.VIDEO_PLAYER_TIME_TEST_TAG
+import mega.android.core.ui.components.menu.TAG_TOP_APP_BAR_ACTIONS_SHOW_MORE
 import mega.privacy.android.core.ui.test.onNodeWithText
 import mega.privacy.android.feature.mediaplayer.data.model.PlayerIndex
 import mega.privacy.android.feature.mediaplayer.data.model.VideoQueueItem
@@ -64,6 +67,8 @@ class VideoPlayerScreenTest {
         currentQueueIndex: Int = 0,
         isQueueShown: Boolean = false,
         queueTitle: VideoQueueTitle? = VideoQueueTitle.Text(QUEUE_TITLE),
+        isQueueInSelectMode: Boolean = false,
+        selectedQueueHandles: Set<Long> = emptySet(),
     ) = VideoPlayerUiState.Data(
         currentPlayingHandle = 1L,
         currentPlayingItemName = "video.mp4",
@@ -87,6 +92,8 @@ class VideoPlayerScreenTest {
         queueTitle = queueTitle,
         isMoreOptionsShown = isMoreOptionsShown,
         isQueueShown = isQueueShown,
+        isQueueInSelectMode = isQueueInSelectMode,
+        selectedQueueHandles = selectedQueueHandles,
     )
 
     private fun queue(size: Int, durationMs: Long? = 60_000L) = List(size) { index ->
@@ -117,6 +124,8 @@ class VideoPlayerScreenTest {
         onMoreOptionsDismiss: () -> Unit = {},
         onPlayQueueClick: () -> Unit = {},
         onQueueBackClick: () -> Unit = {},
+        onQueueSelectClick: () -> Unit = {},
+        onQueueRemoveClick: () -> Unit = {},
         onQueueItemClick: (VideoQueueItem) -> Unit = {},
         onSaveToMegaClick: (() -> Unit)? = null,
         containerWidth: Dp = CONTAINER_WIDTH,
@@ -141,6 +150,8 @@ class VideoPlayerScreenTest {
                     onMoreOptionsDismiss = onMoreOptionsDismiss,
                     onPlayQueueClick = onPlayQueueClick,
                     onQueueBackClick = onQueueBackClick,
+                    onQueueSelectClick = onQueueSelectClick,
+                    onQueueRemoveClick = onQueueRemoveClick,
                     onQueueItemClick = onQueueItemClick,
                     onSaveToMegaClick = onSaveToMegaClick,
                 )
@@ -772,6 +783,97 @@ class VideoPlayerScreenTest {
 
         assertThat(queueClosed).isEqualTo(1)
         assertThat(playerClosed).isEqualTo(0)
+    }
+
+    @Test
+    fun `test that the select option of the queue menu asks for the select mode`() {
+        var selected = 0
+        setScreen(
+            data(queueItems = queue(3), isQueueShown = true),
+            onQueueSelectClick = { selected++ },
+            containerWidth = TRANSPORT_CONTAINER_WIDTH,
+            containerHeight = TRANSPORT_CONTAINER_HEIGHT,
+        )
+
+        composeTestRule.onNodeWithTag(TAG_TOP_APP_BAR_ACTIONS_SHOW_MORE).performClick()
+        composeTestRule.onNodeWithTag(VIDEO_PLAYER_QUEUE_SELECT_ACTION_TEST_TAG).performClick()
+
+        assertThat(selected).isEqualTo(1)
+    }
+
+    @Test
+    fun `test that the queue in select mode shows its title and no remove action when nothing is selected`() {
+        setScreen(
+            data(queueItems = queue(3), isQueueShown = true, isQueueInSelectMode = true),
+            containerWidth = TRANSPORT_CONTAINER_WIDTH,
+            containerHeight = TRANSPORT_CONTAINER_HEIGHT,
+        )
+
+        composeTestRule.onNodeWithText(sharedR.string.video_player_queue_select_title)
+            .assertExists()
+        composeTestRule.onNodeWithText(QUEUE_TITLE).assertDoesNotExist()
+        composeTestRule.onNodeWithTag(VIDEO_PLAYER_QUEUE_REMOVE_ACTION_TEST_TAG)
+            .assertDoesNotExist()
+        composeTestRule
+            .onNodeWithTag(VIDEO_PLAYER_QUEUE_SELECTED_ICON_TEST_TAG, useUnmergedTree = true)
+            .assertDoesNotExist()
+    }
+
+    @Test
+    fun `test that the queue in select mode shows the count and marks the selected rows`() {
+        setScreen(
+            data(
+                queueItems = queue(4),
+                isQueueShown = true,
+                isQueueInSelectMode = true,
+                selectedQueueHandles = setOf(2L, 4L),
+            ),
+            containerWidth = TRANSPORT_CONTAINER_WIDTH,
+            containerHeight = TRANSPORT_CONTAINER_HEIGHT,
+        )
+
+        composeTestRule.onNodeWithText("2").assertExists()
+        composeTestRule
+            .onAllNodesWithTag(VIDEO_PLAYER_QUEUE_SELECTED_ICON_TEST_TAG, useUnmergedTree = true)
+            .assertCountEquals(2)
+        composeTestRule.onAllNodes(isSelected()).assertCountEquals(2)
+        // The playing row is the first of the four, and it cannot be selected.
+        composeTestRule.onAllNodes(isNotSelected()).assertCountEquals(1)
+    }
+
+    @Test
+    fun `test that a row without a handle is not selectable in select mode`() {
+        setScreen(
+            data(
+                queueItems = queue(3).map { it.copy(handle = null) },
+                isQueueShown = true,
+                isQueueInSelectMode = true,
+            ),
+            containerWidth = TRANSPORT_CONTAINER_WIDTH,
+            containerHeight = TRANSPORT_CONTAINER_HEIGHT,
+        )
+
+        composeTestRule.onAllNodes(isNotSelected()).assertCountEquals(0)
+    }
+
+    @Test
+    fun `test that the remove action of the queue asks to remove the selected rows`() {
+        var removed = 0
+        setScreen(
+            data(
+                queueItems = queue(3),
+                isQueueShown = true,
+                isQueueInSelectMode = true,
+                selectedQueueHandles = setOf(2L),
+            ),
+            onQueueRemoveClick = { removed++ },
+            containerWidth = TRANSPORT_CONTAINER_WIDTH,
+            containerHeight = TRANSPORT_CONTAINER_HEIGHT,
+        )
+
+        composeTestRule.onNodeWithTag(VIDEO_PLAYER_QUEUE_REMOVE_ACTION_TEST_TAG).performClick()
+
+        assertThat(removed).isEqualTo(1)
     }
 
     @Test

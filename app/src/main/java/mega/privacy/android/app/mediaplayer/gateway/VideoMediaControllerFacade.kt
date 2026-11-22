@@ -160,8 +160,6 @@ internal class VideoMediaControllerFacade @Inject constructor(
                     currentMediaHandle = mediaItem?.mediaId?.toLongOrNull(),
                     currentMediaName = mediaItem?.mediaMetadata?.displayTitle?.toString(),
                     transitionUpdatesName = reason != Player.MEDIA_ITEM_TRANSITION_REASON_REPEAT,
-                    videoWidth = 0,
-                    videoHeight = 0,
                     currentQueueIndex = queueIndex ?: currentQueueIndex,
                 )
             }
@@ -186,13 +184,15 @@ internal class VideoMediaControllerFacade @Inject constructor(
             newPosition: Player.PositionInfo,
             reason: Int,
         ) {
-            val positionMs = newPosition.positionMs.coerceAtLeast(0L)
+            val ctrl = controller ?: return
+            // The event can be a replay of an older discontinuity after a playlist change.
+            val positionMs = ctrl.currentPosition.coerceAtLeast(0L)
             // Read before the update for the reason samplePosition gives: the block re-runs under
             // contention, and a re-run would pair this position with a later duration reading.
             // A player that does not know the length yet answers `C.TIME_UNSET`, which is
             // negative. Dropped rather than floored to zero, so the fallback below keeps the
             // length already known instead of replacing it with "unknown".
-            val sampledDurationMs = controller?.duration?.takeIf { it > 0L }
+            val sampledDurationMs = ctrl.duration.takeIf { it > 0L }
             // Polling only runs while playing; without this, a seek while paused snaps the
             // UI back to the stale position as soon as the scrubber is released.
             updateState {

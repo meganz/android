@@ -1336,6 +1336,292 @@ internal class VideoPlayerViewModelTest {
         }
     }
 
+    private fun threeItemQueue(playing: Int = 0) = VideoControllerState(
+        queueItems = listOf(
+            queueItem(0, "first.mp4"),
+            queueItem(1, "second.mp4"),
+            queueItem(2, "third.mp4"),
+        ),
+        currentQueueIndex = playing,
+    )
+
+    @Test
+    fun `test that onQueueSelectClick puts the open queue in select mode`() = runTest {
+        whenever(launchSourceHolder.peek(LAUNCH_ID)).thenReturn(launchSource())
+        initViewModel()
+
+        underTest.uiState.test {
+            playerState.value = threeItemQueue()
+            awaitUntilData { it.queueItems.size == 3 }
+            underTest.onPlayQueueClick()
+
+            underTest.onQueueSelectClick()
+
+            val state = awaitUntilData { it.isQueueInSelectMode }
+            assertThat(state.selectedQueueHandles).isEmpty()
+            cancelAndIgnoreRemainingEvents()
+        }
+    }
+
+    @Test
+    fun `test that onQueueSelectClick does nothing when the queue is closed`() = runTest {
+        whenever(launchSourceHolder.peek(LAUNCH_ID)).thenReturn(launchSource())
+        initViewModel()
+
+        underTest.uiState.test {
+            awaitUntilData { true }
+
+            underTest.onQueueSelectClick()
+            underTest.onPlayQueueClick()
+
+            assertThat(awaitUntilData { it.isQueueShown }.isQueueInSelectMode).isFalse()
+            cancelAndIgnoreRemainingEvents()
+        }
+    }
+
+    @Test
+    fun `test that onQueueItemClick selects and unselects the item in select mode`() = runTest {
+        whenever(launchSourceHolder.peek(LAUNCH_ID)).thenReturn(launchSource())
+        initViewModel()
+
+        underTest.uiState.test {
+            playerState.value = threeItemQueue()
+            awaitUntilData { it.queueItems.size == 3 }
+            underTest.onPlayQueueClick()
+            underTest.onQueueSelectClick()
+
+            underTest.onQueueItemClick(queueItem(1, "second.mp4"))
+            underTest.onQueueItemClick(queueItem(2, "third.mp4"))
+            assertThat(awaitUntilData { it.selectedQueueHandles.size == 2 }.selectedQueueHandles)
+                .containsExactly(2L, 3L)
+
+            underTest.onQueueItemClick(queueItem(1, "second.mp4"))
+            assertThat(awaitUntilData { it.selectedQueueHandles.size == 1 }.selectedQueueHandles)
+                .containsExactly(3L)
+            cancelAndIgnoreRemainingEvents()
+        }
+        verify(gateway, never()).seekToItem(any())
+    }
+
+    @Test
+    fun `test that onQueueItemClick does not select the playing item`() = runTest {
+        whenever(launchSourceHolder.peek(LAUNCH_ID)).thenReturn(launchSource())
+        initViewModel()
+
+        underTest.uiState.test {
+            playerState.value = threeItemQueue(playing = 1)
+            awaitUntilData { it.queueItems.size == 3 }
+            underTest.onPlayQueueClick()
+            underTest.onQueueSelectClick()
+
+            underTest.onQueueItemClick(queueItem(1, "second.mp4"))
+            underTest.onQueueItemClick(queueItem(0, "first.mp4"))
+
+            assertThat(awaitUntilData { it.selectedQueueHandles.isNotEmpty() }.selectedQueueHandles)
+                .containsExactly(1L)
+            cancelAndIgnoreRemainingEvents()
+        }
+    }
+
+    @Test
+    fun `test that onQueueRemoveClick removes the selected items and leaves select mode`() =
+        runTest {
+            whenever(launchSourceHolder.peek(LAUNCH_ID)).thenReturn(launchSource())
+            initViewModel()
+
+            underTest.uiState.test {
+                playerState.value = threeItemQueue()
+                awaitUntilData { it.queueItems.size == 3 }
+                underTest.onPlayQueueClick()
+                underTest.onQueueSelectClick()
+                underTest.onQueueItemClick(queueItem(1, "second.mp4"))
+                underTest.onQueueItemClick(queueItem(2, "third.mp4"))
+                awaitUntilData { it.selectedQueueHandles.size == 2 }
+
+                underTest.onQueueRemoveClick()
+
+                val state = awaitUntilData { !it.isQueueInSelectMode }
+                assertThat(state.isQueueShown).isTrue()
+                assertThat(state.selectedQueueHandles).isEmpty()
+                cancelAndIgnoreRemainingEvents()
+            }
+            verify(gateway).removeItems(setOf(PlayerIndex(1), PlayerIndex(2)))
+        }
+
+    @Test
+    fun `test that onQueueRemoveClick uses the player index the item has now`() = runTest {
+        whenever(launchSourceHolder.peek(LAUNCH_ID)).thenReturn(launchSource())
+        initViewModel()
+
+        underTest.uiState.test {
+            playerState.value = threeItemQueue()
+            awaitUntilData { it.queueItems.size == 3 }
+            underTest.onPlayQueueClick()
+            underTest.onQueueSelectClick()
+            underTest.onQueueItemClick(queueItem(2, "third.mp4"))
+            awaitUntilData { it.selectedQueueHandles.size == 1 }
+            // The second item leaves the queue, so the third one moves up to its index.
+            playerState.value = VideoControllerState(
+                queueItems = listOf(
+                    queueItem(0, "first.mp4"),
+                    queueItem(2, "third.mp4").copy(playerIndex = PlayerIndex(1)),
+                ),
+                currentQueueIndex = 0,
+            )
+            awaitUntilData { it.queueItems.size == 2 }
+
+            underTest.onQueueRemoveClick()
+
+            awaitUntilData { !it.isQueueInSelectMode }
+            cancelAndIgnoreRemainingEvents()
+        }
+        verify(gateway).removeItems(setOf(PlayerIndex(1)))
+    }
+
+    @Test
+    fun `test that uiState drops a selected item that left the queue`() = runTest {
+        whenever(launchSourceHolder.peek(LAUNCH_ID)).thenReturn(launchSource())
+        initViewModel()
+
+        underTest.uiState.test {
+            playerState.value = threeItemQueue()
+            awaitUntilData { it.queueItems.size == 3 }
+            underTest.onPlayQueueClick()
+            underTest.onQueueSelectClick()
+            underTest.onQueueItemClick(queueItem(1, "second.mp4"))
+            underTest.onQueueItemClick(queueItem(2, "third.mp4"))
+            awaitUntilData { it.selectedQueueHandles.size == 2 }
+
+            playerState.value = VideoControllerState(
+                queueItems = listOf(queueItem(0, "first.mp4"), queueItem(1, "second.mp4")),
+                currentQueueIndex = 0,
+            )
+
+            val state = awaitUntilData { it.queueItems.size == 2 }
+            assertThat(state.selectedQueueHandles).containsExactly(2L)
+            cancelAndIgnoreRemainingEvents()
+        }
+    }
+
+    @Test
+    fun `test that uiState drops a selected item that started to play`() = runTest {
+        whenever(launchSourceHolder.peek(LAUNCH_ID)).thenReturn(launchSource())
+        initViewModel()
+
+        underTest.uiState.test {
+            playerState.value = threeItemQueue()
+            awaitUntilData { it.queueItems.size == 3 }
+            underTest.onPlayQueueClick()
+            underTest.onQueueSelectClick()
+            underTest.onQueueItemClick(queueItem(1, "second.mp4"))
+            underTest.onQueueItemClick(queueItem(2, "third.mp4"))
+            awaitUntilData { it.selectedQueueHandles.size == 2 }
+
+            playerState.value = threeItemQueue(playing = 1)
+
+            val state = awaitUntilData { it.currentQueueIndex == 1 }
+            assertThat(state.selectedQueueHandles).containsExactly(3L)
+
+            underTest.onQueueRemoveClick()
+            awaitUntilData { !it.isQueueInSelectMode }
+            cancelAndIgnoreRemainingEvents()
+        }
+        verify(gateway).removeItems(setOf(PlayerIndex(2)))
+    }
+
+    @Test
+    fun `test that an item that played is not selected again when playback moves on`() = runTest {
+        whenever(launchSourceHolder.peek(LAUNCH_ID)).thenReturn(launchSource())
+        initViewModel()
+
+        underTest.uiState.test {
+            playerState.value = threeItemQueue()
+            awaitUntilData { it.queueItems.size == 3 }
+            underTest.onPlayQueueClick()
+            underTest.onQueueSelectClick()
+            underTest.onQueueItemClick(queueItem(1, "second.mp4"))
+            awaitUntilData { it.selectedQueueHandles.size == 1 }
+
+            playerState.value = threeItemQueue(playing = 1)
+            awaitUntilData { it.currentQueueIndex == 1 && it.selectedQueueHandles.isEmpty() }
+            playerState.value = threeItemQueue(playing = 2)
+
+            val state = awaitUntilData { it.currentQueueIndex == 2 }
+            assertThat(state.selectedQueueHandles).isEmpty()
+            cancelAndIgnoreRemainingEvents()
+        }
+    }
+
+    @Test
+    fun `test that onQueueItemClick does not select an item without a handle`() = runTest {
+        whenever(launchSourceHolder.peek(LAUNCH_ID)).thenReturn(launchSource())
+        initViewModel()
+
+        underTest.uiState.test {
+            playerState.value = threeItemQueue()
+            awaitUntilData { it.queueItems.size == 3 }
+            underTest.onPlayQueueClick()
+            underTest.onQueueSelectClick()
+
+            underTest.onQueueItemClick(queueItem(1, "second.mp4").copy(handle = null))
+            underTest.onQueueItemClick(queueItem(2, "third.mp4"))
+
+            assertThat(awaitUntilData { it.selectedQueueHandles.isNotEmpty() }.selectedQueueHandles)
+                .containsExactly(3L)
+            cancelAndIgnoreRemainingEvents()
+        }
+    }
+
+    @Test
+    fun `test that closing the queue leaves select mode`() = runTest {
+        whenever(launchSourceHolder.peek(LAUNCH_ID)).thenReturn(launchSource())
+        initViewModel()
+
+        underTest.uiState.test {
+            playerState.value = threeItemQueue()
+            awaitUntilData { it.queueItems.size == 3 }
+            underTest.onPlayQueueClick()
+            underTest.onQueueSelectClick()
+            underTest.onQueueItemClick(queueItem(1, "second.mp4"))
+            awaitUntilData { it.selectedQueueHandles.size == 1 }
+
+            underTest.onQueueDismissed()
+            awaitUntilData { !it.isQueueShown }
+            underTest.onPlayQueueClick()
+
+            val state = awaitUntilData { it.isQueueShown }
+            assertThat(state.isQueueInSelectMode).isFalse()
+            assertThat(state.selectedQueueHandles).isEmpty()
+            cancelAndIgnoreRemainingEvents()
+        }
+    }
+
+    @Test
+    fun `test that onQueueBackClick leaves select mode and keeps the queue open`() = runTest {
+        whenever(launchSourceHolder.peek(LAUNCH_ID)).thenReturn(launchSource())
+        initViewModel()
+
+        underTest.uiState.test {
+            playerState.value = threeItemQueue()
+            awaitUntilData { it.queueItems.size == 3 }
+            underTest.onPlayQueueClick()
+            underTest.onQueueSelectClick()
+            underTest.onQueueItemClick(queueItem(1, "second.mp4"))
+            awaitUntilData { it.selectedQueueHandles.size == 1 }
+
+            underTest.onQueueBackClick()
+
+            val state = awaitUntilData { !it.isQueueInSelectMode }
+            assertThat(state.isQueueShown).isTrue()
+            assertThat(state.selectedQueueHandles).isEmpty()
+
+            underTest.onQueueBackClick()
+            awaitUntilData { !it.isQueueShown }
+            cancelAndIgnoreRemainingEvents()
+        }
+        verify(gateway, never()).removeItems(any())
+    }
+
     @Test
     fun `test that onQueueItemClick plays the item by its player index and closes the queue`() =
         runTest {
@@ -1539,6 +1825,53 @@ internal class VideoPlayerViewModelTest {
                 cancelAndIgnoreRemainingEvents()
             }
         }
+
+    @Test
+    fun `test that onQueueItemClick does nothing when select mode starts during the call check`() =
+        runTest {
+            val callCheck = CompletableDeferred<Boolean>()
+            whenever(launchSourceHolder.peek(LAUNCH_ID)).thenReturn(launchSource())
+            whenever(isParticipatingInChatCallUseCase()).doSuspendableAnswer { callCheck.await() }
+            initViewModel()
+
+            underTest.uiState.test {
+                awaitUntilData { true }
+                underTest.onPlayQueueClick()
+                awaitUntilData { it.isQueueShown }
+
+                underTest.onQueueItemClick(queueItem(1, "second.mp4"))
+                underTest.onQueueSelectClick()
+                callCheck.complete(false)
+                advanceUntilIdle()
+
+                verify(gateway, never()).seekToItem(any())
+                val state = awaitUntilData { it.isQueueInSelectMode }
+                assertThat(state.isQueueShown).isTrue()
+                cancelAndIgnoreRemainingEvents()
+            }
+        }
+
+    @Test
+    fun `test that onQueueRemoveClick does nothing when nothing is selected`() = runTest {
+        whenever(launchSourceHolder.peek(LAUNCH_ID)).thenReturn(launchSource())
+        initViewModel()
+
+        underTest.uiState.test {
+            playerState.value = threeItemQueue()
+            awaitUntilData { it.queueItems.size == 3 }
+            underTest.onPlayQueueClick()
+            awaitUntilData { it.isQueueShown }
+
+            underTest.onQueueRemoveClick()
+            underTest.onQueueSelectClick()
+            awaitUntilData { it.isQueueInSelectMode }
+            underTest.onQueueRemoveClick()
+
+            awaitUntilData { !it.isQueueInSelectMode }
+            cancelAndIgnoreRemainingEvents()
+        }
+        verify(gateway, never()).removeItems(any())
+    }
 
     private fun queueItem(index: Int, name: String) = VideoQueueItem(
         name = name,

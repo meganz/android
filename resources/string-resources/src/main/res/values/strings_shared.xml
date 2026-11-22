@@ -5347,4 +5347,6 @@
     <string name="video_player_queue_next_header">Next</string>
     <!-- Title of the Security and privacy settings screen, and of the row on the Settings screen that opens it. The screen has the settings for the sign-in, the recovery key, the app lock, the cookies and the ads -->
     <string name="settings_security_and_privacy_title">Security and privacy</string>
+    <!-- Title of the top bar of the play queue of the video player, shown after the user taps "Select" and before any video is selected. -->
+    <string name="video_player_queue_select_title">Select tracks</string>
 </resources>

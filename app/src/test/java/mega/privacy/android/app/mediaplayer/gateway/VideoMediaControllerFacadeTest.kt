@@ -237,7 +237,7 @@ internal class VideoMediaControllerFacadeTest {
         }
 
     @Test
-    fun `test that onMediaItemTransition clears the video size of the previous item`() = runTest {
+    fun `test that onMediaItemTransition keeps the video size`() = runTest {
         underTest.playerListener.onVideoSizeChanged(VideoSize(1920, 1080))
 
         underTest.playerListener.onMediaItemTransition(
@@ -249,8 +249,8 @@ internal class VideoMediaControllerFacadeTest {
             val emitted = awaitItem()
             assertThat(emitted.currentMediaHandle).isEqualTo(123L)
             assertThat(emitted.transitionUpdatesName).isTrue()
-            assertThat(emitted.videoWidth).isEqualTo(0)
-            assertThat(emitted.videoHeight).isEqualTo(0)
+            assertThat(emitted.videoWidth).isEqualTo(1920)
+            assertThat(emitted.videoHeight).isEqualTo(1080)
         }
     }
 
@@ -453,6 +453,7 @@ internal class VideoMediaControllerFacadeTest {
     @Test
     fun `test that a position discontinuity refreshes the position and duration`() = runTest {
         whenever(controller.duration).thenReturn(225_000L)
+        whenever(controller.currentPosition).thenReturn(72_000L)
         connected()
 
         // Polling only runs while playing, so without this a seek made from the paused screen
@@ -473,9 +474,28 @@ internal class VideoMediaControllerFacadeTest {
     }
 
     @Test
+    fun `test that a position discontinuity takes the position from the controller`() = runTest {
+        whenever(controller.duration).thenReturn(55_000L)
+        whenever(controller.currentPosition).thenReturn(13_000L)
+        connected()
+
+        // What the controller sends after a playlist change: the transition into the item.
+        underTest.playerListener.onPositionDiscontinuity(
+            positionInfo(38_000L),
+            positionInfo(0L),
+            Player.DISCONTINUITY_REASON_AUTO_TRANSITION,
+        )
+
+        underTest.playerState.test {
+            assertThat(awaitItem().currentPositionMs).isEqualTo(13_000L)
+        }
+    }
+
+    @Test
     fun `test that a position discontinuity keeps the duration the player already reported`() =
         runTest {
             whenever(controller.duration).thenReturn(225_000L)
+            whenever(controller.currentPosition).thenReturn(72_000L)
             connected()
             underTest.playerListener.onPositionDiscontinuity(
                 positionInfo(0L),
@@ -487,6 +507,7 @@ internal class VideoMediaControllerFacadeTest {
             // zero would erase a length already known, and the scrub bar refuses to seek without
             // one, with nothing left running to repair it while playback is paused.
             whenever(controller.duration).thenReturn(C.TIME_UNSET)
+            whenever(controller.currentPosition).thenReturn(90_000L)
             underTest.playerListener.onPositionDiscontinuity(
                 positionInfo(72_000L),
                 positionInfo(90_000L),
