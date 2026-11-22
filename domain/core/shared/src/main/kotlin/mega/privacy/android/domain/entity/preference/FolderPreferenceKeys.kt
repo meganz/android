@@ -11,6 +11,13 @@ object FolderPreferenceKeys {
     const val OUTGOING_SHARES = "section:outgoing"
     const val LINKS = "section:links"
 
+    /**
+     * Key for the one sort order of the Incoming shares, Outgoing shares and Links tabs when the
+     * Shared Items sort order is enabled. Only its sort order is used, because each tab keeps its
+     * view type under its own key.
+     */
+    const val SHARED_ITEMS = "section:shared-items"
+
     private const val OFFLINE_PREFIX = "offline:"
 
     /**

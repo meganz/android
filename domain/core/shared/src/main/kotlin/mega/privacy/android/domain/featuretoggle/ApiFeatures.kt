@@ -535,6 +535,8 @@ enum class ApiFeatures(
      * The Incoming shares, Outgoing shares and Links tabs use one stored sort order, the Shared
      * Items order, which is separate from the Cloud Drive order. The incoming shares order becomes
      * the Shared Items order, so that users keep the order that they selected for incoming shares.
+     * This applies to both sorting preferences, Per folder and Same for all (see
+     * MonitorSharedItemsSortOrderUseCase).
      */
     SharedItemsSortOrder(
         experimentName = "asho",
