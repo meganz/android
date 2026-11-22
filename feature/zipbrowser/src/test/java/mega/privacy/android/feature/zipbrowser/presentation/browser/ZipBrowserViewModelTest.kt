@@ -1106,6 +1106,32 @@ class ZipBrowserViewModelTest {
         }
 
     @Test
+    fun `test that openEntry asks without the incorrect password error after a wrong password is dismissed`() =
+        runTest {
+            extractZipEntryToFileUseCase.stub {
+                onBlocking { invoke(eq(ARCHIVE), eq(LOCKED_FILE), anyOrNull()) } doAnswer {
+                    val password = it.arguments[2] as CharArray?
+                    when {
+                        password == null -> throw ZipArchiveException.PasswordRequired
+                        password.contentEquals(PASSWORD) -> EXTRACTED
+                        else -> throw ZipArchiveException.WrongPassword
+                    }
+                }
+            }
+
+            underTest.uiState.test {
+                underTest.openEntry(fileNode())
+                underTest.onPasswordEntered("wrong".toCharArray())
+                assertThat(expectMostRecentItem().passwordPromptEvent).isEqualTo(triggered(true))
+                underTest.onPasswordPromptDismissed()
+
+                underTest.openEntry(fileNode())
+
+                assertThat(expectMostRecentItem().passwordPromptEvent).isEqualTo(triggered(false))
+            }
+        }
+
+    @Test
     fun `test that openEntry drops the waiting entry when the password prompt is dismissed`() =
         runTest {
             stubLockedEntry()

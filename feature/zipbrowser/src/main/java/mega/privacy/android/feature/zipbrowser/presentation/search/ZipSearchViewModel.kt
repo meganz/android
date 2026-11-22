@@ -369,6 +369,10 @@ internal class ZipSearchViewModel @AssistedInject constructor(
     }
 
     fun onPasswordPromptDismissed() {
+        // The prompt shows only when the session password is missing or wrong, so it is not kept.
+        // Otherwise the next locked entry would try it again and show "Incorrect password" before
+        // the user types anything.
+        sessionPassword = heldPassword
         passwordPromptEventChannel.trySend(consumed())
         pendingAfterPassword = null
     }

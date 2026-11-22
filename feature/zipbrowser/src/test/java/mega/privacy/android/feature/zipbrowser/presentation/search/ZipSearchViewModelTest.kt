@@ -6,6 +6,7 @@ import com.google.common.truth.Truth.assertThat
 import de.palm.composestateevents.StateEventWithContent
 import de.palm.composestateevents.StateEventWithContentConsumed
 import de.palm.composestateevents.StateEventWithContentTriggered
+import de.palm.composestateevents.triggered
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
@@ -676,6 +677,25 @@ class ZipSearchViewModelTest {
 
                 assertThat(expectMostRecentItem().entryOpenEvent)
                     .isInstanceOf(StateEventWithContentConsumed::class.java)
+            }
+        }
+
+    @Test
+    fun `test that openEntry asks without the incorrect password error after a wrong password is dismissed`() =
+        runTest {
+            stubLockedEntry(acceptedPassword = PASSWORD)
+
+            underTest.uiState.test {
+                underTest.openEntry(fileNode())
+                awaitUntil { it.passwordPromptEvent is StateEventWithContentTriggered }
+                underTest.onPasswordEntered(WRONG_PASSWORD)
+                awaitUntil { it.passwordPromptEvent == triggered(true) }
+                underTest.onPasswordPromptDismissed()
+
+                underTest.openEntry(fileNode())
+
+                assertThat(awaitUntil { it.passwordPromptEvent is StateEventWithContentTriggered }
+                    .passwordPromptEvent).isEqualTo(triggered(false))
             }
         }
 
