@@ -28,6 +28,7 @@ import mega.privacy.android.domain.entity.node.ResultCount
 import mega.privacy.android.domain.entity.node.SensitiveNodeShareWarning
 import mega.privacy.android.domain.entity.shares.AccessPermission
 import mega.privacy.android.domain.entity.shares.ShareRecipient
+import mega.privacy.android.domain.usecase.contact.GetContactHandleUseCase
 import mega.privacy.android.domain.usecase.contact.GetContactVerificationWarningUseCase
 import mega.privacy.android.domain.usecase.featureflag.GetFeatureFlagValueUseCase
 import mega.privacy.android.domain.usecase.foldernode.ShareFolderUseCase
@@ -48,6 +49,7 @@ internal class ShareRecipientsViewModel @AssistedInject constructor(
     private val getContactVerificationWarningUseCase: GetContactVerificationWarningUseCase,
     private val getFeatureFlagValueUseCase: GetFeatureFlagValueUseCase,
     private val getShareFolderSensitiveWarningUseCase: GetShareFolderSensitiveWarningUseCase,
+    private val getContactHandleUseCase: GetContactHandleUseCase,
 ) : ViewModel() {
 
     val state: StateFlow<FileContactListState> by lazy {
@@ -175,15 +177,21 @@ internal class ShareRecipientsViewModel @AssistedInject constructor(
     fun removeShare(list: List<ShareRecipient>) {
         viewModelScope.launch {
             runCatching {
-                val result: MoveRequestResult.ShareMovement = shareFolderUseCase(
-                    nodeIds = listOf(args.folderId),
-                    contactData = list.map { it.email },
-                    accessPermission = AccessPermission.UNKNOWN,
-                )
-                ResultCount(
-                    successCount = result.successCount,
-                    errorCount = result.errorCount,
-                )
+                val (verified, rejectedCount) = filterRecipientsWithCurrentOwner(list)
+                val result = if (verified.isEmpty()) {
+                    ResultCount(successCount = 0, errorCount = 0)
+                } else {
+                    val movement: MoveRequestResult.ShareMovement = shareFolderUseCase(
+                        nodeIds = listOf(args.folderId),
+                        contactData = verified.map { it.email },
+                        accessPermission = AccessPermission.UNKNOWN,
+                    )
+                    ResultCount(
+                        successCount = movement.successCount,
+                        errorCount = movement.errorCount,
+                    )
+                }
+                result.copy(errorCount = result.errorCount + rejectedCount)
             }.recover { error ->
                 Timber.e(error)
                 ResultCount(
@@ -233,15 +241,60 @@ internal class ShareRecipientsViewModel @AssistedInject constructor(
     fun changePermissions(list: List<ShareRecipient>, permission: AccessPermission) {
         viewModelScope.launch {
             runCatching {
-                shareFolderUseCase(
-                    nodeIds = listOf(args.folderId),
-                    contactData = list.map { it.email },
-                    accessPermission = permission,
-                )
+                val (verified, rejectedCount) = filterRecipientsWithCurrentOwner(list)
+                val shareErrorCount = if (verified.isEmpty()) {
+                    0
+                } else {
+                    shareFolderUseCase(
+                        nodeIds = listOf(args.folderId),
+                        contactData = verified.map { it.email },
+                        accessPermission = permission,
+                    ).errorCount
+                }
+                if (rejectedCount > 0) {
+                    eventsFlow.emit(
+                        ShareEvents.ShareTriggered(
+                            nodeMoveRequestMessageMapper(
+                                MoveRequestResult.ShareMovement(
+                                    count = list.size,
+                                    errorCount = rejectedCount + shareErrorCount,
+                                    nodes = listOf(args.folderHandle),
+                                )
+                            )
+                        )
+                    )
+                }
             }.onFailure { error ->
                 Timber.e(error)
             }
         }
+    }
+
+    /**
+     * The SDK applies a share change to the account that owns the email now. An email can move to
+     * a different account, thus a contact recipient is kept only if the current owner of its email
+     * has the same handle as the recipient.
+     *
+     * @return the recipients that are safe to change, and the number of rejected recipients
+     */
+    private suspend fun filterRecipientsWithCurrentOwner(
+        list: List<ShareRecipient>,
+    ): Pair<List<ShareRecipient>, Int> {
+        val verified = list.filter { recipient ->
+            when (recipient) {
+                is ShareRecipient.Contact -> {
+                    val currentHandle = runCatching { getContactHandleUseCase(recipient.email) }
+                        .onFailure { Timber.e(it) }
+                        .getOrNull()
+                    (currentHandle == recipient.handle).also { isSameUser ->
+                        if (!isSameUser) Timber.w("Share recipient handle does not match the email owner")
+                    }
+                }
+
+                is ShareRecipient.NonContact -> true
+            }
+        }
+        return verified to (list.size - verified.size)
     }
 
 

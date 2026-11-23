@@ -19,6 +19,7 @@ import mega.privacy.android.domain.entity.node.NodeId
 import mega.privacy.android.domain.entity.node.SensitiveNodeShareWarning
 import mega.privacy.android.domain.entity.shares.AccessPermission
 import mega.privacy.android.domain.entity.shares.ShareRecipient
+import mega.privacy.android.domain.usecase.contact.GetContactHandleUseCase
 import mega.privacy.android.domain.usecase.contact.GetContactVerificationWarningUseCase
 import mega.privacy.android.domain.usecase.featureflag.GetFeatureFlagValueUseCase
 import mega.privacy.android.domain.usecase.foldernode.ShareFolderUseCase
@@ -30,9 +31,11 @@ import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.extension.ExtendWith
 import org.mockito.kotlin.any
+import org.mockito.kotlin.argThat
 import org.mockito.kotlin.doReturn
 import org.mockito.kotlin.doSuspendableAnswer
 import org.mockito.kotlin.mock
+import org.mockito.kotlin.never
 import org.mockito.kotlin.reset
 import org.mockito.kotlin.stub
 import org.mockito.kotlin.verify
@@ -53,6 +56,7 @@ class ShareRecipientsViewModelTest {
     private val getFeatureFlagValueUseCase = mock<GetFeatureFlagValueUseCase>()
     private val getShareFolderSensitiveWarningUseCase =
         mock<GetShareFolderSensitiveWarningUseCase>()
+    private val getContactHandleUseCase = mock<GetContactHandleUseCase>()
 
     private val shareResultMapper = RemoveShareResultMapper(
         successString = { TestValues.SUCCESS_STRING },
@@ -68,7 +72,12 @@ class ShareRecipientsViewModelTest {
             getContactVerificationWarningUseCase,
             getFeatureFlagValueUseCase,
             getShareFolderSensitiveWarningUseCase,
+            getContactHandleUseCase,
+            shareFolderRequestMapper,
         )
+        getContactHandleUseCase.stub {
+            onBlocking { invoke(TestValues.CONTACT_EMAIL) } doReturn TestValues.CONTACT_HANDLE
+        }
     }
 
     private fun initUnderTest() {
@@ -85,6 +94,7 @@ class ShareRecipientsViewModelTest {
             getContactVerificationWarningUseCase = getContactVerificationWarningUseCase,
             getFeatureFlagValueUseCase = getFeatureFlagValueUseCase,
             getShareFolderSensitiveWarningUseCase = getShareFolderSensitiveWarningUseCase,
+            getContactHandleUseCase = getContactHandleUseCase,
         )
     }
 
@@ -111,7 +121,7 @@ class ShareRecipientsViewModelTest {
     }
 
     @Test
-    fun `test that share folder use case is called with correct parameters when removeShare is called`() =
+    fun `test that removeShare calls share folder use case when the contact handle matches`() =
         runTest {
             monitorShareRecipientsUseCase.stub { on { invoke(any()) }.thenReturn(flow { awaitCancellation() }) }
             initUnderTest()
@@ -400,7 +410,7 @@ class ShareRecipientsViewModelTest {
     }
 
     @Test
-    fun `test that share folder use case is called with correct parameters when changePermissions is called`() =
+    fun `test that changePermissions calls share folder use case when the contact handle matches`() =
         runTest {
             monitorShareRecipientsUseCase.stub { on { invoke(any()) }.thenReturn(flow { awaitCancellation() }) }
             initUnderTest()
@@ -417,6 +427,108 @@ class ShareRecipientsViewModelTest {
             verify(shareFolderUseCase).invoke(
                 nodeIds = listOf(TestValues.NODE_ID),
                 contactData = listOf(TestValues.CONTACT_EMAIL, TestValues.NON_CONTACT_EMAIL),
+                accessPermission = newPermission
+            )
+        }
+
+    @Test
+    fun `test that removeShare does not call share folder use case when the contact handle does not match`() =
+        runTest {
+            stubForData()
+            getContactHandleUseCase.stub {
+                onBlocking { invoke(TestValues.CONTACT_EMAIL) } doReturn TestValues.OTHER_USER_HANDLE
+            }
+            initUnderTest()
+
+            underTest.state.test {
+                awaitItem()
+                underTest.removeShare(listOf(TestValues.contactMock))
+                val actual = awaitItem() as? FileContactListState.Data
+                assertThat(actual?.shareRemovedEvent?.triggeredContent())
+                    .isEqualTo(TestValues.FAILURE_STRING)
+                cancelAndIgnoreRemainingEvents()
+            }
+            verify(shareFolderUseCase, never()).invoke(any(), any(), any())
+        }
+
+    @Test
+    fun `test that removeShare only removes the matching recipients when one contact handle does not match`() =
+        runTest {
+            monitorShareRecipientsUseCase.stub { on { invoke(any()) }.thenReturn(flow { awaitCancellation() }) }
+            getContactHandleUseCase.stub {
+                onBlocking { invoke(TestValues.CONTACT_EMAIL) } doReturn null
+            }
+            initUnderTest()
+
+            underTest.removeShare(
+                listOf(
+                    TestValues.contactMock,
+                    TestValues.nonContactMock,
+                )
+            )
+
+            verify(shareFolderUseCase).invoke(
+                nodeIds = listOf(TestValues.NODE_ID),
+                contactData = listOf(TestValues.NON_CONTACT_EMAIL),
+                accessPermission = AccessPermission.UNKNOWN
+            )
+        }
+
+    @Test
+    fun `test that changePermissions does not call share folder use case when the contact handle does not match`() =
+        runTest {
+            stubForData()
+            shareFolderRequestMapper.stub { on { invoke(any()) }.thenReturn(TestValues.FAILURE_STRING) }
+            getContactHandleUseCase.stub {
+                onBlocking { invoke(TestValues.CONTACT_EMAIL) } doReturn TestValues.OTHER_USER_HANDLE
+            }
+            initUnderTest()
+
+            underTest.state.test {
+                awaitItem()
+                underTest.changePermissions(
+                    listOf(TestValues.contactMock),
+                    AccessPermission.FULL,
+                )
+                val actual = awaitItem() as? FileContactListState.Data
+                assertThat(actual?.sharingCompletedEvent?.triggeredContent())
+                    .isEqualTo(TestValues.FAILURE_STRING)
+                cancelAndIgnoreRemainingEvents()
+            }
+            verify(shareFolderUseCase, never()).invoke(any(), any(), any())
+            verify(shareFolderRequestMapper).invoke(
+                argThat { count == 1 && errorCount == 1 }
+            )
+        }
+
+    @Test
+    fun `test that changePermissions only changes the matching recipients when one contact handle does not match`() =
+        runTest {
+            monitorShareRecipientsUseCase.stub { on { invoke(any()) }.thenReturn(flow { awaitCancellation() }) }
+            getContactHandleUseCase.stub {
+                onBlocking { invoke(TestValues.CONTACT_EMAIL) } doReturn TestValues.OTHER_USER_HANDLE
+            }
+            shareFolderUseCase.stub {
+                onBlocking { invoke(any(), any(), any()) } doReturn MoveRequestResult.ShareMovement(
+                    count = 1,
+                    errorCount = 0,
+                    nodes = listOf(TestValues.NODE_HANDLE),
+                )
+            }
+            initUnderTest()
+
+            val newPermission = AccessPermission.READ
+            underTest.changePermissions(
+                listOf(
+                    TestValues.contactMock,
+                    TestValues.nonContactMock,
+                ),
+                newPermission
+            )
+
+            verify(shareFolderUseCase).invoke(
+                nodeIds = listOf(TestValues.NODE_ID),
+                contactData = listOf(TestValues.NON_CONTACT_EMAIL),
                 accessPermission = newPermission
             )
         }
@@ -612,8 +724,11 @@ class ShareRecipientsViewModelTest {
 
     private data object TestValues {
         const val CONTACT_EMAIL = "contactEmail"
+        const val CONTACT_HANDLE = 456L
+        const val OTHER_USER_HANDLE = 789L
         val contactMock = mock<ShareRecipient.Contact> {
             on { email }.thenReturn(CONTACT_EMAIL)
+            on { handle }.thenReturn(CONTACT_HANDLE)
         }
         const val NON_CONTACT_EMAIL = "nonContactEmail"
         val nonContactMock = mock<ShareRecipient.NonContact> {
