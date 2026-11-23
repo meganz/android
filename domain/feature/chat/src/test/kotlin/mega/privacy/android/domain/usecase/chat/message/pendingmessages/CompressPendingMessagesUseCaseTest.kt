@@ -259,13 +259,50 @@ class CompressPendingMessagesUseCaseTest {
             )
         }
 
+    @Test
+    fun `test that each source is set to ready to upload with its own compressed file when two sources for two chats have the same name`() =
+        runTest {
+            val pendingMessage1 = stubPendingMessage(id = 1L, chatId = 100L, folder = "folder1")
+            val pendingMessage2 = stubPendingMessage(id = 2L, chatId = 200L, folder = "folder2")
+            val compressed1 = File("/chatTemp/job1/name.mp4")
+            val compressed2 = File("/chatTemp/job2/name.mp4")
+            whenever(monitorPendingMessagesByStateUseCase(PendingMessageState.COMPRESSING)) doReturn
+                    flowOf(listOf(pendingMessage1, pendingMessage2))
+            whenever(compressFileForChatUseCase(pendingMessage1.uriPath)) doReturn
+                    flowOf(ChatUploadCompressionState.Compressed(compressed1))
+            whenever(compressFileForChatUseCase(pendingMessage2.uriPath)) doReturn
+                    flowOf(ChatUploadCompressionState.Compressed(compressed2))
+
+            underTest().test {
+                cancelAndIgnoreRemainingEvents()
+            }
+
+            verify(updatePendingMessageUseCase)(
+                UpdatePendingMessageStateAndPathRequest(
+                    pendingMessage1.id,
+                    PendingMessageState.READY_TO_UPLOAD,
+                    compressed1.path,
+                )
+            )
+            verify(updatePendingMessageUseCase)(
+                UpdatePendingMessageStateAndPathRequest(
+                    pendingMessage2.id,
+                    PendingMessageState.READY_TO_UPLOAD,
+                    compressed2.path,
+                )
+            )
+        }
+
     private fun stubPendingMessage(
         id: Long = 12L,
         fileName: String = "pendingMessage$id.mp4",
+        chatId: Long = 1L,
+        folder: String = "path",
     ) = mock<PendingMessage> {
         on { this.id } doReturn id
+        on { this.chatId } doReturn chatId
         on { this.name } doReturn "pendingMessage$id name"
-        on { this.uriPath } doReturn UriPath("/path/$fileName")
+        on { this.uriPath } doReturn UriPath("/$folder/$fileName")
     }
 
 }

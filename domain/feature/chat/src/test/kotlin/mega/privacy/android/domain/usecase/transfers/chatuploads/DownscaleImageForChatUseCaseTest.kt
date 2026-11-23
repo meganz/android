@@ -13,6 +13,7 @@ import org.junit.jupiter.api.BeforeAll
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.TestInstance
+import org.junit.jupiter.api.io.TempDir
 import org.mockito.kotlin.any
 import org.mockito.kotlin.doReturn
 import org.mockito.kotlin.mock
@@ -82,6 +83,26 @@ class DownscaleImageForChatUseCaseTest {
                 DOWNSCALE_IMAGES_PX
             )
         }
+
+    @Test
+    fun `test that invoke deletes the empty destination folder when the file is not created`(
+        @TempDir tempDir: File,
+    ) = runTest {
+        val uriPath = UriPath("img.jpg")
+        val destinationFolder = File(tempDir, "job").apply { mkdir() }
+        val destination = File(destinationFolder, "img.jpg")
+        whenever(getCacheFileForChatUploadUseCase(any())) doReturn destination
+
+        underTest(uriPath).test {
+            assertThat(awaitItem()).isEqualTo(
+                ChatUploadCompressionState.NotCompressed(
+                    ChatUploadNotCompressedReason.FailedToCompress
+                )
+            )
+            awaitComplete()
+        }
+        assertThat(destinationFolder.exists()).isFalse()
+    }
 
     @Test
     fun `test that NoCacheFile is returned when the cache file is not created`() =

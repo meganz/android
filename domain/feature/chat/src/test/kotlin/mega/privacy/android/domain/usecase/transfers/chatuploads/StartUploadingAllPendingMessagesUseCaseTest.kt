@@ -21,6 +21,7 @@ import org.mockito.kotlin.doReturn
 import org.mockito.kotlin.mock
 import org.mockito.kotlin.reset
 import org.mockito.kotlin.verify
+import org.mockito.kotlin.verifyNoMoreInteractions
 import org.mockito.kotlin.whenever
 
 @TestInstance(TestInstance.Lifecycle.PER_CLASS)
@@ -144,6 +145,73 @@ class StartUploadingAllPendingMessagesUseCaseTest {
             }
         }
 
+    @Test
+    fun `test that two compressed files with the same name for two chats start two uploads`() =
+        runTest {
+            val pendingMessage1 = stubPendingMessageForChat(
+                id = 1L,
+                chatId = 100L,
+                uriPath = UriPath("/chatTemp/job1/name.mp4"),
+                name = null,
+            )
+            val pendingMessage2 = stubPendingMessageForChat(
+                id = 2L,
+                chatId = 200L,
+                uriPath = UriPath("/chatTemp/job2/name.mp4"),
+                name = null,
+            )
+            whenever(monitorPendingMessagesByStateUseCase(PendingMessageState.READY_TO_UPLOAD)) doReturn
+                    flowOf(listOf(pendingMessage1, pendingMessage2))
+
+            underTest().test { cancelAndConsumeRemainingEvents() }
+
+            verify(startChatUploadAndWaitScanningFinishedUseCase)(
+                uriPath = pendingMessage1.uriPath,
+                fileName = null,
+                pitagTrigger = PitagTrigger.Picker,
+                pendingMessageIds = listOf(pendingMessage1.id)
+            )
+            verify(startChatUploadAndWaitScanningFinishedUseCase)(
+                uriPath = pendingMessage2.uriPath,
+                fileName = null,
+                pitagTrigger = PitagTrigger.Picker,
+                pendingMessageIds = listOf(pendingMessage2.id)
+            )
+        }
+
+    @Test
+    fun `test that one file shared to two chats starts one upload for both pending messages`() =
+        runTest {
+            val uriPath = UriPath("/chatTemp/job1/name.mp4")
+            val pendingMessage1 = stubPendingMessageForChat(id = 1L, chatId = 100L, uriPath = uriPath)
+            val pendingMessage2 = stubPendingMessageForChat(id = 2L, chatId = 200L, uriPath = uriPath)
+            whenever(monitorPendingMessagesByStateUseCase(PendingMessageState.READY_TO_UPLOAD)) doReturn
+                    flowOf(listOf(pendingMessage1, pendingMessage2))
+
+            underTest().test { cancelAndConsumeRemainingEvents() }
+
+            verify(startChatUploadAndWaitScanningFinishedUseCase)(
+                uriPath = uriPath,
+                fileName = SHARED_NAME,
+                pitagTrigger = PitagTrigger.Picker,
+                pendingMessageIds = listOf(pendingMessage1.id, pendingMessage2.id)
+            )
+            verifyNoMoreInteractions(startChatUploadAndWaitScanningFinishedUseCase)
+        }
+
+    private fun stubPendingMessageForChat(
+        id: Long,
+        chatId: Long,
+        uriPath: UriPath,
+        name: String? = SHARED_NAME,
+    ) = mock<PendingMessage> {
+        on { this.id } doReturn id
+        on { this.chatId } doReturn chatId
+        on { this.name } doReturn name
+        on { this.uriPath } doReturn uriPath
+        on { this.pitagTrigger } doReturn PitagTrigger.Picker
+    }
+
     private fun stubPendingMessage(
         id: Long = 12L,
         fileName: String = "pendingMessage$id.mp4",
@@ -152,5 +220,9 @@ class StartUploadingAllPendingMessagesUseCaseTest {
         on { this.name } doReturn "pendingMessage$id name"
         on { this.uriPath } doReturn UriPath("/path/$fileName")
         on { this.pitagTrigger } doReturn PitagTrigger.Picker
+    }
+
+    private companion object {
+        const val SHARED_NAME = "name.mp4"
     }
 }

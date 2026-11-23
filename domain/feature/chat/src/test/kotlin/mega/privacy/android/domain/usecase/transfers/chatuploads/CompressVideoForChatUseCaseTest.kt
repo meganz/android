@@ -2,6 +2,7 @@ package mega.privacy.android.domain.usecase.transfers.chatuploads
 
 import app.cash.turbine.test
 import com.google.common.truth.Truth.assertThat
+import kotlinx.coroutines.flow.asFlow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.test.runTest
 import mega.privacy.android.domain.entity.Progress
@@ -10,6 +11,7 @@ import mega.privacy.android.domain.entity.VideoQuality
 import mega.privacy.android.domain.entity.uri.UriPath
 import mega.privacy.android.domain.repository.SettingsRepository
 import mega.privacy.android.domain.usecase.chat.ChatUploadCompressionState
+import mega.privacy.android.domain.usecase.chat.ChatUploadNotCompressedReason
 import mega.privacy.android.domain.usecase.transfers.GetCacheFileForChatUploadUseCase
 import mega.privacy.android.domain.usecase.video.CompressVideoUseCase
 import org.junit.jupiter.api.BeforeAll
@@ -69,7 +71,10 @@ class CompressVideoForChatUseCaseTest {
                 newFilePath = expected.absolutePath,
                 quality = videoQuality,
             )
-        ) doReturn flowOf(VideoCompressionState.Finished)
+        ) doReturn flowOf(
+            VideoCompressionState.FinishedCompression(DESTINATION_PATH, true, null),
+            VideoCompressionState.Finished,
+        )
 
         underTest(original).test {
             assertThat(awaitItem()).isEqualTo(ChatUploadCompressionState.Compressed(expected))
@@ -81,6 +86,33 @@ class CompressVideoForChatUseCaseTest {
             expected.absolutePath,
             videoQuality,
         )
+    }
+
+    @ParameterizedTest
+    @MethodSource("provideNotCompressedStates")
+    fun `test that invoke returns FailedToCompress when the compressor does not report success for the destination`(
+        states: List<VideoCompressionState>,
+    ) = runTest {
+        val original = UriPath("foo")
+        val destination = stubDestination()
+        whenever(defaultSettingsRepository.getChatVideoQualityPreference()) doReturn VideoQuality.HIGH
+        whenever(
+            compressVideoUseCase(
+                rootPath = destination.parent,
+                original = original,
+                newFilePath = destination.absolutePath,
+                quality = VideoQuality.HIGH,
+            )
+        ) doReturn states.asFlow()
+
+        underTest(original).test {
+            assertThat(awaitItem()).isEqualTo(
+                ChatUploadCompressionState.NotCompressed(
+                    ChatUploadNotCompressedReason.FailedToCompress
+                )
+            )
+            awaitComplete()
+        }
     }
 
     @Test
@@ -105,16 +137,33 @@ class CompressVideoForChatUseCaseTest {
         }
     }
 
+    private fun provideNotCompressedStates() = listOf(
+        listOf(VideoCompressionState.Finished),
+        listOf(
+            VideoCompressionState.FinishedCompression(DESTINATION_PATH, false, null),
+            VideoCompressionState.Failed(),
+            VideoCompressionState.Finished,
+        ),
+        listOf(
+            VideoCompressionState.FinishedCompression("other/destination", true, null),
+            VideoCompressionState.Finished,
+        ),
+    )
+
     private fun provideParams() = VideoQuality.entries.filter { it != VideoQuality.ORIGINAL }
 
     private suspend fun stubDestination(): File {
         val destination = mock<File> {
             on { it.name } doReturn "destination"
-            on { it.absolutePath } doReturn "root/destination"
+            on { it.absolutePath } doReturn DESTINATION_PATH
             on { it.parent } doReturn "root"
             on { it.exists() } doReturn true
         }
         whenever(getCacheFileForChatUploadUseCase(anyValueClass())) doReturn destination
         return destination
+    }
+
+    private companion object {
+        const val DESTINATION_PATH = "root/destination"
     }
 }

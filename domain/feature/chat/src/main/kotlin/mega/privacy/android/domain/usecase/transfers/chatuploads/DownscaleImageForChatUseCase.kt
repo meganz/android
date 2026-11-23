@@ -28,10 +28,12 @@ class DownscaleImageForChatUseCase @Inject constructor(
                 destination = destination,
                 maxPixels = DOWNSCALE_IMAGES_PX
             )
+            // The destination is in a new folder that only this call uses, so if it exists, downscaleImage created it.
             flowOf(
                 if (destination.exists()) {
                     ChatUploadCompressionState.Compressed(destination)
                 } else {
+                    destination.parentFile?.delete()
                     ChatUploadCompressionState.NotCompressed(ChatUploadNotCompressedReason.FailedToCompress)
                 }
             )

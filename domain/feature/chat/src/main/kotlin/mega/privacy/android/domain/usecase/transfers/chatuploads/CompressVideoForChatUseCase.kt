@@ -37,6 +37,7 @@ class CompressVideoForChatUseCase @Inject constructor(
             )
         )
         return getCacheFileForChatUploadUseCase(uriPath)?.let { destination ->
+            var isCompressed = false
             compressVideoUseCase(
                 rootPath = destination.parent,
                 original = uriPath,
@@ -48,12 +49,19 @@ class CompressVideoForChatUseCase @Inject constructor(
                         ChatUploadCompressionState.Compressing(Progress(videoCompressionState.progress))
                     }
 
+                    is VideoCompressionState.FinishedCompression -> {
+                        isCompressed = videoCompressionState.isSuccess
+                                && videoCompressionState.returnedFile == destination.absolutePath
+                        null
+                    }
+
                     else -> null as ChatUploadCompressionState?
                 }
-            }.onCompletion {
-                if (destination.exists()) {
+            }.onCompletion { cause ->
+                if (cause == null && isCompressed && destination.exists()) {
                     emit(ChatUploadCompressionState.Compressed(destination))
-                } else {
+                } else if (cause == null) {
+                    destination.parentFile?.delete()
                     emit(ChatUploadCompressionState.NotCompressed(ChatUploadNotCompressedReason.FailedToCompress))
                 }
             }
