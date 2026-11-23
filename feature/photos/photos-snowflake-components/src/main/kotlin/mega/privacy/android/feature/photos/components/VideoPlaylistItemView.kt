@@ -54,6 +54,7 @@ fun VideoPlaylistItemView(
     onClick: () -> Unit,
     thumbnailList: List<Any?>?,
     modifier: Modifier = Modifier,
+    sensitiveIndices: Set<Int> = emptySet(),
     isSelectionMode: Boolean = false,
     isSystemVideoPlaylist: Boolean = false,
     onLongClick: (() -> Unit)? = null,
@@ -78,7 +79,8 @@ fun VideoPlaylistItemView(
             emptyPlaylistIcon = emptyPlaylistIcon,
             noThumbnailIcon = noThumbnailIcon,
             modifier = Modifier,
-            thumbnailList = thumbnailList
+            thumbnailList = thumbnailList,
+            sensitiveIndices = sensitiveIndices,
         )
 
         VideoPlaylistInfoView(
@@ -123,6 +125,7 @@ internal fun VideoPlaylistThumbnailView(
     @DrawableRes noThumbnailIcon: Int,
     modifier: Modifier,
     thumbnailList: List<Any?>?,
+    sensitiveIndices: Set<Int> = emptySet(),
 ) {
     Box(
         modifier = modifier.testTag(VIDEO_PLAYLIST_ITEM_THUMBNAIL_VIEW_TEST_TAG),
@@ -138,6 +141,7 @@ internal fun VideoPlaylistThumbnailView(
             noThumbnailIcon = noThumbnailIcon,
             modifier = thumbnailModifier,
             thumbnailList = thumbnailList,
+            sensitiveIndices = sensitiveIndices,
         )
 
         Icon(

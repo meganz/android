@@ -453,6 +453,9 @@ internal fun VideoPlaylistDetailScreen(
                                     playlistDetail.uiEntity.thumbnailList?.map { id ->
                                         ThumbnailRequest(id)
                                     },
+                                sensitiveIndices = playlistDetail.uiEntity.sensitiveThumbnailIndices
+                                    .takeIf { uiState.isHiddenNodesEnabled }
+                                    .orEmpty(),
                                 title = playlistDetail.uiEntity.title,
                                 totalDuration = playlistDetail.uiEntity.totalDuration,
                                 numberOfVideos = playlistDetail.uiEntity.numberOfVideos,

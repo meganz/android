@@ -11,6 +11,7 @@ import mega.privacy.android.domain.entity.node.NodeId
  * @property creationTime the playlist's creation time
  * @property modificationTime the playlist's modification time
  * @property thumbnailList The node ID of the video item that is associated with the thumbnail.
+ * @property sensitiveThumbnailIndices The indices in [thumbnailList] of the videos that are hidden or are in a hidden folder.
  * @property numberOfVideos the number of videos in the playlist
  * @property totalDuration the total duration of videos in the playlist
  * @property videos the videos in the playlist
@@ -24,6 +25,7 @@ data class VideoPlaylistUIEntity(
     val creationTime: Long,
     val modificationTime: Long,
     val thumbnailList: List<NodeId>?,
+    val sensitiveThumbnailIndices: Set<Int> = emptySet(),
     val numberOfVideos: Int,
     val totalDuration: String,
     val videos: List<VideoUIEntity>?,

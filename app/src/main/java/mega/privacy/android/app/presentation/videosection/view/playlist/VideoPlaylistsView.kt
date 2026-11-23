@@ -43,6 +43,7 @@ import mega.privacy.mobile.analytics.event.VideoPlaylistCreationButtonPressedEve
 @Composable
 internal fun VideoPlaylistsView(
     items: List<VideoPlaylistUIEntity>,
+    shouldApplySensitiveMode: Boolean,
     progressBarShowing: Boolean,
     scrollToTop: Boolean,
     lazyListState: LazyListState,
@@ -222,6 +223,9 @@ internal fun VideoPlaylistsView(
                             thumbnailList = videoPlaylistItem.thumbnailList?.map { id ->
                                 ThumbnailRequest(id)
                             },
+                            sensitiveIndices = videoPlaylistItem.sensitiveThumbnailIndices
+                                .takeIf { shouldApplySensitiveMode }
+                                .orEmpty(),
                             totalDuration = videoPlaylistItem.totalDuration,
                             isSelected = videoPlaylistItem.isSelected,
                             isSystemVideoPlaylist = videoPlaylistItem.isSystemVideoPlayer,
@@ -293,6 +297,7 @@ private fun VideoPlaylistsViewPreview() {
     OriginalTheme(isDark = isSystemInDarkTheme()) {
         VideoPlaylistsView(
             items = emptyList(),
+            shouldApplySensitiveMode = false,
             progressBarShowing = false,
             scrollToTop = false,
             lazyListState = LazyListState(),
@@ -326,6 +331,7 @@ private fun VideoPlaylistsViewCreateDialogShownPreview() {
     OriginalTheme(isDark = isSystemInDarkTheme()) {
         VideoPlaylistsView(
             items = emptyList(),
+            shouldApplySensitiveMode = false,
             progressBarShowing = false,
             scrollToTop = false,
             lazyListState = LazyListState(),

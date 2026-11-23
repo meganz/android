@@ -41,7 +41,8 @@ fun VideoPlaylistDetailHeaderView(
     numberOfVideos: Int?,
     enabled: Boolean,
     onPlayAllClicked: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    sensitiveIndices: Set<Int> = emptySet(),
 ) {
     Column(modifier = modifier) {
         Row(
@@ -57,7 +58,8 @@ fun VideoPlaylistDetailHeaderView(
                 emptyPlaylistIcon = iconPackR.drawable.ic_video_playlist_default_thumbnail,
                 noThumbnailIcon = iconPackR.drawable.ic_video_playlist_no_thumbnail,
                 modifier = thumbnailModifier,
-                thumbnailList = thumbnailList
+                thumbnailList = thumbnailList,
+                sensitiveIndices = sensitiveIndices,
             )
 
             VideoPlaylistInfoView(

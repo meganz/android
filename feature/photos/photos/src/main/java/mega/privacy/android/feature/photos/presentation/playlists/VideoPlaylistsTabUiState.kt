@@ -17,6 +17,7 @@ sealed interface VideoPlaylistsTabUiState {
      * @property sortOptions the sort options that the sort bottom sheet shows
      * @property selectedPlaylists the selected playlists
      * @property query the search query
+     * @property isHiddenNodesEnabled whether hidden nodes are enabled for the account
      */
     data class Data(
         val videoPlaylistEntities: List<VideoPlaylistUiEntity> = emptyList(),
@@ -24,6 +25,7 @@ sealed interface VideoPlaylistsTabUiState {
         val sortOptions: List<NodeSortOption>,
         val selectedPlaylists: Set<VideoPlaylistUiEntity> = emptySet(),
         val query: String? = null,
+        val isHiddenNodesEnabled: Boolean = false,
     ) : VideoPlaylistsTabUiState {
 
         /**

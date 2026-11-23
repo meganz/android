@@ -26,7 +26,7 @@ class VideoPlaylistDetailUiEntityMapper @Inject constructor(
         selectedIds: Set<Long>,
     ) =
         VideoPlaylistDetailUiEntity(
-            uiEntity = videoPlaylistUiEntityMapper(videoPlaylist),
+            uiEntity = videoPlaylistUiEntityMapper(videoPlaylist, showHiddenItems),
             videos = videoPlaylist.videos?.filterNonSensitiveItems(showHiddenItems)?.map {
                 videoUiEntityMapper(it, emptyList()).copy(
                     isSelected = it.id.longValue in selectedIds

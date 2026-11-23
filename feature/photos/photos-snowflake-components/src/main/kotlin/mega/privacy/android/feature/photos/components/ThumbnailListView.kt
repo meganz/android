@@ -10,6 +10,8 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.VerticalDivider
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.blur
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
@@ -21,6 +23,7 @@ import coil3.request.crossfade
 import mega.android.core.ui.preview.CombinedThemePreviews
 import mega.android.core.ui.theme.AndroidThemeForPreviews
 import mega.android.core.ui.tokens.theme.DSTokens
+import mega.privacy.android.core.sharedcomponents.image.sensitiveBlur
 import mega.privacy.android.icon.pack.R as iconPackR
 
 @Composable
@@ -29,6 +32,7 @@ internal fun ThumbnailListView(
     @DrawableRes noThumbnailIcon: Int,
     modifier: Modifier,
     thumbnailList: List<Any?>?,
+    sensitiveIndices: Set<Int> = emptySet(),
 ) {
     when {
         thumbnailList == null ->
@@ -48,6 +52,7 @@ internal fun ThumbnailListView(
                 icon = emptyPlaylistIcon,
                 modifier = modifier,
                 thumbnails = thumbnailList,
+                sensitiveIndices = sensitiveIndices,
             )
     }
 }
@@ -69,6 +74,7 @@ internal fun MultipleThumbnailsView(
     @DrawableRes icon: Int,
     modifier: Modifier,
     thumbnails: List<Any?>,
+    sensitiveIndices: Set<Int> = emptySet(),
 ) {
     val thumbnailList = if (thumbnails.size < 4) {
         thumbnails + List(4 - thumbnails.size) { null }
@@ -87,10 +93,12 @@ internal fun MultipleThumbnailsView(
                 ) {
                     indices.mapIndexed { rowIndex, itemIndex ->
                         thumbnailList[itemIndex]?.let {
+                            val isSensitive = itemIndex in sensitiveIndices
                             AsyncImage(
                                 model = ImageRequest.Builder(LocalContext.current)
                                     .data(it)
                                     .crossfade(true)
+                                    .sensitiveBlur(isSensitive)
                                     .build(),
                                 contentDescription = "Video",
                                 placeholder = painterResource(id = icon),
@@ -99,6 +107,8 @@ internal fun MultipleThumbnailsView(
                                 modifier = Modifier
                                     .fillMaxHeight()
                                     .weight(1f)
+                                    .alpha(0.5f.takeIf { isSensitive } ?: 1f)
+                                    .blur(16.dp.takeIf { isSensitive } ?: 0.dp)
                                     .testTag("$THUMBNAIL_LIST_VIEW_THUMBNAIL_TEST_TAG$itemIndex")
                             )
                         } ?: Box(

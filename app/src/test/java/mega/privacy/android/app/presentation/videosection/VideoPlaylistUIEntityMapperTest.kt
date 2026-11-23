@@ -50,6 +50,17 @@ class VideoPlaylistUIEntityMapperTest {
         on { hasThumbnail }.thenReturn(true)
     }
 
+    private fun getSensitiveVideoNode(
+        nodeId: NodeId,
+        isMarkedSensitive: Boolean = false,
+        isSensitiveInherited: Boolean = false,
+    ) = mock<TypedVideoNode> {
+        on { id }.thenReturn(nodeId)
+        on { hasThumbnail }.thenReturn(true)
+        on { this.isMarkedSensitive }.thenReturn(isMarkedSensitive)
+        on { this.isSensitiveInherited }.thenReturn(isSensitiveInherited)
+    }
+
     @BeforeAll
     fun setUp() {
         underTest = VideoPlaylistUIEntityMapper(
@@ -57,6 +68,30 @@ class VideoPlaylistUIEntityMapperTest {
             videoUIEntityMapper = videoUIEntityMapper,
             context = context
         )
+    }
+
+    @Test
+    fun `test that invoke returns the indices of the hidden thumbnail videos`() = runTest {
+        whenever(durationInSecondsTextMapper(anyOrNull())).thenReturn(totalDuration)
+        whenever(videoUIEntityMapper(anyOrNull())).thenReturn(mock())
+        val videoNodes = listOf(
+            getSensitiveVideoNode(NodeId(0)),
+            getSensitiveVideoNode(NodeId(1), isMarkedSensitive = true),
+            getSensitiveVideoNode(NodeId(2)),
+            getSensitiveVideoNode(NodeId(3), isSensitiveInherited = true),
+            getSensitiveVideoNode(NodeId(4), isMarkedSensitive = true),
+        )
+        val videoPlaylist = mock<UserVideoPlaylist> {
+            on { id }.thenReturn(NodeId(id))
+            on { title }.thenReturn(title)
+            on { videos }.thenReturn(videoNodes)
+        }
+
+        val actual = underTest(videoPlaylist)
+
+        assertThat(actual.thumbnailList)
+            .containsExactly(NodeId(0), NodeId(1), NodeId(2), NodeId(3)).inOrder()
+        assertThat(actual.sensitiveThumbnailIndices).containsExactly(1, 3)
     }
 
     @Test

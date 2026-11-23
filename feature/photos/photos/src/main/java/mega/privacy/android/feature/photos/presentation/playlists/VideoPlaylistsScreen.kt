@@ -282,6 +282,9 @@ internal fun VideoPlaylistsTabScreen(
                             thumbnailList = videoPlaylistItem.thumbnailList?.map { id ->
                                 ThumbnailRequest(id)
                             },
+                            sensitiveIndices = videoPlaylistItem.sensitiveThumbnailIndices
+                                .takeIf { uiState.isHiddenNodesEnabled }
+                                .orEmpty(),
                             totalDuration = videoPlaylistItem.totalDuration,
                             isSelected = videoPlaylistItem.isSelected,
                             isSelectionMode = uiState.isSelectionMode,

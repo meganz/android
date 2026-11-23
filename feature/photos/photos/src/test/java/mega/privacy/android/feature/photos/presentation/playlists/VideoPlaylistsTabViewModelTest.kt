@@ -60,7 +60,11 @@ import org.junit.jupiter.api.extension.RegisterExtension
 import org.junit.jupiter.params.ParameterizedTest
 import org.junit.jupiter.params.provider.EnumSource
 import org.junit.jupiter.params.provider.ValueSource
+import mega.privacy.android.domain.usecase.node.hiddennode.MonitorHiddenNodesEnabledUseCase
+import mega.privacy.android.domain.usecase.setting.MonitorShowHiddenItemsUseCase
 import org.mockito.kotlin.any
+import org.mockito.kotlin.atLeastOnce
+import org.mockito.kotlin.eq
 import org.mockito.kotlin.clearInvocations
 import org.mockito.kotlin.mock
 import org.mockito.kotlin.reset
@@ -96,6 +100,8 @@ class VideoPlaylistsTabViewModelTest {
     private val getNextDefaultAlbumNameUseCase = mock<GetNextDefaultAlbumNameUseCase>()
     private val getFeatureFlagValueUseCase = mock<GetFeatureFlagValueUseCase>()
     private val isOfflineModeEnabledUseCase = mock<IsOfflineModeEnabledUseCase>()
+    private val monitorHiddenNodesEnabledUseCase = mock<MonitorHiddenNodesEnabledUseCase>()
+    private val monitorShowHiddenItemsUseCase = mock<MonitorShowHiddenItemsUseCase>()
     private val nodeSourceUiPolicyRegistry =
         NodeSourceUiPolicyRegistryImpl(BuiltInNodeSourceUiPolicies.policies)
 
@@ -117,6 +123,7 @@ class VideoPlaylistsTabViewModelTest {
 
     @BeforeEach
     fun setUp() {
+        stubHiddenNodes(isHiddenNodesEnabled = false, isShowHiddenItems = false)
         underTest = createViewModel()
     }
 
@@ -136,7 +143,14 @@ class VideoPlaylistsTabViewModelTest {
         getFeatureFlagValueUseCase = getFeatureFlagValueUseCase,
         nodeSourceUiPolicyRegistry = nodeSourceUiPolicyRegistry,
         isOfflineModeEnabledUseCase = isOfflineModeEnabledUseCase,
+        monitorHiddenNodesEnabledUseCase = monitorHiddenNodesEnabledUseCase,
+        monitorShowHiddenItemsUseCase = monitorShowHiddenItemsUseCase,
     )
+
+    private fun stubHiddenNodes(isHiddenNodesEnabled: Boolean, isShowHiddenItems: Boolean) {
+        whenever(monitorHiddenNodesEnabledUseCase()).thenReturn(flowOf(isHiddenNodesEnabled))
+        whenever(monitorShowHiddenItemsUseCase()).thenReturn(flowOf(isShowHiddenItems))
+    }
 
     @ParameterizedTest(name = "when the cloud explorer flag is {0}")
     @ValueSource(booleans = [true, false])
@@ -188,6 +202,8 @@ class VideoPlaylistsTabViewModelTest {
             getNextDefaultAlbumNameUseCase,
             getFeatureFlagValueUseCase,
             isOfflineModeEnabledUseCase,
+            monitorHiddenNodesEnabledUseCase,
+            monitorShowHiddenItemsUseCase,
         )
     }
 
@@ -393,6 +409,30 @@ class VideoPlaylistsTabViewModelTest {
                 assertThat(actual.query).isNull()
                 cancelAndIgnoreRemainingEvents()
             }
+    }
+
+    @ParameterizedTest(name = "hidden nodes enabled: {0}, show hidden items: {1}, expected: {2}")
+    @CsvSource(
+        "true, false, false",
+        "true, true, true",
+        "false, false, true",
+        "false, true, true",
+    )
+    fun `test that uiState maps the playlists with showHiddenItems from the hidden node settings`(
+        isHiddenNodesEnabled: Boolean,
+        isShowHiddenItems: Boolean,
+        expectedShowHiddenItems: Boolean,
+    ) = runTest {
+        stubInitialValues()
+        stubHiddenNodes(isHiddenNodesEnabled, isShowHiddenItems)
+
+        underTest.uiState
+            .filterIsInstance<VideoPlaylistsTabUiState.Data>()
+            .test {
+                assertThat(awaitItem().isHiddenNodesEnabled).isEqualTo(isHiddenNodesEnabled)
+                cancelAndIgnoreRemainingEvents()
+            }
+        verify(videoPlaylistUiEntityMapper, atLeastOnce()).invoke(any(), eq(expectedShowHiddenItems))
     }
 
     @Test
@@ -1392,7 +1432,7 @@ class VideoPlaylistsTabViewModelTest {
         whenever(getVideoPlaylistsUseCase()).thenReturn(nodesAndEntities.keys.toList())
 
         whenever(
-            videoPlaylistUiEntityMapper(any())
+            videoPlaylistUiEntityMapper(any(), any())
         ).thenAnswer { invocation -> nodesAndEntities[invocation.arguments[0]] }
     }
 

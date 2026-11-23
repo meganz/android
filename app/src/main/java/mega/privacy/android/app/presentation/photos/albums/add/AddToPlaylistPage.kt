@@ -45,6 +45,7 @@ internal fun AddToPlaylistPage(
     modifier: Modifier = Modifier,
     isLoading: Boolean,
     playlists: List<VideoPlaylistUIEntity>,
+    shouldApplySensitiveMode: Boolean,
     selectedPlaylist: VideoPlaylistUIEntity?,
     isCreatingPlaylist: Boolean,
     playlistNameSuggestion: String,
@@ -106,6 +107,7 @@ internal fun AddToPlaylistPage(
                                 val playlist = playlists[index]
                                 PlaylistCard(
                                     playlist = playlist,
+                                    shouldApplySensitiveMode = shouldApplySensitiveMode,
                                     isSelected = playlist.id == selectedPlaylist?.id,
                                     onSelect = onSelectPlaylist,
                                 )
@@ -147,6 +149,7 @@ private fun EmptyState(
 private fun PlaylistCard(
     modifier: Modifier = Modifier,
     playlist: VideoPlaylistUIEntity,
+    shouldApplySensitiveMode: Boolean,
     isSelected: Boolean,
     onSelect: (VideoPlaylistUIEntity) -> Unit,
 ) {
@@ -163,6 +166,9 @@ private fun PlaylistCard(
                 emptyPlaylistIcon = iconPackR.drawable.ic_video_playlist_default_thumbnail,
                 noThumbnailIcon = iconPackR.drawable.ic_video_playlist_no_thumbnail,
                 thumbnailList = playlist.thumbnailList?.map { ThumbnailRequest(it) },
+                sensitiveIndices = playlist.sensitiveThumbnailIndices
+                    .takeIf { shouldApplySensitiveMode }
+                    .orEmpty(),
             )
 
             VideoPlaylistInfoView(

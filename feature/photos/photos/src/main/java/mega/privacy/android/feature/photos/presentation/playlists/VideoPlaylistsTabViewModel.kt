@@ -38,8 +38,10 @@ import mega.privacy.android.domain.exception.account.PlaylistNameValidationExcep
 import mega.privacy.android.domain.usecase.SetCloudSortOrder
 import mega.privacy.android.domain.usecase.featureflag.GetFeatureFlagValueUseCase
 import mega.privacy.android.domain.usecase.node.MonitorNodeUpdatesUseCase
+import mega.privacy.android.domain.usecase.node.hiddennode.MonitorHiddenNodesEnabledUseCase
 import mega.privacy.android.domain.usecase.node.sort.MonitorSortCloudOrderUseCase
 import mega.privacy.android.domain.usecase.photos.GetNextDefaultAlbumNameUseCase
+import mega.privacy.android.domain.usecase.setting.MonitorShowHiddenItemsUseCase
 import mega.privacy.android.domain.usecase.videosection.CreateVideoPlaylistUseCase
 import mega.privacy.android.domain.usecase.videosection.GetVideoPlaylistsUseCase
 import mega.privacy.android.domain.usecase.videosection.MonitorVideoPlaylistSetsUpdateUseCase
@@ -81,6 +83,8 @@ class VideoPlaylistsTabViewModel @Inject constructor(
     private val getFeatureFlagValueUseCase: GetFeatureFlagValueUseCase,
     private val nodeSourceUiPolicyRegistry: NodeSourceUiPolicyRegistry,
     private val isOfflineModeEnabledUseCase: IsOfflineModeEnabledUseCase,
+    private val monitorHiddenNodesEnabledUseCase: MonitorHiddenNodesEnabledUseCase,
+    private val monitorShowHiddenItemsUseCase: MonitorShowHiddenItemsUseCase,
 ) : ViewModel() {
     private val selectedVideoPlaylistsFlow =
         MutableStateFlow<Set<VideoPlaylistUiEntity>>(emptySet())
@@ -156,7 +160,14 @@ class VideoPlaylistsTabViewModel @Inject constructor(
             sortOrder,
             selectedVideoPlaylistsFlow,
             optimisticallyRemovedIds,
-        ) { (videoPlaylists, query), sortOrder, selectedItems, removedIds ->
+            combine(
+                monitorHiddenNodesEnabledUseCase().catch { Timber.e(it) },
+                monitorShowHiddenItemsUseCase().catch { Timber.e(it) },
+            ) { isHiddenNodesEnabled, isShowHiddenItems ->
+                isHiddenNodesEnabled to isShowHiddenItems
+            },
+        ) { (videoPlaylists, query), sortOrder, selectedItems, removedIds, (isHiddenNodesEnabled, isShowHiddenItems) ->
+            val showHiddenItems = isShowHiddenItems || !isHiddenNodesEnabled
             if (removedIds.isNotEmpty()) {
                 val backendIds = videoPlaylists.filterIsInstance<UserVideoPlaylist>()
                     .mapTo(mutableSetOf()) { it.id }
@@ -167,7 +178,7 @@ class VideoPlaylistsTabViewModel @Inject constructor(
             }
             val videoPlaylistEntities = videoPlaylists
                 .filter { it !is UserVideoPlaylist || it.id !in removedIds }
-                .map { videoPlaylistUiEntityMapper(it) }
+                .map { videoPlaylistUiEntityMapper(it, showHiddenItems) }
                 .map { it.copy(isSelected = it.id in selectedItems.map { item -> item.id }) }
             val convertedSortOrder = sortOrder.convertPlaylistSortOrder()
             val sortOrderPair = nodeSortConfigurationUiMapper(convertedSortOrder)
@@ -177,7 +188,8 @@ class VideoPlaylistsTabViewModel @Inject constructor(
                 selectedSortConfiguration = sortOrderPair,
                 sortOptions = nodeSourceUiPolicyRegistry[NodeSourceType.VIDEO_PLAYLISTS].sortOptions,
                 selectedPlaylists = selectedItems,
-                query = query
+                query = query,
+                isHiddenNodesEnabled = isHiddenNodesEnabled,
             )
         }.catch {
             Timber.e(it)

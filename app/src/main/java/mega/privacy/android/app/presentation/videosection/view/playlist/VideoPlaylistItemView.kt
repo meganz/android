@@ -24,6 +24,8 @@ import androidx.compose.material.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
@@ -38,6 +40,7 @@ import coil3.request.ImageRequest
 import coil3.request.crossfade
 import mega.android.core.ui.modifiers.conditional
 import mega.privacy.android.app.R
+import mega.privacy.android.core.sharedcomponents.image.sensitiveBlur
 import mega.privacy.android.icon.pack.R as iconPackR
 import mega.privacy.android.shared.resources.R as sharedR
 import mega.privacy.android.shared.original.core.ui.preview.CombinedThemePreviews
@@ -57,6 +60,7 @@ internal fun VideoPlaylistItemView(
     onClick: () -> Unit,
     thumbnailList: List<Any?>?,
     modifier: Modifier = Modifier,
+    sensitiveIndices: Set<Int> = emptySet(),
     isSystemVideoPlaylist: Boolean = false,
     showMenuButton: Boolean = true,
     onLongClick: (() -> Unit)? = null,
@@ -77,7 +81,8 @@ internal fun VideoPlaylistItemView(
             emptyPlaylistIcon = emptyPlaylistIcon,
             noThumbnailIcon = noThumbnailIcon,
             modifier = Modifier,
-            thumbnailList = thumbnailList
+            thumbnailList = thumbnailList,
+            sensitiveIndices = sensitiveIndices,
         )
 
         VideoPlaylistInfoView(
@@ -114,6 +119,7 @@ internal fun VideoPlaylistThumbnailView(
     @DrawableRes noThumbnailIcon: Int,
     modifier: Modifier,
     thumbnailList: List<Any?>?,
+    sensitiveIndices: Set<Int> = emptySet(),
 ) {
     Box(
         modifier = modifier,
@@ -130,6 +136,7 @@ internal fun VideoPlaylistThumbnailView(
             noThumbnailIcon = noThumbnailIcon,
             modifier = thumbnailModifier,
             thumbnailList = thumbnailList,
+            sensitiveIndices = sensitiveIndices,
         )
 
         Image(
@@ -149,6 +156,7 @@ internal fun ThumbnailListView(
     @DrawableRes noThumbnailIcon: Int,
     modifier: Modifier,
     thumbnailList: List<Any?>?,
+    sensitiveIndices: Set<Int> = emptySet(),
 ) {
     when {
         thumbnailList == null ->
@@ -162,6 +170,7 @@ internal fun ThumbnailListView(
                 icon = emptyPlaylistIcon,
                 modifier = modifier,
                 thumbnails = thumbnailList,
+                sensitiveIndices = sensitiveIndices,
             )
     }
 }
@@ -182,6 +191,7 @@ internal fun MultipleThumbnailsView(
     @DrawableRes icon: Int,
     modifier: Modifier,
     thumbnails: List<Any?>,
+    sensitiveIndices: Set<Int> = emptySet(),
 ) {
     val thumbnailList = if (thumbnails.size < 4) {
         thumbnails + List(4 - thumbnails.size) { null }
@@ -200,10 +210,12 @@ internal fun MultipleThumbnailsView(
                 ) {
                     indices.mapIndexed { rowIndex, itemIndex ->
                         thumbnailList[itemIndex]?.let {
+                            val isSensitive = itemIndex in sensitiveIndices
                             AsyncImage(
                                 model = ImageRequest.Builder(LocalContext.current)
                                     .data(it)
                                     .crossfade(true)
+                                    .sensitiveBlur(isSensitive)
                                     .build(),
                                 contentDescription = "Video",
                                 placeholder = painterResource(id = icon),
@@ -212,6 +224,8 @@ internal fun MultipleThumbnailsView(
                                 modifier = Modifier
                                     .fillMaxHeight()
                                     .weight(1f)
+                                    .alpha(0.5f.takeIf { isSensitive } ?: 1f)
+                                    .blur(16.dp.takeIf { isSensitive } ?: 0.dp)
                             )
                         } ?: Box(
                             modifier = Modifier

@@ -26,8 +26,9 @@ class VideoPlaylistUIEntityMapper @Inject constructor(
     /**
      * Convert to VideoPlaylist to VideoPlaylistUIEntity
      */
-    operator fun invoke(videoPlaylist: VideoPlaylist) =
-        VideoPlaylistUIEntity(
+    operator fun invoke(videoPlaylist: VideoPlaylist): VideoPlaylistUIEntity {
+        val thumbnailVideos = getThumbnailVideos(videoPlaylist.videos.orEmpty())
+        return VideoPlaylistUIEntity(
             id = if (videoPlaylist is UserVideoPlaylist) videoPlaylist.id else NodeId(-1),
             title = when (videoPlaylist) {
                 is UserVideoPlaylist -> videoPlaylist.title
@@ -41,9 +42,13 @@ class VideoPlaylistUIEntityMapper @Inject constructor(
                 if (it.isEmpty()) {
                     null
                 } else {
-                    getNodeIdListRelatedToThumbnail(it)
+                    thumbnailVideos.map { videoNode -> videoNode.id }
                 }
             },
+            sensitiveThumbnailIndices = thumbnailVideos
+                .withIndex()
+                .filter { it.value.isMarkedSensitive || it.value.isSensitiveInherited }
+                .mapTo(mutableSetOf()) { it.index },
             numberOfVideos = videoPlaylist.videos?.size ?: 0,
             totalDuration = getTotalDuration(videoPlaylist.videos),
             videos = videoPlaylist.videos?.map {
@@ -51,6 +56,7 @@ class VideoPlaylistUIEntityMapper @Inject constructor(
             },
             isSystemVideoPlayer = videoPlaylist is SystemVideoPlaylist
         )
+    }
 
     private fun getTotalDuration(videos: List<TypedVideoNode>?): String {
         return if (videos.isNullOrEmpty()) {
@@ -62,7 +68,7 @@ class VideoPlaylistUIEntityMapper @Inject constructor(
     }
 
 
-    private fun getNodeIdListRelatedToThumbnail(videos: List<TypedVideoNode>) =
+    private fun getThumbnailVideos(videos: List<TypedVideoNode>) =
         videos.filter {
             it.hasThumbnail
         }.take(
@@ -71,9 +77,7 @@ class VideoPlaylistUIEntityMapper @Inject constructor(
             } else {
                 videos.size
             }
-        ).map { videoNode ->
-            videoNode.id
-        }
+        )
 
     companion object {
         private const val MAX_THUMBNAIL_COUNT = 4

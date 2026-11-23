@@ -308,6 +308,8 @@ private fun AddToAlbumContent(
                         1 -> AddToPlaylistPage(
                             isLoading = state.isLoadingPlaylists,
                             playlists = state.playlists,
+                            shouldApplySensitiveMode = state.accountType?.isPaid == true
+                                    && !state.isBusinessAccountExpired,
                             selectedPlaylist = state.selectedPlaylist,
                             isCreatingPlaylist = state.isCreatingPlaylist,
                             playlistNameSuggestion = state.playlistNameSuggestion,

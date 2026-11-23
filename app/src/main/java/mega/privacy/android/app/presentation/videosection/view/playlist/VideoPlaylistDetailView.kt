@@ -312,6 +312,9 @@ fun VideoPlaylistDetailView(
                         Column {
                             VideoPlaylistHeaderView(
                                 thumbnailList = playlist?.thumbnailList?.map { ThumbnailRequest(it) },
+                                sensitiveIndices = playlist?.sensitiveThumbnailIndices
+                                    ?.takeIf { shouldApplySensitiveMode }
+                                    .orEmpty(),
                                 title = playlist?.title,
                                 totalDuration = playlist?.totalDuration,
                                 numberOfVideos = playlist?.numberOfVideos,
@@ -485,6 +488,7 @@ internal fun VideoPlaylistHeaderView(
     numberOfVideos: Int?,
     onPlayAllClicked: () -> Unit,
     modifier: Modifier = Modifier,
+    sensitiveIndices: Set<Int> = emptySet(),
 ) {
     Column(modifier = modifier) {
         Row(
@@ -501,7 +505,8 @@ internal fun VideoPlaylistHeaderView(
                 emptyPlaylistIcon = iconPackR.drawable.ic_video_playlist_default_thumbnail,
                 noThumbnailIcon = iconPackR.drawable.ic_video_playlist_no_thumbnail,
                 modifier = thumbnailModifier,
-                thumbnailList = thumbnailList
+                thumbnailList = thumbnailList,
+                sensitiveIndices = sensitiveIndices,
             )
 
             VideoPlaylistInfoView(

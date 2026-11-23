@@ -42,10 +42,29 @@ class VideoPlaylistUiEntityMapperTest {
         getVideoNode(NodeId(3))
     )
 
-    private fun getVideoNode(nodeId: NodeId) = mock<TypedVideoNode> {
+    private fun getVideoNode(
+        nodeId: NodeId,
+        isMarkedSensitive: Boolean = false,
+        isSensitiveInherited: Boolean = false,
+    ) = mock<TypedVideoNode> {
         on { id }.thenReturn(nodeId)
         on { thumbnailPath }.thenReturn("thumbnailPath")
         on { hasThumbnail }.thenReturn(true)
+        on { this.isMarkedSensitive }.thenReturn(isMarkedSensitive)
+        on { this.isSensitiveInherited }.thenReturn(isSensitiveInherited)
+    }
+
+    private val videoNodeListWithHiddenVideos = listOf(
+        getVideoNode(NodeId(0)),
+        getVideoNode(NodeId(1), isMarkedSensitive = true),
+        getVideoNode(NodeId(2)),
+        getVideoNode(NodeId(3), isSensitiveInherited = true),
+    )
+
+    private fun getUserVideoPlaylist(videos: List<TypedVideoNode>?) = mock<UserVideoPlaylist> {
+        on { id }.thenReturn(NodeId(id))
+        on { title }.thenReturn(title)
+        on { this.videos }.thenReturn(videos)
     }
 
     @BeforeAll
@@ -69,7 +88,7 @@ class VideoPlaylistUiEntityMapperTest {
                 on { videos }.thenReturn(null)
             }
             assertMappedVideoPlaylistUiEntityByUserVideoPlaylist(
-                videoPlaylistUiEntity = underTest(videoPlaylist),
+                videoPlaylistUiEntity = underTest(videoPlaylist, showHiddenItems = true),
                 expectedVideos = null
             )
         }
@@ -89,7 +108,7 @@ class VideoPlaylistUiEntityMapperTest {
                 on { videos }.thenReturn(videoNodeList)
             }
             assertMappedVideoPlaylistUiEntityByUserVideoPlaylist(
-                videoPlaylistUiEntity = underTest(videoPlaylist),
+                videoPlaylistUiEntity = underTest(videoPlaylist, showHiddenItems = true),
                 expectedVideos = videoNodeList
             )
         }
@@ -101,7 +120,7 @@ class VideoPlaylistUiEntityMapperTest {
                 on { videos }.thenReturn(null)
             }
             assertMappedVideoPlaylistUiEntityBySystemVideoPlaylist(
-                videoPlaylistUIEntity = underTest(videoPlaylist),
+                videoPlaylistUIEntity = underTest(videoPlaylist, showHiddenItems = true),
                 expectedVideos = null
             )
         }
@@ -115,7 +134,7 @@ class VideoPlaylistUiEntityMapperTest {
                 on { videos }.thenReturn(videoNodeList)
             }
             assertMappedVideoPlaylistUiEntityBySystemVideoPlaylist(
-                videoPlaylistUIEntity = underTest(videoPlaylist),
+                videoPlaylistUIEntity = underTest(videoPlaylist, showHiddenItems = true),
                 expectedVideos = videoNodeList
             )
         }
@@ -128,7 +147,7 @@ class VideoPlaylistUiEntityMapperTest {
                 on { videos }.thenReturn(null)
             }
             assertMappedVideoPlaylistUiEntityBySystemVideoPlaylist(
-                videoPlaylistUIEntity = underTest(videoPlaylist),
+                videoPlaylistUIEntity = underTest(videoPlaylist, showHiddenItems = true),
                 expectedVideos = null
             )
         }
@@ -143,9 +162,52 @@ class VideoPlaylistUiEntityMapperTest {
                 on { videos }.thenReturn(videoNodeList)
             }
             assertMappedVideoPlaylistUiEntityBySystemVideoPlaylist(
-                videoPlaylistUIEntity = underTest(videoPlaylist),
+                videoPlaylistUIEntity = underTest(videoPlaylist, showHiddenItems = true),
                 expectedVideos = videoNodeList
             )
+        }
+
+    @Test
+    fun `test that invoke returns the indices of the hidden thumbnail videos when showHiddenItems is true`() =
+        runTest {
+            whenever(durationInSecondsTextMapper(anyOrNull())).thenReturn(totalDuration)
+
+            val actual = underTest(
+                getUserVideoPlaylist(videoNodeListWithHiddenVideos),
+                showHiddenItems = true,
+            )
+
+            assertThat(actual.thumbnailList)
+                .containsExactly(NodeId(0), NodeId(1), NodeId(2), NodeId(3)).inOrder()
+            assertThat(actual.sensitiveThumbnailIndices).containsExactly(1, 3)
+            assertThat(actual.numberOfVideos).isEqualTo(4)
+        }
+
+    @Test
+    fun `test that invoke removes the hidden videos when showHiddenItems is false`() =
+        runTest {
+            whenever(durationInSecondsTextMapper(anyOrNull())).thenReturn(totalDuration)
+
+            val actual = underTest(
+                getUserVideoPlaylist(videoNodeListWithHiddenVideos),
+                showHiddenItems = false,
+            )
+
+            assertThat(actual.thumbnailList).containsExactly(NodeId(0), NodeId(2)).inOrder()
+            assertThat(actual.sensitiveThumbnailIndices).isEmpty()
+            assertThat(actual.numberOfVideos).isEqualTo(2)
+        }
+
+    @Test
+    fun `test that invoke returns null thumbnailList when showHiddenItems is false and all videos are hidden`() =
+        runTest {
+            val actual = underTest(
+                getUserVideoPlaylist(listOf(getVideoNode(NodeId(0), isMarkedSensitive = true))),
+                showHiddenItems = false,
+            )
+
+            assertThat(actual.thumbnailList).isNull()
+            assertThat(actual.numberOfVideos).isEqualTo(0)
         }
 
     private fun assertMappedVideoPlaylistUiEntityByUserVideoPlaylist(

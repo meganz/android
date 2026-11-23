@@ -337,6 +337,9 @@ internal fun VideoSectionComposeView(
             playlistsView = {
                 VideoPlaylistsView(
                     items = uiState.videoPlaylists,
+                    shouldApplySensitiveMode = uiState.hiddenNodeEnabled
+                            && uiState.accountType?.isPaid == true
+                            && !uiState.isBusinessAccountExpired,
                     progressBarShowing = uiState.isPlaylistProgressBarShown,
                     scrollToTop = uiState.scrollToTop,
                     lazyListState = playlistsLazyListState,

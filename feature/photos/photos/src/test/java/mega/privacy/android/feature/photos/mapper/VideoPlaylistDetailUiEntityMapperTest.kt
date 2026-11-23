@@ -12,8 +12,11 @@ import mega.privacy.android.feature.photos.presentation.videos.model.VideoUiEnti
 import org.junit.jupiter.api.BeforeAll
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.TestInstance
+import org.junit.jupiter.params.ParameterizedTest
+import org.junit.jupiter.params.provider.ValueSource
 import org.mockito.kotlin.any
 import org.mockito.kotlin.mock
+import org.mockito.kotlin.verify
 import org.mockito.kotlin.whenever
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.minutes
@@ -42,7 +45,7 @@ class VideoPlaylistDetailUiEntityMapperTest {
 
     @BeforeAll
     fun setUp() {
-        whenever(videoPlaylistUiEntityMapper(any())).thenReturn(testPlaylistUiEntity)
+        whenever(videoPlaylistUiEntityMapper(any(), any())).thenReturn(testPlaylistUiEntity)
         testVideoUiEntities.onEachIndexed { index, item ->
             whenever(videoUiEntityMapper(videoNodeList[index], emptyList())).thenReturn(item)
         }
@@ -118,6 +121,23 @@ class VideoPlaylistDetailUiEntityMapperTest {
         assertThat(result.videos).hasSize(2)
         assertThat(result.videos.map { it.id }).containsExactly(NodeId(20), NodeId(21))
     }
+
+    @ParameterizedTest(name = "showHiddenItems: {0}")
+    @ValueSource(booleans = [true, false])
+    fun `test that invoke passes showHiddenItems to the playlist mapper`(showHiddenItems: Boolean) =
+        runTest {
+            val videoPlaylist = mock<UserVideoPlaylist> {
+                on { videos }.thenReturn(videoNodeList)
+            }
+
+            underTest(
+                videoPlaylist = videoPlaylist,
+                showHiddenItems = showHiddenItems,
+                selectedIds = emptySet()
+            )
+
+            verify(videoPlaylistUiEntityMapper).invoke(videoPlaylist, showHiddenItems)
+        }
 
     @Test
     fun `test that videos in selectedIds have isSelected true`() = runTest {

@@ -56,6 +56,7 @@ class VideoPlaylistsViewTest {
         composeTestRule.setContent {
             VideoPlaylistsView(
                 items = items,
+                shouldApplySensitiveMode = false,
                 progressBarShowing = progressBarShowing,
                 scrollToTop = scrollToTop,
                 lazyListState = lazyListState,
