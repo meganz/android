@@ -151,6 +151,7 @@ import mega.privacy.android.domain.usecase.mediaplayer.HttpServerStartUseCase
 import mega.privacy.android.domain.usecase.mediaplayer.HttpServerStopUseCase
 import mega.privacy.android.domain.usecase.mediaplayer.PlayedPastThresholdTracker
 import mega.privacy.android.domain.usecase.mediaplayer.videoplayer.GetSRTSubtitleFileListUseCase
+import mega.privacy.android.domain.usecase.mediaplayer.videoplayer.GetSubtitleFileLocalLinkUseCase
 import mega.privacy.android.domain.usecase.mediaplayer.videoplayer.GetVideoNodeByHandleUseCase
 import mega.privacy.android.domain.usecase.mediaplayer.videoplayer.GetVideoNodesByEmailUseCase
 import mega.privacy.android.domain.usecase.mediaplayer.videoplayer.GetVideoNodesByHandlesUseCase
@@ -287,6 +288,7 @@ class VideoPlayerViewModelV2 @AssistedInject constructor(
     private val monitorPlaybackTimesUseCase: MonitorPlaybackTimesUseCase,
     private val savePlaybackTimesUseCase: SavePlaybackTimesUseCase,
     private val getSRTSubtitleFileListUseCase: GetSRTSubtitleFileListUseCase,
+    private val getSubtitleFileLocalLinkUseCase: GetSubtitleFileLocalLinkUseCase,
     private val broadcastTransferOverQuotaUseCase: BroadcastTransferOverQuotaUseCase,
     private val monitorTransferOverQuotaUseCase: MonitorTransferOverQuotaUseCase,
     private val isInTransferOverQuotaUseCase: IsInTransferOverQuotaUseCase,
@@ -2581,23 +2583,31 @@ class VideoPlayerViewModelV2 @AssistedInject constructor(
         }
     }
 
-    private fun updateAddedSubtitleInfo(info: SubtitleFileInfo?) {
-        info?.url?.let {
-            addSubtitleAndUpdatePlaybackSources(it)
-        }
-
-        uiState.update {
-            it.copy(
-                showSubTitlesOptions = false,
-                addedSubtitleInfo = info,
-                matchedSubtitleInfo = null,
-                subtitleSelectedStatus = if (info?.url == null)
-                    SubtitleSelectedStatus.Off
-                else
-                    SubtitleSelectedStatus.AddSubtitleItem,
-            )
+    private fun updateAddedSubtitleInfo(info: SubtitleFileInfo) {
+        uiState.update { it.copy(showSubTitlesOptions = false) }
+        viewModelScope.launch {
+            val link = getSubtitleFileLocalLink(info) ?: return@launch
+            addSubtitleAndUpdatePlaybackSources(link)
+            uiState.update {
+                it.copy(
+                    addedSubtitleInfo = info,
+                    matchedSubtitleInfo = null,
+                    subtitleSelectedStatus = SubtitleSelectedStatus.AddSubtitleItem,
+                )
+            }
         }
     }
+
+    private suspend fun getSubtitleFileLocalLink(info: SubtitleFileInfo): String? =
+        runCatching { getSubtitleFileLocalLinkUseCase(info.id) }
+            .onFailure { Timber.e(it, "Failed to get the subtitle file local link") }
+            .getOrNull()
+            .also { link ->
+                if (link == null) uiState.update { it.copy(subtitleLinkFailedEvent = triggered) }
+            }
+
+    internal fun onSubtitleLinkFailedConsumed() =
+        uiState.update { it.copy(subtitleLinkFailedEvent = consumed) }
 
     private fun addSubtitleAndUpdatePlaybackSources(url: String) {
         mediaPlayerGateway.addSubtitle(url)
@@ -2618,20 +2628,28 @@ class VideoPlayerViewModelV2 @AssistedInject constructor(
     private fun onAutoMatchItemClicked(info: SubtitleFileInfo?) {
         val matchedInfo = uiState.value.matchedSubtitleInfo
         val addedInfo = uiState.value.addedSubtitleInfo
+        uiState.update { it.copy(showSubTitlesOptions = false) }
 
+        // The matched subtitle is already in the media item, so it needs no new local link.
         if (matchedInfo != null && addedInfo == null) {
             mediaPlayerGateway.showSubtitle()
-        } else {
-            val url = matchedInfo?.url ?: info?.url
-            if (url != null) addSubtitleAndUpdatePlaybackSources(url)
+            updateMatchedSubtitleInfo(info)
+            return
         }
+        val infoToLoad = matchedInfo ?: info ?: return
+        viewModelScope.launch {
+            val link = getSubtitleFileLocalLink(infoToLoad) ?: return@launch
+            addSubtitleAndUpdatePlaybackSources(link)
+            updateMatchedSubtitleInfo(info)
+        }
+    }
 
+    private fun updateMatchedSubtitleInfo(info: SubtitleFileInfo?) {
         uiState.update {
             it.copy(
-                showSubTitlesOptions = false,
                 matchedSubtitleInfo = info,
                 addedSubtitleInfo = null,
-                subtitleSelectedStatus = if (info?.url == null) {
+                subtitleSelectedStatus = if (info == null) {
                     SubtitleSelectedStatus.Off
                 } else {
                     SubtitleSelectedStatus.SelectMatchedItem

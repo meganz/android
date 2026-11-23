@@ -245,6 +245,15 @@ internal fun VideoPlayerScreen(
 
     val localSnackbarHostState = remember { SnackbarHostState() }
 
+    EventEffect(
+        event = uiState.subtitleLinkFailedEvent,
+        onConsumed = viewModel::onSubtitleLinkFailedConsumed,
+    ) {
+        localSnackbarHostState.showSnackbar(
+            resource.getString(R.string.media_player_video_message_adding_subtitle_failed)
+        )
+    }
+
     LaunchedEffect(uiState.snackBarMessage) {
         uiState.snackBarMessage?.let { message ->
             localSnackbarHostState.showSnackbar(message)
@@ -854,19 +863,11 @@ internal fun VideoPlayerScreen(
                                 viewModel.updateSubtitleSelectedStatus(SubtitleSelectedStatus.AddSubtitleItem)
                             },
                             onAutoMatch = { info ->
-                                if (info.url == null) {
-                                    coroutineScope.launch {
-                                        localSnackbarHostState.showSnackbar(
-                                            resource.getString(R.string.media_player_video_message_adding_subtitle_failed)
-                                        )
-                                    }
-                                } else {
-                                    Analytics.tracker.trackEvent(AutoMatchSubtitleOptionPressedEvent)
-                                    viewModel.updateSubtitleSelectedStatus(
-                                        SubtitleSelectedStatus.SelectMatchedItem,
-                                        info
-                                    )
-                                }
+                                Analytics.tracker.trackEvent(AutoMatchSubtitleOptionPressedEvent)
+                                viewModel.updateSubtitleSelectedStatus(
+                                    SubtitleSelectedStatus.SelectMatchedItem,
+                                    info
+                                )
                             },
                             onToSelectSubtitle = {
                                 Analytics.tracker.trackEvent(AddSubtitlesOptionPressedEvent)

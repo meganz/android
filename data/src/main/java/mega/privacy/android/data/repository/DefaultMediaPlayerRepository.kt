@@ -547,12 +547,16 @@ internal class DefaultMediaPlayerRepository @Inject constructor(
                 subtitleFileInfoMapper(
                     id = megaNode.handle,
                     name = megaNode.name,
-                    url = megaApi.httpServerGetLocalLink(megaNode),
                     parentName = megaApi.getParentNode(megaNode)?.name,
                     isMarkedSensitive = megaNode.isMarkedSensitive,
                     isSensitiveInherited = megaApi.isSensitiveInherited(megaNode)
                 )
             }
+        }
+
+    override suspend fun getSubtitleFileLocalLink(handle: Long) =
+        withContext(ioDispatcher) {
+            megaApi.getMegaNodeByHandle(handle)?.let { megaApi.httpServerGetLocalLink(it) }
         }
 
     override fun monitorAudioBackgroundPlayEnabled() =

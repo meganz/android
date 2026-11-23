@@ -13,7 +13,6 @@ class SubtitleFileInfoMapper @Inject constructor() {
      *
      * @param id file node handle
      * @param name file name
-     * @param url file url
      * @param parentName file parent name
      * @param isMarkedSensitive
      * @param isSensitiveInherited
@@ -21,7 +20,6 @@ class SubtitleFileInfoMapper @Inject constructor() {
     operator fun invoke(
         id: Long,
         name: String,
-        url: String?,
         parentName: String?,
         isMarkedSensitive: Boolean,
         isSensitiveInherited: Boolean,
@@ -29,7 +27,6 @@ class SubtitleFileInfoMapper @Inject constructor() {
         SubtitleFileInfo(
             id = id,
             name = name,
-            url = url,
             parentName = parentName,
             isMarkedSensitive = isMarkedSensitive,
             isSensitiveInherited = isSensitiveInherited,

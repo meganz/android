@@ -267,6 +267,14 @@ interface MediaPlayerRepository {
     suspend fun getSubtitleFileInfoList(fileSuffix: String): List<SubtitleFileInfo>
 
     /**
+     * Get the local HTTP server link of a subtitle file
+     *
+     * @param handle subtitle file handle
+     * @return the local link, or null when the node or the link is not available
+     */
+    suspend fun getSubtitleFileLocalLink(handle: Long): String?
+
+    /**
      * Monitor the value of AudioBackgroundPlayEnabled
      *
      * @return Flow of Boolean

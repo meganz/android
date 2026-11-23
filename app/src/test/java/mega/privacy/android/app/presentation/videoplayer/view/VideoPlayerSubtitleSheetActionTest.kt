@@ -17,7 +17,6 @@ class VideoPlayerSubtitleSheetActionTest {
     private val testSubtitleFileInfo = SubtitleFileInfo(
         id = 1L,
         name = "subtitle.srt",
-        url = "https://example.com/subtitle.srt",
         parentName = "parent",
         isMarkedSensitive = false,
         isSensitiveInherited = false,

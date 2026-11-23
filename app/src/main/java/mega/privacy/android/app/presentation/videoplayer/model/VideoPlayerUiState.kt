@@ -58,6 +58,7 @@ import mega.privacy.android.legacy.core.ui.model.SearchWidgetState
  * @property subtitleSelectedStatus the subtitle selected status
  * @property matchedSubtitleInfo the matched subtitle info
  * @property addedSubtitleInfo the added subtitle info
+ * @property subtitleLinkFailedEvent event triggered when the local link of the selected subtitle file cannot be created
  * @property navigateToSelectSubtitleScreen whether to navigate to select subtitle screen
  * @property blockedError the blocked error event
  * @property isClosedAfterHidingNode whether to close the video player after hiding node.
@@ -139,6 +140,7 @@ data class VideoPlayerUiState(
     val subtitleSelectedStatus: SubtitleSelectedStatus = SubtitleSelectedStatus.Off,
     val matchedSubtitleInfo: SubtitleFileInfo? = null,
     val addedSubtitleInfo: SubtitleFileInfo? = null,
+    val subtitleLinkFailedEvent: StateEvent = consumed,
     val navigateToSelectSubtitleScreen: Boolean = false,
     val blockedError: StateEvent = consumed,
     val isClosedAfterHidingNode: Boolean = false,

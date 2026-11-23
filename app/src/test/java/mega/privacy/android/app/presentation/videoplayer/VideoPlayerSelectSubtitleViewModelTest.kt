@@ -293,7 +293,6 @@ internal class VideoPlayerSelectSubtitleViewModelTest {
     ) = SubtitleFileInfo(
         id = id,
         name = name,
-        url = null,
         parentName = null,
         isMarkedSensitive = isMarkedSensitive,
         isSensitiveInherited = isSensitiveInherited,

@@ -120,6 +120,7 @@ import mega.privacy.android.domain.usecase.mediaplayer.HttpServerIsRunningUseCas
 import mega.privacy.android.domain.usecase.mediaplayer.HttpServerStartUseCase
 import mega.privacy.android.domain.usecase.mediaplayer.HttpServerStopUseCase
 import mega.privacy.android.domain.usecase.mediaplayer.videoplayer.GetSRTSubtitleFileListUseCase
+import mega.privacy.android.domain.usecase.mediaplayer.videoplayer.GetSubtitleFileLocalLinkUseCase
 import mega.privacy.android.domain.usecase.mediaplayer.videoplayer.GetVideoNodeByHandleUseCase
 import mega.privacy.android.domain.usecase.mediaplayer.videoplayer.GetVideoNodesByEmailUseCase
 import mega.privacy.android.domain.usecase.mediaplayer.videoplayer.GetVideoNodesByHandlesUseCase
@@ -295,6 +296,7 @@ class VideoPlayerViewModelV2Test {
     private val getMediaPlaybackInfoUseCase = mock<GetMediaPlaybackInfoUseCase>()
     private val savePlaybackTimesUseCase = mock<SavePlaybackTimesUseCase>()
     private val getSRTSubtitleFileListUseCase = mock<GetSRTSubtitleFileListUseCase>()
+    private val getSubtitleFileLocalLinkUseCase = mock<GetSubtitleFileLocalLinkUseCase>()
     private val broadcastTransferOverQuotaUseCase = mock<BroadcastTransferOverQuotaUseCase>()
     private val monitorTransferOverQuotaUseCase = mock<MonitorTransferOverQuotaUseCase>()
     private val isInTransferOverQuotaUseCase = mock<IsInTransferOverQuotaUseCase>()
@@ -386,6 +388,7 @@ class VideoPlayerViewModelV2Test {
             getMediaPlaybackInfoUseCase = getMediaPlaybackInfoUseCase,
             savePlaybackTimesUseCase = savePlaybackTimesUseCase,
             getSRTSubtitleFileListUseCase = getSRTSubtitleFileListUseCase,
+            getSubtitleFileLocalLinkUseCase = getSubtitleFileLocalLinkUseCase,
             broadcastTransferOverQuotaUseCase = broadcastTransferOverQuotaUseCase,
             monitorTransferOverQuotaUseCase = monitorTransferOverQuotaUseCase,
             isInTransferOverQuotaUseCase = isInTransferOverQuotaUseCase,
@@ -493,6 +496,7 @@ class VideoPlayerViewModelV2Test {
             getMediaPlaybackInfoUseCase,
             savePlaybackTimesUseCase,
             getSRTSubtitleFileListUseCase,
+            getSubtitleFileLocalLinkUseCase,
             broadcastTransferOverQuotaUseCase,
             monitorTransferOverQuotaUseCase,
             isInTransferOverQuotaUseCase,
@@ -1456,7 +1460,7 @@ class VideoPlayerViewModelV2Test {
 
             underTest.updateSubtitleSelectedStatus(
                 SubtitleSelectedStatus.AddSubtitleItem,
-                mock<SubtitleFileInfo> { on { url }.thenReturn("testUrl") }
+                subtitleInfoWithLink()
             )
             advanceUntilIdle()
 
@@ -1477,7 +1481,7 @@ class VideoPlayerViewModelV2Test {
 
             underTest.updateSubtitleSelectedStatus(
                 SubtitleSelectedStatus.AddSubtitleItem,
-                mock<SubtitleFileInfo> { on { url }.thenReturn("testUrl") }
+                subtitleInfoWithLink()
             )
             advanceUntilIdle()
 
@@ -1487,6 +1491,13 @@ class VideoPlayerViewModelV2Test {
             verify(mediaPlayerGateway).buildPlaySources(captor.capture())
             assertThat(captor.lastValue.newIndexForCurrentItem).isEqualTo(0)
         }
+
+    private fun subtitleInfoWithLink(link: String? = SUBTITLE_LINK): SubtitleFileInfo {
+        getSubtitleFileLocalLinkUseCase.stub {
+            onBlocking { invoke(SUBTITLE_HANDLE) }.thenReturn(link)
+        }
+        return mock { on { id }.thenReturn(SUBTITLE_HANDLE) }
+    }
 
     private fun initTypedVideoNode() =
         mock<TypedVideoNode> {
@@ -2103,7 +2114,7 @@ class VideoPlayerViewModelV2Test {
 
                 underTest.updateSubtitleSelectedStatus(
                     SubtitleSelectedStatus.AddSubtitleItem,
-                    mock<SubtitleFileInfo> { on { url }.thenReturn("testUrl") }
+                    subtitleInfoWithLink()
                 )
                 advanceUntilIdle()
 
@@ -2132,7 +2143,7 @@ class VideoPlayerViewModelV2Test {
 
                 underTest.updateSubtitleSelectedStatus(
                     SubtitleSelectedStatus.AddSubtitleItem,
-                    mock<SubtitleFileInfo> { on { url }.thenReturn("testUrl") }
+                    subtitleInfoWithLink()
                 )
                 advanceUntilIdle()
 
@@ -2182,7 +2193,7 @@ class VideoPlayerViewModelV2Test {
             advanceUntilIdle()
             underTest.updateSubtitleSelectedStatus(
                 SubtitleSelectedStatus.AddSubtitleItem,
-                mock<SubtitleFileInfo> { on { url }.thenReturn("testUrl") }
+                subtitleInfoWithLink()
             )
             advanceUntilIdle()
             clearInvocations(mediaPlayerGateway)
@@ -2217,7 +2228,7 @@ class VideoPlayerViewModelV2Test {
                 advanceUntilIdle()
                 underTest.updateSubtitleSelectedStatus(
                     SubtitleSelectedStatus.AddSubtitleItem,
-                    mock<SubtitleFileInfo> { on { url }.thenReturn("testUrl") }
+                    subtitleInfoWithLink()
                 )
                 advanceUntilIdle()
                 clearInvocations(mediaPlayerGateway)
@@ -4146,7 +4157,7 @@ class VideoPlayerViewModelV2Test {
     @Test
     fun `test that subtitle status is cleared after onMediaItemTransition when the subtitle was auto matched`() =
         runTest {
-            val matchedInfo = mock<SubtitleFileInfo> { on { url }.thenReturn("testUrl") }
+            val matchedInfo = subtitleInfoWithLink()
             initViewModel()
             underTest.updateSubtitleSelectedStatus(
                 SubtitleSelectedStatus.SelectMatchedItem,
@@ -4502,108 +4513,129 @@ class VideoPlayerViewModelV2Test {
         }
 
     @Test
-    fun `test that state is updated correctly when SubtitleSelectedStatus is AddSubtitleItem, subtitle url is not null`() =
+    fun `test that updateSubtitleSelectedStatus adds the local link of the selected subtitle when the status is AddSubtitleItem`() =
         runTest {
-            val testUrl = "testUrl"
-            val mockSubtitleInfo = mock<SubtitleFileInfo> {
-                on { url }.thenReturn(testUrl)
-            }
+            val subtitleInfo = subtitleInfoWithLink()
             initViewModel()
             underTest.updateSubtitleSelectedStatus(
                 SubtitleSelectedStatus.AddSubtitleItem,
-                mockSubtitleInfo
+                subtitleInfo
             )
             advanceUntilIdle()
-            verify(mediaPlayerGateway).addSubtitle(testUrl)
+            verify(getSubtitleFileLocalLinkUseCase).invoke(SUBTITLE_HANDLE)
+            verify(mediaPlayerGateway).addSubtitle(SUBTITLE_LINK)
             underTest.uiState.test {
                 val actual = awaitItem()
                 assertThat(actual.subtitleSelectedStatus).isEqualTo(SubtitleSelectedStatus.AddSubtitleItem)
                 assertThat(actual.showSubTitlesOptions).isFalse()
-                assertThat(actual.addedSubtitleInfo).isEqualTo(mockSubtitleInfo)
+                assertThat(actual.addedSubtitleInfo).isEqualTo(subtitleInfo)
                 assertThat(actual.matchedSubtitleInfo).isNull()
+                assertThat(actual.subtitleLinkFailedEvent).isEqualTo(consumed)
                 cancelAndConsumeRemainingEvents()
             }
         }
 
     @Test
-    fun `test that state is updated correctly when SubtitleSelectedStatus is AddSubtitleItem, subtitle url is null`() =
+    fun `test that updateSubtitleSelectedStatus triggers subtitleLinkFailedEvent when the local link of the added subtitle is null`() =
         runTest {
-            val mockSubtitleInfo = mock<SubtitleFileInfo>()
+            val subtitleInfo = subtitleInfoWithLink(link = null)
             initViewModel()
             underTest.updateSubtitleSelectedStatus(
                 SubtitleSelectedStatus.AddSubtitleItem,
-                mockSubtitleInfo
+                subtitleInfo
             )
             advanceUntilIdle()
+            verify(mediaPlayerGateway, never()).addSubtitle(any())
             underTest.uiState.test {
                 val actual = awaitItem()
                 assertThat(actual.subtitleSelectedStatus).isEqualTo(SubtitleSelectedStatus.Off)
                 assertThat(actual.showSubTitlesOptions).isFalse()
-                assertThat(actual.addedSubtitleInfo).isEqualTo(mockSubtitleInfo)
+                assertThat(actual.addedSubtitleInfo).isNull()
                 assertThat(actual.matchedSubtitleInfo).isNull()
+                assertThat(actual.subtitleLinkFailedEvent).isEqualTo(triggered)
                 cancelAndConsumeRemainingEvents()
             }
         }
 
     @Test
-    fun `test that state is updated correctly when SubtitleSelectedStatus is SelectMatchedItem`() =
+    fun `test that updateSubtitleSelectedStatus triggers subtitleLinkFailedEvent when getting the local link throws`() =
         runTest {
-            val testUrl = "testUrl"
-            val mockSubtitleInfo = mock<SubtitleFileInfo> {
-                on { url }.thenReturn(testUrl)
+            getSubtitleFileLocalLinkUseCase.stub {
+                onBlocking { invoke(SUBTITLE_HANDLE) }.thenThrow(RuntimeException())
             }
+            val subtitleInfo = mock<SubtitleFileInfo> { on { id }.thenReturn(SUBTITLE_HANDLE) }
+            initViewModel()
+            underTest.updateSubtitleSelectedStatus(
+                SubtitleSelectedStatus.AddSubtitleItem,
+                subtitleInfo
+            )
+            advanceUntilIdle()
+            verify(mediaPlayerGateway, never()).addSubtitle(any())
+            assertThat(underTest.uiState.value.subtitleLinkFailedEvent).isEqualTo(triggered)
+            assertThat(underTest.uiState.value.addedSubtitleInfo).isNull()
+        }
+
+    @Test
+    fun `test that onSubtitleLinkFailedConsumed resets subtitleLinkFailedEvent`() =
+        runTest {
+            val subtitleInfo = subtitleInfoWithLink(link = null)
+            initViewModel()
+            underTest.updateSubtitleSelectedStatus(
+                SubtitleSelectedStatus.AddSubtitleItem,
+                subtitleInfo
+            )
+            advanceUntilIdle()
+            underTest.onSubtitleLinkFailedConsumed()
+            assertThat(underTest.uiState.value.subtitleLinkFailedEvent).isEqualTo(consumed)
+        }
+
+    @Test
+    fun `test that updateSubtitleSelectedStatus creates the local link once when the matched subtitle is selected again`() =
+        runTest {
+            val subtitleInfo = subtitleInfoWithLink()
             initViewModel()
             underTest.updateSubtitleSelectedStatus(
                 SubtitleSelectedStatus.SelectMatchedItem,
-                mockSubtitleInfo
+                subtitleInfo
             )
             underTest.updateSubtitleSelectedStatus(SubtitleSelectedStatus.Off)
-            underTest.updateSubtitleSelectedStatus(
-                SubtitleSelectedStatus.SelectMatchedItem,
-                mockSubtitleInfo
-            )
             underTest.uiState.test {
+                assertThat(awaitItem().subtitleSelectedStatus).isEqualTo(SubtitleSelectedStatus.Off)
                 underTest.updateSubtitleSelectedStatus(
                     SubtitleSelectedStatus.SelectMatchedItem,
-                    mockSubtitleInfo
+                    subtitleInfo
                 )
                 awaitItem().let {
                     assertThat(it.subtitleSelectedStatus).isEqualTo(SubtitleSelectedStatus.SelectMatchedItem)
                     assertThat(it.showSubTitlesOptions).isFalse()
-                    assertThat(it.matchedSubtitleInfo).isEqualTo(mockSubtitleInfo)
-                    assertThat(it.addedSubtitleInfo).isNull()
-                }
-                underTest.updateSubtitleSelectedStatus(SubtitleSelectedStatus.Off)
-                skipItems(1)
-                underTest.updateSubtitleSelectedStatus(
-                    SubtitleSelectedStatus.SelectMatchedItem,
-                    mockSubtitleInfo
-                )
-                awaitItem().let {
-                    assertThat(it.subtitleSelectedStatus).isEqualTo(SubtitleSelectedStatus.SelectMatchedItem)
-                    assertThat(it.showSubTitlesOptions).isFalse()
-                    assertThat(it.matchedSubtitleInfo).isEqualTo(mockSubtitleInfo)
+                    assertThat(it.matchedSubtitleInfo).isEqualTo(subtitleInfo)
                     assertThat(it.addedSubtitleInfo).isNull()
                 }
                 cancelAndConsumeRemainingEvents()
             }
+            verify(getSubtitleFileLocalLinkUseCase, times(1)).invoke(SUBTITLE_HANDLE)
+            verify(mediaPlayerGateway, times(1)).addSubtitle(SUBTITLE_LINK)
+            verify(mediaPlayerGateway).showSubtitle()
         }
 
     @Test
-    fun `test that state is updated correctly when SubtitleSelectedStatus is SelectMatchedItem and subtitle url is null`() =
+    fun `test that updateSubtitleSelectedStatus triggers subtitleLinkFailedEvent when the local link of the matched subtitle is null`() =
         runTest {
-            val mockSubtitleInfo = mock<SubtitleFileInfo>()
+            val subtitleInfo = subtitleInfoWithLink(link = null)
             initViewModel()
             underTest.updateSubtitleSelectedStatus(
                 SubtitleSelectedStatus.SelectMatchedItem,
-                mockSubtitleInfo
+                subtitleInfo
             )
+            advanceUntilIdle()
+            verify(mediaPlayerGateway, never()).addSubtitle(any())
             underTest.uiState.test {
                 val actual = awaitItem()
                 assertThat(actual.subtitleSelectedStatus).isEqualTo(SubtitleSelectedStatus.Off)
                 assertThat(actual.showSubTitlesOptions).isFalse()
-                assertThat(actual.matchedSubtitleInfo).isEqualTo(mockSubtitleInfo)
+                assertThat(actual.matchedSubtitleInfo).isNull()
                 assertThat(actual.addedSubtitleInfo).isNull()
+                assertThat(actual.subtitleLinkFailedEvent).isEqualTo(triggered)
                 cancelAndConsumeRemainingEvents()
             }
         }
@@ -5832,5 +5864,7 @@ class VideoPlayerViewModelV2Test {
 
         private const val MEDIA_PLAYER_STATE_ENDED = 4
         private const val MEDIA_PLAYER_STATE_READY = 3
+        private const val SUBTITLE_HANDLE = 987L
+        private const val SUBTITLE_LINK = "testUrl"
     }
 }

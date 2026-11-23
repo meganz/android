@@ -231,7 +231,6 @@ const val VIDEO_PLAYER_SELECT_SUBTITLE_ITEM_CHECKBOX_TEST_TAG =
 private val previewSubtitleFileInfo = SubtitleFileInfo(
     id = 1L,
     name = "subtitle.srt",
-    url = null,
     parentName = "Movies",
     isMarkedSensitive = false,
     isSensitiveInherited = false,

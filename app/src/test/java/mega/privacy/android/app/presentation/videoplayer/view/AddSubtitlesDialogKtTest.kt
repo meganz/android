@@ -56,7 +56,6 @@ class AddSubtitlesDialogKtTest {
         val subtitleInfo = SubtitleFileInfo(
             id = 1,
             name = "test.srt",
-            url = "url",
             parentName = "parentName",
             isMarkedSensitive = false,
             isSensitiveInherited = false,
@@ -120,7 +119,6 @@ class AddSubtitlesDialogKtTest {
         val subtitleInfo = SubtitleFileInfo(
             id = 1,
             name = "test.srt",
-            url = "url",
             parentName = "parentName",
             isMarkedSensitive = false,
             isSensitiveInherited = false,

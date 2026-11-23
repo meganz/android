@@ -28,6 +28,7 @@ import mega.privacy.android.domain.entity.mediaplayer.MediaPlaybackSpeed
 import mega.privacy.android.domain.entity.mediaplayer.MediaType
 import mega.privacy.android.domain.entity.mediaplayer.PlaybackInformation
 import mega.privacy.android.domain.entity.mediaplayer.RepeatToggleMode
+import mega.privacy.android.domain.entity.mediaplayer.SubtitleFileInfo
 import mega.privacy.android.domain.entity.node.FileNode
 import mega.privacy.android.domain.entity.node.NodeId
 import mega.privacy.android.domain.entity.node.TypedAudioNode
@@ -818,4 +819,65 @@ class DefaultMediaPlayerRepositoryTest {
         verify(megaLocalRoomGateway).clearAllMediaPlaybackSpeeds()
     }
 
+    @Test
+    fun `test that getSubtitleFileInfoList does not create a local link for any file`() =
+        runTest {
+            val token = mock<MegaCancelToken>()
+            val filter = mock<MegaSearchFilter>()
+            val megaNode = mock<MegaNode> {
+                on { handle } doReturn expectedHandle
+                on { name } doReturn "subtitle.srt"
+            }
+            val subtitleFileInfo = mock<SubtitleFileInfo>()
+            whenever(cancelTokenProvider.getOrCreateCancelToken()).thenReturn(token)
+            whenever(
+                searchFilterMapper(
+                    searchQuery = ".srt",
+                    parentHandle = null,
+                    searchTarget = SearchTarget.ROOT_NODES,
+                    searchCategory = SearchCategory.ALL,
+                )
+            ).thenReturn(filter)
+            whenever(
+                megaApi.searchWithFilter(
+                    filter,
+                    sortOrderIntMapper(SortOrder.ORDER_DEFAULT_DESC),
+                    token
+                )
+            ).thenReturn(listOf(megaNode))
+            whenever(megaApi.isSensitiveInherited(megaNode)).thenReturn(false)
+            whenever(
+                subtitleFileInfoMapper(
+                    id = expectedHandle,
+                    name = "subtitle.srt",
+                    parentName = null,
+                    isMarkedSensitive = false,
+                    isSensitiveInherited = false,
+                )
+            ).thenReturn(subtitleFileInfo)
+
+            val actual = underTest.getSubtitleFileInfoList(".srt")
+
+            assertThat(actual).containsExactly(subtitleFileInfo)
+            verify(megaApi, never()).httpServerGetLocalLink(any())
+        }
+
+    @Test
+    fun `test that getSubtitleFileLocalLink returns the local link of the node`() = runTest {
+        val megaNode = mock<MegaNode>()
+        val link = "http://127.0.0.1:4443/abc/subtitle.srt"
+        whenever(megaApi.getMegaNodeByHandle(expectedHandle)).thenReturn(megaNode)
+        whenever(megaApi.httpServerGetLocalLink(megaNode)).thenReturn(link)
+
+        assertThat(underTest.getSubtitleFileLocalLink(expectedHandle)).isEqualTo(link)
+    }
+
+    @Test
+    fun `test that getSubtitleFileLocalLink returns null when the node does not exist`() =
+        runTest {
+            whenever(megaApi.getMegaNodeByHandle(expectedHandle)).thenReturn(null)
+
+            assertThat(underTest.getSubtitleFileLocalLink(expectedHandle)).isNull()
+            verify(megaApi, never()).httpServerGetLocalLink(any())
+        }
 }

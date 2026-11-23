@@ -17,7 +17,6 @@ class SubtitleFileInfoMapperTest {
     fun `test that subtitle file info can be mapped correctly`() {
         val expectedId: Long = 1234567
         val expectedSubtitleName = "test.srt"
-        val expectedSubtitleUrl = "test.com"
         val expectedSubtitleParentName = "root"
         val isMarkedSensitive = false
         val isSensitiveInherited = false
@@ -26,7 +25,6 @@ class SubtitleFileInfoMapperTest {
             underTest(
                 expectedId,
                 expectedSubtitleName,
-                expectedSubtitleUrl,
                 expectedSubtitleParentName,
                 isMarkedSensitive,
                 isSensitiveInherited,
@@ -36,7 +34,6 @@ class SubtitleFileInfoMapperTest {
                 SubtitleFileInfo(
                     expectedId,
                     expectedSubtitleName,
-                    expectedSubtitleUrl,
                     expectedSubtitleParentName,
                     isMarkedSensitive,
                     isSensitiveInherited,

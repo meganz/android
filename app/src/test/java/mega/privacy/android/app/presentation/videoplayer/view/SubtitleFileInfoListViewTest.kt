@@ -23,7 +23,6 @@ class SubtitleFileInfoListViewTest {
     private val subtitleFileInfo = SubtitleFileInfo(
         id = 1L,
         name = "subtitle.srt",
-        url = null,
         parentName = "Movies",
         isMarkedSensitive = false,
         isSensitiveInherited = false,
