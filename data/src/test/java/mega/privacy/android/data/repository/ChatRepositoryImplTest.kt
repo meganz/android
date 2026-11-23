@@ -1115,6 +1115,14 @@ class ChatRepositoryImplTest {
     }
 
     @Test
+    fun `test that clearAllChatPendingChanges deletes all chat pending changes in the database`() =
+        runTest {
+            underTest.clearAllChatPendingChanges()
+
+            verify(megaLocalRoomGateway).deleteAllChatPendingChanges()
+        }
+
+    @Test
     fun `test that the default chat folder name is retrieved`() = runTest {
         val expected = "Default chat folder name"
         whenever(context.getString(R.string.my_chat_files_folder)).thenReturn(expected)

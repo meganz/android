@@ -513,6 +513,11 @@ interface MegaLocalRoomGateway {
     suspend fun setChatPendingChanges(chatPendingChanges: ChatPendingChanges)
 
     /**
+     * Delete the pending changes, such as the draft message, of all chats
+     */
+    suspend fun deleteAllChatPendingChanges()
+
+    /**
      * Get all recently watched videos
      *
      * @return flow of [VideoRecentlyWatchedItem] list

@@ -644,6 +644,14 @@ internal class MegaLocalRoomFacadeTest {
         }
 
     @Test
+    fun `test that deleteAllChatPendingChanges deletes all rows in chatPendingChangesDao`() =
+        runTest {
+            underTest.deleteAllChatPendingChanges()
+
+            verify(chatPendingChangesDao).deleteAllChatPendingChanges()
+        }
+
+    @Test
     fun `test that getChatRoomPreference returns correctly when call getChatRoomPreference`() =
         runTest {
             val chatId = 1L

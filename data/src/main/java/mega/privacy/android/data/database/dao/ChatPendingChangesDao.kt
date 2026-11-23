@@ -14,4 +14,7 @@ internal interface ChatPendingChangesDao {
 
     @Upsert
     suspend fun upsertChatPendingChanges(entity: ChatPendingChangesEntity)
+
+    @Query("DELETE FROM ${MegaDatabaseConstant.TABLE_CHAT_ROOM_PREFERENCE}")
+    suspend fun deleteAllChatPendingChanges()
 }

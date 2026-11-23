@@ -529,6 +529,9 @@ internal class MegaLocalRoomFacade @Inject constructor(
         )
     }
 
+    override suspend fun deleteAllChatPendingChanges() =
+        chatPendingChangesDao.get().deleteAllChatPendingChanges()
+
     override suspend fun getAllRecentlyWatchedVideos(): Flow<List<VideoRecentlyWatchedItem>> {
         videoRecentlyWatchedDao.get().deleteExcessVideos()
         return videoRecentlyWatchedDao.get().getAllRecentlyWatchedVideos().map { entities ->

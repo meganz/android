@@ -832,6 +832,7 @@ internal class DefaultAccountRepository @Inject constructor(
         megaLocalRoomGateway.deleteAllBackups()
         megaLocalRoomGateway.deleteAllCompletedTransfers()
         megaLocalRoomGateway.clearOffline()
+        megaLocalRoomGateway.deleteAllChatPendingChanges()
         callsPreferencesGateway.clearPreferences()
         chatPreferencesGateway.clearPreferences()
         accountPreferencesGateway.clearPreferences()

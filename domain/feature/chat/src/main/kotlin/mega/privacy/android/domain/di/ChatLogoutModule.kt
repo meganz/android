@@ -6,6 +6,7 @@ import dagger.hilt.InstallIn
 import dagger.hilt.components.SingletonComponent
 import dagger.multibindings.IntoSet
 import mega.privacy.android.domain.usecase.logout.ClearChatDataLogoutTask
+import mega.privacy.android.domain.usecase.logout.ClearChatPendingChangesLogoutTask
 import mega.privacy.android.domain.usecase.logout.LogoutTask
 
 @Module
@@ -16,5 +17,11 @@ internal abstract class ChatLogoutModule {
         @IntoSet
         fun provideClearChatDataLogoutTask(task: ClearChatDataLogoutTask): LogoutTask =
             task
+
+        @Provides
+        @IntoSet
+        fun provideClearChatPendingChangesLogoutTask(
+            task: ClearChatPendingChangesLogoutTask,
+        ): LogoutTask = task
     }
 }

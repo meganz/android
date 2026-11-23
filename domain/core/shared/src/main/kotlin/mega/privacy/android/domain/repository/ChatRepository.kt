@@ -936,6 +936,11 @@ interface ChatRepository {
     fun monitorChatPendingChanges(chatId: Long): Flow<ChatPendingChanges>
 
     /**
+     * Clear the pending changes, such as the draft message, of all chats
+     */
+    suspend fun clearAllChatPendingChanges()
+
+    /**
      * Get default folder name, localized to current device.
      */
     fun getDefaultChatFolderName(): String

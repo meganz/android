@@ -1281,6 +1281,9 @@ internal class ChatRepositoryImpl @Inject constructor(
             .filterNotNull()
     }
 
+    override suspend fun clearAllChatPendingChanges() =
+        megaLocalRoomGateway.deleteAllChatPendingChanges()
+
     override fun getDefaultChatFolderName() = context.getString(R.string.my_chat_files_folder)
 
     override fun monitorChatMessages() =

@@ -1255,6 +1255,13 @@ class DefaultAccountRepositoryTest {
         }
 
     @Test
+    fun `test that clearAccountPreferences deletes the chat draft messages`() = runTest {
+        underTest.clearAccountPreferences()
+
+        verify(megaLocalRoomGateway).deleteAllChatPendingChanges()
+    }
+
+    @Test
     fun `test that clearAccountPreferences saves false as the first launch flag after clearPreferences`() =
         runTest {
             underTest.clearAccountPreferences()
