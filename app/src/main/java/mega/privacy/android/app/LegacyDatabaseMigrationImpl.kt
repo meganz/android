@@ -116,16 +116,6 @@ class LegacyDatabaseMigrationImpl @Inject constructor(
                     "${SqliteDatabaseHandler.KEY_TRANSFER_ORIGINAL_PATH} TEXT, " +                 //10
                     "${SqliteDatabaseHandler.KEY_TRANSFER_PARENT_HANDLE} TEXT)"                    //11
         db.execSQL(CREATE_COMPLETED_TRANSFER_TABLE)
-
-        val CREATE_EPHEMERAL =
-            "CREATE TABLE IF NOT EXISTS ${SqliteDatabaseHandler.TABLE_EPHEMERAL}(" +
-                    "${SqliteDatabaseHandler.KEY_ID} INTEGER PRIMARY KEY, " +
-                    "${SqliteDatabaseHandler.KEY_EMAIL} TEXT, " +
-                    "${SqliteDatabaseHandler.KEY_PASSWORD} TEXT, " +
-                    "${SqliteDatabaseHandler.KEY_SESSION} TEXT, " +
-                    "${SqliteDatabaseHandler.KEY_FIRST_NAME} TEXT, " +
-                    "${SqliteDatabaseHandler.KEY_LAST_NAME} TEXT)"
-        db.execSQL(CREATE_EPHEMERAL)
     }
 
     override fun onUpgrade(db: SupportSQLiteDatabase, oldVersion: Int, newVersion: Int) {
@@ -397,17 +387,6 @@ class LegacyDatabaseMigrationImpl @Inject constructor(
                         "${SqliteDatabaseHandler.KEY_TRANSFER_SIZE} TEXT, " +
                         "${SqliteDatabaseHandler.KEY_TRANSFER_HANDLE} TEXT)"
             db.execSQL(CREATE_COMPLETED_TRANSFER_TABLE)
-        }
-        if (oldVersion <= 31) {
-            val CREATE_EPHEMERAL =
-                "CREATE TABLE IF NOT EXISTS ${SqliteDatabaseHandler.TABLE_EPHEMERAL}(" +
-                        "${SqliteDatabaseHandler.KEY_ID} INTEGER PRIMARY KEY, " +
-                        "${SqliteDatabaseHandler.KEY_EMAIL} TEXT, " +
-                        "${SqliteDatabaseHandler.KEY_PASSWORD} TEXT, " +
-                        "${SqliteDatabaseHandler.KEY_SESSION} TEXT, " +
-                        "${SqliteDatabaseHandler.KEY_FIRST_NAME} TEXT, " +
-                        "${SqliteDatabaseHandler.KEY_LAST_NAME} TEXT)"
-            db.execSQL(CREATE_EPHEMERAL)
         }
         if (oldVersion <= 34) {
             db.execSQL("ALTER TABLE ${SqliteDatabaseHandler.TABLE_ATTRIBUTES} ADD COLUMN ${SqliteDatabaseHandler.KEY_USE_HTTPS_ONLY} TEXT;")

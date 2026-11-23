@@ -55452,7 +55452,6 @@ SPLmega/privacy/android/app/DaggerMegaApplication_HiltComponents_SingletonC$Sing
 SPLmega/privacy/android/app/DaggerMegaApplication_HiltComponents_SingletonC$SingletonCImpl;->enablePerformanceReporterUseCase()Lmega/privacy/android/domain/usecase/monitoring/EnablePerformanceReporterUseCase;
 SPLmega/privacy/android/app/DaggerMegaApplication_HiltComponents_SingletonC$SingletonCImpl;->ensureCleanTransfersEnvironmentInitializer()Lmega/privacy/android/app/appstate/global/initialisation/postlogin/EnsureCleanTransfersEnvironmentInitializer;
 SPLmega/privacy/android/app/DaggerMegaApplication_HiltComponents_SingletonC$SingletonCImpl;->ephemeralCredentialsMapper()Lmega/privacy/android/data/mapper/login/EphemeralCredentialsMapper;
-SPLmega/privacy/android/app/DaggerMegaApplication_HiltComponents_SingletonC$SingletonCImpl;->ephemeralCredentialsMigration()Lmega/privacy/android/data/preferences/migration/EphemeralCredentialsMigration;
 SPLmega/privacy/android/app/DaggerMegaApplication_HiltComponents_SingletonC$SingletonCImpl;->ephemeralCredentialsPreferenceMapper()Lmega/privacy/android/data/mapper/login/EphemeralCredentialsPreferenceMapper;
 SPLmega/privacy/android/app/DaggerMegaApplication_HiltComponents_SingletonC$SingletonCImpl;->establishCameraUploadsSyncHandlesUseCase()Lmega/privacy/android/domain/usecase/camerauploads/EstablishCameraUploadsSyncHandlesUseCase;
 SPLmega/privacy/android/app/DaggerMegaApplication_HiltComponents_SingletonC$SingletonCImpl;->eventMapper()Lmega/privacy/android/data/mapper/EventMapper;
@@ -56478,7 +56477,6 @@ SPLmega/privacy/android/app/SqliteDatabaseHandler;->getChatSettings()Lmega/priva
 SPLmega/privacy/android/app/SqliteDatabaseHandler;->getChatSettings(Landroidx/sqlite/db/SupportSQLiteDatabase;)Lmega/privacy/android/domain/entity/settings/ChatSettings;
 SPLmega/privacy/android/app/SqliteDatabaseHandler;->getColumnIndex(Landroid/database/Cursor;Ljava/lang/String;)I
 SPLmega/privacy/android/app/SqliteDatabaseHandler;->getCredentials()Lmega/privacy/android/domain/entity/user/UserCredentials;
-SPLmega/privacy/android/app/SqliteDatabaseHandler;->getEphemeral()Lmega/privacy/android/domain/entity/login/EphemeralCredentials;
 SPLmega/privacy/android/app/SqliteDatabaseHandler;->getLongValue(Ljava/lang/String;Ljava/lang/String;J)J
 SPLmega/privacy/android/app/SqliteDatabaseHandler;->getMyChatFilesFolderHandle()J
 SPLmega/privacy/android/app/SqliteDatabaseHandler;->getPreferences()Lmega/privacy/android/data/model/MegaPreferences;
@@ -68545,11 +68543,10 @@ SPLmega/privacy/android/data/preferences/CredentialsPreferencesDataStore$saveSes
 SPLmega/privacy/android/data/preferences/CredentialsPreferencesDataStore$saveSession$2;->invokeSuspend(Ljava/lang/Object;)Ljava/lang/Object;
 Lmega/privacy/android/data/preferences/EphemeralCredentialsDataStore;
 SPLmega/privacy/android/data/preferences/EphemeralCredentialsDataStore;-><clinit>()V
-SPLmega/privacy/android/data/preferences/EphemeralCredentialsDataStore;-><init>(Lmega/privacy/android/data/preferences/migration/EphemeralCredentialsMigration;Lmega/privacy/android/data/mapper/login/EphemeralCredentialsPreferenceMapper;Lmega/privacy/android/data/mapper/login/EphemeralCredentialsMapper;Lkotlinx/coroutines/CoroutineDispatcher;Landroid/content/Context;)V
+SPLmega/privacy/android/data/preferences/EphemeralCredentialsDataStore;-><init>(Lmega/privacy/android/data/mapper/login/EphemeralCredentialsPreferenceMapper;Lmega/privacy/android/data/mapper/login/EphemeralCredentialsMapper;Lkotlinx/coroutines/CoroutineDispatcher;Landroid/content/Context;)V
 SPLmega/privacy/android/data/preferences/EphemeralCredentialsDataStore;->access$getEphemeralCredentialsMapper$p(Lmega/privacy/android/data/preferences/EphemeralCredentialsDataStore;)Lmega/privacy/android/data/mapper/login/EphemeralCredentialsMapper;
 SPLmega/privacy/android/data/preferences/EphemeralCredentialsDataStore;->access$getSessionPreferenceKey$cp()Landroidx/datastore/preferences/core/Preferences$Key;
 SPLmega/privacy/android/data/preferences/EphemeralCredentialsDataStore;->clear(Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
-SPLmega/privacy/android/data/preferences/EphemeralCredentialsDataStore;->ephemeralCredentialsDataStore_delegate$lambda$1(Lmega/privacy/android/data/preferences/EphemeralCredentialsDataStore;Landroid/content/Context;)Ljava/util/List;
 SPLmega/privacy/android/data/preferences/EphemeralCredentialsDataStore;->getEphemeralCredentialsDataStore(Landroid/content/Context;)Landroidx/datastore/core/DataStore;
 SPLmega/privacy/android/data/preferences/EphemeralCredentialsDataStore;->monitorEphemeralCredentials()Lkotlinx/coroutines/flow/Flow;
 Lmega/privacy/android/data/preferences/EphemeralCredentialsDataStore$$ExternalSyntheticLambda0;
@@ -68738,15 +68735,6 @@ Lmega/privacy/android/data/preferences/migration/CredentialsPreferencesMigration
 SPLmega/privacy/android/data/preferences/migration/CredentialsPreferencesMigration$migrate$credentials$1;-><init>(Lmega/privacy/android/data/preferences/migration/CredentialsPreferencesMigration;Lkotlin/coroutines/Continuation;)V
 SPLmega/privacy/android/data/preferences/migration/CredentialsPreferencesMigration$migrate$credentials$1;->create(Ljava/lang/Object;Lkotlin/coroutines/Continuation;)Lkotlin/coroutines/Continuation;
 SPLmega/privacy/android/data/preferences/migration/CredentialsPreferencesMigration$migrate$credentials$1;->invokeSuspend(Ljava/lang/Object;)Ljava/lang/Object;
-Lmega/privacy/android/data/preferences/migration/EphemeralCredentialsMigration;
-SPLmega/privacy/android/data/preferences/migration/EphemeralCredentialsMigration;-><init>(Ldagger/Lazy;Lmega/privacy/android/data/mapper/login/EphemeralCredentialsPreferenceMapper;Lkotlinx/coroutines/CoroutineDispatcher;)V
-SPLmega/privacy/android/data/preferences/migration/EphemeralCredentialsMigration;->access$getDatabaseHandler$p(Lmega/privacy/android/data/preferences/migration/EphemeralCredentialsMigration;)Ldagger/Lazy;
-SPLmega/privacy/android/data/preferences/migration/EphemeralCredentialsMigration;->shouldMigrate(Landroidx/datastore/preferences/core/Preferences;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
-SPLmega/privacy/android/data/preferences/migration/EphemeralCredentialsMigration;->shouldMigrate(Ljava/lang/Object;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
-Lmega/privacy/android/data/preferences/migration/EphemeralCredentialsMigration$shouldMigrate$2;
-SPLmega/privacy/android/data/preferences/migration/EphemeralCredentialsMigration$shouldMigrate$2;-><init>(Lmega/privacy/android/data/preferences/migration/EphemeralCredentialsMigration;Lkotlin/coroutines/Continuation;)V
-SPLmega/privacy/android/data/preferences/migration/EphemeralCredentialsMigration$shouldMigrate$2;->create(Ljava/lang/Object;Lkotlin/coroutines/Continuation;)Lkotlin/coroutines/Continuation;
-SPLmega/privacy/android/data/preferences/migration/EphemeralCredentialsMigration$shouldMigrate$2;->invokeSuspend(Ljava/lang/Object;)Ljava/lang/Object;
 Lmega/privacy/android/data/preferences/security/PasscodeDataStore;
 SPLmega/privacy/android/data/preferences/security/PasscodeDataStore;-><clinit>()V
 SPLmega/privacy/android/data/preferences/security/PasscodeDataStore;-><init>(Landroidx/datastore/core/DataStore;)V

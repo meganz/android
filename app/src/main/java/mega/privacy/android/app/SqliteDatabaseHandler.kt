@@ -20,7 +20,6 @@ import mega.privacy.android.data.model.MegaPreferences
 import mega.privacy.android.data.model.chat.NonContactInfo
 import mega.privacy.android.domain.entity.Contact
 import mega.privacy.android.domain.entity.VideoQuality
-import mega.privacy.android.domain.entity.login.EphemeralCredentials
 import mega.privacy.android.domain.entity.settings.ChatSettings
 import mega.privacy.android.domain.entity.settings.ChatSettings.Companion.VIBRATION_ON
 import mega.privacy.android.domain.entity.user.UserCredentials
@@ -65,30 +64,6 @@ class SqliteDatabaseHandler @Inject constructor(
                 Timber.e(e, "Error decrypting DB field")
             }
             return userCredentials
-        }
-
-    override val ephemeral: EphemeralCredentials?
-        get() {
-            var ephemeralCredentials: EphemeralCredentials? = null
-            val selectQuery = "SELECT * FROM $TABLE_EPHEMERAL"
-            try {
-                readableDatabase.query(selectQuery).use { cursor ->
-                    if (cursor.moveToFirst()) {
-                        val email = decrypt(cursor.getString(1))
-                        val password = decrypt(cursor.getString(2))
-                        val session = decrypt(cursor.getString(3))
-                        val firstName = decrypt(cursor.getString(4))
-                        val lastName = decrypt(cursor.getString(5))
-                        ephemeralCredentials =
-                            EphemeralCredentials(email, password, session, firstName, lastName)
-                    }
-                }
-            } catch (e: SQLiteException) {
-                legacyDatabaseMigration.onCreate(writableDatabase)
-            } catch (e: Exception) {
-                Timber.e(e, "Exception opening or managing DB cursor")
-            }
-            return ephemeralCredentials
         }
 
     /**
@@ -413,11 +388,6 @@ class SqliteDatabaseHandler @Inject constructor(
         writableDatabase.execSQL("DROP TABLE IF EXISTS $TABLE_CREDENTIALS")
     }
 
-    override fun clearEphemeral() {
-        writableDatabase.execSQL("DROP TABLE IF EXISTS $TABLE_EPHEMERAL")
-        legacyDatabaseMigration.onCreate(writableDatabase)
-    }
-
     override fun clearPreferences() {
         writableDatabase.execSQL("DROP TABLE IF EXISTS $TABLE_PREFERENCES")
         legacyDatabaseMigration.onCreate(writableDatabase)
@@ -457,11 +427,7 @@ class SqliteDatabaseHandler @Inject constructor(
         const val TABLE_CHAT_ITEMS = "chat"
         const val TABLE_CHAT_SETTINGS = "chatsettings"
         const val TABLE_COMPLETED_TRANSFERS = "completedtransfers"
-        const val TABLE_EPHEMERAL = "ephemeral"
         const val KEY_ID = "id"
-        const val KEY_EMAIL = "email"
-        const val KEY_PASSWORD = "password"
-        const val KEY_SESSION = "session"
         const val KEY_FIRST_NAME = "firstname"
         const val KEY_LAST_NAME = "lastname"
         const val KEY_MY_HANDLE = "myhandle"

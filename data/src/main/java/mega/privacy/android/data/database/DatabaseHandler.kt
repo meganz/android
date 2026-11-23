@@ -3,7 +3,6 @@ package mega.privacy.android.data.database
 import mega.privacy.android.data.model.MegaPreferences
 import mega.privacy.android.data.model.chat.NonContactInfo
 import mega.privacy.android.domain.entity.Contact
-import mega.privacy.android.domain.entity.login.EphemeralCredentials
 import mega.privacy.android.domain.entity.settings.ChatSettings
 import mega.privacy.android.domain.entity.user.UserCredentials
 
@@ -11,9 +10,6 @@ interface DatabaseHandler {
 
     //get the credential of last login
     val credentials: UserCredentials?
-
-    @Deprecated("Call to MonitorEphemeralCredentialsUseCase instead")
-    val ephemeral: EphemeralCredentials?
 
     /**
      * Gets preferences.
@@ -81,9 +77,6 @@ interface DatabaseHandler {
     @Deprecated("Should be removed when OfflineUtils is removed")
     fun exists(handle: Long): Boolean
     fun clearCredentials()
-
-    @Deprecated("Call to ClearEphemeralCredentialsUseCase instead")
-    fun clearEphemeral()
     fun clearPreferences()
     fun clearAttributes()
     fun clearContacts()

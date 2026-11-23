@@ -16,13 +16,11 @@ import kotlinx.coroutines.flow.map
 import mega.privacy.android.data.gateway.preferences.EphemeralCredentialsGateway
 import mega.privacy.android.data.mapper.login.EphemeralCredentialsMapper
 import mega.privacy.android.data.mapper.login.EphemeralCredentialsPreferenceMapper
-import mega.privacy.android.data.preferences.migration.EphemeralCredentialsMigration
 import mega.privacy.android.domain.entity.login.EphemeralCredentials
 import mega.privacy.android.domain.qualifier.IoDispatcher
 import javax.inject.Inject
 
 internal class EphemeralCredentialsDataStore @Inject constructor(
-    private val ephemeralCredentialsMigration: EphemeralCredentialsMigration,
     private val ephemeralCredentialsPreferenceMapper: EphemeralCredentialsPreferenceMapper,
     private val ephemeralCredentialsMapper: EphemeralCredentialsMapper,
     @IoDispatcher private val ioDispatcher: CoroutineDispatcher,
@@ -34,9 +32,6 @@ internal class EphemeralCredentialsDataStore @Inject constructor(
             produceNewData = { emptyPreferences() }
         ),
         scope = CoroutineScope(ioDispatcher),
-        produceMigrations = {
-            listOf(ephemeralCredentialsMigration)
-        }
     )
 
     override suspend fun save(ephemeral: EphemeralCredentials) {
