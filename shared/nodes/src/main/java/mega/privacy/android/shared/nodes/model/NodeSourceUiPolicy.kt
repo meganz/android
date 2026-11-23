@@ -22,6 +22,9 @@ import mega.privacy.android.domain.entity.node.NodeSourceType
  * asks to verify the contact who shares it
  * @property offersImportFromAnotherCloud True if the root of the source offers the migration tool,
  * which imports files from another cloud service into the Cloud Drive
+ * @property optionsSheetExpandsPartially True if the node options sheet of the source opens
+ * partially expanded. It must be false when the options are shorter than half the screen, because
+ * the sheet then has no partially expanded state to open in and the app crashes.
  */
 data class NodeSourceUiPolicy(
     val type: NodeSourceType,
@@ -33,4 +36,5 @@ data class NodeSourceUiPolicy(
     val offersMediaDiscovery: Boolean,
     val showsContactVerificationBanner: Boolean,
     val offersImportFromAnotherCloud: Boolean,
+    val optionsSheetExpandsPartially: Boolean = true,
 )

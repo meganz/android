@@ -628,6 +628,26 @@ class FolderBrowserViewModelTest {
             assertThat(createViewModel().also { advanceUntilIdle() }.uiState.value.hasWritePermission).isFalse()
         }
 
+    @ParameterizedTest(name = "source {0}: {1}")
+    @MethodSource("provideOptionsSheetExpandsPartiallyParameters")
+    fun `test that optionsSheetExpandsPartially is false only in the rubbish bin`(
+        nodeSourceType: NodeSourceType,
+        expected: Boolean,
+    ) = runTest {
+        val underTest = createViewModel(nodeSourceType = nodeSourceType)
+        advanceUntilIdle()
+
+        assertThat(underTest.uiState.value.optionsSheetExpandsPartially).isEqualTo(expected)
+    }
+
+    private fun provideOptionsSheetExpandsPartiallyParameters() = Stream.of(
+        Arguments.of(NodeSourceType.RUBBISH_BIN, false),
+        Arguments.of(NodeSourceType.CLOUD_DRIVE, true),
+        Arguments.of(NodeSourceType.INCOMING_SHARES, true),
+        Arguments.of(NodeSourceType.FAVOURITES, true),
+        Arguments.of(NodeSourceType.AUDIO, true),
+    )
+
     @Test
     fun `test that a rubbish bin folder never allows upload`() = runTest {
         val underTest = createViewModel(nodeSourceType = NodeSourceType.RUBBISH_BIN)

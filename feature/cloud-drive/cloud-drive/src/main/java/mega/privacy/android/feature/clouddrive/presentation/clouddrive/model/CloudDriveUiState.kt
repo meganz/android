@@ -87,6 +87,8 @@ sealed interface CloudDriveUiState {
      * @property isOfflineMode
      * @property showsImportFromAnotherCloud whether the empty view and the Add menu offer the
      * migration tool
+     * @property optionsSheetExpandsPartially whether the options sheet of a node opens partially
+     * expanded
      */
     data class Data(
         override val title: LocalizedText,
@@ -108,6 +110,7 @@ sealed interface CloudDriveUiState {
         val purgeTimestamp: Long? = null,
         override val isOfflineMode: Boolean = false,
         val showsImportFromAnotherCloud: Boolean = false,
+        val optionsSheetExpandsPartially: Boolean = true,
     ) : CloudDriveUiState {
 
         override fun withOfflineMode(isOfflineMode: Boolean) =

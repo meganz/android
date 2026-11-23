@@ -211,6 +211,7 @@ class CloudDriveViewModel @AssistedInject constructor(
                 inactivityMonths = accountInactivity?.inactivityMonths,
                 purgeTimestamp = accountInactivity?.purgeTimestamp,
                 showsImportFromAnotherCloud = showsImportFromAnotherCloud,
+                optionsSheetExpandsPartially = optionsSheetExpandsPartially,
             )
         }
 
@@ -225,6 +226,9 @@ class CloudDriveViewModel @AssistedInject constructor(
     }
 
     private val folderSortOptions = nodeSourceUiPolicyRegistry[args.nodeSourceType].folderSortOptions
+
+    private val optionsSheetExpandsPartially =
+        nodeSourceUiPolicyRegistry[args.nodeSourceType].optionsSheetExpandsPartially
 
     private fun stateDataFlow(): Flow<StateData> = currentFolderIdFlow.flatMapLatest { folderId ->
         val nodeInBackups = isNodeInBackups(folderId)

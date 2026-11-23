@@ -159,6 +159,8 @@ fun FolderBrowserScreen(
                                                     NodeOptionsBottomSheetNavKey(
                                                         nodeHandle = folderId.longValue,
                                                         nodeSourceType = uiState.nodeSourceType,
+                                                        partiallyExpand =
+                                                            uiState.optionsSheetExpandsPartially,
                                                     )
                                                 )
                                             }

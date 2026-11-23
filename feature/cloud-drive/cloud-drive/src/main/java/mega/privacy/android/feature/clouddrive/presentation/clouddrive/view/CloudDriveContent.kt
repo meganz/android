@@ -310,6 +310,7 @@ internal fun CloudDriveContent(
                                 NodeOptionsBottomSheetNavKey(
                                     nodeHandle = it.id.longValue,
                                     nodeSourceType = uiState.nodeSourceType,
+                                    partiallyExpand = uiState.optionsSheetExpandsPartially,
                                 )
                             )
                         },

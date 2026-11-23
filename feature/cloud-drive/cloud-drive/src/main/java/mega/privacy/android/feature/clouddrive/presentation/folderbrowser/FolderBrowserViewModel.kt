@@ -143,6 +143,7 @@ class FolderBrowserViewModel @AssistedInject constructor(
                 isRoot = args.isRootNode(),
                 allowsUpload = uiPolicy.allowsUpload,
                 offersMediaDiscovery = uiPolicy.offersMediaDiscovery,
+                optionsSheetExpandsPartially = uiPolicy.optionsSheetExpandsPartially,
             )
         )
 

@@ -162,6 +162,8 @@ fun CloudDriveScreen(
                                                         NodeOptionsBottomSheetNavKey(
                                                             nodeHandle = folderId,
                                                             nodeSourceType = uiState.nodeSourceType,
+                                                            partiallyExpand =
+                                                                state.optionsSheetExpandsPartially,
                                                         )
                                                     )
                                                 }

@@ -55,6 +55,7 @@ object BuiltInNodeSourceUiPolicies {
             legacyViewType = NodeSourceTypeInt.RUBBISH_BIN_ADAPTER,
             searchPlaceholder = sharedR.string.search_placeholder_rubbish_bin,
             allowsUpload = false,
+            optionsSheetExpandsPartially = false,
         ),
         uiPolicy(
             type = NodeSourceType.BACKUPS,
@@ -154,6 +155,7 @@ object BuiltInNodeSourceUiPolicies {
         offersMediaDiscovery: Boolean = false,
         showsContactVerificationBanner: Boolean = false,
         offersImportFromAnotherCloud: Boolean = false,
+        optionsSheetExpandsPartially: Boolean = true,
     ) = NodeSourceUiPolicy(
         type = type,
         sortOptions = sortOptions,
@@ -164,5 +166,6 @@ object BuiltInNodeSourceUiPolicies {
         offersMediaDiscovery = offersMediaDiscovery,
         showsContactVerificationBanner = showsContactVerificationBanner,
         offersImportFromAnotherCloud = offersImportFromAnotherCloud,
+        optionsSheetExpandsPartially = optionsSheetExpandsPartially,
     )
 }

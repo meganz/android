@@ -295,6 +295,7 @@ internal fun FolderBrowserContent(
                             NodeOptionsBottomSheetNavKey(
                                 nodeHandle = it.id.longValue,
                                 nodeSourceType = uiState.nodeSourceType,
+                                partiallyExpand = uiState.optionsSheetExpandsPartially,
                             )
                         )
                     },

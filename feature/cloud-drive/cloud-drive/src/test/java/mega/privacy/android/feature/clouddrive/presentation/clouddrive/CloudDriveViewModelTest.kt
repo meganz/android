@@ -371,6 +371,30 @@ class CloudDriveViewModelTest {
     }
 
     @Test
+    fun `test that optionsSheetExpandsPartially is false in the rubbish bin`() = runTest {
+        setupTestData(emptyList(), NodeSourceType.RUBBISH_BIN)
+        val underTest =
+            createViewModel(nodeHandle = 123L, nodeSourceType = NodeSourceType.RUBBISH_BIN)
+        advanceUntilIdle()
+
+        underTest.uiState.test {
+            assertThat(awaitDataState().optionsSheetExpandsPartially).isFalse()
+        }
+    }
+
+    @Test
+    fun `test that optionsSheetExpandsPartially is true in the cloud drive`() = runTest {
+        setupTestData(emptyList(), NodeSourceType.CLOUD_DRIVE)
+        val underTest =
+            createViewModel(nodeHandle = 123L, nodeSourceType = NodeSourceType.CLOUD_DRIVE)
+        advanceUntilIdle()
+
+        underTest.uiState.test {
+            assertThat(awaitDataState().optionsSheetExpandsPartially).isTrue()
+        }
+    }
+
+    @Test
     fun `test that the state is offline when the device is offline`() = runTest {
         setupTestData(emptyList())
         offlineMode.value = true

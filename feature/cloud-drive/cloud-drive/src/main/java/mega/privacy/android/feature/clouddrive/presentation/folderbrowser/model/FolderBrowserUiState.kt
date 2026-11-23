@@ -24,6 +24,8 @@ import mega.privacy.android.shared.nodes.paging.PagedNodes
  * @property isRoot whether the source is opened at its root, whatever the source
  * @property allowsUpload whether the source lets the user add content to a folder they can write to
  * @property offersMediaDiscovery whether a folder of the source can open in Media Discovery
+ * @property optionsSheetExpandsPartially whether the options sheet of a node opens partially
+ * expanded
  * @property currentFolderId the resolved folder; null until the root has been resolved
  * @property currentViewType
  * @property paged what the pager has loaded so far
@@ -47,6 +49,7 @@ data class FolderBrowserUiState(
     val isRoot: Boolean,
     val allowsUpload: Boolean,
     val offersMediaDiscovery: Boolean,
+    val optionsSheetExpandsPartially: Boolean,
     val currentFolderId: NodeId? = null,
     val currentViewType: ViewType = ViewType.LIST,
     val paged: PagedNodes<TypedNode> = PagedNodes(),
