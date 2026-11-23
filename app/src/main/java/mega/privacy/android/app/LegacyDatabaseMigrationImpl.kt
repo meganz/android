@@ -77,17 +77,6 @@ class LegacyDatabaseMigrationImpl @Inject constructor(
                     "${SqliteDatabaseHandler.KEY_CONTACT_NICKNAME} TEXT)"
         db.execSQL(CREATE_CONTACTS_TABLE)
 
-        val CREATE_CHAT_ITEM_TABLE =
-            "CREATE TABLE IF NOT EXISTS ${SqliteDatabaseHandler.TABLE_CHAT_ITEMS}(" +
-                    "${SqliteDatabaseHandler.KEY_ID} INTEGER PRIMARY KEY, " +
-                    "${SqliteDatabaseHandler.KEY_CHAT_HANDLE} TEXT, " +
-                    "${SqliteDatabaseHandler.KEY_CHAT_ITEM_NOTIFICATIONS} BOOLEAN, " +
-                    "${SqliteDatabaseHandler.KEY_CHAT_ITEM_RINGTONE} TEXT, " +
-                    "${SqliteDatabaseHandler.KEY_CHAT_ITEM_SOUND_NOTIFICATIONS} TEXT, " +
-                    "${SqliteDatabaseHandler.KEY_CHAT_ITEM_WRITTEN_TEXT} TEXT, " +
-                    "${SqliteDatabaseHandler.KEY_CHAT_ITEM_EDITED_MSG_ID} TEXT)"
-        db.execSQL(CREATE_CHAT_ITEM_TABLE)
-
         val CREATE_CHAT_TABLE =
             "CREATE TABLE IF NOT EXISTS ${SqliteDatabaseHandler.TABLE_CHAT_SETTINGS}(" +
                     "${SqliteDatabaseHandler.KEY_ID} INTEGER PRIMARY KEY, " +
@@ -289,14 +278,6 @@ class LegacyDatabaseMigrationImpl @Inject constructor(
             )
         }
         if (oldVersion <= 22) {
-            val CREATE_CHAT_ITEM_TABLE =
-                "CREATE TABLE IF NOT EXISTS ${SqliteDatabaseHandler.TABLE_CHAT_ITEMS}(" +
-                        "${SqliteDatabaseHandler.KEY_ID} INTEGER PRIMARY KEY, " +
-                        "${SqliteDatabaseHandler.KEY_CHAT_HANDLE} TEXT, " +
-                        "${SqliteDatabaseHandler.KEY_CHAT_ITEM_NOTIFICATIONS} BOOLEAN, " +
-                        "${SqliteDatabaseHandler.KEY_CHAT_ITEM_RINGTONE} TEXT, " +
-                        "${SqliteDatabaseHandler.KEY_CHAT_ITEM_SOUND_NOTIFICATIONS} TEXT)"
-            db.execSQL(CREATE_CHAT_ITEM_TABLE)
             val CREATE_NONCONTACT_TABLE =
                 "CREATE TABLE IF NOT EXISTS ${MegaDatabaseConstant.TABLE_NON_CONTACTS_LEGACY}(" +
                         "${SqliteDatabaseHandler.KEY_ID} INTEGER PRIMARY KEY, " +
@@ -408,10 +389,6 @@ class LegacyDatabaseMigrationImpl @Inject constructor(
                 }';"
             )
         }
-        if (oldVersion <= 37) {
-            db.execSQL("ALTER TABLE ${SqliteDatabaseHandler.TABLE_CHAT_ITEMS} ADD COLUMN ${SqliteDatabaseHandler.KEY_CHAT_ITEM_WRITTEN_TEXT} TEXT;")
-            db.execSQL("UPDATE ${SqliteDatabaseHandler.TABLE_CHAT_ITEMS} SET ${SqliteDatabaseHandler.KEY_CHAT_ITEM_WRITTEN_TEXT} = '';")
-        }
         if (oldVersion <= 38) {
             db.execSQL("ALTER TABLE ${SqliteDatabaseHandler.TABLE_ATTRIBUTES} ADD COLUMN ${SqliteDatabaseHandler.KEY_SHOW_NOTIF_OFF} TEXT;")
             db.execSQL(
@@ -511,10 +488,6 @@ class LegacyDatabaseMigrationImpl @Inject constructor(
         }
         if (oldVersion <= 55) {
             db.execSQL("ALTER TABLE ${MegaDatabaseConstant.TABLE_CONTACTS} ADD COLUMN ${SqliteDatabaseHandler.KEY_CONTACT_NICKNAME} TEXT;")
-        }
-        if (oldVersion <= 56) {
-            db.execSQL("ALTER TABLE ${SqliteDatabaseHandler.TABLE_CHAT_ITEMS} ADD COLUMN ${SqliteDatabaseHandler.KEY_CHAT_ITEM_EDITED_MSG_ID} TEXT;")
-            db.execSQL("UPDATE ${SqliteDatabaseHandler.TABLE_CHAT_ITEMS} SET ${SqliteDatabaseHandler.KEY_CHAT_ITEM_EDITED_MSG_ID} = '';")
         }
         if (oldVersion <= 57) {
             db.execSQL("ALTER TABLE ${SqliteDatabaseHandler.TABLE_COMPLETED_TRANSFERS} ADD COLUMN ${SqliteDatabaseHandler.KEY_TRANSFER_OFFLINE} BOOLEAN;")

@@ -405,7 +405,6 @@ class SqliteDatabaseHandler @Inject constructor(
 
     override fun clearChatItems() {
         writableDatabase.execSQL("DROP TABLE IF EXISTS $TABLE_CHAT_ITEMS")
-        legacyDatabaseMigration.onCreate(writableDatabase)
     }
 
     /**
@@ -483,12 +482,6 @@ class SqliteDatabaseHandler @Inject constructor(
         @Deprecated("Unused database properties")
         const val KEY_PRICING_TIMESTAMP = "pricingtimestamp"
         const val KEY_EXTENDED_ACCOUNT_DETAILS_TIMESTAMP = "extendedaccountdetailstimestamp"
-        const val KEY_CHAT_HANDLE = "chathandle"
-        const val KEY_CHAT_ITEM_NOTIFICATIONS = "chatitemnotifications"
-        const val KEY_CHAT_ITEM_RINGTONE = "chatitemringtone"
-        const val KEY_CHAT_ITEM_SOUND_NOTIFICATIONS = "chatitemnotificationsound"
-        const val KEY_CHAT_ITEM_WRITTEN_TEXT = "chatitemwrittentext"
-        const val KEY_CHAT_ITEM_EDITED_MSG_ID = "chatitemeditedmsgid"
         const val KEY_CHAT_NOTIFICATIONS_ENABLED = "chatnotifications"
         const val KEY_CHAT_SOUND_NOTIFICATIONS = "chatnotificationsound"
         const val KEY_CHAT_VIBRATION_ENABLED = "chatvibrationenabled"

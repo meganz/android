@@ -147,7 +147,8 @@ interface MegaLocalStorageGateway {
     suspend fun clearNonContacts()
 
     /**
-     * Clears chat items.
+     * Drops the legacy chat items table that is left on devices installed before the app stopped
+     * creating it.
      */
     suspend fun clearChatItems()
 

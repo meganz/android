@@ -80,6 +80,11 @@ interface DatabaseHandler {
     fun clearPreferences()
     fun clearAttributes()
     fun clearContacts()
+
+    /**
+     * Drops the legacy chat items table. The app does not create this table any more, so it
+     * exists only on devices that were installed before this change.
+     */
     fun clearChatItems()
 
     /**

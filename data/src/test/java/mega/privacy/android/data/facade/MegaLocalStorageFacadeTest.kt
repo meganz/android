@@ -89,6 +89,15 @@ internal class MegaLocalStorageFacadeTest {
         verifyNoInteractions(dbHandler)
     }
 
+    @Test
+    fun `test that clearChatItems drops the legacy table through the database handler`() =
+        runTest {
+            underTest.clearChatItems()
+
+            verify(dbHandler).clearChatItems()
+            verifyNoInteractions(megaLocalRoomGateway)
+        }
+
     @ParameterizedTest(name = "when the database handler returns {0}")
     @ValueSource(booleans = [true, false])
     fun `test that isAskBeforeLargeDownloads returns the legacy database value`(expected: Boolean) =
