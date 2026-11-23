@@ -54,7 +54,7 @@ class AudioNodeToMediaItemMapper @Inject constructor(
         return MediaItem.Builder()
             .setUri(uri)
             .setMediaId(mediaId)
-            .setCustomCacheKey(mediaCacheKeyMapper(handle, uri))
+            .setCustomCacheKey(handle?.let { mediaCacheKeyMapper(it, uri) })
             .apply {
                 if (displayName != null || durationMs != null) {
                     setMediaMetadata(

@@ -163,4 +163,11 @@ internal class AudioNodeToMediaItemMapperTest {
 
         assertThat(result.localConfiguration?.customCacheKey).isNull()
     }
+
+    @Test
+    fun `test that invoke with raw fields leaves the cache key unset when the handle is null`() {
+        val result = underTest(handle = null, uri = uri)
+
+        assertThat(result.localConfiguration?.customCacheKey).isNull()
+    }
 }
