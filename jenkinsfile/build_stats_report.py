@@ -131,6 +131,41 @@ def print_distribution(builds):
             clock(percentile(values, 0.99)), clock(statistics.mean(values))))
 
 
+def print_stage_waits(builds):
+    """Time from the build start until each stage begins its work.
+
+    Since AND-25978 every stage acquires its own agent and checks out the repository, so this is
+    the wait for a free agent plus that checkout. It is recorded per stage in stage_queue_wait_ms
+    and is invisible in the stage durations, which start only once the stage has its agent.
+    """
+    rows = [b for b in builds if b.get("stage_queue_wait_ms")]
+    if not rows:
+        print("no per-stage waits recorded (schema_version 3 and later)")
+        return
+
+    print("| stage | n | median | p90 | p99 |")
+    print("|---|---|---|---|---|")
+    for key in [k[:-3] for k in STAGE_KEYS]:
+        values = [b["stage_queue_wait_ms"].get(key) for b in rows]
+        values = [v for v in values if v is not None]
+        if not values:
+            continue
+        print("| %s | %d | %s | %s | %s |" % (
+            key, len(values), clock(statistics.median(values)),
+            clock(percentile(values, 0.9)), clock(percentile(values, 0.99))))
+
+    # The pipeline cannot finish before its slowest stage has even started, so this is the part of
+    # wall-clock that no change to a stage's own work can remove.
+    latest = [max(v for v in b["stage_queue_wait_ms"].values() if v is not None) for b in rows]
+    print("latest stage to start work: median %s, mean %s, p90 %s"
+          % (clock(statistics.median(latest)), clock(statistics.mean(latest)),
+             clock(percentile(latest, 0.9))))
+    durations = [b["duration_ms"] for b in rows]
+    print("  %.0f%% of median pipeline duration (%s)"
+          % (100.0 * statistics.median(latest) / statistics.median(durations),
+             clock(statistics.median(durations))))
+
+
 def print_critical_path(builds):
     longest = {}
     removable = []
@@ -212,6 +247,8 @@ def main():
     print_distribution(successful)
     print()
     print_critical_path(successful)
+    print("\n== wait for an agent and checkout, per stage ==")
+    print_stage_waits(successful)
 
     failed = [b for b in usable if b.get("status") == "failure"]
     if failed:
