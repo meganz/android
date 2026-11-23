@@ -1,4 +1,4 @@
-package mega.privacy.android.core.sharedcomponents.button
+package mega.privacy.mobile.home.presentation.home.widget.domore
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -39,7 +40,7 @@ import mega.privacy.android.icon.pack.IconPack
  * @param modifier the [Modifier] to be applied to this button
  */
 @Composable
-fun DoMoreWithMegaItemButton(
+internal fun DoMoreWithMegaItemButton(
     icon: ImageVector,
     label: String,
     onClick: () -> Unit,
@@ -48,8 +49,10 @@ fun DoMoreWithMegaItemButton(
     Column(
         modifier = modifier
             .wrapContentWidth()
-            .padding(horizontal = 12.dp)
-            .clickable(onClick = onClick),
+            .padding(horizontal = 4.dp)
+            .clip(RoundedCornerShape(12.dp))
+            .clickable(onClick = onClick)
+            .padding(horizontal = 8.dp, vertical = 4.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {

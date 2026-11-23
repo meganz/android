@@ -30,7 +30,6 @@ import mega.android.core.ui.theme.AndroidThemeForPreviews
 import mega.android.core.ui.theme.AppTheme
 import mega.android.core.ui.theme.values.TextColor
 import mega.privacy.android.analytics.Analytics
-import mega.privacy.android.core.sharedcomponents.button.DoMoreWithMegaItemButton
 import mega.privacy.android.core.sharedcomponents.extension.truncateMiddle
 import mega.privacy.android.icon.pack.IconPack
 import mega.privacy.android.navigation.contract.NavigationHandler
@@ -200,7 +199,7 @@ private fun NavigationHandler.navigateForItem(
 }
 
 @Composable
-private fun DoMoreWithMegaSection(
+internal fun DoMoreWithMegaSection(
     items: List<DoMoreWithMegaItem>,
     onItemClick: (DoMoreWithMegaItem) -> Unit,
     modifier: Modifier = Modifier,
