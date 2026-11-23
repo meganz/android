@@ -12,7 +12,9 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.map
 import mega.privacy.android.core.coroutine.asUiStateFlow
+import mega.privacy.android.domain.entity.node.NodeId
 import mega.privacy.android.domain.entity.node.UnTypedNode
+import mega.privacy.android.domain.usecase.GetNodePathByIdUseCase
 import mega.privacy.android.domain.usecase.node.GetNodeByHandleUseCase
 import mega.privacy.android.feature.sync.domain.usecase.solvedissue.MonitorSyncSolvedIssuesBySyncUseCase
 import mega.privacy.android.feature.sync.ui.mapper.solvedissue.SolvedIssueItemMapper
@@ -28,6 +30,7 @@ internal class SyncItemSolvedIssuesViewModel @AssistedInject constructor(
     @Assisted private val syncId: Long,
     private val monitorSyncSolvedIssuesBySyncUseCase: MonitorSyncSolvedIssuesBySyncUseCase,
     private val getNodeByHandleUseCase: GetNodeByHandleUseCase,
+    private val getNodePathByIdUseCase: GetNodePathByIdUseCase,
     private val solvedIssueItemMapper: SolvedIssueItemMapper,
 ) : ViewModel() {
 
@@ -44,12 +47,26 @@ internal class SyncItemSolvedIssuesViewModel @AssistedInject constructor(
                     solvedIssueItemMapper(
                         solvedIssue = issue,
                         nodes = issue.nodeIds.mapNotNull { nodeOrNull(it.longValue) },
+                        cloudPath = issue.nodeIds.firstOrNull()?.let { cloudPathOrNull(it) },
                     )
                 }
                 SyncItemSolvedIssuesUiState.Data(items.toImmutableList())
             }
             .catch { Timber.e(it, "Failed to monitor the solved issues of one sync") }
             .asUiStateFlow(viewModelScope, SyncItemSolvedIssuesUiState.Loading)
+    }
+
+    /**
+     * The stored local path of a solved issue is a SAF document id, such as "primary:Sync/A",
+     * so the row shows the cloud path of its node, as the needs-attention rows do.
+     */
+    private suspend fun cloudPathOrNull(nodeId: NodeId): String? = try {
+        getNodePathByIdUseCase(nodeId).takeIf { it.isNotEmpty() }
+    } catch (e: CancellationException) {
+        throw e
+    } catch (e: Exception) {
+        Timber.w(e, "Failed to get the cloud path of a solved issue")
+        null
     }
 
     private suspend fun nodeOrNull(handle: Long): UnTypedNode? = try {

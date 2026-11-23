@@ -9,6 +9,7 @@ import kotlinx.coroutines.test.runTest
 import mega.privacy.android.core.test.extension.CoroutineMainDispatcherExtension
 import mega.privacy.android.domain.entity.node.FolderNode
 import mega.privacy.android.domain.entity.node.NodeId
+import mega.privacy.android.domain.usecase.GetNodePathByIdUseCase
 import mega.privacy.android.domain.usecase.node.GetNodeByHandleUseCase
 import mega.privacy.android.feature.sync.domain.entity.SolvedIssue
 import mega.privacy.android.feature.sync.domain.usecase.solvedissue.MonitorSyncSolvedIssuesBySyncUseCase
@@ -20,6 +21,7 @@ import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.extension.ExtendWith
 import org.mockito.kotlin.any
+import org.mockito.kotlin.anyOrNull
 import org.mockito.kotlin.doAnswer
 import org.mockito.kotlin.doReturn
 import org.mockito.kotlin.doThrow
@@ -38,12 +40,13 @@ internal class SyncItemSolvedIssuesViewModelTest {
 
     private val monitorSyncSolvedIssuesBySyncUseCase = mock<MonitorSyncSolvedIssuesBySyncUseCase>()
     private val getNodeByHandleUseCase = mock<GetNodeByHandleUseCase>()
+    private val getNodePathByIdUseCase = mock<GetNodePathByIdUseCase>()
     private val solvedIssueItemMapper = mock<SolvedIssueItemMapper>()
 
     @BeforeEach
     fun setUp() {
         solvedIssueItemMapper.stub {
-            on { invoke(any(), any(), any()) } doAnswer { invocation ->
+            on { invoke(any(), any(), any(), anyOrNull()) } doAnswer { invocation ->
                 uiItem(invocation.getArgument<SolvedIssue>(0).id)
             }
         }
@@ -51,6 +54,7 @@ internal class SyncItemSolvedIssuesViewModelTest {
             syncId = SYNC_ID,
             monitorSyncSolvedIssuesBySyncUseCase = monitorSyncSolvedIssuesBySyncUseCase,
             getNodeByHandleUseCase = getNodeByHandleUseCase,
+            getNodePathByIdUseCase = getNodePathByIdUseCase,
             solvedIssueItemMapper = solvedIssueItemMapper,
         )
     }
@@ -60,6 +64,7 @@ internal class SyncItemSolvedIssuesViewModelTest {
         reset(
             monitorSyncSolvedIssuesBySyncUseCase,
             getNodeByHandleUseCase,
+            getNodePathByIdUseCase,
             solvedIssueItemMapper,
         )
     }
@@ -103,7 +108,7 @@ internal class SyncItemSolvedIssuesViewModelTest {
 
             assertThat(actual.items.map { it.id }).containsExactly(3)
         }
-        verify(solvedIssueItemMapper, never()).invoke(eq(withoutId), any(), any())
+        verify(solvedIssueItemMapper, never()).invoke(eq(withoutId), any(), any(), anyOrNull())
     }
 
     @Test
@@ -122,8 +127,42 @@ internal class SyncItemSolvedIssuesViewModelTest {
 
                 assertThat(actual.items.map { it.id }).containsExactly(4)
             }
-            verify(solvedIssueItemMapper).invoke(eq(issue), eq(listOf(node)), eq(ZoneId.systemDefault()))
+            verify(solvedIssueItemMapper).invoke(
+                eq(issue),
+                eq(listOf(node)),
+                eq(ZoneId.systemDefault()),
+                anyOrNull(),
+            )
         }
+
+    @Test
+    fun `test that the mapper gets the cloud path of the first node`() = runTest {
+        val issue = solvedIssue(id = 5, nodeIds = listOf(NodeId(10L), NodeId(20L)))
+        getNodePathByIdUseCase.stub {
+            onBlocking { invoke(NodeId(10L)) } doReturn "/SPQA_SyncA/photo5.jpg"
+        }
+        stubSolvedIssues(listOf(issue))
+
+        underTest.uiState.test { awaitDataState() }
+
+        verify(solvedIssueItemMapper)
+            .invoke(eq(issue), any(), any(), eq("/SPQA_SyncA/photo5.jpg"))
+    }
+
+    @Test
+    fun `test that the mapper gets no cloud path when the path lookup fails`() = runTest {
+        val issue = solvedIssue(id = 6, nodeIds = listOf(NodeId(10L)))
+        getNodePathByIdUseCase.stub {
+            onBlocking { invoke(NodeId(10L)) } doThrow RuntimeException("lookup failed")
+        }
+        stubSolvedIssues(listOf(issue))
+
+        underTest.uiState.test {
+            assertThat(awaitDataState().items.map { it.id }).containsExactly(6)
+        }
+
+        verify(solvedIssueItemMapper).invoke(eq(issue), any(), any(), eq(null))
+    }
 
     private fun stubSolvedIssues(issues: List<SolvedIssue>) {
         monitorSyncSolvedIssuesBySyncUseCase.stub {

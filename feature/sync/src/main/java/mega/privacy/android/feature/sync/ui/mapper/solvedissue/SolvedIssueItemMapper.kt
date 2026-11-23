@@ -11,6 +11,7 @@ import mega.privacy.android.feature.sync.domain.entity.SolvedIssue
 import mega.privacy.android.feature.sync.domain.entity.StalledIssueResolutionActionType
 import mega.privacy.android.feature.sync.ui.extension.getIcon
 import mega.privacy.android.feature.sync.ui.mapper.stalledissue.ResolutionActionTypeToResolutionNameMapper
+import mega.privacy.android.feature.sync.ui.mapper.stalledissue.UserFacingCloudPathMapper
 import mega.privacy.android.feature.sync.ui.model.SolvedIssueUiItem
 import mega.privacy.android.feature.sync.ui.progress.item.syncDayOf
 import mega.privacy.android.icon.pack.R as iconPackR
@@ -21,13 +22,18 @@ import javax.inject.Inject
 internal class SolvedIssueItemMapper @Inject constructor(
     private val fileTypeIconMapper: FileTypeIconMapper,
     private val resolutionActionTypeToResolutionNameMapper: ResolutionActionTypeToResolutionNameMapper,
+    private val userFacingCloudPathMapper: UserFacingCloudPathMapper,
     @SystemTime private val currentTimeProvider: () -> Long,
 ) {
 
+    /**
+     * @param cloudPath The cloud path of the first node of [solvedIssue]; null when it is not known
+     */
     operator fun invoke(
         solvedIssue: SolvedIssue,
         nodes: List<UnTypedNode>,
         zone: ZoneId = ZoneId.systemDefault(),
+        cloudPath: String? = null,
     ): SolvedIssueUiItem {
         val resolutionType = getResolutionType(solvedIssue.resolutionExplanation)
         val nameAndPathPairs = extractNameAndPathPairs(nodes, solvedIssue.localPaths)
@@ -43,8 +49,12 @@ internal class SolvedIssueItemMapper @Inject constructor(
             day = solvedIssue.solvedAt.takeIf { it > 0 }?.let {
                 syncDayOf(epochMillis = it, nowMillis = currentTimeProvider(), zone = zone)
             },
+            cloudFolderPath = cloudPath?.let { cloudFolderOf(userFacingCloudPathMapper(it)) },
         )
     }
+
+    private fun cloudFolderOf(path: String): String =
+        path.substringBeforeLast('/', missingDelimiterValue = "").ifEmpty { "/" }
 
     private fun getResolutionType(resolutionExplanation: String): StalledIssueResolutionActionType {
         return StalledIssueResolutionActionType.entries

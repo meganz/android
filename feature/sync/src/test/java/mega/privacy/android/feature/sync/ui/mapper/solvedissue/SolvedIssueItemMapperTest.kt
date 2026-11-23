@@ -3,6 +3,7 @@ package mega.privacy.android.feature.sync.ui.mapper.solvedissue
 import android.net.Uri
 import com.google.common.truth.Truth.assertThat
 import kotlinx.coroutines.test.runTest
+import mega.privacy.android.feature.sync.ui.mapper.stalledissue.UserFacingCloudPathMapper
 import mega.privacy.android.shared.nodes.mapper.FileTypeIconMapper
 import mega.privacy.android.domain.entity.PdfFileTypeInfo
 import mega.privacy.android.domain.entity.node.FileNode
@@ -54,6 +55,7 @@ internal class SolvedIssueItemMapperTest {
         underTest = SolvedIssueItemMapper(
             fileTypeIconMapper = fileTypeIconMapper,
             resolutionActionTypeToResolutionNameMapper = resolutionActionTypeToResolutionNameMapper,
+            userFacingCloudPathMapper = UserFacingCloudPathMapper(),
             currentTimeProvider = { NOW },
         )
     }
@@ -83,6 +85,40 @@ internal class SolvedIssueItemMapperTest {
         assertThat(result.icon).isEqualTo(iconPackR.drawable.ic_folder_medium_solid)
 
         verify(resolutionActionTypeToResolutionNameMapper).invoke(StalledIssueResolutionActionType.RENAME_ALL_ITEMS)
+    }
+
+    @Test
+    fun `test that the cloud folder path is the parent of the cloud path`() = runTest {
+        val actual = underTest(
+            solved(id = 1),
+            nodes = emptyList(),
+            cloudPath = "/SPQA_SyncA/deep/photo.jpg",
+        )
+
+        assertThat(actual.cloudFolderPath).isEqualTo("/SPQA_SyncA/deep")
+    }
+
+    @Test
+    fun `test that the cloud folder path of a backup starts at the backup folder`() = runTest {
+        val actual = underTest(
+            solved(id = 1),
+            nodes = emptyList(),
+            cloudPath = "//in/Backups/BwOeQALCaKTdGf5fHloGOfdQ/BackupC/deep/photo.jpg",
+        )
+
+        assertThat(actual.cloudFolderPath).isEqualTo("/BackupC/deep")
+    }
+
+    @Test
+    fun `test that the cloud folder path is the root when the node is in the root`() = runTest {
+        val actual = underTest(solved(id = 1), nodes = emptyList(), cloudPath = "/photo.jpg")
+
+        assertThat(actual.cloudFolderPath).isEqualTo("/")
+    }
+
+    @Test
+    fun `test that the cloud folder path is null when the cloud path is not known`() = runTest {
+        assertThat(underTest(solved(id = 1), nodes = emptyList()).cloudFolderPath).isNull()
     }
 
     @Test

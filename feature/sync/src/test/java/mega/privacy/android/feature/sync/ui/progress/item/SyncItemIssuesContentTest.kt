@@ -334,6 +334,21 @@ internal class SyncItemIssuesContentTest {
         ).assertTextEquals(PATH)
     }
 
+    @Test
+    fun `test that a resolved row shows its cloud folder path instead of the local path`() {
+        setContent(
+            resolved = persistentListOf(
+                solved(9, localPath = "primary:SyncQA/SyncA", cloudFolderPath = PATH),
+            ),
+        )
+
+        composeTestRule.onNode(
+            hasTestTag(TEST_TAG_SYNC_ISSUE_ROW_PATH) and
+                    hasAnyAncestor(hasTestTag(solvedIssueRowTag(9))),
+            useUnmergedTree = true,
+        ).assertTextEquals(PATH)
+    }
+
     private fun setContent(
         body: SyncItemIssuesBody = issuesBody,
         needsAttention: ImmutableList<StalledIssueUiItem> = persistentListOf(),
@@ -380,6 +395,7 @@ internal class SyncItemIssuesContentTest {
         day: SyncCompletedDay? = SyncCompletedDay.Today,
         outcome: String = OUTCOME,
         localPath: String = "",
+        cloudFolderPath: String? = null,
     ) = SolvedIssueUiItem(
         nodeIds = emptyList(),
         nodeNames = listOf("Solved $id.jpg"),
@@ -388,6 +404,7 @@ internal class SyncItemIssuesContentTest {
         icon = IconPackR.drawable.ic_image_medium_solid,
         id = id,
         day = day,
+        cloudFolderPath = cloudFolderPath,
     )
 
     @Test
