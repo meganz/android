@@ -99,6 +99,7 @@ import nz.mega.sdk.MegaApiJava
 import nz.mega.sdk.MegaChatRoom
 import nz.mega.sdk.MegaError
 import nz.mega.sdk.MegaNode
+import nz.mega.sdk.ownedCopy
 import timber.log.Timber
 import java.util.Locale
 import javax.inject.Inject
@@ -894,10 +895,14 @@ internal class NodeRepositoryImpl @Inject constructor(
             (megaChatApiGateway.getMessage(chatId, messageId)
                 ?: megaChatApiGateway.getMessageFromNodeHistory(chatId, messageId))
                 ?.let { message ->
-                    getChatFile(
-                        megaNode = message.megaNodeList.get(messageIndex),
-                        chat = megaChatApiGateway.getChatRoom(chatId)
-                    )
+                    // The node from the message list is released together with the message,
+                    // so a copy is necessary because getChatFile can suspend.
+                    message.megaNodeList?.get(messageIndex)?.ownedCopy()?.let {
+                        getChatFile(
+                            megaNode = it,
+                            chat = megaChatApiGateway.getChatRoom(chatId)
+                        )
+                    }
                 }
         }
 
@@ -906,13 +911,13 @@ internal class NodeRepositoryImpl @Inject constructor(
             (megaChatApiGateway.getMessage(chatId, messageId)
                 ?: megaChatApiGateway.getMessageFromNodeHistory(chatId, messageId))
                 ?.let { message ->
-                    val nodes = message.megaNodeList
+                    // The nodes from the message list are released together with the message,
+                    // so copies are necessary because getChatFile can suspend.
+                    val nodes = message.megaNodeList?.let { list ->
+                        (0 until list.size()).mapNotNull { list.get(it)?.ownedCopy() }
+                    }.orEmpty()
                     val chat = megaChatApiGateway.getChatRoom(chatId)
-                    (0 until nodes.size()).mapNotNull { index ->
-                        nodes.get(index)?.let {
-                            getChatFile(megaNode = it, chat = chat)
-                        }
-                    }
+                    nodes.mapNotNull { getChatFile(megaNode = it, chat = chat) }
                 } ?: emptyList()
         }
 

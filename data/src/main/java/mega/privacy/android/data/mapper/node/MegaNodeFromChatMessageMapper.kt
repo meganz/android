@@ -4,13 +4,14 @@ import kotlinx.coroutines.yield
 import mega.privacy.android.data.gateway.api.MegaApiGateway
 import mega.privacy.android.data.gateway.api.MegaChatApiGateway
 import nz.mega.sdk.MegaNode
+import nz.mega.sdk.ownedCopy
 import javax.inject.Inject
 
 /**
  * Mapper to get MegaNode from chat message IDs.
  * This centralizes the logic for fetching chat nodes, ensuring consistency and proper lifecycle management.
- * Re-fetches the MegaNode when called, avoiding memory safety issues where GC-released chat messages
- * cause MegaNode to become a dangling pointer.
+ * The returned MegaNode is a copy that owns its native memory, because the node in the chat message
+ * is released when the chat message is released.
  */
 internal class MegaNodeFromChatMessageMapper @Inject constructor(
     private val megaChatApiGateway: MegaChatApiGateway,
@@ -22,9 +23,8 @@ internal class MegaNodeFromChatMessageMapper @Inject constructor(
      * @param chatId Chat room ID
      * @param messageId Message ID
      * @param messageIndex Index of the node in message attachments (default is 0)
-     * @return MegaNode from the chat message, or null if not found.
-     *         Note: MegaNode will be released when chatMessage is GC'd, so it should be used immediately
-     *         or re-fetched when actually needed in async operations.
+     * @return a copy of the MegaNode from the chat message, or null if not found.
+     *         The copy stays valid after the chat message is released.
      */
     suspend operator fun invoke(
         chatId: Long,
@@ -34,8 +34,9 @@ internal class MegaNodeFromChatMessageMapper @Inject constructor(
         return (megaChatApiGateway.getMessage(chatId, messageId)
             ?: megaChatApiGateway.getMessageFromNodeHistory(chatId, messageId))
             ?.let { messageChat ->
+                val node = messageChat.megaNodeList?.get(messageIndex)?.ownedCopy()
+                    ?: return@let null
                 yield()
-                val node = messageChat.megaNodeList.get(messageIndex)
                 val chat = megaChatApiGateway.getChatRoom(chatId)
                 yield()
 

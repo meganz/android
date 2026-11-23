@@ -99,6 +99,7 @@ import nz.mega.sdk.MegaStringList
 import nz.mega.sdk.MegaSync
 import nz.mega.sdk.MegaSyncList
 import nz.mega.sdk.MegaUser
+import nz.mega.sdk.ownedCopy
 import org.junit.jupiter.api.AfterAll
 import org.junit.jupiter.api.BeforeAll
 import org.junit.jupiter.api.BeforeEach
@@ -1220,7 +1221,8 @@ internal class NodeRepositoryImplTest {
         val megaNodeList = mock<MegaNodeList>()
         val typedNode = mock<TypedImageNode>()
 
-        whenever(megaNodeList.get(0)).thenReturn(megaNode)
+        val sourceNode = mock<MegaNode> { on { ownedCopy() }.thenReturn(megaNode) }
+        whenever(megaNodeList.get(0)).thenReturn(sourceNode)
         whenever(megaChatMessage.megaNodeList).thenReturn(megaNodeList)
         whenever(megaChatApiGateway.getMessage(chatId, messageId)).thenReturn(megaChatMessage)
         whenever(fileNodeMapper(megaNode, false, null))
@@ -1241,7 +1243,8 @@ internal class NodeRepositoryImplTest {
             val typedNode = mock<TypedImageNode>()
             val offline = offlineNode(id = 3, isOfflineRoot = true, parentId = -1)
 
-            whenever(megaNodeList.get(0)).thenReturn(megaNode)
+            val sourceNode = mock<MegaNode> { on { ownedCopy() }.thenReturn(megaNode) }
+            whenever(megaNodeList.get(0)).thenReturn(sourceNode)
             whenever(megaChatMessage.megaNodeList).thenReturn(megaNodeList)
             whenever(megaChatApiGateway.getMessage(chatId, messageId)).thenReturn(megaChatMessage)
             whenever(megaLocalRoomGateway.getOfflineInformation(megaNode.handle))
@@ -1261,7 +1264,8 @@ internal class NodeRepositoryImplTest {
         val megaNodeList = mock<MegaNodeList>()
         val typedNode = mock<TypedImageNode>()
 
-        whenever(megaNodeList.get(0)).thenReturn(megaNode)
+        val sourceNode = mock<MegaNode> { on { ownedCopy() }.thenReturn(megaNode) }
+        whenever(megaNodeList.get(0)).thenReturn(sourceNode)
         whenever(megaChatMessage.megaNodeList).thenReturn(megaNodeList)
         whenever(megaChatApiGateway.getMessage(chatId, messageId)).thenReturn(null)
         whenever(megaChatApiGateway.getMessageFromNodeHistory(chatId, messageId))
@@ -1281,25 +1285,27 @@ internal class NodeRepositoryImplTest {
         val authorizationToken = "authorizationToken"
         val megaNode = mockMegaNodeForConversion()
         val megaNode2 = mock<MegaNode>()
+        val copiedNode = mock<MegaNode>()
         val megaChatMessage = mock<MegaChatMessage>()
         val megaNodeList = mock<MegaNodeList>()
         val chat = mock<MegaChatRoom>()
         val typedNode = mock<TypedImageNode>()
 
         whenever(megaNodeList.get(0)).thenReturn(megaNode2)
+        whenever(megaNode2.ownedCopy()).thenReturn(copiedNode)
         whenever(megaChatMessage.megaNodeList).thenReturn(megaNodeList)
         whenever(megaChatApiGateway.getMessage(chatId, messageId)).thenReturn(megaChatMessage)
         whenever(megaChatApiGateway.getChatRoom(chatId)).thenReturn(chat)
         whenever(chat.isPreview).thenReturn(true)
         whenever(chat.authorizationToken).thenReturn(authorizationToken)
-        whenever(megaApiGateway.authorizeChatNode(megaNode2, chat.authorizationToken))
+        whenever(megaApiGateway.authorizeChatNode(copiedNode, chat.authorizationToken))
             .thenReturn(megaNode)
         whenever(fileNodeMapper(megaNode, false, null))
             .thenReturn(typedNode)
 
         underTest.getNodeFromChatMessage(chatId, messageId)
 
-        verify(megaApiGateway).authorizeChatNode(megaNode2, chat.authorizationToken)
+        verify(megaApiGateway).authorizeChatNode(copiedNode, chat.authorizationToken)
     }
 
     @Test
@@ -1311,7 +1317,8 @@ internal class NodeRepositoryImplTest {
         val megaNodeList = mock<MegaNodeList>()
         val typedNode = mock<TypedImageNode>()
 
-        whenever(megaNodeList.get(0)).thenReturn(megaNode)
+        val sourceNode = mock<MegaNode> { on { ownedCopy() }.thenReturn(megaNode) }
+        whenever(megaNodeList.get(0)).thenReturn(sourceNode)
         whenever(megaNodeList.size()).thenReturn(1)
         whenever(megaChatMessage.megaNodeList).thenReturn(megaNodeList)
         whenever(megaChatApiGateway.getMessage(chatId, messageId)).thenReturn(megaChatMessage)
@@ -1331,7 +1338,8 @@ internal class NodeRepositoryImplTest {
         val megaNodeList = mock<MegaNodeList>()
         val typedNode = mock<TypedImageNode>()
 
-        whenever(megaNodeList.get(0)).thenReturn(megaNode)
+        val sourceNode = mock<MegaNode> { on { ownedCopy() }.thenReturn(megaNode) }
+        whenever(megaNodeList.get(0)).thenReturn(sourceNode)
         whenever(megaNodeList.get(1)).thenReturn(null)
         whenever(megaNodeList.size()).thenReturn(2)
         whenever(megaChatMessage.megaNodeList).thenReturn(megaNodeList)
@@ -1352,7 +1360,8 @@ internal class NodeRepositoryImplTest {
         val megaNodeList = mock<MegaNodeList>()
         val typedNode = mock<TypedImageNode>()
 
-        whenever(megaNodeList.get(0)).thenReturn(megaNode)
+        val sourceNode = mock<MegaNode> { on { ownedCopy() }.thenReturn(megaNode) }
+        whenever(megaNodeList.get(0)).thenReturn(sourceNode)
         whenever(megaNodeList.size()).thenReturn(1)
         whenever(megaChatMessage.megaNodeList).thenReturn(megaNodeList)
         whenever(megaChatApiGateway.getMessage(chatId, messageId)).thenReturn(null)
@@ -1373,26 +1382,28 @@ internal class NodeRepositoryImplTest {
         val authorizationToken = "authorizationToken"
         val megaNode = mockMegaNodeForConversion()
         val megaNode2 = mock<MegaNode>()
+        val copiedNode = mock<MegaNode>()
         val megaChatMessage = mock<MegaChatMessage>()
         val megaNodeList = mock<MegaNodeList>()
         val chat = mock<MegaChatRoom>()
         val typedNode = mock<TypedImageNode>()
 
         whenever(megaNodeList.get(0)).thenReturn(megaNode2)
+        whenever(megaNode2.ownedCopy()).thenReturn(copiedNode)
         whenever(megaNodeList.size()).thenReturn(1)
         whenever(megaChatMessage.megaNodeList).thenReturn(megaNodeList)
         whenever(megaChatApiGateway.getMessage(chatId, messageId)).thenReturn(megaChatMessage)
         whenever(megaChatApiGateway.getChatRoom(chatId)).thenReturn(chat)
         whenever(chat.isPreview).thenReturn(true)
         whenever(chat.authorizationToken).thenReturn(authorizationToken)
-        whenever(megaApiGateway.authorizeChatNode(megaNode2, chat.authorizationToken))
+        whenever(megaApiGateway.authorizeChatNode(copiedNode, chat.authorizationToken))
             .thenReturn(megaNode)
         whenever(fileNodeMapper(megaNode, false, null))
             .thenReturn(typedNode)
 
         underTest.getNodesFromChatMessage(chatId, messageId)
 
-        verify(megaApiGateway).authorizeChatNode(megaNode2, chat.authorizationToken)
+        verify(megaApiGateway).authorizeChatNode(copiedNode, chat.authorizationToken)
     }
 
     @Test

@@ -16,6 +16,7 @@ import nz.mega.sdk.MegaChatMessage
 import nz.mega.sdk.MegaChatRoom
 import nz.mega.sdk.MegaNode
 import nz.mega.sdk.MegaNodeList
+import nz.mega.sdk.ownedCopy
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.DisplayName
 import org.junit.jupiter.api.Nested
@@ -59,28 +60,30 @@ class MegaNodeMapperTest {
     inner class ChatFile {
 
         private val megaNode = mock<MegaNode>()
+        private val copiedNode = mock<MegaNode>()
         private val megaChatMessage = mock<MegaChatMessage>()
         private val megaNodeList = mock<MegaNodeList>()
         private val chatFile = mock<ChatDefaultFile>()
 
         @BeforeEach
-        fun resetMocks() = reset(megaNode, megaChatMessage, megaNodeList, chatFile)
+        fun resetMocks() = reset(megaNode, copiedNode, megaChatMessage, megaNodeList, chatFile)
 
         private fun commonSetup() {
             whenever(chatFile.chatId).thenReturn(CHAT_ID)
             whenever(chatFile.messageId).thenReturn(MESSAGE_ID)
             whenever(chatFile.messageIndex).thenReturn(0)
             whenever(megaNodeList.get(0)).thenReturn(megaNode)
+            whenever(megaNode.ownedCopy()).thenReturn(copiedNode)
             whenever(megaChatMessage.megaNodeList).thenReturn(megaNodeList)
         }
 
         @Test
-        fun `test that the correct chat node from gateway is returned`() =
+        fun `test that a copy of the chat node from gateway is returned`() =
             runTest {
                 commonSetup()
                 whenever(megaChatApiGateway.getMessage(CHAT_ID, MESSAGE_ID))
                     .thenReturn(megaChatMessage)
-                assertThat(underTest(chatFile)).isEqualTo(megaNode)
+                assertThat(underTest(chatFile)).isEqualTo(copiedNode)
             }
 
         @Test
@@ -90,7 +93,20 @@ class MegaNodeMapperTest {
                 whenever(megaChatApiGateway.getMessage(CHAT_ID, MESSAGE_ID)).thenReturn(null)
                 whenever(megaChatApiGateway.getMessageFromNodeHistory(CHAT_ID, MESSAGE_ID))
                     .thenReturn(megaChatMessage)
-                assertThat(underTest(chatFile)).isEqualTo(megaNode)
+                assertThat(underTest(chatFile)).isEqualTo(copiedNode)
+            }
+
+        @Test
+        fun `test that null is returned when the chat message has no node at the index`() =
+            runTest {
+                whenever(chatFile.chatId).thenReturn(CHAT_ID)
+                whenever(chatFile.messageId).thenReturn(MESSAGE_ID)
+                whenever(chatFile.messageIndex).thenReturn(0)
+                whenever(megaNodeList.get(0)).thenReturn(null)
+                whenever(megaChatMessage.megaNodeList).thenReturn(megaNodeList)
+                whenever(megaChatApiGateway.getMessage(CHAT_ID, MESSAGE_ID))
+                    .thenReturn(megaChatMessage)
+                assertThat(underTest(chatFile)).isNull()
             }
 
         @Test
@@ -106,10 +122,10 @@ class MegaNodeMapperTest {
                 on { this.authorizationToken }.thenReturn(authorizationToken)
             }
             whenever(megaChatApiGateway.getChatRoom(CHAT_ID)).thenReturn(chat)
-            whenever(megaApiGateway.authorizeChatNode(megaNode, authorizationToken))
+            whenever(megaApiGateway.authorizeChatNode(copiedNode, authorizationToken))
                 .thenReturn(megaNodeAuthorized)
             assertThat(underTest(chatFile)).isEqualTo(megaNodeAuthorized)
-            verify(megaApiGateway).authorizeChatNode(megaNode, authorizationToken)
+            verify(megaApiGateway).authorizeChatNode(copiedNode, authorizationToken)
         }
     }
 

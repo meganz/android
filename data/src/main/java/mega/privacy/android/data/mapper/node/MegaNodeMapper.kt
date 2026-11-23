@@ -11,6 +11,7 @@ import mega.privacy.android.domain.entity.node.TypedNode
 import mega.privacy.android.domain.entity.node.chat.ChatFile
 import mega.privacy.android.domain.entity.node.publiclink.PublicLinkFile
 import mega.privacy.android.domain.entity.node.publiclink.PublicLinkFolder
+import nz.mega.sdk.ownedCopy
 import javax.inject.Inject
 import kotlin.coroutines.coroutineContext
 
@@ -26,7 +27,10 @@ internal class MegaNodeMapper @Inject constructor(
                     typedNode.chatId,
                     typedNode.messageId
                 ))?.let { messageChat ->
-                val node = messageChat.megaNodeList.get(typedNode.messageIndex)
+                // The node from the message list is released together with the message,
+                // so a copy is necessary because the caller keeps the node after this call.
+                val node = messageChat.megaNodeList?.get(typedNode.messageIndex)?.ownedCopy()
+                    ?: return@let null
                 val chat = megaChatApiGateway.getChatRoom(typedNode.chatId)
 
                 if (chat?.isPreview == true) {

@@ -9,6 +9,7 @@ import nz.mega.sdk.MegaChatMessage
 import nz.mega.sdk.MegaChatRoom
 import nz.mega.sdk.MegaNode
 import nz.mega.sdk.MegaNodeList
+import nz.mega.sdk.ownedCopy
 import org.junit.jupiter.api.BeforeAll
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.DisplayName
@@ -51,15 +52,17 @@ class MegaNodeFromChatMessageMapperTest {
     inner class BasicFunctionality {
 
         private val megaNode = mock<MegaNode>()
+        private val copiedNode = mock<MegaNode>()
         private val megaChatMessage = mock<MegaChatMessage>()
         private val megaNodeList = mock<MegaNodeList>()
 
         @BeforeEach
-        fun resetMocks() = reset(megaNode, megaChatMessage, megaNodeList)
+        fun resetMocks() = reset(megaNode, copiedNode, megaChatMessage, megaNodeList)
 
         @Test
-        fun `test that node is returned when getMessage succeeds`() = runTest {
+        fun `test that a copy of the node is returned when getMessage succeeds`() = runTest {
             whenever(megaNodeList.get(0)).thenReturn(megaNode)
+            whenever(megaNode.ownedCopy()).thenReturn(copiedNode)
             whenever(megaChatMessage.megaNodeList).thenReturn(megaNodeList)
             whenever(megaChatApiGateway.getMessage(chatId, messageId))
                 .thenReturn(megaChatMessage)
@@ -67,13 +70,14 @@ class MegaNodeFromChatMessageMapperTest {
 
             val result = underTest(chatId, messageId)
 
-            assertThat(result).isEqualTo(megaNode)
+            assertThat(result).isEqualTo(copiedNode)
         }
 
         @Test
-        fun `test that node is returned when getMessageFromNodeHistory succeeds as fallback`() =
+        fun `test that a copy of the node is returned when getMessageFromNodeHistory succeeds as fallback`() =
             runTest {
                 whenever(megaNodeList.get(0)).thenReturn(megaNode)
+                whenever(megaNode.ownedCopy()).thenReturn(copiedNode)
                 whenever(megaChatMessage.megaNodeList).thenReturn(megaNodeList)
                 whenever(megaChatApiGateway.getMessage(chatId, messageId)).thenReturn(null)
                 whenever(megaChatApiGateway.getMessageFromNodeHistory(chatId, messageId))
@@ -82,7 +86,7 @@ class MegaNodeFromChatMessageMapperTest {
 
                 val result = underTest(chatId, messageId)
 
-                assertThat(result).isEqualTo(megaNode)
+                assertThat(result).isEqualTo(copiedNode)
             }
     }
 
@@ -92,13 +96,15 @@ class MegaNodeFromChatMessageMapperTest {
     inner class ChatRoomPreview {
 
         private val megaNode = mock<MegaNode>()
+        private val copiedNode = mock<MegaNode>()
         private val authorizedNode = mock<MegaNode>()
         private val megaChatMessage = mock<MegaChatMessage>()
         private val megaNodeList = mock<MegaNodeList>()
         private val authorizationToken = "test-token"
 
         @BeforeEach
-        fun resetMocks() = reset(megaNode, authorizedNode, megaChatMessage, megaNodeList)
+        fun resetMocks() =
+            reset(megaNode, copiedNode, authorizedNode, megaChatMessage, megaNodeList)
 
         @Test
         fun `test that authorized node is returned when chat room is preview`() = runTest {
@@ -108,11 +114,12 @@ class MegaNodeFromChatMessageMapperTest {
             }
 
             whenever(megaNodeList.get(0)).thenReturn(megaNode)
+            whenever(megaNode.ownedCopy()).thenReturn(copiedNode)
             whenever(megaChatMessage.megaNodeList).thenReturn(megaNodeList)
             whenever(megaChatApiGateway.getMessage(chatId, messageId))
                 .thenReturn(megaChatMessage)
             whenever(megaChatApiGateway.getChatRoom(chatId)).thenReturn(chatRoom)
-            whenever(megaApiGateway.authorizeChatNode(megaNode, authorizationToken))
+            whenever(megaApiGateway.authorizeChatNode(copiedNode, authorizationToken))
                 .thenReturn(authorizedNode)
 
             val result = underTest(chatId, messageId)
@@ -121,12 +128,13 @@ class MegaNodeFromChatMessageMapperTest {
         }
 
         @Test
-        fun `test that original node is returned when chat room is not preview`() = runTest {
+        fun `test that a copy of the node is returned when chat room is not preview`() = runTest {
             val chatRoom = mock<MegaChatRoom> {
                 on { isPreview }.thenReturn(false)
             }
 
             whenever(megaNodeList.get(0)).thenReturn(megaNode)
+            whenever(megaNode.ownedCopy()).thenReturn(copiedNode)
             whenever(megaChatMessage.megaNodeList).thenReturn(megaNodeList)
             whenever(megaChatApiGateway.getMessage(chatId, messageId))
                 .thenReturn(megaChatMessage)
@@ -134,12 +142,13 @@ class MegaNodeFromChatMessageMapperTest {
 
             val result = underTest(chatId, messageId)
 
-            assertThat(result).isEqualTo(megaNode)
+            assertThat(result).isEqualTo(copiedNode)
         }
 
         @Test
-        fun `test that original node is returned when chat room is null`() = runTest {
+        fun `test that a copy of the node is returned when chat room is null`() = runTest {
             whenever(megaNodeList.get(0)).thenReturn(megaNode)
+            whenever(megaNode.ownedCopy()).thenReturn(copiedNode)
             whenever(megaChatMessage.megaNodeList).thenReturn(megaNodeList)
             whenever(megaChatApiGateway.getMessage(chatId, messageId))
                 .thenReturn(megaChatMessage)
@@ -147,7 +156,7 @@ class MegaNodeFromChatMessageMapperTest {
 
             val result = underTest(chatId, messageId)
 
-            assertThat(result).isEqualTo(megaNode)
+            assertThat(result).isEqualTo(copiedNode)
         }
     }
 
@@ -158,15 +167,19 @@ class MegaNodeFromChatMessageMapperTest {
 
         private val megaNode0 = mock<MegaNode>()
         private val megaNode1 = mock<MegaNode>()
+        private val copiedNode0 = mock<MegaNode>()
+        private val copiedNode1 = mock<MegaNode>()
         private val megaChatMessage = mock<MegaChatMessage>()
         private val megaNodeList = mock<MegaNodeList>()
 
         @BeforeEach
-        fun resetMocks() = reset(megaNode0, megaNode1, megaChatMessage, megaNodeList)
+        fun resetMocks() =
+            reset(megaNode0, megaNode1, copiedNode0, copiedNode1, megaChatMessage, megaNodeList)
 
         @Test
         fun `test that correct node is returned for messageIndex 0`() = runTest {
             whenever(megaNodeList.get(0)).thenReturn(megaNode0)
+            whenever(megaNode0.ownedCopy()).thenReturn(copiedNode0)
             whenever(megaChatMessage.megaNodeList).thenReturn(megaNodeList)
             whenever(megaChatApiGateway.getMessage(chatId, messageId))
                 .thenReturn(megaChatMessage)
@@ -174,12 +187,13 @@ class MegaNodeFromChatMessageMapperTest {
 
             val result = underTest(chatId, messageId, 0)
 
-            assertThat(result).isEqualTo(megaNode0)
+            assertThat(result).isEqualTo(copiedNode0)
         }
 
         @Test
         fun `test that correct node is returned for messageIndex 1`() = runTest {
             whenever(megaNodeList.get(1)).thenReturn(megaNode1)
+            whenever(megaNode1.ownedCopy()).thenReturn(copiedNode1)
             whenever(megaChatMessage.megaNodeList).thenReturn(megaNodeList)
             whenever(megaChatApiGateway.getMessage(chatId, messageId))
                 .thenReturn(megaChatMessage)
@@ -187,7 +201,7 @@ class MegaNodeFromChatMessageMapperTest {
 
             val result = underTest(chatId, messageId, 1)
 
-            assertThat(result).isEqualTo(megaNode1)
+            assertThat(result).isEqualTo(copiedNode1)
         }
     }
 
