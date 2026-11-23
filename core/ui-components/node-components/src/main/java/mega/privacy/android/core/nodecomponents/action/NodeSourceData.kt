@@ -20,6 +20,13 @@ sealed class NodeSourceData(
     )
 
     /**
+     * Search node source type with the IDs the media player queues, in display order
+     */
+    data class Search(val nodeIds: List<Long>) : NodeSourceData(
+        nodeSourceType = NodeSourceType.SEARCH
+    )
+
+    /**
      * Folder link node source type with the public folder link URL
      */
     data class FolderLink(val url: String? = null) : NodeSourceData(

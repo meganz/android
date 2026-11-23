@@ -30,7 +30,6 @@ class FileNodeContentToNavKeyMapper @Inject constructor(
      * @param nodeSourceData The node source data describing the navigation context
      * @param sortOrder The sort order for media player (default: ORDER_NONE)
      * @param textEditorMode The text editor mode (default: View)
-     * @param searchedItems The searched items for media player (default: null)
      * @param isMediaQueueAvailable Whether the media player may build a play queue around the
      * opened item; false plays it as a single track (default: true)
      * @param imageNodeIds The IDs of the nodes that the image viewer pages through, in display
@@ -48,7 +47,6 @@ class FileNodeContentToNavKeyMapper @Inject constructor(
         nodeSourceData: NodeSourceData,
         sortOrder: SortOrder = SortOrder.ORDER_NONE,
         textEditorMode: TextEditorMode = TextEditorMode.View,
-        searchedItems: List<Long>? = null,
         isMediaQueueAvailable: Boolean = true,
         imageNodeIds: List<Long>? = null,
         resumeFromSavedPosition: Boolean = false,
@@ -56,7 +54,11 @@ class FileNodeContentToNavKeyMapper @Inject constructor(
     ): NavKey? {
         val viewType = nodeSourceTypeToViewTypeMapper(nodeSourceData.nodeSourceType)
         val recentsBucket = nodeSourceData as? NodeSourceData.RecentsBucket
-        val nodeIds = recentsBucket?.nodeIds
+        val nodeIds = when (nodeSourceData) {
+            is NodeSourceData.RecentsBucket -> nodeSourceData.nodeIds
+            is NodeSourceData.Search -> nodeSourceData.nodeIds
+            else -> null
+        }
         val isInShare = recentsBucket?.isInShare ?: false
         val publicUrl = (nodeSourceData as? NodeSourceData.FileLink)?.url
             ?: (nodeSourceData as? NodeSourceData.FolderLink)?.url
@@ -116,7 +118,7 @@ class FileNodeContentToNavKeyMapper @Inject constructor(
                 fileHandle = fileNode.id.longValue,
                 fileTypeInfo = fileNode.type,
                 isMediaQueueAvailable = isMediaQueueAvailable,
-                searchedItems = searchedItems,
+                searchedItems = nodeIds,
                 nodeHandles = nodeIds,
                 publicLinkUrl = publicUrl,
                 resumeFromSavedPosition = resumeFromSavedPosition,

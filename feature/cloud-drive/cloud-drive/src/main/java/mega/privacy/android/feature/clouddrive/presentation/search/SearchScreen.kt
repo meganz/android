@@ -33,6 +33,7 @@ import mega.privacy.android.core.nodecomponents.components.selectionmode.NodeSel
 import mega.privacy.android.core.nodecomponents.components.selectionmode.NodeSelectionModeBottomBar
 import mega.privacy.android.core.nodecomponents.sheet.options.NodeOptionsBottomSheetNavKey
 import mega.privacy.android.domain.entity.AudioFileTypeInfo
+import mega.privacy.android.domain.entity.node.NodeSourceType
 import mega.privacy.android.domain.entity.node.TypedFileNode
 import mega.privacy.android.domain.entity.node.TypedFolderNode
 import mega.privacy.android.domain.entity.node.TypedNode
@@ -249,21 +250,26 @@ fun SearchScreen(
     }
 
     openedFileNode?.let { fileNode ->
+        val isAudio = fileNode.type is AudioFileTypeInfo
+        // A folder link resolves none of the handles below through the logged-in api, and the
+        // audio player reads the rubbish bin source to pick the node options of a deleted file.
+        val queuesSearchResults = isAudio &&
+                !uiState.searchesPublicNodes &&
+                uiState.nodeSourceType != NodeSourceType.RUBBISH_BIN
         HandleNodeAction3(
             typedFileNode = fileNode,
             snackBarHostState = snackbarHostState,
             coroutineScope = coroutineScope,
             onActionHandled = { openedFileNode = null },
-            nodeSourceData = if (uiState.searchesPublicNodes) {
-                NodeSourceData.FolderLink(url = uiState.folderLinkUrl)
-            } else {
-                NodeSourceData.Default(uiState.nodeSourceType)
+            nodeSourceData = when {
+                uiState.searchesPublicNodes ->
+                    NodeSourceData.FolderLink(url = uiState.folderLinkUrl)
+                queuesSearchResults -> NodeSourceData.Search(uiState.visibleAudioNodeIds)
+                else -> NodeSourceData.Default(uiState.nodeSourceType)
             },
             onDownloadEvent = onTransfer,
             sortOrder = uiState.selectedSortOrder,
-            // Search results are not a playlist: an audio file opened from search plays as a
-            // single track instead of queueing its parent folder.
-            isMediaQueueAvailable = fileNode.type !is AudioFileTypeInfo,
+            isMediaQueueAvailable = !isAudio || queuesSearchResults,
             imageNodeIds = uiState.visibleMediaNodeIds,
             onNavigate = navigationHandler::navigate,
         )

@@ -553,7 +553,9 @@ data class LegacyMediaPlayerNavKey(
     val fileHandle: Long,
     val fileTypeInfo: FileTypeInfo,
     val isMediaQueueAvailable: Boolean = true,
-    val searchedItems: List<Long>? = null,
+    // Not serialized: the search results have no size limit, and the saved back stack goes
+    // through a Binder transaction.
+    @Transient val searchedItems: List<Long>? = null,
     val nodeHandles: List<Long>? = null,
     val mediaQueueTitle: String? = null,
     val collectionTitle: String? = null,

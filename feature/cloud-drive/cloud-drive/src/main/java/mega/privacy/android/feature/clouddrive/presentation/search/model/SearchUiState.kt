@@ -3,6 +3,7 @@ package mega.privacy.android.feature.clouddrive.presentation.search.model
 import de.palm.composestateevents.StateEvent
 import de.palm.composestateevents.consumed
 import mega.android.core.ui.model.LocalizedText
+import mega.privacy.android.domain.entity.AudioFileTypeInfo
 import mega.privacy.android.domain.entity.ImageFileTypeInfo
 import mega.privacy.android.domain.entity.SortOrder
 import mega.privacy.android.domain.entity.VideoFileTypeInfo
@@ -135,6 +136,16 @@ data class SearchUiState(
             val node = item.node as? TypedFileNode
             val isMedia = node?.type is ImageFileTypeInfo || node?.type is VideoFileTypeInfo
             node?.id?.longValue?.takeIf { isMedia }
+        }
+
+    /**
+     * IDs of the visible audio files in display order. The audio player queues these IDs so
+     * that it follows the search results and not the parent folder.
+     */
+    val visibleAudioNodeIds: List<Long>
+        get() = items.mapNotNull { item ->
+            val node = item.node as? TypedFileNode
+            node?.id?.longValue?.takeIf { node.type is AudioFileTypeInfo }
         }
 
     /**

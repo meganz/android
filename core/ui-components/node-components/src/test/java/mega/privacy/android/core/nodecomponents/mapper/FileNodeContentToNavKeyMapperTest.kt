@@ -706,11 +706,10 @@ class FileNodeContentToNavKeyMapperTest {
     }
 
     @Test
-    fun `test that AudioOrVideo content maps to LegacyMediaPlayerNavKey with RecentsBucket sets nodeHandles and searchedItems`() {
+    fun `test that AudioOrVideo content maps to LegacyMediaPlayerNavKey with RecentsBucket sets both handle lists`() {
         val nodeHandle = 222L
         val parentHandle = 111L
         val nodeIds = listOf(10L, 20L, 30L)
-        val searchedItems = listOf(40L, 50L)
         val expectedViewType = NodeSourceTypeInt.RECENTS_BUCKET_ADAPTER
         val nodeContentUri = NodeContentUri.LocalContentUri(File("/path/to/audio.mp3"))
         val fileName = "recents_audio.mp3"
@@ -735,7 +734,6 @@ class FileNodeContentToNavKeyMapperTest {
                 isInShare = false,
             ),
             sortOrder = SortOrder.ORDER_DEFAULT_ASC,
-            searchedItems = searchedItems
         )
 
         val expected = LegacyMediaPlayerNavKey(
@@ -748,7 +746,49 @@ class FileNodeContentToNavKeyMapperTest {
             parentHandle = parentHandle,
             fileHandle = nodeHandle,
             fileTypeInfo = fileTypeInfo,
-            searchedItems = searchedItems,
+            searchedItems = nodeIds,
+            nodeHandles = nodeIds
+        )
+        assertThat(result).isEqualTo(expected)
+    }
+
+    @Test
+    fun `test that AudioOrVideo content maps to LegacyMediaPlayerNavKey with Search sets both handle lists`() {
+        val nodeHandle = 333L
+        val parentHandle = 111L
+        val nodeIds = listOf(40L, 50L)
+        val expectedViewType = NodeSourceTypeInt.SEARCH_BY_ADAPTER
+        val nodeContentUri = NodeContentUri.LocalContentUri(File("/path/to/audio.mp3"))
+        val fileName = "search_audio.mp3"
+        val fileTypeInfo = AudioFileTypeInfo("audio/mpeg", "mp3", 120.seconds)
+        val fileNode = createMockFileNode(
+            id = nodeHandle,
+            parentId = parentHandle,
+            name = fileName,
+            fileTypeInfo = fileTypeInfo
+        )
+
+        whenever(nodeSourceTypeToViewTypeMapper(NodeSourceType.SEARCH))
+            .thenReturn(expectedViewType)
+
+        val result = underTest(
+            content = FileNodeContent.AudioOrVideo(uri = nodeContentUri),
+            fileNode = fileNode,
+            nodeSourceData = NodeSourceData.Search(nodeIds = nodeIds),
+            sortOrder = SortOrder.ORDER_DEFAULT_ASC,
+        )
+
+        val expected = LegacyMediaPlayerNavKey(
+            nodeHandle = nodeHandle,
+            nodeContentUri = nodeContentUri,
+            nodeSourceType = expectedViewType,
+            sortOrder = SortOrder.ORDER_DEFAULT_ASC,
+            isFolderLink = false,
+            fileName = fileName,
+            parentHandle = parentHandle,
+            fileHandle = nodeHandle,
+            fileTypeInfo = fileTypeInfo,
+            searchedItems = nodeIds,
             nodeHandles = nodeIds
         )
         assertThat(result).isEqualTo(expected)

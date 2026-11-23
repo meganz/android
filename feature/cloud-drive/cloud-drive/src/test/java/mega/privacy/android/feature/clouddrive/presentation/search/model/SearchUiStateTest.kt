@@ -4,6 +4,7 @@ import com.google.common.truth.Truth.assertThat
 import mega.privacy.android.shared.nodes.model.NodeViewItem
 import mega.privacy.android.shared.nodes.paging.PagedLoadState
 import mega.privacy.android.shared.nodes.paging.PagedNodes
+import mega.privacy.android.domain.entity.AudioFileTypeInfo
 import mega.privacy.android.domain.entity.FileTypeInfo
 import mega.privacy.android.domain.entity.PdfFileTypeInfo
 import mega.privacy.android.domain.entity.StaticImageFileTypeInfo
@@ -196,6 +197,25 @@ class SearchUiStateTest {
         )
 
         assertThat(state.visibleMediaNodeIds).containsExactly(30L, 20L, 5L).inOrder()
+    }
+
+    @Test
+    fun `test that visibleAudioNodeIds returns audio ids in display order`() {
+        val items = listOf(
+            createFileItem(id = 30L, type = AudioFileTypeInfo("audio/mpeg", "mp3", 1.seconds)),
+            createFileItem(id = 10L, type = StaticImageFileTypeInfo("image/jpeg", "jpg")),
+            createTestItems(1).first(),
+            createFileItem(id = 20L, type = VideoFileTypeInfo("video/mp4", "mp4", 1.seconds)),
+            createFileItem(id = 5L, type = AudioFileTypeInfo("audio/flac", "flac", 2.seconds)),
+        )
+
+        val state = SearchUiState(
+            sortOptions = emptyList(),
+            searchesPublicNodes = false,
+            paged = PagedNodes(items = items),
+        )
+
+        assertThat(state.visibleAudioNodeIds).containsExactly(30L, 5L).inOrder()
     }
 
     @Test
