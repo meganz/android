@@ -1046,8 +1046,10 @@ class AudioPlayerService : MediaSessionService(), LifecycleEventObserver {
         // Relaunching into the queue the player already holds must not rebuild it: a rebuild
         // regenerates every media ID and resets the player, audibly interrupting playback of
         // the very track the user just tapped.
-        if (lastPlayQueueParams?.isSameQueue(params) == true &&
-            absorbSamePlaylistLaunch(params.handle, params.resumeFromSavedPosition)
+        val launchedHandle = params.handle
+        if (launchedHandle != null &&
+            lastPlayQueueParams?.isSameQueue(params) == true &&
+            absorbSamePlaylistLaunch(launchedHandle, params.resumeFromSavedPosition)
         ) {
             lastPlayQueueParams = params
             MiniAudioPlayerController.notifyV2AudioPlayerPlaying(true)
@@ -1056,7 +1058,9 @@ class AudioPlayerService : MediaSessionService(), LifecycleEventObserver {
         }
         // The passcode state has to be read from disk, so the launch continues on a coroutine.
         startLaunchJob = lifecycleScope.launch {
-            if (isPasscodeLocked()) {
+            // A file that another app sent (no handle) is not MEGA data, and its queue resolves no
+            // node, so the passcode lock does not protect it.
+            if (params.handle != null && isPasscodeLocked()) {
                 Timber.w("Rejected a play queue launch while the passcode lock is engaged")
                 if (player?.mediaItemCount == 0) stopUnstartedService(startId)
                 return@launch
@@ -1293,8 +1297,11 @@ class AudioPlayerService : MediaSessionService(), LifecycleEventObserver {
         playQueueBuildJob = lifecycleScope.launch {
             // Starting new playback invalidates any terminal error the screen never showed.
             audioPlayerErrorEventQueue.clear()
-            val isOpeningDifferentItem = player?.currentMediaItem?.mediaId
-                ?.let { mediaHandleStore.getHandle(it) } != params.handle
+            // An item without a handle is a file that another app sent. Each launch of it plays a
+            // new copy, so it is always a different item.
+            val isOpeningDifferentItem = params.handle == null ||
+                    player?.currentMediaItem?.mediaId
+                        ?.let { mediaHandleStore.getHandle(it) } != params.handle
             // Relaunching the track already playing (e.g. tapping it again from a different
             // source, so isSameQueue misses and a full rebuild runs) must keep its live
             // position: the persisted position is null for tracks under the resume threshold,
@@ -1315,15 +1322,17 @@ class AudioPlayerService : MediaSessionService(), LifecycleEventObserver {
             // be announced against this item and let Restart discard its saved position.
             if (isOpeningDifferentItem) audioResumeEventQueue.consume()
             val resumePositionMs = livePositionMs
-                ?: runCatching {
-                    getAudioResumePositionUseCase(
-                        params.handle,
-                        continueRequested = params.resumeFromSavedPosition,
-                    )
-                }.onFailure {
-                    if (it is CancellationException) throw it
-                    Timber.e(it, "Failed to resolve audio resume position")
-                }.getOrNull()
+                ?: params.handle?.let { handle ->
+                    runCatching {
+                        getAudioResumePositionUseCase(
+                            handle,
+                            continueRequested = params.resumeFromSavedPosition,
+                        )
+                    }.onFailure {
+                        if (it is CancellationException) throw it
+                        Timber.e(it, "Failed to resolve audio resume position")
+                    }.getOrNull()
+                }
             shouldAnnounceResume = isOpeningDifferentItem && resumePositionMs != null
             var anySourcesApplied = false
             audioPlayQueueBuilder(params)

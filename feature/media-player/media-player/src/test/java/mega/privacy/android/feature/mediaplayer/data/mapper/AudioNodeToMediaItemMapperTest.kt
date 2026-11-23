@@ -68,6 +68,14 @@ internal class AudioNodeToMediaItemMapperTest {
     }
 
     @Test
+    fun `test that invoke with raw fields does not map the media id when the handle is null`() {
+        val result = underTest(handle = null, uri = uri)
+
+        assertThat(mediaHandleStore.getHandle(result.mediaId)).isNull()
+        assertThat(result.localConfiguration?.uri).isEqualTo(uri)
+    }
+
+    @Test
     fun `test that invoke with raw fields sets uri correctly`() {
         val result = underTest(handle = 1L, uri = uri)
 

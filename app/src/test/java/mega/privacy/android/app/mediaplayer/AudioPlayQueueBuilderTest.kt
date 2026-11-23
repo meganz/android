@@ -57,6 +57,7 @@ import mega.privacy.android.domain.usecase.node.backup.GetBackupsNodeUseCase
 import mega.privacy.android.domain.usecase.setting.MonitorShowHiddenItemsUseCase
 import mega.privacy.android.feature.mediaplayer.data.mapper.AudioNodeToMediaItemMapper
 import mega.privacy.android.shared.nodes.model.NodeSourceTypeInt.AUDIO_BROWSE_ADAPTER
+import mega.privacy.android.shared.nodes.model.NodeSourceTypeInt.EXTERNAL_FILE_ADAPTER
 import mega.privacy.android.shared.nodes.model.NodeSourceTypeInt.INCOMING_SHARES_ADAPTER
 import mega.privacy.android.shared.nodes.model.NodeSourceTypeInt.LINKS_ADAPTER
 import mega.privacy.android.shared.nodes.model.NodeSourceTypeInt.OUTGOING_SHARES_ADAPTER
@@ -188,6 +189,23 @@ class AudioPlayQueueBuilderTest {
                 assertThat(first.newIndexForCurrentItem).isEqualTo(0)
                 assertThat(first.nameToDisplay).isEqualTo("song.mp3")
                 cancelAndIgnoreRemainingEvents()
+            }
+        }
+
+    @Test
+    fun `test that invoke emits the file without a handle when the launch is an external file`() =
+        runTest {
+            val params = buildParams(
+                adapterType = EXTERNAL_FILE_ADAPTER,
+                handle = null,
+                fileName = "song.mp3",
+            )
+
+            underTest(params).test {
+                val first = awaitItem()
+                assertThat(first.mediaItems).hasSize(1)
+                assertThat(first.nameToDisplay).isEqualTo("song.mp3")
+                awaitComplete()
             }
         }
 
@@ -663,7 +681,7 @@ class AudioPlayQueueBuilderTest {
 
     private fun buildParams(
         adapterType: Int = AUDIO_BROWSE_ADAPTER,
-        handle: Long = 123L,
+        handle: Long? = 123L,
         fileName: String = "track.mp3",
         isPlayQueue: Boolean = false,
         parentHandle: Long = INVALID_HANDLE,

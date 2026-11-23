@@ -35,18 +35,21 @@ class AudioNodeToMediaItemMapper @Inject constructor(
     /**
      * Create a [MediaItem] directly from raw fields (for offline items and the fast first-emit).
      *
+     * @param handle the node handle of the item, or null for a file that another app sent, which
+     * has no node. An item without a handle is not registered in [MediaHandleStore], so the
+     * features that need a node (saved position, Continue Where Left Off) skip it.
      * @param displayName optional file name shown before embedded metadata is extracted
      * @param durationMs optional track length, so the play queue can label every item before the
      * player has reached it; the player only reports a duration for the item it is decoding
      */
     operator fun invoke(
-        handle: Long,
+        handle: Long?,
         uri: Uri,
         displayName: String? = null,
         durationMs: Long? = null,
     ): MediaItem {
         val mediaId = UUID.randomUUID().toString()
-        mediaHandleStore.register(mediaId, handle)
+        handle?.let { mediaHandleStore.register(mediaId, it) }
         return MediaItem.Builder()
             .setUri(uri)
             .setMediaId(mediaId)

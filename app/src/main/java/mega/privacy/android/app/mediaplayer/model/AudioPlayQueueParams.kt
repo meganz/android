@@ -18,13 +18,15 @@ import mega.privacy.android.app.utils.Constants.NODE_HANDLES
 import mega.privacy.android.domain.entity.SortOrder
 import mega.privacy.android.navigation.ExtraConstant.INTENT_EXTRA_KEY_NEED_STOP_HTTP_SERVER
 import mega.privacy.android.navigation.ExtraConstant.INTENT_EXTRA_KEY_RESUME_FROM_SAVED_POSITION
+import mega.privacy.android.shared.nodes.model.NodeSourceTypeInt.EXTERNAL_FILE_ADAPTER
 import nz.mega.sdk.MegaApiJava.INVALID_HANDLE
 
 /**
  * Parameters for building an audio play queue, extracted from a launch [Intent].
  *
  * @property adapterType the node-source adapter type
- * @property handle the node handle of the item to play first
+ * @property handle the node handle of the item to play first, or null for a file that another app
+ * sent ([EXTERNAL_FILE_ADAPTER]), which has no node
  * @property fileName display name of the first item
  * @property uri direct stream URI (used for non-folder-link adapters as the first-emit URI)
  * @property parentHandle parent folder node handle (may be [INVALID_HANDLE])
@@ -42,7 +44,7 @@ import nz.mega.sdk.MegaApiJava.INVALID_HANDLE
  */
 data class AudioPlayQueueParams(
     val adapterType: Int,
-    val handle: Long,
+    val handle: Long?,
     val fileName: String,
     val uri: Uri,
     val parentHandle: Long,
@@ -62,9 +64,13 @@ data class AudioPlayQueueParams(
      * composition inputs. The launched item ([handle]/[uri]/[fileName]) and bookkeeping flags
      * are deliberately excluded — relaunching another track of the same queue is still the
      * same queue.
+     *
+     * A file that another app sent is never the same queue: the queue is that one file, and two
+     * launches of it play two different copies.
      */
     fun isSameQueue(other: AudioPlayQueueParams): Boolean =
-        adapterType == other.adapterType &&
+        handle != null && other.handle != null &&
+                adapterType == other.adapterType &&
                 parentHandle == other.parentHandle &&
                 isPlayQueue == other.isPlayQueue &&
                 offlineParentId == other.offlineParentId &&
@@ -86,8 +92,10 @@ data class AudioPlayQueueParams(
 
             val uri = intent.data ?: return null
 
+            val isExternalFile = adapterType == EXTERNAL_FILE_ADAPTER
             val handle = intent.getLongExtra(INTENT_EXTRA_KEY_HANDLE, INVALID_HANDLE)
-            if (handle == INVALID_HANDLE) return null
+                .takeIf { it != INVALID_HANDLE }
+            if (handle == null && !isExternalFile) return null
 
             val fileName = intent.getStringExtra(INTENT_EXTRA_KEY_FILE_NAME) ?: return null
 
@@ -111,7 +119,9 @@ data class AudioPlayQueueParams(
                     INTENT_EXTRA_KEY_PARENT_NODE_HANDLE,
                     INVALID_HANDLE,
                 ),
-                isPlayQueue = intent.getBooleanExtra(INTENT_EXTRA_KEY_IS_PLAYLIST, true),
+                // A file that another app sent has no folder in MEGA, so it has no sibling queue.
+                isPlayQueue = !isExternalFile &&
+                        intent.getBooleanExtra(INTENT_EXTRA_KEY_IS_PLAYLIST, true),
                 offlineParentId = intent.getIntExtra(INTENT_EXTRA_KEY_PARENT_ID, -1),
                 zipPath = intent.getStringExtra(INTENT_EXTRA_KEY_OFFLINE_PATH_DIRECTORY),
                 contactEmail = intent.getStringExtra(INTENT_EXTRA_KEY_CONTACT_EMAIL),

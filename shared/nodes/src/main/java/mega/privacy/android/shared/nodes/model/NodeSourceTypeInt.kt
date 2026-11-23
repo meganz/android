@@ -23,4 +23,10 @@ object NodeSourceTypeInt {
     const val FOLDER_LINK_ADAPTER: Int = 2005
     const val FILE_LINK_ADAPTER: Int = 2019
     const val CHAT_ADAPTER: Int = 2020
+
+    /**
+     * A file that another app sent to MEGA to open. The file has no node, so a launch from this
+     * source carries no node handle.
+     */
+    const val EXTERNAL_FILE_ADAPTER: Int = 2042
 }

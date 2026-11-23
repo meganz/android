@@ -11,6 +11,7 @@ import mega.privacy.android.app.utils.Constants.INVALID_VALUE
 import mega.privacy.android.domain.entity.SortOrder
 import mega.privacy.android.navigation.ExtraConstant.INTENT_EXTRA_KEY_RESUME_FROM_SAVED_POSITION
 import mega.privacy.android.shared.nodes.model.NodeSourceTypeInt.AUDIO_BROWSE_ADAPTER
+import mega.privacy.android.shared.nodes.model.NodeSourceTypeInt.EXTERNAL_FILE_ADAPTER
 import mega.privacy.android.shared.nodes.model.NodeSourceTypeInt.FILE_BROWSER_ADAPTER
 import nz.mega.sdk.MegaApiJava.INVALID_HANDLE
 import org.junit.jupiter.api.Test
@@ -177,6 +178,39 @@ class AudioPlayQueueParamsTest {
         assertThat(first.isSameQueue(second)).isFalse()
     }
 
+    @Test
+    fun `test that from returns params without a handle when the launch is an external file`() {
+        val intent = buildValidIntent().also {
+            whenever(it.getIntExtra(INTENT_EXTRA_KEY_ADAPTER_TYPE, INVALID_VALUE))
+                .thenReturn(EXTERNAL_FILE_ADAPTER)
+            whenever(it.getLongExtra(INTENT_EXTRA_KEY_HANDLE, INVALID_HANDLE))
+                .thenReturn(INVALID_HANDLE)
+        }
+
+        val result = AudioPlayQueueParams.from(intent)
+
+        assertThat(result?.handle).isNull()
+    }
+
+    @Test
+    fun `test that from sets isPlayQueue to false when the launch is an external file`() {
+        val intent = buildValidIntent().also {
+            whenever(it.getIntExtra(INTENT_EXTRA_KEY_ADAPTER_TYPE, INVALID_VALUE))
+                .thenReturn(EXTERNAL_FILE_ADAPTER)
+            whenever(it.getBooleanExtra(INTENT_EXTRA_KEY_IS_PLAYLIST, true)).thenReturn(true)
+        }
+
+        assertThat(AudioPlayQueueParams.from(intent)?.isPlayQueue).isFalse()
+    }
+
+    @Test
+    fun `test that isSameQueue is false when both launches are external files`() {
+        val first = params(adapterType = EXTERNAL_FILE_ADAPTER, handle = null)
+        val second = params(adapterType = EXTERNAL_FILE_ADAPTER, handle = null)
+
+        assertThat(first.isSameQueue(second)).isFalse()
+    }
+
     private fun buildValidIntent(): Intent = mock<Intent>().also {
         whenever(it.getIntExtra(INTENT_EXTRA_KEY_ADAPTER_TYPE, INVALID_VALUE)).thenReturn(1)
         doReturn(mock<Uri>()).whenever(it).data
@@ -186,7 +220,7 @@ class AudioPlayQueueParamsTest {
 
     private fun params(
         adapterType: Int = AUDIO_BROWSE_ADAPTER,
-        handle: Long = 1L,
+        handle: Long? = 1L,
         fileName: String = "a.mp3",
         parentHandle: Long = INVALID_HANDLE,
         offlineParentId: Int = -1,

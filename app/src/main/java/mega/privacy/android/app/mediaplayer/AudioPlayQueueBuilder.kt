@@ -127,10 +127,11 @@ class AudioPlayQueueBuilder @Inject constructor(
 
         // First emit: single item for fast ExoPlayer start.
         val firstUri = if (type == FOLDER_LINK_ADAPTER) {
+            val linkHandle = handle ?: return@flow
             if (isMegaApiFolder(type)) {
-                getLocalFolderLinkFromMegaApiFolderUseCase(handle)
+                getLocalFolderLinkFromMegaApiFolderUseCase(linkHandle)
             } else {
-                getLocalFolderLinkFromMegaApiUseCase(handle)
+                getLocalFolderLinkFromMegaApiUseCase(linkHandle)
             }?.toUri()
         } else {
             params.uri
@@ -326,7 +327,7 @@ class AudioPlayQueueBuilder @Inject constructor(
 
     private suspend fun buildFromOfflineNodes(
         parentId: Int,
-        firstPlayHandle: Long,
+        firstPlayHandle: Long?,
     ): Pair<List<MediaItem>, Int?>? = runCatching {
         val list = getOfflineNodesByParentIdUseCase(parentId)
         val mediaItems = mutableListOf<MediaItem>()
@@ -437,7 +438,7 @@ class AudioPlayQueueBuilder @Inject constructor(
 
     private fun buildFromZipFiles(
         zipPath: String?,
-        firstPlayHandle: Long,
+        firstPlayHandle: Long?,
     ): Pair<List<MediaItem>, Int?>? {
         zipPath ?: return null
         val files = File(zipPath).parentFile?.listFiles()
@@ -465,7 +466,7 @@ class AudioPlayQueueBuilder @Inject constructor(
     private suspend fun buildFromTypedNodes(
         type: Int,
         nodes: List<TypedAudioNode>,
-        handle: Long,
+        handle: Long?,
         showHiddenItems: Boolean,
         isPaidAccount: Boolean,
         isBusinessExpired: Boolean,
