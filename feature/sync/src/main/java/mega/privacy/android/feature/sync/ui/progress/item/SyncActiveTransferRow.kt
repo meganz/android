@@ -1,7 +1,6 @@
 package mega.privacy.android.feature.sync.ui.progress.item
 
 import androidx.annotation.DrawableRes
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -16,7 +15,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
@@ -39,6 +37,8 @@ import mega.privacy.android.feature.sync.domain.entity.progress.SyncTransferStat
 import mega.privacy.android.feature.sync.ui.model.progress.SyncActiveTransferUiModel
 import mega.privacy.android.icon.pack.IconPack
 import mega.privacy.android.icon.pack.R as iconPackR
+import mega.privacy.android.shared.nodes.components.NodeThumbnailView
+import mega.privacy.android.shared.nodes.components.ThumbnailLayoutType
 
 /**
  * One transfer of the Active tab. It has no control: no tap, swipe, handle or pause button. An in
@@ -77,10 +77,12 @@ internal fun SyncActiveTransferRow(
             modifier = Modifier.padding(start = 12.dp, end = 16.dp, top = 8.dp, bottom = 10.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Image(
-                painter = painterResource(fileTypeResId),
+            NodeThumbnailView(
+                data = model.thumbnailData,
                 contentDescription = null,
+                defaultImage = fileTypeResId,
                 modifier = Modifier.size(32.dp),
+                layoutType = ThumbnailLayoutType.List,
             )
             Column(
                 modifier = Modifier

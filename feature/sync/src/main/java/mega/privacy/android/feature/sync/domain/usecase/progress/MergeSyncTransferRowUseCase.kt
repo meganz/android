@@ -20,8 +20,20 @@ internal class MergeSyncTransferRowUseCase @Inject constructor() {
         val syncId = stored.syncId
         // An attributed row needs no path; an unattributed row keeps its path so that later roots can attribute it.
         val path = if (syncId != null) null else entry.path ?: stored.path
-        return if (merged.syncId == syncId && merged.path == path) merged else merged.copy(syncId = syncId, path = path)
+        // Only the first event of a transfer reads the handles, so a progress update must not lose them.
+        val nodeHandle = merged.nodeHandle.orElse(stored.nodeHandle)
+        val parentHandle = merged.parentHandle.orElse(stored.parentHandle)
+        return if (
+            merged.syncId == syncId && merged.path == path &&
+            merged.nodeHandle == nodeHandle && merged.parentHandle == parentHandle
+        ) {
+            merged
+        } else {
+            merged.copy(syncId = syncId, path = path, nodeHandle = nodeHandle, parentHandle = parentHandle)
+        }
     }
+
+    private fun Long.orElse(stored: Long) = if (this == SyncTransferEntry.NO_HANDLE) stored else this
 
     // A stale ACTIVE after a pause must not undo the pause, so only a settled state clears it.
     private fun resolvedPause(optimisticPause: Boolean?, state: TransferState): Boolean? = when (optimisticPause) {

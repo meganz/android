@@ -1,6 +1,8 @@
 package mega.privacy.android.feature.sync.ui.mapper.progress
 
 import com.google.common.truth.Truth.assertThat
+import mega.privacy.android.domain.entity.node.NodeId
+import mega.privacy.android.domain.entity.node.thumbnail.ThumbnailRequest
 import mega.privacy.android.domain.entity.transfer.TransferState
 import mega.privacy.android.feature.sync.domain.entity.progress.SyncProgressBlockers
 import mega.privacy.android.feature.sync.domain.entity.progress.SyncTransferDirection
@@ -262,6 +264,34 @@ class SyncActiveTransferUiModelMapperTest {
         )
 
         assertThat(result.isTransferOverQuota).isFalse()
+    }
+
+    @Test
+    fun `test that invoke asks for the node thumbnail of a download with a known node`() {
+        val result = map(
+            entry = entry(tag = 1, direction = SyncTransferDirection.Download).copy(nodeHandle = 42L),
+        )
+
+        assertThat(result.thumbnailData).isEqualTo(ThumbnailRequest(NodeId(42L)))
+    }
+
+    @Test
+    fun `test that invoke asks for no thumbnail when the node of a download is unknown`() {
+        val result = map(
+            entry = entry(tag = 1, direction = SyncTransferDirection.Download)
+                .copy(nodeHandle = SyncTransferEntry.NO_HANDLE),
+        )
+
+        assertThat(result.thumbnailData).isNull()
+    }
+
+    @Test
+    fun `test that invoke asks for no thumbnail for an upload`() {
+        val result = map(
+            entry = entry(tag = 1, direction = SyncTransferDirection.Upload).copy(nodeHandle = 42L),
+        )
+
+        assertThat(result.thumbnailData).isNull()
     }
 
     private fun map(

@@ -1,6 +1,7 @@
 package mega.privacy.android.feature.sync.ui.model.progress
 
 import androidx.compose.runtime.Immutable
+import mega.privacy.android.domain.entity.node.thumbnail.ThumbnailData
 import mega.privacy.android.feature.sync.domain.entity.progress.SyncTransferDirection
 import mega.privacy.android.feature.sync.domain.entity.progress.SyncTransferStatus
 
@@ -20,6 +21,7 @@ internal sealed interface SyncActiveListItem {
  * @property isOwnPause The SDK pause or an optimistic pause of the row, never the app-wide pause
  * @property lastErrorCode Set only for the Retrying status and the two quota statuses
  * @property band The desktop priority band of the row; only the relative order is meaningful
+ * @property thumbnailData The thumbnail to load in place of the file type icon; null when there is none
  */
 @Immutable
 internal data class SyncActiveTransferUiModel(
@@ -39,6 +41,7 @@ internal data class SyncActiveTransferUiModel(
     val lastErrorCode: Int?,
     val isDraggable: Boolean,
     val band: Int,
+    val thumbnailData: ThumbnailData? = null,
 )
 
 /** The moves a row can offer; the ViewModel maps them to the domain moves. */

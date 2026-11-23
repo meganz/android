@@ -75,6 +75,29 @@ internal class MergeSyncTransferRowUseCaseTest {
     }
 
     @Test
+    fun `test that invoke keeps the node handles of the stored row when the entry has none`() {
+        val stored = row(entry(TransferState.STATE_QUEUED).copy(nodeHandle = 11L, parentHandle = 12L))
+
+        val merged = underTest(stored, entry(TransferState.STATE_ACTIVE, n = 2L))
+
+        assertThat(merged.entry.nodeHandle).isEqualTo(11L)
+        assertThat(merged.entry.parentHandle).isEqualTo(12L)
+    }
+
+    @Test
+    fun `test that invoke takes the node handles of the entry when the entry has them`() {
+        val stored = row(entry(TransferState.STATE_QUEUED).copy(nodeHandle = 11L, parentHandle = 12L))
+
+        val merged = underTest(
+            stored,
+            entry(TransferState.STATE_ACTIVE, n = 2L).copy(nodeHandle = 21L, parentHandle = 22L),
+        )
+
+        assertThat(merged.entry.nodeHandle).isEqualTo(21L)
+        assertThat(merged.entry.parentHandle).isEqualTo(22L)
+    }
+
+    @Test
     fun `test that invoke drops the path of the entry when the stored row is attributed`() {
         val stored = row(entry(TransferState.STATE_QUEUED).copy(syncId = 7L))
 
