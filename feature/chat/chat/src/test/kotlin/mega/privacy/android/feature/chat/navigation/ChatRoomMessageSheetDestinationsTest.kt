@@ -1,5 +1,8 @@
 package mega.privacy.android.feature.chat.navigation
 
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.height
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsOff
 import androidx.compose.ui.test.assertIsOn
@@ -7,6 +10,8 @@ import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.unit.dp
 import androidx.navigation3.runtime.NavEntry
 import androidx.navigation3.runtime.NavKey
 import androidx.navigation3.runtime.entryProvider
@@ -118,6 +123,30 @@ class ChatRoomMessageSheetDestinationsTest {
     }
 
     @Test
+    fun `test that the options sheet scrolls to the last action when the screen is short`() {
+        setContent(
+            key = optionsKey(actions = MessageAction.entries),
+            modifier = Modifier.height(SHORT_SCREEN_HEIGHT.dp),
+        )
+
+        composeTestRule.onNodeWithTag(messageSheetActionTag(MessageAction.Delete))
+            .performScrollTo()
+            .assertIsDisplayed()
+    }
+
+    @Test
+    fun `test that the not sent sheet scrolls to the last action when the screen is short`() {
+        setContent(
+            key = notSentKey(actions = listOf(MessageAction.Retry, MessageAction.Delete)),
+            modifier = Modifier.height(VERY_SHORT_SCREEN_HEIGHT.dp),
+        )
+
+        composeTestRule.onNodeWithTag(messageSheetActionTag(MessageAction.Delete))
+            .performScrollTo()
+            .assertIsDisplayed()
+    }
+
+    @Test
     fun `test that the options sheet switch is on when the file is available offline`() {
         setContent(
             optionsKey(actions = listOf(MessageAction.AvailableOffline), isAvailableOffline = true)
@@ -202,13 +231,15 @@ class ChatRoomMessageSheetDestinationsTest {
         actions = actions,
     )
 
-    private fun setContent(key: NavKey) {
+    private fun setContent(key: NavKey, modifier: Modifier = Modifier) {
         val entry = underTest(key)
-        composeTestRule.setContent { entry.Content() }
+        composeTestRule.setContent { Box(modifier = modifier) { entry.Content() } }
     }
 
     private companion object {
         const val CHAT_ID = 123L
         const val MESSAGE_ID = 456L
+        const val SHORT_SCREEN_HEIGHT = 200
+        const val VERY_SHORT_SCREEN_HEIGHT = 100
     }
 }

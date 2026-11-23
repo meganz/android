@@ -5,6 +5,8 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
 import androidx.compose.ui.Modifier
@@ -68,6 +70,9 @@ internal fun ChatRoomMessageOptionsSheet(
     Column(
         modifier = modifier
             .fillMaxWidth()
+            // The sheet has no height limit, so a long list of actions must scroll on a short
+            // screen, for example in landscape.
+            .verticalScroll(rememberScrollState())
             .testTag(CHAT_ROOM_MESSAGE_OPTIONS_SHEET_TAG)
     ) {
         AddReactionsSheetItem(
@@ -105,6 +110,7 @@ internal fun ChatRoomMessageNotSentSheet(
     Column(
         modifier = modifier
             .fillMaxWidth()
+            .verticalScroll(rememberScrollState())
             .testTag(CHAT_ROOM_MESSAGE_NOT_SENT_SHEET_TAG)
     ) {
         SecondaryHeaderListItem(
