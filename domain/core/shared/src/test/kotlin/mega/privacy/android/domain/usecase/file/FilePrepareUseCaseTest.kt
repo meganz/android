@@ -12,7 +12,11 @@ import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.TestInstance
 import org.junit.jupiter.api.io.TempDir
+import org.junit.jupiter.params.ParameterizedTest
+import org.junit.jupiter.params.provider.ValueSource
 import org.mockito.kotlin.any
+import org.mockito.kotlin.argumentCaptor
+import org.mockito.kotlin.eq
 import org.mockito.kotlin.doAnswer
 import org.mockito.kotlin.mock
 import org.mockito.kotlin.never
@@ -131,4 +135,44 @@ class FilePrepareUseCaseTest {
             assertThat(underTest(uris)).containsExactly(pipeDocument)
             verify(fileSystemRepository, never()).copyContentUriToFile(any(), any())
         }
+
+    @ParameterizedTest
+    @ValueSource(
+        strings = [
+            "../../databases/track.gpx",
+            "/data/data/other/track.gpx",
+            "..\\..\\track.gpx",
+            "folder/../track.gpx",
+        ]
+    )
+    fun `test that invoke requests a cache file with a plain name when the name has path segments`(
+        name: String,
+    ) = runTest {
+        val uris = listOf(contentUri)
+        whenever(fileSystemRepository.getDocumentEntities(uris))
+            .thenReturn(listOf(pipeDocument.copy(name = name)))
+        whenever(fileSystemRepository.isRegularFile(contentUri)).thenReturn(false)
+
+        underTest(uris)
+
+        verify(getCacheFileUseCase).invoke(cacheFolderName, "track.gpx")
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = ["..", ".", "", " ", "../", "folder/.."])
+    fun `test that invoke requests a cache file with a generated name when the name has no file name`(
+        name: String,
+    ) = runTest {
+        val uris = listOf(contentUri)
+        whenever(fileSystemRepository.getDocumentEntities(uris))
+            .thenReturn(listOf(pipeDocument.copy(name = name)))
+        whenever(fileSystemRepository.isRegularFile(contentUri)).thenReturn(false)
+
+        underTest(uris)
+
+        val captor = argumentCaptor<String>()
+        verify(getCacheFileUseCase).invoke(eq(cacheFolderName), captor.capture())
+        assertThat(captor.firstValue).startsWith(FilePrepareUseCase.FALLBACK_FILE_NAME_PREFIX)
+        assertThat(captor.firstValue).doesNotContain("/")
+    }
 }

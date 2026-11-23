@@ -178,6 +178,73 @@ class CacheFolderFacadeTest {
         assertThat(actual).isNull()
     }
 
+    @ParameterizedTest
+    @MethodSource("provideNamesInsideCacheFolder")
+    fun `test that getCacheFile returns the file when the name stays inside the cache folder`(
+        fileName: String,
+        @TempDir tempDir: File,
+    ) {
+        whenever(context.cacheDir) doReturn tempDir
+
+        val actual = underTest.getCacheFile(CACHE_FOLDER_NAME, fileName)
+
+        assertThat(actual).isEqualTo(File(File(tempDir, CACHE_FOLDER_NAME), fileName))
+    }
+
+    @ParameterizedTest
+    @MethodSource("provideNamesOutsideCacheFolder")
+    fun `test that getCacheFile returns null when the name points outside the cache folder`(
+        fileName: String,
+        @TempDir tempDir: File,
+    ) {
+        whenever(context.cacheDir) doReturn tempDir
+
+        val actual = underTest.getCacheFile(CACHE_FOLDER_NAME, fileName)
+
+        assertThat(actual).isNull()
+    }
+
+    @ParameterizedTest
+    @MethodSource("provideNamesInsideCacheFolder")
+    fun `test that getCacheFileAsync returns the file when the name stays inside the cache folder`(
+        fileName: String,
+        @TempDir tempDir: File,
+    ) = runTest {
+        whenever(context.cacheDir) doReturn tempDir
+
+        val actual = underTest.getCacheFileAsync(CACHE_FOLDER_NAME, fileName)
+
+        assertThat(actual).isEqualTo(File(File(tempDir, CACHE_FOLDER_NAME), fileName))
+    }
+
+    @ParameterizedTest
+    @MethodSource("provideNamesOutsideCacheFolder")
+    fun `test that getCacheFileAsync returns null when the name points outside the cache folder`(
+        fileName: String,
+        @TempDir tempDir: File,
+    ) = runTest {
+        whenever(context.cacheDir) doReturn tempDir
+
+        val actual = underTest.getCacheFileAsync(CACHE_FOLDER_NAME, fileName)
+
+        assertThat(actual).isNull()
+    }
+
+    private fun provideNamesInsideCacheFolder() = listOf(
+        "hello.txt",
+        "sub/hello.txt",
+        "sub/../hello.txt",
+        "/data/hello.txt",
+    )
+
+    private fun provideNamesOutsideCacheFolder() = listOf(
+        "../hello.txt",
+        "../../databases/hello.db",
+        "sub/../../hello.txt",
+        "..",
+        "../${CACHE_FOLDER_NAME}2/hello.txt",
+    )
+
     private fun createCachedFile(
         dir: File,
         name: String,
@@ -218,6 +285,7 @@ class CacheFolderFacadeTest {
     )
 }
 
+private const val CACHE_FOLDER_NAME = "tempMEGA"
 private const val PREVIEW_FILE_NAME = "document.docx"
 private const val NODE_SIZE = 2048L
 private const val NODE_MODIFICATION_TIME = 1_700_000_000L

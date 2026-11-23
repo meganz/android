@@ -69,7 +69,7 @@ internal class CacheFolderFacade @Inject constructor(
     override fun getCacheFile(folderName: String, fileName: String?): File? {
         return getCacheFolder(folderName)?.takeIf { it.exists() }?.let {
             fileName?.let { nonNullFileName ->
-                File(it, nonNullFileName)
+                File(it, nonNullFileName).takeIfInside(it)
             }
         }
     }
@@ -77,9 +77,20 @@ internal class CacheFolderFacade @Inject constructor(
     override suspend fun getCacheFileAsync(folderName: String, fileName: String?) =
         getCacheFolderAsync(folderName)?.takeIf { it.exists() }?.let {
             fileName?.let { nonNullFileName ->
-                File(it, nonNullFileName)
+                File(it, nonNullFileName).takeIfInside(it)
             }
         }
+
+    /**
+     * Returns this file only if its canonical path is inside [folder], because the file name can
+     * come from another app and can contain ".." segments or a symbolic link.
+     */
+    private fun File.takeIfInside(folder: File): File? = runCatching {
+        val folderPath = folder.canonicalPath + File.separator
+        takeIf { canonicalPath.startsWith(folderPath) }
+    }.onFailure {
+        Timber.w(it, "Unable to resolve the canonical path of the cache file")
+    }.getOrNull()
 
     override suspend fun getCacheSize(): Long = withContext(ioDispatcher) {
         Timber.d("getCacheSize")
