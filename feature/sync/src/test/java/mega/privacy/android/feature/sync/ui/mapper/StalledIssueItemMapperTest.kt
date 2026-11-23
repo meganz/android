@@ -13,6 +13,7 @@ import mega.privacy.android.feature.sync.domain.entity.StalledIssueResolutionAct
 import mega.privacy.android.feature.sync.ui.mapper.stalledissue.StalledIssueDetailInfoMapper
 import mega.privacy.android.feature.sync.ui.mapper.stalledissue.StalledIssueItemMapper
 import mega.privacy.android.feature.sync.ui.mapper.stalledissue.StalledIssueResolutionActionMapper
+import mega.privacy.android.feature.sync.ui.mapper.stalledissue.UserFacingCloudPathMapper
 import mega.privacy.android.feature.sync.ui.model.StalledIssueDetailedInfo
 import mega.privacy.android.feature.sync.ui.model.StalledIssueUiItem
 import mega.privacy.android.icon.pack.R as iconPackR
@@ -48,6 +49,7 @@ internal class StalledIssueItemMapperTest {
             stalledIssueResolutionActionMapper = stalledIssueResolutionActionMapper,
             fileTypeIconMapper = fileTypeIconMapper,
             stalledIssueDetailInfoMapper = stalledIssueDetailInfoMapper,
+            userFacingCloudPathMapper = UserFacingCloudPathMapper(),
         )
     }
 
@@ -282,6 +284,27 @@ internal class StalledIssueItemMapperTest {
         verify(stalledIssueResolutionActionMapper).invoke(StallIssueType.DownloadIssue, false)
     }
 
+
+    @Test
+    fun `test that a backup issue shows its path from the backup folder`() = runTest {
+        val stalledIssue = StalledIssue(
+            syncId = 1L,
+            nodeIds = listOf(NodeId(3L)),
+            localPaths = emptyList(),
+            issueType = StallIssueType.NamesWouldClashWhenSynced,
+            conflictName = "conflict",
+            nodeNames = listOf("//in/Backups/BwOeQALCaKTdGf5fHloGOfdQ/BackupC/deep/d1/file.txt"),
+            id = "1_3_0",
+        )
+        whenever(stalledIssueDetailInfoMapper(stalledIssue))
+            .thenReturn(StalledIssueDetailedInfo("Title", "Description"))
+        whenever(stalledIssueResolutionActionMapper(any(), any())).thenReturn(emptyList())
+
+        val result = underTest(stalledIssue, emptyList())
+
+        assertThat(result.displayedName).isEqualTo("file.txt")
+        assertThat(result.displayedPath).isEqualTo("/BackupC/deep/d1")
+    }
 
     @Test
     fun `test that StalledIssueUiItem is mapped back to StalledIssue`() {

@@ -20,6 +20,7 @@ internal class StalledIssueItemMapper @Inject constructor(
     private val stalledIssueResolutionActionMapper: StalledIssueResolutionActionMapper,
     private val fileTypeIconMapper: FileTypeIconMapper,
     private val stalledIssueDetailInfoMapper: StalledIssueDetailInfoMapper,
+    private val userFacingCloudPathMapper: UserFacingCloudPathMapper,
 ) {
 
     /**
@@ -38,7 +39,8 @@ internal class StalledIssueItemMapper @Inject constructor(
             nodes.size >= 2 && nodes.all { it is FolderNode }
         val detailedInfo = stalledIssueDetailInfoMapper(stalledIssueEntity)
         val nameAndPath =
-            stalledIssueEntity.nodeNames.takeIf { it.isNotEmpty() }?.firstOrNull()?.split("/")
+            stalledIssueEntity.nodeNames.takeIf { it.isNotEmpty() }?.firstOrNull()
+                ?.let { userFacingCloudPathMapper(it).split("/") }
                 ?: stalledIssueEntity.localPaths.takeIf { it.isNotEmpty() }?.firstOrNull()
                     ?.let {
                         // [tree, primary:Ringtones, document, primary:Ringtones, Folder 1, Folder 1, Folder 1, F01.pdf]
