@@ -5,17 +5,21 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.cancel
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.conflate
 import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.firstOrNull
+import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.launchIn
@@ -269,8 +273,39 @@ internal class DefaultPhotosRepository @Inject constructor(
         }
     }
 
+    /**
+     * The media nodes of one account session. [clearCache] cancels [scope] and replaces the
+     * session, so that the next account does not get the list that [nodes] replays for the
+     * previous account, and the media search and the node update collector of the previous session
+     * stop.
+     */
+    private class MediaTypedNodesSession(
+        val scope: CoroutineScope,
+        val nodes: SharedFlow<List<TypedNode>>,
+    )
+
+    private val mediaTypedNodesSession = MutableStateFlow(createMediaTypedNodesSession())
+
+    override val monitorMediaTypedNodes: Flow<List<TypedNode>> =
+        mediaTypedNodesSession.flatMapLatest { it.nodes }
+
+    private fun createMediaTypedNodesSession(): MediaTypedNodesSession {
+        val scope = CoroutineScope(
+            appScope.coroutineContext + SupervisorJob(appScope.coroutineContext[Job])
+        )
+        val nodes = mediaTypedNodesFlow().shareIn(
+            scope = scope,
+            // Keep the media nodes warm briefly after the grid stops collecting, so
+            // opening the image viewer (a separate Activity) reuses the cached list via
+            // replay instead of re-running a full-account media search.
+            started = SharingStarted.WhileSubscribed(stopTimeoutMillis = MEDIA_TYPED_NODES_KEEP_ALIVE_MS),
+            replay = 1
+        )
+        return MediaTypedNodesSession(scope = scope, nodes = nodes)
+    }
+
     @OptIn(FlowPreview::class)
-    override val monitorMediaTypedNodes: Flow<List<TypedNode>> = flow {
+    private fun mediaTypedNodesFlow(): Flow<List<TypedNode>> = flow {
         val initialNodes = getMediaTypedNodes()
         val currentNodes = LinkedHashMap<NodeId, TypedNode>(initialNodes.size)
         initialNodes.forEach { currentNodes[it.id] = it }
@@ -316,14 +351,6 @@ internal class DefaultPhotosRepository @Inject constructor(
             }
     }
         .flowOn(ioDispatcher)
-        .shareIn(
-            scope = appScope,
-            // Keep the media nodes warm briefly after the grid stops collecting, so
-            // opening the image viewer (a separate Activity) reuses the cached list via
-            // replay instead of re-running a full-account media search.
-            started = SharingStarted.WhileSubscribed(stopTimeoutMillis = MEDIA_TYPED_NODES_KEEP_ALIVE_MS),
-            replay = 1
-        )
 
     override suspend fun getMediaTimelineSections(
         filter: MediaTimelineFilter,
@@ -1323,6 +1350,14 @@ internal class DefaultPhotosRepository @Inject constructor(
 
         photosFlow.value = null
         imageNodesFlow.value = null
+
+        page = 0L
+        paginatedPhotosCache.clear()
+        paginatedPhotosFlow.value = null
+
+        val previousMediaTypedNodesSession = mediaTypedNodesSession.value
+        mediaTypedNodesSession.value = createMediaTypedNodesSession()
+        previousMediaTypedNodesSession.scope.cancel()
 
         appScope.launch { uiPreferencesGateway.setPhotosRecentQueries(listOf()) }
     }

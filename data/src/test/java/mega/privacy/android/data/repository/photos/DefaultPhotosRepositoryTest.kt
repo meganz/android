@@ -83,6 +83,7 @@ import org.mockito.kotlin.doReturn
 import org.mockito.kotlin.eq
 import org.mockito.kotlin.mock
 import org.mockito.kotlin.never
+import org.mockito.kotlin.times
 import org.mockito.kotlin.verify
 import org.mockito.kotlin.whenever
 import java.time.LocalDateTime
@@ -1629,6 +1630,133 @@ class DefaultPhotosRepositoryTest {
                 cancelAndConsumeRemainingEvents()
             }
         }
+
+    @Test
+    fun `test that monitorMediaTypedNodes does not replay the previous list after clearCache`() =
+        runTest(ioDispatcher) {
+            val (previousTypedNode, nextTypedNode) = stubMediaSearchForTwoAccounts()
+
+            underTest = createUnderTest()
+
+            underTest.monitorMediaTypedNodes.test {
+                assertThat(awaitItem()).containsExactly(previousTypedNode)
+                cancelAndIgnoreRemainingEvents()
+            }
+
+            underTest.clearCache()
+
+            underTest.monitorMediaTypedNodes.test {
+                assertThat(awaitItem()).containsExactly(nextTypedNode)
+                cancelAndIgnoreRemainingEvents()
+            }
+        }
+
+    @Test
+    fun `test that monitorMediaTypedNodes emits the new search result to an active subscriber when clearCache is called`() =
+        runTest(ioDispatcher) {
+            val (previousTypedNode, nextTypedNode) = stubMediaSearchForTwoAccounts()
+
+            underTest = createUnderTest()
+
+            underTest.monitorMediaTypedNodes.test {
+                assertThat(awaitItem()).containsExactly(previousTypedNode)
+                underTest.clearCache()
+                assertThat(awaitItem()).containsExactly(nextTypedNode)
+                cancelAndIgnoreRemainingEvents()
+            }
+        }
+
+    @Test
+    fun `test that monitorMediaTypedNodes ignores node updates of the previous session after clearCache`() =
+        runTest(ioDispatcher) {
+            val (previousTypedNode, _) = stubMediaSearchForTwoAccounts()
+            val previousNodeUpdates = MutableSharedFlow<NodeUpdate>()
+            whenever(nodeRepository.monitorNodeUpdates())
+                .thenReturn(previousNodeUpdates, flowOf())
+
+            underTest = createUnderTest()
+
+            underTest.monitorMediaTypedNodes.test {
+                assertThat(awaitItem()).containsExactly(previousTypedNode)
+                cancelAndIgnoreRemainingEvents()
+            }
+
+            underTest.clearCache()
+
+            assertThat(previousNodeUpdates.subscriptionCount.value).isEqualTo(0)
+        }
+
+    @Test
+    fun `test that loadNextPageOfPhotos starts from the first page after clearCache`() =
+        runTest(ioDispatcher) {
+            val megaNode = createMegaNode(handle = 1L, name = "photo.jpg")
+            val photo = mock<Photo.Image> {
+                on { id }.thenReturn(1L)
+                on { modificationTime }.thenReturn(LocalDateTime.now())
+            }
+            listOf(SearchCategory.IMAGES, SearchCategory.VIDEO).forEach { category ->
+                whenever(
+                    megaSearchFilterMapper(
+                        parentHandle = null,
+                        searchQuery = "",
+                        searchTarget = SearchTarget.ROOT_NODES,
+                        searchCategory = category,
+                    )
+                ).thenReturn(mock())
+            }
+            whenever(cancelTokenProvider.getOrCreateCancelToken()).thenReturn(mock())
+            whenever(megaSearchPageMapper(any(), any())).thenReturn(mock())
+            whenever(megaApiGateway.searchWithFilter(any(), any(), any(), anyOrNull()))
+                .thenReturn(listOf(megaNode))
+            whenever(
+                photoMapper(
+                    node = megaNode,
+                    albumPhotoId = null,
+                    requireSerializedData = false,
+                    isAvailableOffline = false
+                )
+            ).thenReturn(photo)
+
+            underTest = createUnderTest()
+
+            underTest.loadNextPageOfPhotos()
+            underTest.clearCache()
+            underTest.loadNextPageOfPhotos()
+
+            verify(megaSearchPageMapper, times(2)).invoke(0L, 500L)
+            verify(megaSearchPageMapper, never()).invoke(500L, 500L)
+        }
+
+    /**
+     * Stubs the media search to return one node for the first search and another node for the
+     * next search, so that each search stands for a different account.
+     */
+    private suspend fun stubMediaSearchForTwoAccounts(): Pair<TypedFileNode, TypedFileNode> {
+        val filter = mock<MegaSearchFilter>()
+        val token = mock<MegaCancelToken>()
+        val previousNode = createMegaNode(handle = 1L, name = "previous.jpg")
+        val nextNode = createMegaNode(handle = 2L, name = "next.jpg")
+        whenever(
+            megaSearchFilterMapper(
+                parentHandle = null,
+                searchQuery = "",
+                searchTarget = SearchTarget.ROOT_NODES,
+                searchCategory = SearchCategory.ALL_MEDIA,
+            )
+        ).thenReturn(filter)
+        whenever(cancelTokenProvider.getOrCreateCancelToken()).thenReturn(token)
+        whenever(
+            megaApiGateway.searchWithFilter(filter, MegaApiJava.ORDER_MODIFICATION_DESC, token)
+        ).thenReturn(listOf(previousNode), listOf(nextNode))
+        whenever(megaApiGateway.isInRubbish(any())).thenReturn(false)
+        val previousTypedNode = mock<TypedFileNode> { on { id }.thenReturn(NodeId(1L)) }
+        val nextTypedNode = mock<TypedFileNode> { on { id }.thenReturn(NodeId(2L)) }
+        whenever(typedNodeMapper(megaNode = previousNode, folderTypeData = null, offline = null))
+            .thenReturn(previousTypedNode)
+        whenever(typedNodeMapper(megaNode = nextNode, folderTypeData = null, offline = null))
+            .thenReturn(nextTypedNode)
+        return previousTypedNode to nextTypedNode
+    }
 
     @Test
     fun `test that monitorMediaTypedNodes does not emit when unchanged node update is received`() =

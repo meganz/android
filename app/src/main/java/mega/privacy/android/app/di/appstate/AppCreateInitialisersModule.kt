@@ -10,6 +10,7 @@ import mega.privacy.android.app.appstate.global.initialisation.appcreate.CallAud
 import mega.privacy.android.app.appstate.global.initialisation.appcreate.CallObserverInitialiser
 import mega.privacy.android.app.appstate.global.initialisation.appcreate.CameraUploadsWorkerNotificationInitialiser
 import mega.privacy.android.app.appstate.global.initialisation.appcreate.ChatApiInitialiser
+import mega.privacy.android.app.appstate.global.initialisation.appcreate.ClearImageMemoryCacheOnLogoutInitialiser
 import mega.privacy.android.app.appstate.global.initialisation.appcreate.CloudDriveDocumentProviderInitialiser
 import mega.privacy.android.app.appstate.global.initialisation.appcreate.CoilImageLoaderInitialiser
 import mega.privacy.android.app.appstate.global.initialisation.appcreate.CrashReportingInitialiser
@@ -87,6 +88,7 @@ internal class AppCreateInitialisersModule {
         cloudDriveDocumentProviderInitialiser: CloudDriveDocumentProviderInitialiser,
         sessionCheckStateInitialiser: SessionCheckStateInitialiser,
         zipCacheCleanupInitialiser: ZipCacheCleanupInitialiser,
+        clearImageMemoryCacheOnLogoutInitialiser: ClearImageMemoryCacheOnLogoutInitialiser,
     ): Set<@JvmSuppressWildcards AsyncAppCreateInitialiser> = setOf(
         miscFlagsInitialiser,
         apiServerInitialiser,
@@ -101,6 +103,7 @@ internal class AppCreateInitialisersModule {
         cloudDriveDocumentProviderInitialiser,
         sessionCheckStateInitialiser,
         zipCacheCleanupInitialiser,
+        clearImageMemoryCacheOnLogoutInitialiser,
     )
 
     @Provides
