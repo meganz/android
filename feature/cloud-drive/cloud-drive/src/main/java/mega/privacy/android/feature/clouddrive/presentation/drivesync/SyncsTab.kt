@@ -28,9 +28,10 @@ import mega.privacy.android.navigation.destination.UpgradeAccountNavKey
  * The Syncs tab of the Drive screen, shared by [DriveSyncScreen] and [LegacyDriveSyncScreen] so a
  * change to it lands in both during the pagination flag window.
  *
- * @param contentPadding The padding the host scaffold gives its content. Only the start and end
- * values are applied, so that the cards stay clear of a side navigation bar in landscape. The host
- * applies the top value, and the sync list adds its own bottom space for the FAB.
+ * @param contentPadding The padding the host scaffold gives its content. The start, end and bottom
+ * values are applied, so that the cards stay clear of a side navigation bar and of the system bar
+ * in landscape. The host applies the top value, and the sync list adds its own bottom space for
+ * the FAB, which the scaffold places above the bottom value.
  */
 @Composable
 internal fun SyncsTab(
@@ -52,6 +53,7 @@ internal fun SyncsTab(
         modifier = Modifier.padding(
             start = contentPadding.calculateStartPadding(layoutDirection),
             end = contentPadding.calculateEndPadding(layoutDirection),
+            bottom = contentPadding.calculateBottomPadding(),
         )
     ) {
         SyncListRoute(
