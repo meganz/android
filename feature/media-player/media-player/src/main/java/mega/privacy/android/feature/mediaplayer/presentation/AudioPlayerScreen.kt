@@ -109,7 +109,11 @@ internal const val AUDIO_PLAYER_CONTENT_TAG = "audio_player:content"
  * straight to the previous track, unlike [onPreviousClicked], which restarts the current one
  * when it has played for more than a few seconds.
  * @param onBackPressed Called when the back button in the top bar is tapped.
- * @param onMoreActionsClicked Called when the more actions button in the top bar is tapped.
+ * @param onMoreActionsClicked Called when the more actions button in the top bar is tapped. The
+ * button is hidden when this is null, for example for a file that another app sent, which has no
+ * node actions.
+ * @param onSaveToMegaClicked Called when the "Save to MEGA" button in the top bar is tapped. The
+ * button is shown only when this is not null.
  * @param onToggleMode Called when the user taps the mode button to switch between podcast/music.
  * @param onSeekForward15 Called when the user taps the +15 s button (podcast mode only).
  * @param onSeekBackward15 Called when the user taps the −15 s button (podcast mode only).
@@ -139,7 +143,7 @@ fun AudioPlayerScreen(
     onShuffleClicked: () -> Unit,
     onRepeatClicked: () -> Unit,
     onBackPressed: () -> Unit,
-    onMoreActionsClicked: () -> Unit,
+    onMoreActionsClicked: (() -> Unit)?,
     onToggleMode: () -> Unit,
     onSeekForward15: () -> Unit,
     onSeekBackward15: () -> Unit,
@@ -155,6 +159,7 @@ fun AudioPlayerScreen(
     onQueueButtonPressed: () -> Unit = {},
     onSwipeToNext: () -> Unit = {},
     onSwipeToPrevious: () -> Unit = {},
+    onSaveToMegaClicked: (() -> Unit)? = null,
 ) {
     AndroidTheme(isDark = true, useLegacyStatusBarColor = false) {
         // Must be the first child — see AudioPlayerWindowEffect KDoc for ordering requirements.
@@ -246,6 +251,7 @@ fun AudioPlayerScreen(
                             onMoreActionsClicked = onMoreActionsClicked,
                             title = topBarTitle,
                             subtitle = topBarSubtitle,
+                            onSaveToMegaClicked = onSaveToMegaClicked,
                         )
                     }
                 ) { innerPadding ->
@@ -452,7 +458,7 @@ private fun AudioPlayerQueueOverlay(
     queueContent: @Composable (Modifier, LazyListState) -> Unit,
     lazyListState: LazyListState,
     onClose: () -> Unit,
-    onMoreActionsClicked: () -> Unit,
+    onMoreActionsClicked: (() -> Unit)?,
     modifier: Modifier = Modifier,
 ) {
     AudioPlayerGradientBackground(

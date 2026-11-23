@@ -7,8 +7,10 @@ import mega.privacy.android.navigation.contract.NavigationHandler
 import mega.privacy.android.navigation.contract.TransferHandler
 
 /**
- * [FeatureDestination] that contributes the Compose audio player route
- * ([AudioPlayerScreenNavKey]) to the single-activity navigation graph.
+ * [FeatureDestination] that contributes the Compose audio player routes to the single-activity
+ * navigation graph: [AudioPlayerScreenNavKey] for MEGA audio, and
+ * [mega.privacy.android.navigation.destination.ExternalAudioPlayerNavKey] for an audio file that
+ * another app sends to MEGA.
  */
 class AudioPlayerFeatureDestination(
     private val launchSourceHolder: AudioPlayerLaunchSourceHolder,
@@ -16,6 +18,11 @@ class AudioPlayerFeatureDestination(
     override val navigationGraph: EntryProviderScope<NavKey>.(NavigationHandler, TransferHandler) -> Unit =
         { navigationHandler, transferHandler ->
             audioPlayerScreen(
+                navigationHandler = navigationHandler,
+                launchSourceHolder = launchSourceHolder,
+                onTransfer = transferHandler::setTransferEvent,
+            )
+            externalAudioPlayerScreen(
                 navigationHandler = navigationHandler,
                 launchSourceHolder = launchSourceHolder,
                 onTransfer = transferHandler::setTransferEvent,

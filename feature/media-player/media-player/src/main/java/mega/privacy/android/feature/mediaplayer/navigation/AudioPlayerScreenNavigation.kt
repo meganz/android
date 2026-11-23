@@ -32,12 +32,14 @@ import mega.privacy.android.core.nodecomponents.sheet.options.DarkNodeOptionsBot
 import mega.privacy.android.core.nodecomponents.sheet.options.HandleNodeOptionsActionResult
 import mega.privacy.android.domain.entity.node.NodeSourceType
 import mega.privacy.android.domain.entity.transfer.event.TransferTriggerEvent
+import mega.privacy.android.domain.entity.uri.UriPath
 import mega.privacy.android.feature.mediaplayer.components.PlaybackSpeedBottomSheet
 import mega.privacy.android.feature.mediaplayer.presentation.AudioPlayerErrorDialog
 import mega.privacy.android.feature.mediaplayer.presentation.AudioPlayerQueueContent
 import mega.privacy.android.feature.mediaplayer.presentation.AudioPlayerQueueViewModel
 import mega.privacy.android.feature.mediaplayer.presentation.AudioPlayerScreen
 import mega.privacy.android.feature.mediaplayer.presentation.AudioPlayerViewModel
+import mega.privacy.android.feature.mediaplayer.presentation.ExternalAudioSaveViewModel
 import mega.privacy.android.feature.mediaplayer.presentation.SleepTimerBottomSheet
 import mega.privacy.android.feature.mediaplayer.presentation.model.AudioPlayerQueueUiState
 import mega.privacy.android.feature.mediaplayer.presentation.model.AudioPlayerUiState
@@ -47,6 +49,8 @@ import mega.privacy.android.navigation.contract.metadata.buildMetadata
 import mega.privacy.android.navigation.contract.navkey.NoSessionNavKey
 import mega.privacy.android.navigation.contract.queue.snackbar.rememberSnackBarQueue
 import mega.privacy.android.navigation.contract.transparent.withOverContent
+import mega.privacy.android.navigation.destination.LoginNavKey
+import mega.privacy.android.navigation.destination.ShareFilesToMegaNavKey
 import mega.privacy.android.shared.resources.R as sharedR
 
 /**
@@ -81,185 +85,237 @@ internal fun EntryProviderScope<NavKey>.audioPlayerScreen(
     // The screen below stays in the composition, so that it is visible when the user drags the
     // player down to collapse it.
     entry<AudioPlayerScreenNavKey>(metadata = buildMetadata { withOverContent() }) { navKey ->
-        val activity = LocalActivity.current as? ComponentActivity
-            ?: error("AudioPlayerScreen must be hosted in a ComponentActivity")
-        val viewModel = hiltViewModel<AudioPlayerViewModel>(activity)
-
-        LaunchedEffect(navKey.launchId) {
-            val intent = launchSourceHolder.consume(navKey.launchId)
-            when {
-                intent != null -> viewModel.startPlayback(intent)
-
-                // A configuration change also re-runs this effect with the payload already
-                // consumed; the ViewModel survived it and playback may simply still be loading,
-                // so the restore timeout below must not apply.
-                viewModel.hasStartedPlayback -> Unit
-
-                else -> {
-                    // Restored after process death: the launch payload is gone. Give the media
-                    // controller a short window to prove a session is still running (the service
-                    // may have survived the UI process); otherwise leave the now-empty screen.
-                    val hasSession = withTimeoutOrNull(ACTIVE_SESSION_TIMEOUT) {
-                        viewModel.hasActiveSession.first { it }
-                    }
-                    if (hasSession == null) navigationHandler.back()
-                }
-            }
-        }
-
-        val uiState by viewModel.uiState.collectAsStateWithLifecycle()
-
-        HandleAudioPlayerNodeOptions(
-            uiState = uiState,
+        AudioPlayerRoute(
+            launchId = navKey.launchId,
             navigationHandler = navigationHandler,
+            launchSourceHolder = launchSourceHolder,
             onTransfer = onTransfer,
+            onClose = navigationHandler::back,
         )
+    }
+}
 
-        val isPodcastMode by viewModel.isPodcastMode.collectAsStateWithLifecycle()
-        val isPhaseTwoEnabled by viewModel.isPhaseTwoEnabled.collectAsStateWithLifecycle()
-        val isInCall by viewModel.isInCall.collectAsStateWithLifecycle()
-        val doubleTapSeekFeedback by viewModel.doubleTapSeekFeedback.collectAsStateWithLifecycle()
-        val artworkGlowColor by viewModel.artworkGlowColor.collectAsStateWithLifecycle()
-        val sleepTimerState by viewModel.sleepTimerState.collectAsStateWithLifecycle()
+/**
+ * The audio player for the launch [launchId].
+ *
+ * @param onClose closes the player. The player calls it for Back, for the drag down, and when the
+ * session ends or fails.
+ * @param isExternalLaunch whether the launch plays a file that another app sent. The player hides
+ * the node actions for it before the player state of the launch arrives.
+ */
+@Composable
+internal fun AudioPlayerRoute(
+    launchId: String,
+    navigationHandler: NavigationHandler,
+    launchSourceHolder: AudioPlayerLaunchSourceHolder,
+    onTransfer: (TransferTriggerEvent) -> Unit,
+    onClose: () -> Unit,
+    isExternalLaunch: Boolean = false,
+) {
+    val activity = LocalActivity.current as? ComponentActivity
+        ?: error("AudioPlayerScreen must be hosted in a ComponentActivity")
+    val viewModel = hiltViewModel<AudioPlayerViewModel>(activity)
 
-        val resumedFromPosition by viewModel.resumedFromPosition.collectAsStateWithLifecycle()
-        val snackBarQueue = rememberSnackBarQueue()
-        val context = LocalContext.current
-        LaunchedEffect(resumedFromPosition) {
-            val position = resumedFromPosition ?: return@LaunchedEffect
-            snackBarQueue.queueMessage(
-                SnackbarAttributes(
-                    message = context.getString(
-                        sharedR.string.audio_player_resumed_snackbar_message,
-                        position,
-                    ),
-                    // Short is ~4s; the default for an action snackbar would be ~10s.
-                    duration = SnackbarDuration.Short,
-                    action = context.getString(
-                        sharedR.string.audio_playback_position_dialog_restart_button
-                    ),
-                    actionClick = viewModel::restartFromBeginning,
-                )
-            )
-            viewModel.onResumeEventConsumed()
-        }
-        LifecycleResumeEffect(viewModel) {
-            viewModel.startClaimingPlaybackErrors()
-            onPauseOrDispose { viewModel.stopClaimingPlaybackErrors() }
-        }
-        val playbackError by viewModel.playbackError.collectAsStateWithLifecycle()
-        playbackError?.let { error ->
-            AudioPlayerErrorDialog(
-                error = error,
-                onDismiss = {
-                    if (!viewModel.onPlaybackErrorAcknowledged()) navigationHandler.back()
-                },
-            )
-        }
+    LaunchedEffect(launchId) {
+        val intent = launchSourceHolder.consume(launchId)
+        when {
+            intent != null -> viewModel.startPlayback(intent)
 
-        val controlBlockedByCall by viewModel.controlBlockedByCall.collectAsStateWithLifecycle()
-        EventEffect(
-            event = controlBlockedByCall,
-            onConsumed = viewModel::onControlBlockedByCallConsumed,
-        ) {
-            snackBarQueue.queueMessage(
-                SnackbarAttributes(
-                    message = context.getString(
-                        sharedR.string.audio_player_not_allowed_during_call
-                    ),
-                    duration = SnackbarDuration.Short,
-                )
-            )
-        }
+            // A configuration change also re-runs this effect with the payload already
+            // consumed; the ViewModel survived it and playback may simply still be loading,
+            // so the restore timeout below must not apply.
+            viewModel.hasStartedPlayback -> Unit
 
-        val sessionEnded by viewModel.sessionEnded.collectAsStateWithLifecycle()
-        LaunchedEffect(sessionEnded) {
-            // The flow is the authority, not the composed snapshot: a session that ended while
-            // no screen was attached (mini player closed) leaves a stale true behind, and
-            // startPlayback clears the flow before this effect runs — but the Compose state
-            // lags one collection hop, so acting on the snapshot alone would pop a freshly
-            // opened player right back off the stack.
-            if (sessionEnded && viewModel.sessionEnded.value) {
-                viewModel.onSessionEndedConsumed()
-                // A parked error owns the exit: its dialog's OK button navigates back itself.
-                if (viewModel.playbackError.value == null) navigationHandler.back()
+            else -> {
+                // Restored after process death: the launch payload is gone. Give the media
+                // controller a short window to prove a session is still running (the service
+                // may have survived the UI process); otherwise leave the now-empty screen.
+                val hasSession = withTimeoutOrNull(ACTIVE_SESSION_TIMEOUT) {
+                    viewModel.hasActiveSession.first { it }
+                }
+                if (hasSession == null) onClose()
             }
         }
+    }
 
-        var showSpeedSheet by rememberSaveable { mutableStateOf(false) }
-        var showSleepTimerSheet by rememberSaveable { mutableStateOf(false) }
+    val uiState by viewModel.uiState.collectAsStateWithLifecycle()
 
-        AudioPlayerScreen(
-            uiState = uiState,
-            isPhaseTwoEnabled = isPhaseTwoEnabled,
-            isInCall = isInCall,
-            artworkGlowColor = artworkGlowColor,
-            onArtworkLoaded = viewModel::onArtworkLoaded,
-            isPodcastMode = isPodcastMode,
-            onPlayPauseClicked = viewModel::togglePlayPause,
-            onSeekTo = viewModel::seekTo,
-            onNextClicked = viewModel::onNextClicked,
-            onPreviousClicked = viewModel::onPreviousClicked,
-            onShuffleClicked = viewModel::toggleShuffle,
-            onRepeatClicked = viewModel::cycleRepeatMode,
-            onBackPressed = navigationHandler::back,
-            onMoreActionsClicked = {
-                val navKey = (uiState as? AudioPlayerUiState.Data)?.buildNodeOptionsNavKey()
-                    ?: return@AudioPlayerScreen
-                navigationHandler.navigate(navKey)
-            },
-            onToggleMode = viewModel::togglePlayerMode,
-            onSeekForward15 = viewModel::seekForward15,
-            onSeekBackward15 = viewModel::seekBackward15,
-            onDoubleTapSeekForward = viewModel::doubleTapSeekForward,
-            onDoubleTapSeekBackward = viewModel::doubleTapSeekBackward,
-            doubleTapSeekFeedback = doubleTapSeekFeedback,
-            onSpeedClicked = { showSpeedSheet = true },
-            onSleepTimerClicked = { showSleepTimerSheet = true },
-            sleepTimerState = sleepTimerState,
-            queueContent = { queueModifier, queueListState ->
-                AudioPlayerQueue(
-                    isPhaseTwoEnabled = isPhaseTwoEnabled,
-                    lazyListState = queueListState,
-                    modifier = queueModifier,
-                )
-            },
-            onQueueButtonPressed = viewModel::onQueueButtonPressed,
-            onSwipeToNext = viewModel::onSwipedToNext,
-            onSwipeToPrevious = viewModel::onSwipedToPrevious,
+    HandleAudioPlayerNodeOptions(
+        uiState = uiState,
+        navigationHandler = navigationHandler,
+        onTransfer = onTransfer,
+    )
+
+    // A file that another app sent has no node, so it has "Save to MEGA" instead of node actions.
+    val externalCopyPath = (uiState as? AudioPlayerUiState.Data)
+        ?.takeIf { it.isExternalFile }
+        ?.localFilePath
+    val showNodeActions = !isExternalLaunch && externalCopyPath == null
+    val saveViewModel = hiltViewModel<ExternalAudioSaveViewModel>()
+    val saveEvent by saveViewModel.saveEvent.collectAsStateWithLifecycle()
+    EventEffect(event = saveEvent, onConsumed = saveViewModel::onSaveEventConsumed) { request ->
+        navigationHandler.navigate(ShareFilesToMegaNavKey(listOf(UriPath(request.copyUri))))
+        // The navigation handler queues the upload while the user is logged out, but it shows
+        // login only when the back stack is empty. Login must be pushed here, so that Back from
+        // login returns to the player.
+        if (!request.isLoggedIn) navigationHandler.navigate(LoginNavKey())
+    }
+
+    val isPodcastMode by viewModel.isPodcastMode.collectAsStateWithLifecycle()
+    val isPhaseTwoEnabled by viewModel.isPhaseTwoEnabled.collectAsStateWithLifecycle()
+    val isInCall by viewModel.isInCall.collectAsStateWithLifecycle()
+    val doubleTapSeekFeedback by viewModel.doubleTapSeekFeedback.collectAsStateWithLifecycle()
+    val artworkGlowColor by viewModel.artworkGlowColor.collectAsStateWithLifecycle()
+    val sleepTimerState by viewModel.sleepTimerState.collectAsStateWithLifecycle()
+
+    val resumedFromPosition by viewModel.resumedFromPosition.collectAsStateWithLifecycle()
+    val snackBarQueue = rememberSnackBarQueue()
+    val context = LocalContext.current
+    LaunchedEffect(resumedFromPosition) {
+        val position = resumedFromPosition ?: return@LaunchedEffect
+        snackBarQueue.queueMessage(
+            SnackbarAttributes(
+                message = context.getString(
+                    sharedR.string.audio_player_resumed_snackbar_message,
+                    position,
+                ),
+                // Short is ~4s; the default for an action snackbar would be ~10s.
+                duration = SnackbarDuration.Short,
+                action = context.getString(
+                    sharedR.string.audio_playback_position_dialog_restart_button
+                ),
+                actionClick = viewModel::restartFromBeginning,
+            )
         )
+        viewModel.onResumeEventConsumed()
+    }
+    LifecycleResumeEffect(viewModel) {
+        viewModel.startClaimingPlaybackErrors()
+        onPauseOrDispose { viewModel.stopClaimingPlaybackErrors() }
+    }
+    val playbackError by viewModel.playbackError.collectAsStateWithLifecycle()
+    playbackError?.let { error ->
+        AudioPlayerErrorDialog(
+            error = error,
+            onDismiss = {
+                if (!viewModel.onPlaybackErrorAcknowledged()) onClose()
+            },
+        )
+    }
 
-        if (showSleepTimerSheet) {
-            SleepTimerBottomSheet(
-                sleepTimerState = sleepTimerState,
-                onOptionSelected = { option ->
-                    viewModel.setSleepTimer(option)
-                    showSleepTimerSheet = false
-                },
-                onTurnOff = {
-                    viewModel.cancelSleepTimer()
-                    showSleepTimerSheet = false
-                },
-                onDismiss = { showSleepTimerSheet = false },
+    val controlBlockedByCall by viewModel.controlBlockedByCall.collectAsStateWithLifecycle()
+    EventEffect(
+        event = controlBlockedByCall,
+        onConsumed = viewModel::onControlBlockedByCallConsumed,
+    ) {
+        snackBarQueue.queueMessage(
+            SnackbarAttributes(
+                message = context.getString(
+                    sharedR.string.audio_player_not_allowed_during_call
+                ),
+                duration = SnackbarDuration.Short,
             )
-        }
+        )
+    }
 
-        if (showSpeedSheet) {
-            val currentSpeed = (uiState as? AudioPlayerUiState.Data)?.currentPlaybackSpeed ?: 1f
-            PlaybackSpeedBottomSheet(
-                currentSpeed = currentSpeed,
-                isDark = true, // audio player UI is always dark-themed
-                onPresetSpeedSelected = { speed ->
-                    viewModel.setPlaybackSpeed(speed, PlaybackSpeedSource.Preset)
-                    showSpeedSheet = false
-                },
-                onSliderSpeedSelected = { speed ->
-                    viewModel.setPlaybackSpeed(speed, PlaybackSpeedSource.Slider)
-                    showSpeedSheet = false
-                },
-                onDismiss = { showSpeedSheet = false },
-            )
+    val sessionEnded by viewModel.sessionEnded.collectAsStateWithLifecycle()
+    LaunchedEffect(sessionEnded) {
+        // The flow is the authority, not the composed snapshot: a session that ended while
+        // no screen was attached (mini player closed) leaves a stale true behind, and
+        // startPlayback clears the flow before this effect runs — but the Compose state
+        // lags one collection hop, so acting on the snapshot alone would pop a freshly
+        // opened player right back off the stack.
+        if (sessionEnded && viewModel.sessionEnded.value) {
+            viewModel.onSessionEndedConsumed()
+            // A parked error owns the exit: its dialog's OK button navigates back itself.
+            if (viewModel.playbackError.value == null) onClose()
         }
+    }
+
+    var showSpeedSheet by rememberSaveable { mutableStateOf(false) }
+    var showSleepTimerSheet by rememberSaveable { mutableStateOf(false) }
+
+    AudioPlayerScreen(
+        uiState = uiState,
+        isPhaseTwoEnabled = isPhaseTwoEnabled,
+        isInCall = isInCall,
+        artworkGlowColor = artworkGlowColor,
+        onArtworkLoaded = viewModel::onArtworkLoaded,
+        isPodcastMode = isPodcastMode,
+        onPlayPauseClicked = viewModel::togglePlayPause,
+        onSeekTo = viewModel::seekTo,
+        onNextClicked = viewModel::onNextClicked,
+        onPreviousClicked = viewModel::onPreviousClicked,
+        onShuffleClicked = viewModel::toggleShuffle,
+        onRepeatClicked = viewModel::cycleRepeatMode,
+        onBackPressed = onClose,
+        onMoreActionsClicked = if (externalCopyPath != null) {
+            null
+        } else {
+            {
+                (uiState as? AudioPlayerUiState.Data)?.buildNodeOptionsNavKey()
+                    ?.let(navigationHandler::navigate)
+            }
+        },
+        onSaveToMegaClicked = externalCopyPath?.let { copyPath ->
+            {
+                saveViewModel.onSaveToMegaClick(
+                    copyPath = copyPath,
+                    fileProviderAuthority = context.packageName + FILE_PROVIDER_SUFFIX,
+                )
+            }
+        },
+        onToggleMode = viewModel::togglePlayerMode,
+        onSeekForward15 = viewModel::seekForward15,
+        onSeekBackward15 = viewModel::seekBackward15,
+        onDoubleTapSeekForward = viewModel::doubleTapSeekForward,
+        onDoubleTapSeekBackward = viewModel::doubleTapSeekBackward,
+        doubleTapSeekFeedback = doubleTapSeekFeedback,
+        onSpeedClicked = { showSpeedSheet = true },
+        onSleepTimerClicked = { showSleepTimerSheet = true },
+        sleepTimerState = sleepTimerState,
+        queueContent = { queueModifier, queueListState ->
+            AudioPlayerQueue(
+                isPhaseTwoEnabled = isPhaseTwoEnabled,
+                lazyListState = queueListState,
+                modifier = queueModifier,
+            )
+        },
+        onQueueButtonPressed = viewModel::onQueueButtonPressed,
+        onSwipeToNext = viewModel::onSwipedToNext,
+        onSwipeToPrevious = viewModel::onSwipedToPrevious,
+    )
+
+    if (showSleepTimerSheet) {
+        SleepTimerBottomSheet(
+            sleepTimerState = sleepTimerState,
+            onOptionSelected = { option ->
+                viewModel.setSleepTimer(option)
+                showSleepTimerSheet = false
+            },
+            onTurnOff = {
+                viewModel.cancelSleepTimer()
+                showSleepTimerSheet = false
+            },
+            onDismiss = { showSleepTimerSheet = false },
+        )
+    }
+
+    if (showSpeedSheet) {
+        val currentSpeed = (uiState as? AudioPlayerUiState.Data)?.currentPlaybackSpeed ?: 1f
+        PlaybackSpeedBottomSheet(
+            currentSpeed = currentSpeed,
+            isDark = true, // audio player UI is always dark-themed
+            onPresetSpeedSelected = { speed ->
+                viewModel.setPlaybackSpeed(speed, PlaybackSpeedSource.Preset)
+                showSpeedSheet = false
+            },
+            onSliderSpeedSelected = { speed ->
+                viewModel.setPlaybackSpeed(speed, PlaybackSpeedSource.Slider)
+                showSpeedSheet = false
+            },
+            onDismiss = { showSpeedSheet = false },
+        )
     }
 }
 
@@ -367,3 +423,6 @@ private val NodeSourceType.shouldPartiallyExpand: Boolean
 
         else -> true
     }
+
+/** The app FileProvider authority is the package name with this suffix. */
+private const val FILE_PROVIDER_SUFFIX = ".providers.fileprovider"

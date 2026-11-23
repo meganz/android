@@ -208,6 +208,11 @@ class NavKeyToStringTest {
             fileName = SENSITIVE,
             mimeType = "video/mp4",
         ),
+        ExternalAudioPlayerNavKey(
+            localFilePath = SENSITIVE,
+            fileName = SENSITIVE,
+            mimeType = "audio/mpeg",
+        ),
         GiphyViewerNavKey(src = SENSITIVE, title = SENSITIVE),
     ).map { Arguments.of(it::class.simpleName, it) }.stream()
 

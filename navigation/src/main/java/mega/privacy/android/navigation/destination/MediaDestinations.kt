@@ -136,3 +136,34 @@ data class ExternalVideoPlayerNavKey(
  * first one.
  */
 fun ExternalVideoPlayerNavKey.contentKey(): String = "ExternalVideoPlayerNavKey|$contentUri"
+
+/**
+ * Opens the audio player for an audio file that another app sends to MEGA.
+ *
+ * The file has no MEGA node, so this destination opens without a session. The player plays a copy
+ * of the file in the app cache, not the uri that the other app sent, because playback continues in
+ * the audio player service after the activity that holds the read grant of the uri closes.
+ *
+ * @property localFilePath the path of the copy of the file in the app cache
+ * @property fileName the name of the audio file, with an audio extension
+ * @property mimeType the MIME type of the audio file
+ */
+@Serializable
+data class ExternalAudioPlayerNavKey(
+    val localFilePath: String,
+    val fileName: String,
+    val mimeType: String,
+) : NoSessionNavKey.Optional {
+    override fun toString() = "ExternalAudioPlayerNavKey(mimeType=$mimeType)"
+}
+
+/**
+ * Identifies the content of an [ExternalAudioPlayerNavKey] destination: its view model store and
+ * its saved state.
+ *
+ * The `toString()` of the key does not contain the path, so that the file name is not written to a
+ * log. Each copy has its own folder, so the path identifies the file.
+ * Without this key, two audio files with the same MIME type share one view model store, and a
+ * second file opens the player of the first one.
+ */
+fun ExternalAudioPlayerNavKey.contentKey(): String = "ExternalAudioPlayerNavKey|$localFilePath"

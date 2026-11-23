@@ -3,6 +3,7 @@ package mega.privacy.android.feature.mediaplayer.presentation.model
 import androidx.compose.runtime.Stable
 import mega.privacy.android.domain.entity.node.NodeSourceType
 import mega.privacy.android.domain.entity.node.thumbnail.ThumbnailData
+import mega.privacy.android.shared.nodes.model.NodeSourceTypeInt.EXTERNAL_FILE_ADAPTER
 
 /**
  * UI state for the revamped audio player.
@@ -39,7 +40,8 @@ sealed interface AudioPlayerUiState {
      * [thumbnailData], and the player draws it in the thumbnail's place once it loads.
      * @property nodeSourceType The node source type derived from the adapter type.
      * @property fileLinkUrl Public file-link URL; non-null only for file-link launches.
-     * @property localFilePath Local file path; non-null only for zip-file launches.
+     * @property localFilePath Local file path; non-null only for zip-file launches, and for a file
+     * that another app sent, where it is the path of the copy that the player plays.
      * @property chatId Chat room ID; non-null only for chat launches.
      * @property msgId Message ID; non-null only for chat launches.
      * @property currentPlaybackSpeed Current playback speed multiplier. Defaults to `1f` (normal speed).
@@ -79,5 +81,12 @@ sealed interface AudioPlayerUiState {
         val artwork: TrackArtwork?,
         val previousArtwork: TrackArtwork?,
         val nextArtwork: TrackArtwork?,
-    ) : AudioPlayerUiState
+    ) : AudioPlayerUiState {
+        /**
+         * Whether the playing file is a file that another app sent. It has no node, so the player
+         * offers "Save to MEGA" instead of the node actions.
+         */
+        val isExternalFile: Boolean
+            get() = currentAdapterType == EXTERNAL_FILE_ADAPTER
+    }
 }

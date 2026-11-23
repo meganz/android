@@ -5,6 +5,7 @@ import dagger.Module
 import dagger.hilt.InstallIn
 import dagger.hilt.components.SingletonComponent
 import dagger.multibindings.IntoSet
+import mega.privacy.android.feature.mediaplayer.navigation.ExternalAudioContentHandler
 import mega.privacy.android.feature.mediaplayer.videoplayer.navigation.ExternalVideoContentHandler
 import mega.privacy.android.navigation.contract.externalcontent.ExternalContentHandler
 
@@ -16,5 +17,11 @@ internal abstract class MediaPlayerModule {
     @IntoSet
     abstract fun bindExternalVideoContentHandler(
         impl: ExternalVideoContentHandler,
+    ): ExternalContentHandler
+
+    @Binds
+    @IntoSet
+    abstract fun bindExternalAudioContentHandler(
+        impl: ExternalAudioContentHandler,
     ): ExternalContentHandler
 }
