@@ -579,6 +579,9 @@ internal fun previewChatRoomInfoUiState(
     closeEvent = consumed,
     openCallEvent = consumed(),
     openWaitingRoomEvent = consumed,
+    paywallEvent = consumed,
+    microphonePermissionDeniedEvent = consumed,
+    requestCallPermissionsEvent = consumed,
 )
 
 private const val MAX_ACTIONS_TO_SHOW = 2

@@ -15,6 +15,8 @@ import kotlinx.coroutines.test.runTest
 import mega.privacy.android.core.test.extension.CoroutineMainDispatcherExtension
 import mega.privacy.android.domain.entity.ChatRequest
 import mega.privacy.android.domain.entity.ChatRoomPermission
+import mega.privacy.android.domain.entity.StorageState
+import mega.privacy.android.domain.entity.StorageStateEvent
 import mega.privacy.android.domain.entity.call.CallCompositionChanges
 import mega.privacy.android.domain.entity.call.CallNotificationType
 import mega.privacy.android.domain.entity.call.ChatCall
@@ -29,6 +31,7 @@ import mega.privacy.android.domain.entity.meeting.UsersCallLimitReminders
 import mega.privacy.android.domain.exception.chat.ResourceDoesNotExistChatException
 import mega.privacy.android.domain.featuretoggle.ApiFeatures
 import mega.privacy.android.domain.usecase.GetChatRoomUseCase
+import mega.privacy.android.domain.usecase.account.MonitorStorageStateEventUseCase
 import mega.privacy.android.domain.usecase.call.AnswerChatCallUseCase
 import mega.privacy.android.domain.usecase.call.HangChatCallUseCase
 import mega.privacy.android.domain.usecase.call.StartCallUseCase
@@ -45,6 +48,7 @@ import mega.privacy.android.domain.usecase.meeting.IsScheduledMeetingPendingUseC
 import mega.privacy.android.domain.usecase.meeting.SendStatisticsMeetingsUseCase
 import mega.privacy.android.domain.usecase.meeting.SetUsersCallLimitRemindersUseCase
 import mega.privacy.android.domain.usecase.meeting.StartMeetingInWaitingRoomChatUseCase
+import mega.privacy.android.feature.chat.room.info.model.CallAfterPermission
 import mega.privacy.android.feature.chat.room.info.model.CallToOpen
 import mega.privacy.android.domain.usecase.chat.ArchiveChatUseCase
 import mega.privacy.android.domain.usecase.chat.BroadcastChatArchivedUseCase
@@ -82,6 +86,8 @@ import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.extension.ExtendWith
+import org.junit.jupiter.params.ParameterizedTest
+import org.junit.jupiter.params.provider.EnumSource
 import org.mockito.kotlin.any
 import org.mockito.kotlin.anyOrNull
 import org.mockito.kotlin.doReturn
@@ -146,9 +152,11 @@ class ChatRoomInfoViewModelTest {
     private val sendStatisticsMeetingsUseCase = mock<SendStatisticsMeetingsUseCase>()
     private val setOpenChatIdUseCase = mock<SetOpenChatIdUseCase>()
     private val getOpenChatIdUseCase = mock<GetOpenChatIdUseCase>()
+    private val monitorStorageStateEventUseCase = mock<MonitorStorageStateEventUseCase>()
 
     private val chatRoomUpdates = MutableSharedFlow<ChatRoom>()
     private val callUpdates = MutableSharedFlow<ChatCall?>()
+    private val storageState = MutableStateFlow(StorageStateEvent(handle = 1L, StorageState.Green))
 
     @BeforeEach
     fun setUp() {
@@ -173,6 +181,8 @@ class ChatRoomInfoViewModelTest {
         whenever { getScheduledMeetingByChatUseCase(CHAT_ID) } doReturn null
         whenever { getFeatureFlagValueUseCase(ApiFeatures.OfflineModePhase1) } doReturn false
         whenever { isEphemeralPlusPlusUseCase() } doReturn false
+        storageState.value = StorageStateEvent(handle = 1L, StorageState.Green)
+        monitorStorageStateEventUseCase.stub { on { invoke() } doReturn storageState }
     }
 
     @AfterEach
@@ -222,6 +232,7 @@ class ChatRoomInfoViewModelTest {
             sendStatisticsMeetingsUseCase,
             setOpenChatIdUseCase,
             getOpenChatIdUseCase,
+            monitorStorageStateEventUseCase,
         )
     }
 
@@ -1237,7 +1248,7 @@ class ChatRoomInfoViewModelTest {
         }
 
     @Test
-    fun `test that onStartCall opens the started call`() = runTest {
+    fun `test that onCallPermissionsResult opens the started call for VideoCall`() = runTest {
         stubChatRoom(chatRoom())
         whenever { startCallUseCase(chatId = CHAT_ID, audio = true, video = true) } doReturn
                 ChatCall(chatId = CHAT_ID, callId = CALL_ID, hasLocalVideo = true, isOutgoing = true)
@@ -1245,7 +1256,7 @@ class ChatRoomInfoViewModelTest {
 
         underTest.uiState.test {
             awaitData()
-            underTest.onStartCall(isVideo = true)
+            underTest.runCall(CallAfterPermission.VideoCall)
             assertThat(awaitOpenCall()).isEqualTo(
                 CallToOpen(
                     chatId = CHAT_ID,
@@ -1262,21 +1273,22 @@ class ChatRoomInfoViewModelTest {
     }
 
     @Test
-    fun `test that onStartCall does not open a call when the call does not start`() = runTest {
+    fun `test that onCallPermissionsResult does not open a call when the call does not start for AudioCall`() = runTest {
         stubChatRoom(chatRoom())
         whenever { startCallUseCase(any(), any(), any()) } doReturn null
         val underTest = createViewModel()
 
         underTest.uiState.test {
             awaitData()
-            underTest.onStartCall(isVideo = false)
+            underTest.runCall(CallAfterPermission.AudioCall)
+            awaitData { it.requestCallPermissionsEvent == triggered }
             expectNoEvents()
             cancelAndIgnoreRemainingEvents()
         }
     }
 
     @Test
-    fun `test that onAnswerCall opens the answered call`() = runTest {
+    fun `test that onCallPermissionsResult opens the answered call for AnswerCall`() = runTest {
         stubChatRoom(chatRoom())
         whenever { isEphemeralPlusPlusUseCase() } doReturn true
         stubAnswer()
@@ -1284,7 +1296,7 @@ class ChatRoomInfoViewModelTest {
 
         underTest.uiState.test {
             awaitData()
-            underTest.onAnswerCall()
+            underTest.runCall(CallAfterPermission.AnswerCall)
             val actual = awaitOpenCall()
             assertThat(actual.isAnswer).isTrue()
             assertThat(actual.isGuest).isTrue()
@@ -1294,14 +1306,14 @@ class ChatRoomInfoViewModelTest {
     }
 
     @Test
-    fun `test that onStartOrJoinMeeting opens the waiting room when a participant starts a waiting room meeting`() =
+    fun `test that onCallPermissionsResult opens the waiting room when a participant starts a waiting room meeting for StartOrJoinMeeting`() =
         runTest {
             stubChatRoom(chatRoom(isWaitingRoom = true, ownPrivilege = ChatRoomPermission.Standard))
             val underTest = createViewModel()
 
             underTest.uiState.test {
                 awaitData()
-                underTest.onStartOrJoinMeeting()
+                underTest.runCall(CallAfterPermission.StartOrJoinMeeting)
                 assertThat(awaitData { it.openWaitingRoomEvent == triggered }.openWaitingRoomEvent)
                     .isEqualTo(triggered)
                 cancelAndIgnoreRemainingEvents()
@@ -1310,7 +1322,7 @@ class ChatRoomInfoViewModelTest {
         }
 
     @Test
-    fun `test that onStartOrJoinMeeting opens the waiting room when a participant joins a started waiting room meeting`() =
+    fun `test that onCallPermissionsResult opens the waiting room when a participant joins a started waiting room meeting for StartOrJoinMeeting`() =
         runTest {
             stubChatRoom(chatRoom(isWaitingRoom = true, ownPrivilege = ChatRoomPermission.Standard))
             val underTest = createViewModel()
@@ -1319,7 +1331,7 @@ class ChatRoomInfoViewModelTest {
                 awaitData()
                 callUpdates.emit(startedCall())
                 awaitData { it.callInThisChat != null }
-                underTest.onStartOrJoinMeeting()
+                underTest.runCall(CallAfterPermission.StartOrJoinMeeting)
                 assertThat(awaitData { it.openWaitingRoomEvent == triggered }.openWaitingRoomEvent)
                     .isEqualTo(triggered)
                 cancelAndIgnoreRemainingEvents()
@@ -1328,7 +1340,7 @@ class ChatRoomInfoViewModelTest {
         }
 
     @Test
-    fun `test that onStartOrJoinMeeting starts the waiting room meeting when the host starts it`() =
+    fun `test that onCallPermissionsResult starts the waiting room meeting when the host starts it for StartOrJoinMeeting`() =
         runTest {
             val meeting = ChatScheduledMeeting(chatId = CHAT_ID, schedId = SCHED_ID, parentSchedId = -1L)
             whenever { getScheduledMeetingByChatUseCase(CHAT_ID) } doReturn listOf(meeting)
@@ -1340,14 +1352,14 @@ class ChatRoomInfoViewModelTest {
 
             underTest.uiState.test {
                 awaitData()
-                underTest.onStartOrJoinMeeting()
+                underTest.runCall(CallAfterPermission.StartOrJoinMeeting)
                 assertThat(awaitOpenCall().isAnswer).isFalse()
                 cancelAndIgnoreRemainingEvents()
             }
         }
 
     @Test
-    fun `test that onStartOrJoinMeeting starts the meeting without ringing when the meeting has not started`() =
+    fun `test that onCallPermissionsResult starts the meeting without ringing when the meeting has not started for StartOrJoinMeeting`() =
         runTest {
             val meeting = ChatScheduledMeeting(chatId = CHAT_ID, schedId = SCHED_ID, parentSchedId = -1L)
             whenever { getScheduledMeetingByChatUseCase(CHAT_ID) } doReturn listOf(meeting)
@@ -1358,14 +1370,14 @@ class ChatRoomInfoViewModelTest {
 
             underTest.uiState.test {
                 awaitData()
-                underTest.onStartOrJoinMeeting()
+                underTest.runCall(CallAfterPermission.StartOrJoinMeeting)
                 assertThat(awaitOpenCall().callId).isEqualTo(CALL_ID)
                 cancelAndIgnoreRemainingEvents()
             }
         }
 
     @Test
-    fun `test that onStartOrJoinMeeting answers the call when the meeting has started`() = runTest {
+    fun `test that onCallPermissionsResult answers the call when the meeting has started for StartOrJoinMeeting`() = runTest {
         stubChatRoom(chatRoom(isMeeting = true))
         stubAnswer()
         val underTest = createViewModel()
@@ -1374,7 +1386,7 @@ class ChatRoomInfoViewModelTest {
             awaitData()
             callUpdates.emit(startedCall())
             awaitData { it.callInThisChat != null }
-            underTest.onStartOrJoinMeeting()
+            underTest.runCall(CallAfterPermission.StartOrJoinMeeting)
             assertThat(awaitOpenCall().isAnswer).isTrue()
             cancelAndIgnoreRemainingEvents()
         }
@@ -1382,7 +1394,7 @@ class ChatRoomInfoViewModelTest {
     }
 
     @Test
-    fun `test that onHoldAndAnswerCall holds the other call and answers when the hold succeeds`() =
+    fun `test that onCallPermissionsResult holds the other call and answers when the hold succeeds for HoldAndAnswerCall`() =
         runTest {
             stubCallsInOtherChats(joinedOtherCall(isOnHold = false))
             stubAnswer()
@@ -1391,7 +1403,7 @@ class ChatRoomInfoViewModelTest {
 
             underTest.uiState.test {
                 awaitData { it.callsInOtherChats.isNotEmpty() }
-                underTest.onHoldAndAnswerCall()
+                underTest.runCall(CallAfterPermission.HoldAndAnswerCall)
                 awaitOpenCall()
                 cancelAndIgnoreRemainingEvents()
             }
@@ -1400,7 +1412,7 @@ class ChatRoomInfoViewModelTest {
         }
 
     @Test
-    fun `test that onHoldAndAnswerCall does not answer when the hold fails`() = runTest {
+    fun `test that onCallPermissionsResult does not answer when the hold fails for HoldAndAnswerCall`() = runTest {
         stubCallsInOtherChats(joinedOtherCall(isOnHold = false))
         whenever { holdChatCallUseCase(OTHER_CHAT_ID, true) } doThrow RuntimeException()
         stubChatRoom(chatRoom())
@@ -1408,14 +1420,14 @@ class ChatRoomInfoViewModelTest {
 
         underTest.uiState.test {
             awaitData { it.callsInOtherChats.isNotEmpty() }
-            underTest.onHoldAndAnswerCall()
+            underTest.runCall(CallAfterPermission.HoldAndAnswerCall)
             cancelAndIgnoreRemainingEvents()
         }
         verifyNoInteractions(answerChatCallUseCase)
     }
 
     @Test
-    fun `test that onHoldAndAnswerCall only answers when the other call is already on hold`() =
+    fun `test that onCallPermissionsResult only answers when the other call is already on hold for HoldAndAnswerCall`() =
         runTest {
             stubCallsInOtherChats(joinedOtherCall(isOnHold = true))
             stubAnswer()
@@ -1424,7 +1436,7 @@ class ChatRoomInfoViewModelTest {
 
             underTest.uiState.test {
                 awaitData { it.callsInOtherChats.isNotEmpty() }
-                underTest.onHoldAndAnswerCall()
+                underTest.runCall(CallAfterPermission.HoldAndAnswerCall)
                 awaitOpenCall()
                 cancelAndIgnoreRemainingEvents()
             }
@@ -1432,7 +1444,7 @@ class ChatRoomInfoViewModelTest {
         }
 
     @Test
-    fun `test that onHoldAndAnswerCall only answers when there is no call in other chat rooms`() =
+    fun `test that onCallPermissionsResult only answers when there is no call in other chat rooms for HoldAndAnswerCall`() =
         runTest {
             stubAnswer()
             stubChatRoom(chatRoom())
@@ -1440,7 +1452,7 @@ class ChatRoomInfoViewModelTest {
 
             underTest.uiState.test {
                 awaitData()
-                underTest.onHoldAndAnswerCall()
+                underTest.runCall(CallAfterPermission.HoldAndAnswerCall)
                 awaitOpenCall()
                 cancelAndIgnoreRemainingEvents()
             }
@@ -1448,7 +1460,7 @@ class ChatRoomInfoViewModelTest {
         }
 
     @Test
-    fun `test that onEndAndAnswerCall ends the other call and answers when the end succeeds`() =
+    fun `test that onCallPermissionsResult ends the other call and answers when the end succeeds for EndAndAnswerCall`() =
         runTest {
             stubCallsInOtherChats(joinedOtherCall(isOnHold = false))
             stubAnswer()
@@ -1457,7 +1469,7 @@ class ChatRoomInfoViewModelTest {
 
             underTest.uiState.test {
                 awaitData { it.callsInOtherChats.isNotEmpty() }
-                underTest.onEndAndAnswerCall()
+                underTest.runCall(CallAfterPermission.EndAndAnswerCall)
                 awaitOpenCall()
                 cancelAndIgnoreRemainingEvents()
             }
@@ -1465,7 +1477,7 @@ class ChatRoomInfoViewModelTest {
         }
 
     @Test
-    fun `test that onEndAndAnswerCall does not answer when the end fails`() = runTest {
+    fun `test that onCallPermissionsResult does not answer when the end fails for EndAndAnswerCall`() = runTest {
         stubCallsInOtherChats(joinedOtherCall(isOnHold = false))
         whenever { hangChatCallUseCase(OTHER_CALL_ID) } doThrow RuntimeException()
         stubChatRoom(chatRoom())
@@ -1473,14 +1485,14 @@ class ChatRoomInfoViewModelTest {
 
         underTest.uiState.test {
             awaitData { it.callsInOtherChats.isNotEmpty() }
-            underTest.onEndAndAnswerCall()
+            underTest.runCall(CallAfterPermission.EndAndAnswerCall)
             cancelAndIgnoreRemainingEvents()
         }
         verifyNoInteractions(answerChatCallUseCase)
     }
 
     @Test
-    fun `test that onEndAndAnswerCall only answers when there is no call in other chat rooms`() =
+    fun `test that onCallPermissionsResult only answers when there is no call in other chat rooms for EndAndAnswerCall`() =
         runTest {
             stubAnswer()
             stubChatRoom(chatRoom())
@@ -1488,7 +1500,7 @@ class ChatRoomInfoViewModelTest {
 
             underTest.uiState.test {
                 awaitData()
-                underTest.onEndAndAnswerCall()
+                underTest.runCall(CallAfterPermission.EndAndAnswerCall)
                 awaitOpenCall()
                 cancelAndIgnoreRemainingEvents()
             }
@@ -1521,6 +1533,197 @@ class ChatRoomInfoViewModelTest {
                 cancelAndIgnoreRemainingEvents()
             }
         }
+
+    @ParameterizedTest(name = "when the call is {0}")
+    @EnumSource(CallAfterPermission::class)
+    fun `test that onCallRequested opens the paywall and does not request the call permissions when the storage state is PayWall`(
+        call: CallAfterPermission,
+    ) = runTest {
+        stubEveryCallAction()
+        storageState.value = StorageStateEvent(handle = 1L, StorageState.PayWall)
+        val underTest = createViewModel()
+
+        underTest.uiState.test {
+            awaitData()
+            underTest.onCallRequested(call)
+            val actual = awaitData { it.paywallEvent == triggered }
+            assertThat(actual.requestCallPermissionsEvent).isNotEqualTo(triggered)
+            cancelAndIgnoreRemainingEvents()
+        }
+        underTest.onCallPermissionsResult(isMicrophoneGranted = true)
+        verifyNoCallAction()
+    }
+
+    @ParameterizedTest(name = "when the call is {0}")
+    @EnumSource(CallAfterPermission::class)
+    fun `test that onCallRequested requests the call permissions when the storage state is not PayWall`(
+        call: CallAfterPermission,
+    ) = runTest {
+        stubEveryCallAction()
+        val underTest = createViewModel()
+
+        underTest.uiState.test {
+            awaitData()
+            underTest.onCallRequested(call)
+            val actual = awaitData { it.requestCallPermissionsEvent == triggered }
+            assertThat(actual.paywallEvent).isNotEqualTo(triggered)
+            cancelAndIgnoreRemainingEvents()
+        }
+        verifyNoCallAction()
+    }
+
+    @ParameterizedTest(name = "when the call is {0}")
+    @EnumSource(CallAfterPermission::class)
+    fun `test that onCallPermissionsResult opens the paywall and does not run the call when the storage state changes to PayWall during the request`(
+        call: CallAfterPermission,
+    ) = runTest {
+        stubEveryCallAction()
+        val underTest = createViewModel()
+
+        underTest.uiState.test {
+            awaitData()
+            underTest.onCallRequested(call)
+            awaitData { it.requestCallPermissionsEvent == triggered }
+            storageState.value = StorageStateEvent(handle = 1L, StorageState.PayWall)
+            underTest.onCallPermissionsResult(isMicrophoneGranted = true)
+            assertThat(awaitData { it.paywallEvent == triggered }.paywallEvent).isEqualTo(triggered)
+            cancelAndIgnoreRemainingEvents()
+        }
+        verifyNoCallAction()
+    }
+
+    @ParameterizedTest(name = "when the call is {0}")
+    @EnumSource(CallAfterPermission::class)
+    fun `test that onCallPermissionsResult shows that the microphone permission is denied and does not run the call when the permission is denied`(
+        call: CallAfterPermission,
+    ) = runTest {
+        stubEveryCallAction()
+        val underTest = createViewModel()
+
+        underTest.uiState.test {
+            awaitData()
+            underTest.onCallRequested(call)
+            underTest.onCallPermissionsResult(isMicrophoneGranted = false)
+            assertThat(
+                awaitData { it.microphonePermissionDeniedEvent == triggered }
+                    .microphonePermissionDeniedEvent
+            ).isEqualTo(triggered)
+            cancelAndIgnoreRemainingEvents()
+        }
+        verifyNoCallAction()
+    }
+
+    @Test
+    fun `test that onCallPermissionsResult does not run a call when no call is requested`() =
+        runTest {
+            stubEveryCallAction()
+            val underTest = createViewModel()
+
+            underTest.uiState.test {
+                awaitData()
+                underTest.onCallPermissionsResult(isMicrophoneGranted = true)
+                cancelAndIgnoreRemainingEvents()
+            }
+            verifyNoCallAction()
+        }
+
+    @Test
+    fun `test that onCallPermissionsResult runs the requested call only once`() = runTest {
+        stubChatRoom(chatRoom())
+        val underTest = createViewModel()
+
+        underTest.uiState.test {
+            awaitData()
+            underTest.onCallRequested(CallAfterPermission.AudioCall)
+            underTest.onCallPermissionsResult(isMicrophoneGranted = true)
+            underTest.onCallPermissionsResult(isMicrophoneGranted = true)
+            cancelAndIgnoreRemainingEvents()
+        }
+        verify(startCallUseCase).invoke(chatId = CHAT_ID, audio = true, video = false)
+    }
+
+    @Test
+    fun `test that onRequestCallPermissionsEventConsumed clears the request call permissions event`() =
+        runTest {
+            stubChatRoom(chatRoom())
+            val underTest = createViewModel()
+
+            underTest.uiState.test {
+                awaitData()
+                underTest.onCallRequested(CallAfterPermission.AudioCall)
+                awaitData { it.requestCallPermissionsEvent == triggered }
+                underTest.onRequestCallPermissionsEventConsumed()
+                assertThat(
+                    awaitData { it.requestCallPermissionsEvent != triggered }
+                        .requestCallPermissionsEvent
+                ).isNotEqualTo(triggered)
+                cancelAndIgnoreRemainingEvents()
+            }
+        }
+
+    @Test
+    fun `test that onPaywallEventConsumed clears the paywall event`() = runTest {
+        stubChatRoom(chatRoom())
+        storageState.value = StorageStateEvent(handle = 1L, StorageState.PayWall)
+        val underTest = createViewModel()
+
+        underTest.uiState.test {
+            awaitData()
+            underTest.onCallRequested(CallAfterPermission.AudioCall)
+            awaitData { it.paywallEvent == triggered }
+            underTest.onPaywallEventConsumed()
+            assertThat(awaitData { it.paywallEvent != triggered }.paywallEvent)
+                .isNotEqualTo(triggered)
+            cancelAndIgnoreRemainingEvents()
+        }
+    }
+
+    @Test
+    fun `test that onMicrophonePermissionDeniedEventConsumed clears the microphone permission denied event`() =
+        runTest {
+            stubChatRoom(chatRoom())
+            val underTest = createViewModel()
+
+            underTest.uiState.test {
+                awaitData()
+                underTest.onCallRequested(CallAfterPermission.AudioCall)
+                underTest.onCallPermissionsResult(isMicrophoneGranted = false)
+                awaitData { it.microphonePermissionDeniedEvent == triggered }
+                underTest.onMicrophonePermissionDeniedEventConsumed()
+                assertThat(
+                    awaitData { it.microphonePermissionDeniedEvent != triggered }
+                        .microphonePermissionDeniedEvent
+                ).isNotEqualTo(triggered)
+                cancelAndIgnoreRemainingEvents()
+            }
+        }
+
+    /*
+     * Each call action reaches a use case with this state: the chat room is a meeting with a
+     * scheduled meeting, and the user is in a call in another chat room.
+     */
+    private fun stubEveryCallAction() {
+        val meeting = ChatScheduledMeeting(chatId = CHAT_ID, schedId = SCHED_ID, parentSchedId = -1L)
+        whenever { getScheduledMeetingByChatUseCase(CHAT_ID) } doReturn listOf(meeting)
+        stubCallsInOtherChats(joinedOtherCall(isOnHold = false))
+        stubChatRoom(chatRoom(isMeeting = true))
+    }
+
+    private fun verifyNoCallAction() {
+        verifyNoInteractions(
+            startCallUseCase,
+            startChatCallNoRingingUseCase,
+            startMeetingInWaitingRoomChatUseCase,
+            answerChatCallUseCase,
+            holdChatCallUseCase,
+            hangChatCallUseCase,
+        )
+    }
+
+    private fun ChatRoomInfoViewModel.runCall(call: CallAfterPermission) {
+        onCallRequested(call)
+        onCallPermissionsResult(isMicrophoneGranted = true)
+    }
 
     private fun stubAnswer() {
         whenever { answerChatCallUseCase(chatId = CHAT_ID, video = false, audio = true) } doReturn
@@ -1608,6 +1811,7 @@ class ChatRoomInfoViewModelTest {
         sendStatisticsMeetingsUseCase = sendStatisticsMeetingsUseCase,
         setOpenChatIdUseCase = setOpenChatIdUseCase,
         getOpenChatIdUseCase = getOpenChatIdUseCase,
+        monitorStorageStateEventUseCase = monitorStorageStateEventUseCase,
         applicationScope = backgroundScope,
         args = ChatRoomInfoViewModel.Args(
             chatId = CHAT_ID,

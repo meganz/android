@@ -10,12 +10,9 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
-import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalFocusManager
@@ -38,6 +35,7 @@ import mega.privacy.android.domain.entity.ChatRoomPermission
 import mega.privacy.android.domain.entity.chat.messages.NodeAttachmentMessage
 import mega.privacy.android.domain.entity.node.FileNodeContent
 import mega.privacy.android.feature.chat.files.mapper.ChatFileNavKeyMapper
+import mega.privacy.android.core.sharedcomponents.handler.rememberAppSettingsHandler
 import mega.privacy.android.feature.chat.files.mapper.ChatPdfViewerNavKeyMapper
 import mega.privacy.android.feature.chat.files.navigation.rememberForwardDestinationsPicker
 import mega.privacy.android.feature.chat.files.navigation.rememberImportFolderPicker
@@ -50,6 +48,7 @@ import mega.privacy.android.feature.chat.room.actions.rememberChatMessageSelecti
 import mega.privacy.android.feature.chat.room.attachment.ChatRoomAttachmentViewModel
 import mega.privacy.android.feature.chat.room.composer.ChatComposerViewModel
 import mega.privacy.android.feature.chat.room.info.ChatRoomInfoViewModel
+import mega.privacy.android.feature.chat.room.info.model.CallAfterPermission
 import mega.privacy.android.feature.chat.room.info.model.CallToOpen
 import mega.privacy.android.feature.chat.room.info.model.ChatRoomInfoUiState
 import mega.privacy.android.feature.chat.room.info.model.ChatRoomMenuOption
@@ -87,6 +86,7 @@ import mega.privacy.android.navigation.destination.LegacyMeetingNavKey
 import mega.privacy.android.navigation.destination.LegacyTextEditorNavKey
 import mega.privacy.android.navigation.destination.LegacyWaitingRoomNavKey
 import mega.privacy.android.navigation.destination.MeetingNavKeyInfo
+import mega.privacy.android.navigation.destination.OverDiskQuotaPaywallWarningNavKey
 import mega.privacy.android.navigation.destination.WaitingRoomNavKeyInfo
 import mega.privacy.mobile.analytics.event.ChatConversationAddParticipantsMenuToolbarEvent
 import mega.privacy.mobile.analytics.event.ChatMessageLongPressedEvent
@@ -119,9 +119,9 @@ import mega.privacy.android.shared.resources.R as sharedR
  * flag (`ApiFeatures.SingleActivityChatRoom`).
  *
  * Hosted by the app module's gated `ChatNavKey` and `ShowChatMessagesNavKey` destinations. It
- * hosts [ChatRoomInfoViewModel] and opens the call, the waiting room, the information of the chat
- * room and the chat room close from its events. It runs the message actions of
- * [ChatRoomActionsViewModel] in select mode. It opens the dialogs of
+ * hosts [ChatRoomInfoViewModel] and opens the call, the waiting room, the paywall, the
+ * information of the chat room and the chat room close from its events. It runs the message actions
+ * of [ChatRoomActionsViewModel] in select mode. It opens the dialogs of
  * [chatRoomDialogDestinations] and the message sheets of [chatRoomMessageSheetDestinations], and
  * runs the actions that they return. It opens the attach sheets of [chatRoomAttachDestinations]
  * and sends what the user picks.
@@ -226,26 +226,19 @@ fun ChatRoomEntry(
     val snackbarHostState = LocalSnackBarHostState.current
     val coroutineScope = rememberCoroutineScope()
     val noteToSelfTitle = stringResource(sharedR.string.chat_note_to_self_chat_title)
-    var callAfterPermission by rememberSaveable { mutableStateOf(CallAfterPermission.AudioCall) }
     val callPermissionsLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.RequestMultiplePermissions()
     ) { results ->
-        if (results[Manifest.permission.RECORD_AUDIO] == true) {
-            when (callAfterPermission) {
-                CallAfterPermission.AudioCall -> viewModel.onStartCall(isVideo = false)
-                CallAfterPermission.VideoCall -> viewModel.onStartCall(isVideo = true)
-                CallAfterPermission.StartOrJoinMeeting -> viewModel.onStartOrJoinMeeting()
-                CallAfterPermission.AnswerCall -> viewModel.onAnswerCall()
-                CallAfterPermission.HoldAndAnswerCall -> viewModel.onHoldAndAnswerCall()
-                CallAfterPermission.EndAndAnswerCall -> viewModel.onEndAndAnswerCall()
-            }
-        }
+        viewModel.onCallPermissionsResult(
+            isMicrophoneGranted = results[Manifest.permission.RECORD_AUDIO] == true
+        )
     }
-    val requestCallPermissions = { call: CallAfterPermission ->
-        callAfterPermission = call
-        callPermissionsLauncher.launch(callPermissions())
-    }
-
+    val appSettingsHandler = rememberAppSettingsHandler(
+        message = stringResource(sharedR.string.contact_info_microphone_permission_message),
+        actionLabel = stringResource(sharedR.string.general_allow_button),
+        Manifest.permission.RECORD_AUDIO,
+        onPermissionsGranted = {},
+    )
     LaunchedEffect(navigationHandler, chatId) {
         navigationHandler.monitorResult<ChatRoomDialogResult>(ChatRoomDialogResult.KEY)
             .filter { it?.chatId == chatId }
@@ -258,10 +251,10 @@ fun ChatRoomEntry(
                     is ChatRoomDialogResult.Mute -> viewModel.onMute(result.option)
                     is ChatRoomDialogResult.EndCallForAll -> viewModel.onEndCallForAll()
                     is ChatRoomDialogResult.HoldAndAnswerCall ->
-                        requestCallPermissions(CallAfterPermission.HoldAndAnswerCall)
+                        viewModel.onCallRequested(CallAfterPermission.HoldAndAnswerCall)
 
                     is ChatRoomDialogResult.EndAndAnswerCall ->
-                        requestCallPermissions(CallAfterPermission.EndAndAnswerCall)
+                        viewModel.onCallRequested(CallAfterPermission.EndAndAnswerCall)
 
                     is ChatRoomDialogResult.DeleteMessages -> actionsViewModel.onDeleteConfirmed(
                         currentLoadedMessageItems.messagesWithIds(result.messageIds)
@@ -351,6 +344,18 @@ fun ChatRoomEntry(
                     )
                 )
             }
+            EventEffect(
+                event = state.paywallEvent,
+                onConsumed = viewModel::onPaywallEventConsumed,
+            ) { navigationHandler.navigate(OverDiskQuotaPaywallWarningNavKey) }
+            EventEffect(
+                event = state.microphonePermissionDeniedEvent,
+                onConsumed = viewModel::onMicrophonePermissionDeniedEventConsumed,
+            ) { appSettingsHandler.onPermissionDenied() }
+            EventEffect(
+                event = state.requestCallPermissionsEvent,
+                onConsumed = viewModel::onRequestCallPermissionsEventConsumed,
+            ) { callPermissionsLauncher.launch(callPermissions()) }
         }
 
         ChatRoomInfoUiState.Loading -> Unit
@@ -466,7 +471,7 @@ fun ChatRoomEntry(
                             )
                         )
                     } else {
-                        requestCallPermissions(
+                        viewModel.onCallRequested(
                             if (option is ChatRoomMenuOption.VideoCall) {
                                 CallAfterPermission.VideoCall
                             } else {
@@ -519,7 +524,7 @@ fun ChatRoomEntry(
         onCallAction = { action ->
             when (action) {
                 ChatRoomCallAction.StartOrJoinMeeting ->
-                    requestCallPermissions(CallAfterPermission.StartOrJoinMeeting)
+                    viewModel.onCallRequested(CallAfterPermission.StartOrJoinMeeting)
 
                 ChatRoomCallAction.AnswerCall -> {
                     val isMicrophoneGranted = ContextCompat.checkSelfPermission(
@@ -527,7 +532,7 @@ fun ChatRoomEntry(
                         Manifest.permission.RECORD_AUDIO,
                     ) == PackageManager.PERMISSION_GRANTED
                     if (isMicrophoneGranted) {
-                        requestCallPermissions(CallAfterPermission.AnswerCall)
+                        viewModel.onCallRequested(CallAfterPermission.AnswerCall)
                     } else {
                         // The incoming call screen lets the user answer with the microphone off,
                         // so that a denied microphone permission does not block the call.
@@ -756,18 +761,6 @@ internal fun ChatRoomActionEvent.openFileNavKey(fileNavKeyMapper: ChatFileNavKey
 
         else -> null
     }
-
-/**
- * The call action that runs after the user grants the call permissions.
- */
-private enum class CallAfterPermission {
-    AudioCall,
-    VideoCall,
-    StartOrJoinMeeting,
-    AnswerCall,
-    HoldAndAnswerCall,
-    EndAndAnswerCall,
-}
 
 private fun CallToOpen.toNavKey() = LegacyMeetingNavKey(
     chatId = chatId,

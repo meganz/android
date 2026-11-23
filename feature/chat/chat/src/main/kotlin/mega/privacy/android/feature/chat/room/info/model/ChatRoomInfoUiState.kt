@@ -67,6 +67,12 @@ sealed interface ChatRoomInfoUiState {
      * answered.
      * @property openWaitingRoomEvent Opens the waiting room, because only a host can start or
      * join the meeting directly.
+     * @property paywallEvent Opens the paywall instead of a call, because the account is over
+     * its storage quota and is blocked.
+     * @property microphonePermissionDeniedEvent Shows that a call cannot start because the user
+     * denied the microphone permission.
+     * @property requestCallPermissionsEvent Requests the call permissions for the call action
+     * that the user selected.
      */
     data class Data(
         val chatRoom: ChatRoom,
@@ -93,6 +99,9 @@ sealed interface ChatRoomInfoUiState {
         val closeEvent: StateEvent,
         val openCallEvent: StateEventWithContent<CallToOpen>,
         val openWaitingRoomEvent: StateEvent,
+        val paywallEvent: StateEvent,
+        val microphonePermissionDeniedEvent: StateEvent,
+        val requestCallPermissionsEvent: StateEvent,
     ) : ChatRoomInfoUiState
 }
 

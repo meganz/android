@@ -39,6 +39,7 @@ import kotlinx.coroutines.flow.withIndex
 import kotlinx.coroutines.launch
 import mega.privacy.android.core.coroutine.asUiStateFlow
 import mega.privacy.android.domain.entity.ChatRoomPermission
+import mega.privacy.android.domain.entity.StorageState
 import mega.privacy.android.domain.entity.call.CallCompositionChanges
 import mega.privacy.android.domain.entity.call.CallNotificationType
 import mega.privacy.android.domain.entity.call.ChatCall
@@ -55,6 +56,7 @@ import mega.privacy.android.domain.exception.chat.ResourceDoesNotExistChatExcept
 import mega.privacy.android.domain.featuretoggle.ApiFeatures
 import mega.privacy.android.domain.qualifier.ApplicationScope
 import mega.privacy.android.domain.usecase.GetChatRoomUseCase
+import mega.privacy.android.domain.usecase.account.MonitorStorageStateEventUseCase
 import mega.privacy.android.domain.usecase.call.AnswerChatCallUseCase
 import mega.privacy.android.domain.usecase.call.HangChatCallUseCase
 import mega.privacy.android.domain.usecase.call.StartCallUseCase
@@ -73,6 +75,7 @@ import mega.privacy.android.domain.usecase.meeting.SetUsersCallLimitRemindersUse
 import mega.privacy.android.domain.usecase.meeting.StartMeetingInWaitingRoomChatUseCase
 import mega.privacy.android.feature.chat.meeting.call.isJoined
 import mega.privacy.android.feature.chat.meeting.call.isStarted
+import mega.privacy.android.feature.chat.room.info.model.CallAfterPermission
 import mega.privacy.android.feature.chat.room.info.model.CallToOpen
 import mega.privacy.android.domain.usecase.chat.ArchiveChatUseCase
 import mega.privacy.android.domain.usecase.chat.BroadcastChatArchivedUseCase
@@ -160,6 +163,7 @@ class ChatRoomInfoViewModel @AssistedInject constructor(
     private val sendStatisticsMeetingsUseCase: SendStatisticsMeetingsUseCase,
     private val setOpenChatIdUseCase: SetOpenChatIdUseCase,
     private val getOpenChatIdUseCase: GetOpenChatIdUseCase,
+    private val monitorStorageStateEventUseCase: MonitorStorageStateEventUseCase,
     @ApplicationScope private val applicationScope: CoroutineScope,
     @Assisted private val args: Args,
 ) : ViewModel() {
@@ -200,6 +204,15 @@ class ChatRoomInfoViewModel @AssistedInject constructor(
     private val closeEventChannel = Channel<StateEvent>(Channel.BUFFERED)
     private val openCallEventChannel = Channel<StateEventWithContent<CallToOpen>>(Channel.BUFFERED)
     private val openWaitingRoomEventChannel = Channel<StateEvent>(Channel.BUFFERED)
+    private val paywallEventChannel = Channel<StateEvent>(Channel.BUFFERED)
+    private val microphonePermissionDeniedEventChannel = Channel<StateEvent>(Channel.BUFFERED)
+    private val requestCallPermissionsEventChannel = Channel<StateEvent>(Channel.BUFFERED)
+
+    /*
+     * The call action that waits for the result of the call permissions request. Only the main
+     * thread reads and writes it.
+     */
+    private var pendingCall: CallAfterPermission? = null
 
     /*
      * Lazily started and never stopped, because opening a chat link must run only once for the
@@ -302,6 +315,9 @@ class ChatRoomInfoViewModel @AssistedInject constructor(
             closeEvent = events.closeEvent,
             openCallEvent = events.openCallEvent,
             openWaitingRoomEvent = events.openWaitingRoomEvent,
+            paywallEvent = events.paywallEvent,
+            microphonePermissionDeniedEvent = events.microphonePermissionDeniedEvent,
+            requestCallPermissionsEvent = events.requestCallPermissionsEvent,
         )
     }
 
@@ -546,8 +562,23 @@ class ChatRoomInfoViewModel @AssistedInject constructor(
         closeEventChannel.receiveAsFlow().onStart { emit(consumed) },
         openCallEventChannel.receiveAsFlow().onStart { emit(consumed()) },
         openWaitingRoomEventChannel.receiveAsFlow().onStart { emit(consumed) },
-        ::Events,
-    )
+        combine(
+            paywallEventChannel.receiveAsFlow().onStart { emit(consumed) },
+            microphonePermissionDeniedEventChannel.receiveAsFlow().onStart { emit(consumed) },
+            requestCallPermissionsEventChannel.receiveAsFlow().onStart { emit(consumed) },
+            ::CallEvents,
+        ),
+    ) { messageEvent, closeEvent, openCallEvent, openWaitingRoomEvent, callEvents ->
+        Events(
+            messageEvent = messageEvent,
+            closeEvent = closeEvent,
+            openCallEvent = openCallEvent,
+            openWaitingRoomEvent = openWaitingRoomEvent,
+            paywallEvent = callEvents.paywallEvent,
+            microphonePermissionDeniedEvent = callEvents.microphonePermissionDeniedEvent,
+            requestCallPermissionsEvent = callEvents.requestCallPermissionsEvent,
+        )
+    }
 
     /**
      * A term code is meaningful only when the SFU ends the participation of the user in the
@@ -751,11 +782,43 @@ class ChatRoomInfoViewModel @AssistedInject constructor(
     }
 
     /**
-     * Starts a call in the chat room and opens it.
+     * Asks the screen to request the call permissions for a call action. A PayWall account sees
+     * the paywall instead, before the permission request, as in the legacy chat room.
      *
-     * @param isVideo True to start the call with the camera on.
+     * @param call The call action that runs when the user grants the call permissions.
      */
-    fun onStartCall(isVideo: Boolean) {
+    fun onCallRequested(call: CallAfterPermission) {
+        if (isBlockedByPaywall()) return
+        pendingCall = call
+        requestCallPermissionsEventChannel.trySend(triggered)
+    }
+
+    /**
+     * Runs the call action of [onCallRequested] when the user granted the microphone permission,
+     * or shows that the permission is denied. The storage state is checked again, because it can
+     * change to PayWall while the permission request is open.
+     *
+     * @param isMicrophoneGranted True when the user granted the microphone permission.
+     */
+    fun onCallPermissionsResult(isMicrophoneGranted: Boolean) {
+        val call = pendingCall ?: return
+        pendingCall = null
+        if (!isMicrophoneGranted) {
+            microphonePermissionDeniedEventChannel.trySend(triggered)
+            return
+        }
+        if (isBlockedByPaywall()) return
+        when (call) {
+            CallAfterPermission.AudioCall -> startCall(isVideo = false)
+            CallAfterPermission.VideoCall -> startCall(isVideo = true)
+            CallAfterPermission.StartOrJoinMeeting -> startOrJoinMeeting()
+            CallAfterPermission.AnswerCall -> viewModelScope.launch { answerCall() }
+            CallAfterPermission.HoldAndAnswerCall -> holdAndAnswerCall()
+            CallAfterPermission.EndAndAnswerCall -> endAndAnswerCall()
+        }
+    }
+
+    private fun startCall(isVideo: Boolean) {
         viewModelScope.launch {
             setUsersCallLimitReminder(UsersCallLimitReminders.Enabled)
             runCatchingCancellable { startCallUseCase(chatId = chatId, audio = true, video = isVideo) }
@@ -768,7 +831,7 @@ class ChatRoomInfoViewModel @AssistedInject constructor(
      * Joins the meeting of the chat room when it has started, or starts it otherwise. A
      * participant who is not a host goes to the waiting room of a meeting with a waiting room.
      */
-    fun onStartOrJoinMeeting() {
+    private fun startOrJoinMeeting() {
         val chatRoom = (roomState.value as? RoomState.Loaded)?.chatRoom ?: return
         val isStarted = callInThisChat.value?.status?.isStarted == true
         val isHost = chatRoom.ownPrivilege == ChatRoomPermission.Moderator
@@ -808,17 +871,10 @@ class ChatRoomInfoViewModel @AssistedInject constructor(
     }
 
     /**
-     * Answers the call of the chat room and opens it.
-     */
-    fun onAnswerCall() {
-        viewModelScope.launch { answerCall() }
-    }
-
-    /**
      * Puts the call the user is in, in another chat room, on hold, then answers the call of
      * this chat room.
      */
-    fun onHoldAndAnswerCall() {
+    private fun holdAndAnswerCall() {
         viewModelScope.launch {
             val callToHold = callsInOtherChats.value.find { it.status?.isJoined == true }
             if (callToHold == null || callToHold.isOnHold) {
@@ -835,7 +891,7 @@ class ChatRoomInfoViewModel @AssistedInject constructor(
      * Ends the call the user is in, in another chat room, then answers the call of this chat
      * room.
      */
-    fun onEndAndAnswerCall() {
+    private fun endAndAnswerCall() {
         viewModelScope.launch {
             val callToEnd = callsInOtherChats.value
                 .find { it.status?.isJoined == true && !it.isOnHold }
@@ -854,6 +910,19 @@ class ChatRoomInfoViewModel @AssistedInject constructor(
         runCatchingCancellable { answerChatCallUseCase(chatId = chatId, video = false, audio = true) }
             .onSuccess { call -> call?.let { openCall(it, isAnswer = true) } }
             .onFailure { Timber.w(it, "Failed to answer the call") }
+    }
+
+    /**
+     * A PayWall account is blocked until the user frees storage or upgrades, so it must not start
+     * or join a call. When the account is PayWall, the screen shows the paywall.
+     */
+    private fun isBlockedByPaywall(): Boolean {
+        val isPaywall = runCatching {
+            monitorStorageStateEventUseCase().value.storageState == StorageState.PayWall
+        }.onFailure { Timber.e(it, "Failed to get the storage state") }
+            .getOrDefault(false)
+        if (isPaywall) paywallEventChannel.trySend(triggered)
+        return isPaywall
     }
 
     private suspend fun openCall(call: ChatCall, isAnswer: Boolean) {
@@ -898,6 +967,27 @@ class ChatRoomInfoViewModel @AssistedInject constructor(
      */
     fun onOpenWaitingRoomEventConsumed() {
         openWaitingRoomEventChannel.trySend(consumed)
+    }
+
+    /**
+     * Clears the paywall event once the screen has opened the paywall.
+     */
+    fun onPaywallEventConsumed() {
+        paywallEventChannel.trySend(consumed)
+    }
+
+    /**
+     * Clears the microphone permission denied event once the screen has shown it.
+     */
+    fun onMicrophonePermissionDeniedEventConsumed() {
+        microphonePermissionDeniedEventChannel.trySend(consumed)
+    }
+
+    /**
+     * Clears the request call permissions event once the screen has requested the permissions.
+     */
+    fun onRequestCallPermissionsEventConsumed() {
+        requestCallPermissionsEventChannel.trySend(consumed)
     }
 
     /**
@@ -968,6 +1058,15 @@ class ChatRoomInfoViewModel @AssistedInject constructor(
         val closeEvent: StateEvent,
         val openCallEvent: StateEventWithContent<CallToOpen>,
         val openWaitingRoomEvent: StateEvent,
+        val paywallEvent: StateEvent,
+        val microphonePermissionDeniedEvent: StateEvent,
+        val requestCallPermissionsEvent: StateEvent,
+    )
+
+    private data class CallEvents(
+        val paywallEvent: StateEvent,
+        val microphonePermissionDeniedEvent: StateEvent,
+        val requestCallPermissionsEvent: StateEvent,
     )
 
     private companion object {
