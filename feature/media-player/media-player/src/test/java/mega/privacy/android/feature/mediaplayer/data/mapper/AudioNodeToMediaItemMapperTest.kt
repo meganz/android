@@ -9,6 +9,7 @@ import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.TestInstance
 import org.mockito.kotlin.mock
+import org.mockito.kotlin.reset
 import org.mockito.kotlin.whenever
 import kotlin.time.Duration.Companion.seconds
 
@@ -17,13 +18,15 @@ internal class AudioNodeToMediaItemMapperTest {
 
     private lateinit var underTest: AudioNodeToMediaItemMapper
     private lateinit var mediaHandleStore: MediaHandleStore
+    private val mediaCacheKeyMapper = mock<MediaCacheKeyMapper>()
 
     private val uri: Uri = mock()
 
     @BeforeEach
     fun setUp() {
         mediaHandleStore = MediaHandleStore()
-        underTest = AudioNodeToMediaItemMapper(mediaHandleStore)
+        reset(mediaCacheKeyMapper)
+        underTest = AudioNodeToMediaItemMapper(mediaHandleStore, mediaCacheKeyMapper)
     }
 
     @Test
@@ -137,5 +140,27 @@ internal class AudioNodeToMediaItemMapperTest {
         val result = underTest(handle = 1L, uri = uri, displayName = "track.mp3")
 
         assertThat(result.mediaMetadata.durationMs).isNull()
+    }
+
+    @Test
+    fun `test that invoke with node sets the cache key of the node handle`() {
+        val node = mock<TypedAudioNode>().also {
+            whenever(it.id).thenReturn(NodeId(789L))
+            whenever(it.duration).thenReturn(0.seconds)
+        }
+        whenever(mediaCacheKeyMapper(789L, uri)).thenReturn("key-789")
+
+        val result = underTest(node, uri)
+
+        assertThat(result.localConfiguration?.customCacheKey).isEqualTo("key-789")
+    }
+
+    @Test
+    fun `test that invoke with raw fields leaves the cache key unset when the mapper returns null`() {
+        whenever(mediaCacheKeyMapper(1L, uri)).thenReturn(null)
+
+        val result = underTest(handle = 1L, uri = uri)
+
+        assertThat(result.localConfiguration?.customCacheKey).isNull()
     }
 }

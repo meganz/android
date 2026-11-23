@@ -26,6 +26,7 @@ import mega.privacy.android.domain.entity.node.NodeContentUri
 import mega.privacy.android.domain.entity.node.NodeId
 import mega.privacy.android.domain.qualifier.ApplicationScope
 import mega.privacy.android.domain.usecase.mediaplayer.HttpServerStopUseCase
+import mega.privacy.android.feature.mediaplayer.data.mapper.MediaCacheKeyMapper
 import timber.log.Timber
 import javax.inject.Inject
 
@@ -45,6 +46,7 @@ class SlideshowVideoPlayer @Inject constructor(
     private val contentUriResolver: ImageNodeContentUriResolver,
     private val httpServerStopUseCase: HttpServerStopUseCase,
     @ApplicationScope private val applicationScope: CoroutineScope,
+    private val mediaCacheKeyMapper: MediaCacheKeyMapper,
 ) {
     private val _state = MutableStateFlow(SlideshowVideoPlaybackState())
     val state: StateFlow<SlideshowVideoPlaybackState> = _state.asStateFlow()
@@ -295,9 +297,11 @@ class SlideshowVideoPlayer @Inject constructor(
                 if (contentUri is NodeContentUri.RemoteContentUri && contentUri.shouldStopHttpSever) {
                     shouldStopHttpServer = true
                 }
+                val uri = contentUri.toUri()
                 MediaItem.Builder()
                     .setMediaId(node.id.longValue.toString())
-                    .setUri(contentUri.toUri())
+                    .setUri(uri)
+                    .setCustomCacheKey(uri?.let { mediaCacheKeyMapper(node.id.longValue, it) })
                     .build()
                     .also { mediaItems[node.id] = it }
             }

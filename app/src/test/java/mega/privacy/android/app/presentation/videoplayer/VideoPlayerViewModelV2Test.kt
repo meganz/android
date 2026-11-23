@@ -156,6 +156,7 @@ import mega.privacy.android.domain.usecase.transfers.overquota.BroadcastTransfer
 import mega.privacy.android.domain.usecase.transfers.overquota.IsInTransferOverQuotaUseCase
 import mega.privacy.android.domain.usecase.transfers.overquota.MonitorTransferOverQuotaUseCase
 import mega.privacy.android.domain.usecase.videosection.SaveVideoRecentlyWatchedUseCase
+import mega.privacy.android.feature.mediaplayer.data.mapper.MediaCacheKeyMapper
 import mega.privacy.android.feature.mediaplayer.presentation.model.MediaQueueItemType
 import mega.privacy.android.legacy.core.ui.model.SearchWidgetState
 import mega.privacy.android.navigation.PendingFileLinkPreviewAutoOpen
@@ -308,6 +309,7 @@ class VideoPlayerViewModelV2Test {
     private val getFeatureFlagValueUseCase = mock<GetFeatureFlagValueUseCase>()
     private val checkNodeAccessibilityUseCase = mock<CheckNodeAccessibilityUseCase>()
     private val isUserLoggedInUseCase = mock<IsUserLoggedInUseCase>()
+    private val mediaCacheKeyMapper = mock<MediaCacheKeyMapper>()
     private val pendingFileLinkPreviewAutoOpen = PendingFileLinkPreviewAutoOpen()
     private var fakeMonitorConnectivityFlow = MutableSharedFlow<Boolean>()
     private val testHandle: Long = 123456
@@ -376,6 +378,7 @@ class VideoPlayerViewModelV2Test {
             isNodeInRubbishOrDeletedUseCase = isNodeInRubbishOrDeletedUseCase,
             snackbarEventQueue = snackbarEventQueue,
             getDownloadLocationOrDefaultUseCase = mock(),
+            mediaCacheKeyMapper = mediaCacheKeyMapper,
             isNodeInBackupsNodeUseCase = isNodeInBackupsNodeUseCase,
             isNodeInCloudDriveUseCase = isNodeInCloudDriveUseCase,
             monitorNodeUpdatesUseCase = monitorNodeUpdatesUseCase,
@@ -441,6 +444,7 @@ class VideoPlayerViewModelV2Test {
         reset(
             context,
             mediaPlayerGateway,
+            mediaCacheKeyMapper,
             videoPlayerItemMapper,
             getVideoNodeByHandleUseCase,
             getVideoNodesUseCase,
@@ -1763,6 +1767,50 @@ class VideoPlayerViewModelV2Test {
         on { this.length() }.thenReturn(100L)
         on { isFile }.thenReturn(true)
     }
+
+    @Test
+    fun `test that initVideoPlayerData sets the node cache key on the first item`() =
+        runTest {
+            val intent = mock<Intent>()
+            val testHandle: Long = 123456
+            val uri: Uri = mock()
+            initTestDataForTestingInvalidParams(
+                intent = intent,
+                rebuildPlaylist = true,
+                launchSource = VIDEO_BROWSE_ADAPTER,
+                data = uri,
+                handle = testHandle,
+                fileName = "test.mp4"
+            )
+            whenever(mediaCacheKeyMapper(testHandle, uri)).thenReturn("key-$testHandle")
+            initViewModel()
+            underTest.initVideoPlayerData(intent)
+            advanceUntilIdle()
+
+            val firstItem = underTest.uiState.value.mediaPlaySources?.mediaItems?.first()
+            assertThat(firstItem?.localConfiguration?.customCacheKey)
+                .isEqualTo("key-$testHandle")
+        }
+
+    @Test
+    fun `test that initVideoPlayerData sets the node cache key on each streamed playlist item`() =
+        runTest {
+            val intent = mock<Intent>()
+            whenever(monitorAccountDetailUseCase()).thenReturn(flowOf(mock()))
+            whenever(monitorShowHiddenItemsUseCase()).thenReturn(flowOf(true))
+            whenever(mediaCacheKeyMapper(any(), any())).thenAnswer { "key-${it.arguments[0]}" }
+            testStateIsUpdatedCorrectlyByLaunchSource(
+                intent = intent,
+                launchSource = VIDEO_BROWSE_ADAPTER,
+                testArray = intArrayOf(1, 2, 3),
+            ) {
+                getVideoNodesUseCase(any())
+            }
+
+            val keys = underTest.uiState.value.mediaPlaySources?.mediaItems
+                ?.map { it.localConfiguration?.customCacheKey }
+            assertThat(keys).containsExactly("key-1", "key-2", "key-3").inOrder()
+        }
 
     @Test
     fun `test that state is updated correctly when launch source is VIDEO_BROWSE_ADAPTER`() =

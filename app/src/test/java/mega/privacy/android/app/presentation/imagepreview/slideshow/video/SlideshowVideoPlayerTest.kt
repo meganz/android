@@ -1,5 +1,6 @@
 package mega.privacy.android.app.presentation.imagepreview.slideshow.video
 
+import android.net.Uri
 import android.view.TextureView
 import androidx.media3.common.AudioAttributes
 import androidx.media3.common.MediaItem
@@ -21,8 +22,10 @@ import mega.privacy.android.domain.entity.node.ImageNode
 import mega.privacy.android.domain.entity.node.NodeContentUri
 import mega.privacy.android.domain.entity.node.NodeId
 import mega.privacy.android.domain.usecase.mediaplayer.HttpServerStopUseCase
+import mega.privacy.android.feature.mediaplayer.data.mapper.MediaCacheKeyMapper
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
+import org.mockito.Mockito.mockStatic
 import org.mockito.kotlin.any
 import org.mockito.kotlin.argumentCaptor
 import org.mockito.kotlin.clearInvocations
@@ -57,6 +60,7 @@ class SlideshowVideoPlayerTest {
     private val exoPlayerFactory = mock<SlideshowExoPlayerFactory>()
     private val contentUriResolver = mock<ImageNodeContentUriResolver>()
     private val httpServerStopUseCase = mock<HttpServerStopUseCase>()
+    private val mediaCacheKeyMapper = mock<MediaCacheKeyMapper>()
     private val applicationScope = TestScope(UnconfinedTestDispatcher())
 
     private val source = ImagePreviewFetcherSource.TIMELINE
@@ -103,6 +107,7 @@ class SlideshowVideoPlayerTest {
             contentUriResolver = contentUriResolver,
             httpServerStopUseCase = httpServerStopUseCase,
             applicationScope = applicationScope,
+            mediaCacheKeyMapper = mediaCacheKeyMapper,
         )
     }
 
@@ -637,6 +642,20 @@ class SlideshowVideoPlayerTest {
 
             verifyNoInteractions(httpServerStopUseCase)
         }
+
+    @Test
+    fun `test that setUpcoming sets the node cache key on a streamed video`() = runTest {
+        stubRemote(video1)
+        val uri = mock<Uri>()
+        whenever(mediaCacheKeyMapper(1L, uri)).thenReturn("key-1")
+
+        mockStatic(Uri::class.java).use {
+            whenever(Uri.parse("http://127.0.0.1:4443/1.mp4")).thenReturn(uri)
+            underTest.setUpcoming(listOf(video1), source)
+        }
+
+        assertThat(heldItems.single().localConfiguration?.customCacheKey).isEqualTo("key-1")
+    }
 
     private suspend fun prepareAndGetListener(video: ImageNode): Player.Listener {
         stubRemote(video)

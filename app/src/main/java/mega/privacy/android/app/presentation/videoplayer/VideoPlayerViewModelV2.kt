@@ -188,6 +188,7 @@ import mega.privacy.android.domain.usecase.transfers.overquota.BroadcastTransfer
 import mega.privacy.android.domain.usecase.transfers.overquota.IsInTransferOverQuotaUseCase
 import mega.privacy.android.domain.usecase.transfers.overquota.MonitorTransferOverQuotaUseCase
 import mega.privacy.android.domain.usecase.videosection.SaveVideoRecentlyWatchedUseCase
+import mega.privacy.android.feature.mediaplayer.data.mapper.MediaCacheKeyMapper
 import mega.privacy.android.feature.mediaplayer.presentation.model.MediaQueueItemType
 import mega.privacy.android.legacy.core.ui.model.SearchWidgetState
 import mega.privacy.android.navigation.ExtraConstant.INTENT_EXTRA_KEY_NEED_STOP_HTTP_SERVER
@@ -303,6 +304,7 @@ class VideoPlayerViewModelV2 @AssistedInject constructor(
     private val isNodeInRubbishOrDeletedUseCase: IsNodeInRubbishOrDeletedUseCase,
     private val snackbarEventQueue: SnackbarEventQueue,
     private val getDownloadLocationOrDefaultUseCase: GetDownloadLocationOrDefaultUseCase,
+    private val mediaCacheKeyMapper: MediaCacheKeyMapper,
 ) : ViewModel() {
 
     val uiState: StateFlow<VideoPlayerUiState>
@@ -900,6 +902,7 @@ class VideoPlayerViewModelV2 @AssistedInject constructor(
         val currentPlayingMediaItem = MediaItem.Builder()
             .setUri(currentPlayingUri)
             .setMediaId(currentPlayingHandle.toString())
+            .setCustomCacheKey(mediaCacheKeyMapper(currentPlayingHandle, currentPlayingUri))
             .build()
 
         updateStateWithMediaItem(
@@ -1534,9 +1537,11 @@ class VideoPlayerViewModelV2 @AssistedInject constructor(
                     FOLDER_LINK_ADAPTER -> getLocalFolderLinkUseCase(node.id.longValue)
                     else -> getLocalLinkFromMegaApiUseCase(node.id.longValue)
                 }?.let { url ->
+                    val uri = url.toUri()
                     MediaItem.Builder()
-                        .setUri(url.toUri())
+                        .setUri(uri)
                         .setMediaId(node.id.longValue.toString())
+                        .setCustomCacheKey(mediaCacheKeyMapper(node.id.longValue, uri))
                         .build()
                 }
             }

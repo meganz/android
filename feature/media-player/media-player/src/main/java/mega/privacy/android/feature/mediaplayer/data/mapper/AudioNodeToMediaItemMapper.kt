@@ -22,6 +22,7 @@ import mega.privacy.android.feature.mediaplayer.data.MediaHandleStore
  */
 class AudioNodeToMediaItemMapper @Inject constructor(
     private val mediaHandleStore: MediaHandleStore,
+    private val mediaCacheKeyMapper: MediaCacheKeyMapper,
 ) {
 
     operator fun invoke(node: TypedAudioNode, uri: Uri): MediaItem =
@@ -53,6 +54,7 @@ class AudioNodeToMediaItemMapper @Inject constructor(
         return MediaItem.Builder()
             .setUri(uri)
             .setMediaId(mediaId)
+            .setCustomCacheKey(mediaCacheKeyMapper(handle, uri))
             .apply {
                 if (displayName != null || durationMs != null) {
                     setMediaMetadata(

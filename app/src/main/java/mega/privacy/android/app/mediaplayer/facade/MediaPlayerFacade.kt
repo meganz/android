@@ -698,6 +698,7 @@ class MediaPlayerFacade @Inject constructor(
                 val videoMediaItem = MediaItem.Builder()
                     .setUri(videoUri)
                     .setMediaId(mediaId)
+                    .setCustomCacheKey(player.currentMediaItem?.localConfiguration?.customCacheKey)
                     .build()
                 // Use MergingMediaSource + SingleSampleMediaSource so that the entire SRT
                 // file is delivered as one sample from t=0. With legacy decoding enabled in

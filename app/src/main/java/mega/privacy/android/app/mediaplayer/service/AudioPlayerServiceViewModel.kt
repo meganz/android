@@ -134,6 +134,7 @@ import mega.privacy.android.domain.usecase.transfers.MonitorTransferEventsUseCas
 import mega.privacy.android.domain.usecase.transfers.downloads.GetDownloadLocationOrDefaultUseCase
 import mega.privacy.android.domain.usecase.transfers.overquota.BroadcastTransferOverQuotaUseCase
 import mega.privacy.android.domain.usecase.transfers.overquota.MonitorTransferOverQuotaUseCase
+import mega.privacy.android.feature.mediaplayer.data.mapper.MediaCacheKeyMapper
 import mega.privacy.android.navigation.ExtraConstant.INTENT_EXTRA_KEY_NEED_STOP_HTTP_SERVER
 import mega.privacy.android.shared.nodes.model.NodeSourceTypeInt.AUDIO_BROWSE_ADAPTER
 import mega.privacy.android.shared.nodes.model.NodeSourceTypeInt.BACKUPS_ADAPTER
@@ -214,6 +215,7 @@ class AudioPlayerServiceViewModel @Inject constructor(
     monitorAudioShuffleEnabledUseCase: MonitorAudioShuffleEnabledUseCase,
     monitorAudioRepeatModeUseCase: MonitorAudioRepeatModeUseCase,
     private val getDownloadLocationOrDefaultUseCase: GetDownloadLocationOrDefaultUseCase,
+    private val mediaCacheKeyMapper: MediaCacheKeyMapper,
 ) : AudioPlayerServiceViewModelGateway, ExposedShuffleOrder.ShuffleChangeListener,
     SearchCallback.Data {
     private var backgroundPlayEnabled = monitorAudioBackgroundPlayEnabledUseCase().stateIn(
@@ -402,6 +404,7 @@ class AudioPlayerServiceViewModel @Inject constructor(
         val mediaItem = MediaItem.Builder()
             .setUri(firstPlayUri)
             .setMediaId(firstPlayHandle.toString())
+            .setCustomCacheKey(mediaCacheKeyMapper(firstPlayHandle, firstPlayUri))
             .build()
         playerSource.value = MediaPlaySources(
             listOf(mediaItem),
@@ -763,9 +766,13 @@ class AudioPlayerServiceViewModel @Inject constructor(
                         if (url == null) {
                             null
                         } else {
+                            val uri = url.toUri()
                             MediaItem.Builder()
-                                .setUri(url.toUri())
+                                .setUri(uri)
                                 .setMediaId(typedAudioNode.id.longValue.toString())
+                                .setCustomCacheKey(
+                                    mediaCacheKeyMapper(typedAudioNode.id.longValue, uri)
+                                )
                                 .build()
                         }
                     }?.let {
