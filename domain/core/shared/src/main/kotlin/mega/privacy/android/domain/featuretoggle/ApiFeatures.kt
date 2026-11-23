@@ -567,6 +567,18 @@ enum class ApiFeatures(
     ),
 
     /**
+     * Shows MEGA in the Android "Open with" chooser for MP3 files. The app enables or disables the
+     * audio activity-alias from this flag, so that the entry can be rolled out to a percentage of
+     * users and withdrawn without a release. The alias is enabled only when [AudioPlayerRevamp] is
+     * also enabled, because the file opens in the revamped audio player.
+     */
+    ExternalAudioOpen(
+        experimentName = "exaud",
+        description = "Show MEGA in the Open with chooser for MP3 files",
+        defaultValue = false,
+    ),
+
+    /**
      * Registers calls with the Android system through Jetpack core-telecom, so that the system
      * shows them like other calls and Bluetooth and wearable devices can control them.
      */

@@ -240,6 +240,27 @@
                 <data android:mimeType="video/x-msvideo" />
             </intent-filter>
         </activity-alias>
+        <activity-alias
+            android:name=".appstate.MegaActivityExternalAudio"
+            android:enabled="false"
+            android:exported="true"
+            android:targetActivity=".appstate.MegaActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+
+                <category android:name="android.intent.category.DEFAULT" />
+
+                <data android:scheme="content" />
+                <data android:mimeType="audio/mpeg" />
+                <data android:mimeType="audio/mp3" />
+                <data android:mimeType="audio/mpeg3" />
+                <data android:mimeType="audio/mpg" />
+                <data android:mimeType="audio/x-mp3" />
+                <data android:mimeType="audio/x-mpeg" />
+                <data android:mimeType="audio/x-mpeg-3" />
+                <data android:mimeType="audio/x-mpg" />
+            </intent-filter>
+        </activity-alias>
         <activity
             android:name=".activities.WebViewActivity"
             android:configChanges="orientation|screenSize"

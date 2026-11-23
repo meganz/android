@@ -66,8 +66,14 @@ class GlobalOnEventHandler @Inject constructor(
                 applicationScope.launch {
                     broadcastMiscStateUseCase(MiscLoadedState.FlagsReady)
                     updateDomainName()
-                    updateExternalOpenState(ApiFeatures.ExternalImageOpen, EXTERNAL_IMAGE_ALIAS)
-                    updateExternalOpenState(ApiFeatures.ExternalVideoOpen, EXTERNAL_VIDEO_ALIAS)
+                    updateExternalOpenState(EXTERNAL_IMAGE_ALIAS, ApiFeatures.ExternalImageOpen)
+                    updateExternalOpenState(EXTERNAL_VIDEO_ALIAS, ApiFeatures.ExternalVideoOpen)
+                    // The file opens in the revamped audio player, so both flags are required.
+                    updateExternalOpenState(
+                        EXTERNAL_AUDIO_ALIAS,
+                        ApiFeatures.ExternalAudioOpen,
+                        ApiFeatures.AudioPlayerRevamp,
+                    )
                 }
                 cookieEnabledCheckWrapper.checkEnabledCookies()
             }
@@ -94,17 +100,17 @@ class GlobalOnEventHandler @Inject constructor(
     }
 
     /**
-     * Shows or hides MEGA in the "Open with" chooser for one file type, from [flag]. The manifest
-     * declares the activity-alias of each file type as disabled, so the alias stays hidden until
-     * this function enables it.
+     * Shows or hides MEGA in the "Open with" chooser for one file type, from [flags]. MEGA is shown
+     * only when all [flags] are enabled. The manifest declares the activity-alias of each file type
+     * as disabled, so the alias stays hidden until this function enables it.
      *
-     * @param flag the remote flag of the file type
      * @param alias the class name of the activity-alias of the file type
+     * @param flags the remote flags of the file type
      */
-    private suspend fun updateExternalOpenState(flag: ApiFeatures, alias: String) {
-        val isEnabled = runCatching {
-            getFeatureFlagValueUseCase(flag)
-        }.getOrElse { false }
+    private suspend fun updateExternalOpenState(alias: String, vararg flags: ApiFeatures) {
+        val isEnabled = flags.all { flag ->
+            runCatching { getFeatureFlagValueUseCase(flag) }.getOrElse { false }
+        }
         runCatching {
             val component = ComponentName(appContext.packageName, alias)
             // DEFAULT, not DISABLED, so that the manifest value applies again if the alias is
@@ -149,5 +155,7 @@ class GlobalOnEventHandler @Inject constructor(
             "mega.privacy.android.app.appstate.MegaActivityExternalImage"
         private const val EXTERNAL_VIDEO_ALIAS =
             "mega.privacy.android.app.appstate.MegaActivityExternalVideo"
+        private const val EXTERNAL_AUDIO_ALIAS =
+            "mega.privacy.android.app.appstate.MegaActivityExternalAudio"
     }
 }
