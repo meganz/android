@@ -16,7 +16,6 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import kotlinx.collections.immutable.ImmutableList
 import mega.android.core.ui.components.list.SecondaryHeaderListItem
-import mega.android.core.ui.components.state.EmptyStateView
 import mega.privacy.android.analytics.Analytics
 import mega.privacy.android.feature.sync.R
 import mega.privacy.android.feature.sync.ui.model.SolvedIssueUiItem
@@ -45,16 +44,11 @@ internal fun SyncItemIssuesContent(
 ) {
     Box(modifier = modifier) {
         when {
-            body is SyncItemIssuesBody.Empty -> Box(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .testTag(TEST_TAG_SYNC_ITEM_ISSUES_EMPTY),
-            ) {
-                EmptyStateView(
-                    imagePainter = painterResource(noIssuesImage),
-                    title = stringResource(R.string.sync_stalled_issues_empty_message),
-                )
-            }
+            body is SyncItemIssuesBody.Empty -> SyncItemScrollableEmptyState(
+                imagePainter = painterResource(noIssuesImage),
+                title = stringResource(R.string.sync_stalled_issues_empty_message),
+                modifier = Modifier.testTag(TEST_TAG_SYNC_ITEM_ISSUES_EMPTY),
+            )
 
             // The body and the two row lists come from different collectors, so [body] can be
             // Issues one frame before the rows are mapped. The skeleton is shown until then.

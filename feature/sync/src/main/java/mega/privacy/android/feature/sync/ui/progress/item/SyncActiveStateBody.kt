@@ -1,14 +1,7 @@
 package mega.privacy.android.feature.sync.ui.progress.item
 
 import androidx.annotation.StringRes
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.BoxWithConstraints
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
@@ -18,7 +11,6 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.tooling.preview.PreviewParameter
 import androidx.compose.ui.tooling.preview.PreviewParameterProvider
-import mega.android.core.ui.components.state.EmptyStateView
 import mega.android.core.ui.preview.CombinedThemePreviews
 import mega.android.core.ui.theme.AndroidThemeForPreviews
 import mega.privacy.android.feature.sync.R
@@ -78,34 +70,20 @@ private fun busyTitle(work: SyncEngineWork): Int = when (work) {
         -> R.string.sync_list_sync_state_syncing
 }
 
-/**
- * [EmptyStateView] fills the height and does not scroll, so it would clip at a large font or in
- * landscape. The scrolling column with a minimum height of the viewport keeps it centred when it
- * fits and scrollable when it does not.
- */
 @Composable
 private fun SyncActiveMessage(
     title: String,
     tag: String,
     modifier: Modifier = Modifier,
 ) {
-    BoxWithConstraints(modifier = modifier.fillMaxSize()) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .verticalScroll(rememberScrollState())
-                .heightIn(min = maxHeight),
-            verticalArrangement = Arrangement.Center,
-        ) {
-            EmptyStateView(
-                imagePainter = painterResource(iconPackR.drawable.ic_arrow_up_down_glass),
-                title = title,
-                modifier = Modifier
-                    .semantics(mergeDescendants = true) {}
-                    .testTag(tag),
-            )
-        }
-    }
+    SyncItemScrollableEmptyState(
+        imagePainter = painterResource(iconPackR.drawable.ic_arrow_up_down_glass),
+        title = title,
+        modifier = modifier,
+        contentModifier = Modifier
+            .semantics(mergeDescendants = true) {}
+            .testTag(tag),
+    )
 }
 
 internal const val TEST_TAG_SYNC_ACTIVE_PREPARING = "sync_active_body:preparing"

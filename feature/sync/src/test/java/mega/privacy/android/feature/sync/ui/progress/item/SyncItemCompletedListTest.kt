@@ -5,6 +5,9 @@ import androidx.activity.ComponentActivity
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.MutableState
@@ -28,6 +31,7 @@ import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipeLeft
 import androidx.compose.ui.unit.dp
@@ -457,6 +461,27 @@ internal class SyncItemCompletedListTest {
             SyncItemCompletedDay(day = day, items = items.toImmutableList())
         }.toImmutableList(),
     )
+
+    @Test
+    fun `test that the empty state scrolls when it does not fit`() {
+        composeTestRule.setContent {
+            AndroidThemeForPreviews {
+                Box(modifier = Modifier.fillMaxWidth().height(100.dp)) {
+                    SyncItemCompletedList(
+                        body = SyncItemCompletedBody.Empty,
+                        onAction = {},
+                        modifier = Modifier.fillMaxSize(),
+                    )
+                }
+            }
+        }
+        val title = fromId(sharedR.string.transfers_no_completed_transfers_empty_text)
+            .removePrefix("[A]")
+            .removeSuffix("[/A]")
+
+        composeTestRule.onNodeWithText(title, useUnmergedTree = true).performScrollTo()
+        composeTestRule.onNodeWithText(title, useUnmergedTree = true).assertIsDisplayed()
+    }
 
     private companion object {
         const val FINISHED_AT_MILLIS = 1_760_538_420_000L

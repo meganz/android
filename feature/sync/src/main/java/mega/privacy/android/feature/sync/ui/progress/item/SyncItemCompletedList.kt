@@ -22,7 +22,6 @@ import androidx.compose.ui.res.stringResource
 import kotlinx.collections.immutable.persistentListOf
 import mega.android.core.ui.components.list.SecondaryHeaderListItem
 import mega.android.core.ui.components.scrollbar.fastscroll.FastScrollLazyColumn
-import mega.android.core.ui.components.state.EmptyStateView
 import mega.android.core.ui.preview.CombinedThemePreviews
 import mega.android.core.ui.theme.AndroidThemeForPreviews
 import mega.privacy.android.analytics.Analytics
@@ -91,15 +90,12 @@ internal const val SYNC_ITEM_COMPLETED_HEADER_TAG_PREFIX = "sync_item_progress:c
 
 @Composable
 private fun SyncItemCompletedEmpty(modifier: Modifier) {
-    Box(modifier = modifier) {
-        EmptyStateView(
-            imagePainter = painterResource(iconPackR.drawable.ic_arrow_up_down_glass),
-            title = stringResource(sharedR.string.transfers_no_completed_transfers_empty_text),
-            modifier = Modifier
-                .fillMaxSize()
-                .testTag(SYNC_ITEM_COMPLETED_EMPTY_TAG),
-        )
-    }
+    SyncItemScrollableEmptyState(
+        imagePainter = painterResource(iconPackR.drawable.ic_arrow_up_down_glass),
+        title = stringResource(sharedR.string.transfers_no_completed_transfers_empty_text),
+        modifier = modifier,
+        contentModifier = Modifier.testTag(SYNC_ITEM_COMPLETED_EMPTY_TAG),
+    )
 }
 
 @Composable

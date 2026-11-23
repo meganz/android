@@ -2,6 +2,7 @@ package mega.privacy.android.feature.sync.ui.progress.item
 
 import androidx.compose.runtime.Composable
 import com.android.tools.screenshot.PreviewTest
+import kotlinx.collections.immutable.persistentListOf
 import mega.android.core.ui.components.banner.InlineInfoBanner
 import mega.android.core.ui.preview.CombinedThemePreviews
 import mega.android.core.ui.theme.AndroidThemeForPreviews
@@ -9,6 +10,8 @@ import mega.privacy.android.domain.entity.sync.SyncType
 import mega.privacy.android.feature.sync.domain.entity.progress.SyncPauseAction
 import mega.privacy.android.feature.sync.ui.model.progress.SyncProgressBanner
 import mega.privacy.android.feature.sync.ui.model.progress.SyncProgressBody
+import mega.privacy.android.feature.sync.ui.model.progress.item.SyncItemCompletedBody
+import mega.privacy.android.feature.sync.ui.model.progress.item.SyncItemIssuesBody
 import mega.privacy.android.feature.sync.ui.model.progress.item.SyncItemProgressTab
 import mega.privacy.android.feature.sync.ui.model.progress.item.SyncItemProgressUiState
 import mega.privacy.android.feature.sync.ui.model.progress.item.SyncItemTitle
@@ -92,6 +95,30 @@ class SyncItemProgressScreenScreenshotTest {
     }
 
     @PreviewTest
+    @CombinedThemePhoneLandscapePreviews
+    @Composable
+    fun SyncItemProgressScreenCompletedEmptyLandscapeWithBanner() {
+        AndroidThemeForPreviews {
+            Screen(
+                state = emptyTabsWithBanner(SyncItemProgressTab.Completed),
+                slots = emptyTabSlots,
+            )
+        }
+    }
+
+    @PreviewTest
+    @CombinedThemePhoneLandscapePreviews
+    @Composable
+    fun SyncItemProgressScreenIssuesEmptyLandscapeWithBanner() {
+        AndroidThemeForPreviews {
+            Screen(
+                state = emptyTabsWithBanner(SyncItemProgressTab.Issues),
+                slots = emptyTabSlots,
+            )
+        }
+    }
+
+    @PreviewTest
     @CombinedThemePreviews
     @Composable
     fun SyncItemProgressMoreSheetRows() {
@@ -119,5 +146,25 @@ class SyncItemProgressScreenScreenshotTest {
 
     private val loadingState = SyncItemProgressUiState(
         title = SyncItemTitle("Assets", SyncType.TYPE_TWOWAY),
+    )
+
+    private fun emptyTabsWithBanner(tab: SyncItemProgressTab) = SyncItemProgressUiState(
+        title = SyncItemTitle("Assets", SyncType.TYPE_TWOWAY),
+        activeBody = SyncProgressBody.UpToDate(false),
+        completedBody = SyncItemCompletedBody.Empty,
+        issuesBody = SyncItemIssuesBody.Empty,
+        pauseAction = SyncPauseAction.Resume,
+        selectedTab = tab,
+        banner = SyncProgressBanner.Offline,
+    )
+
+    private val emptyTabSlots = SyncItemProgressSlots(
+        banner = { banner, pauseAction, onAction, modifier ->
+            SyncItemProgressBanner(banner, pauseAction, onAction, modifier)
+        },
+        completed = { body, onAction, modifier -> SyncItemCompletedList(body, onAction, modifier) },
+        issues = { body, onAction, modifier ->
+            SyncItemIssuesContent(body, persistentListOf(), persistentListOf(), onAction, modifier)
+        },
     )
 }
