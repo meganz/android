@@ -61,7 +61,7 @@ fun CollapsibleHeaderWithTitle(
             .alpha(0f)
             .constrainAs(titlePlaceholder) {
                 start.linkTo(parent.start, if (appBarType == AppBarType.NONE) 16.dp else 72.dp)
-                end.linkTo(parent.end, 8.dp)
+                end.linkTo(parent.end, 16.dp)
                 top.linkTo(parent.top)
                 bottom.linkTo(appBarBottomGuideline)
                 height = Dimension.wrapContent
