@@ -11,7 +11,7 @@ It also provides the mappers that turn domain `TypedNode`s into ready-to-render 
 
 ## Architecture & Layout
 Packages under `src/main/java/mega/privacy/android/shared/nodes/`:
-- `components/` — Compose UI for node display: `NodesView`, `NodeListView`/`NodeListViewItem`, `NodeGridView`/`NodeGridViewItem`, `NodeViewWithHeader`, `NodeHeaderItem`, `NodeThumbnailView`, `NodeSelectionModeAppBar`, `NodeSkeletons`, `NodeLabelCircle`, `SortBottomSheet`. `components/previewdata/` holds `@Preview` data providers and `NodeUiItemFactory`.
+- `components/` — Compose UI for node display: `NodesView`, `NodeListView`/`NodeListViewItem`, `NodeGridView`/`NodeGridViewItem`, `NodeViewWithHeader`, `NodeHeaderItem`, `NodeThumbnailView`, `NodeSelectionModeAppBar`, `NodeSkeletons`, `NodeLabelCircle`, `SortBottomSheet`, `UnverifiedContactShareBanner`. `components/previewdata/` holds `@Preview` data providers and `NodeUiItemFactory`.
 - `mapper/` — domain→UI mappers (see Key Components).
 - `model/` — UI state and item models plus `NodeHeaderItemViewModel`/`NodeHeaderItemUiState`.
 - `paging/` — `NodeListPager` (offset paging over any `(PageRequest) -> NodePage` query, one worker

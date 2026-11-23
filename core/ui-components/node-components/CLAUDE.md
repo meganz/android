@@ -13,7 +13,7 @@ It is consumed by many feature modules (cloud drive, links, shares, offline, rub
 
 ## Architecture & Layout
 Single source tree under `java/mega/privacy/android/core/nodecomponents`:
-- `list/` — node list/grid item composables (`NodeActionListTile`, `MediaGridViewItem`, `UnverifiedContactShareBanner`).
+- `list/` — node list/grid item composables (`NodeActionListTile`, `MediaGridViewItem`).
 - `components/` — misc UI: `AddContentFab`, `selectionmode/` (`NodeSelectionModeBottomBar`), `offline/` (offline-node action handling + ViewModel).
 - `sheet/` — bottom sheets: `nodeactions/` (`NodeMoreOptionsBottomSheet`), `options/` (`NodeOptionsBottomSheet` + ViewModel + navigation), `home/` (`HomeFabOptionsBottomSheet`), `changelabel/`, `upload/` (`UploadOptionsBottomSheet`).
 - `dialog/` — node dialogs grouped by action: `rename`, `delete`, `removelink`, `removeshare`, `leaveshare`, `sharefolder`, `openlink`, `storage`.
