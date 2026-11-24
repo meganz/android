@@ -76,10 +76,6 @@ data object FileManagementSettingsNavKey : SettingsNavKey, NoNodeNavKey
 
 @Serializable
 @Parcelize
-data object MediaSettingsNavKey : SettingsNavKey, NoNodeNavKey
-
-@Serializable
-@Parcelize
 data object SecuritySettingsNavKey : SettingsNavKey, NoNodeNavKey
 
 @Serializable

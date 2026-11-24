@@ -6,7 +6,6 @@ import mega.privacy.android.navigation.contract.settings.AdvancedSettingsSection
 import mega.privacy.android.navigation.contract.settings.AppearanceSettingsSection
 import mega.privacy.android.navigation.contract.settings.FileManagementSettingsSection
 import mega.privacy.android.navigation.contract.settings.HelpAndFeedbackSettingsSection
-import mega.privacy.android.navigation.contract.settings.MediaSettingsSection
 import mega.privacy.android.navigation.contract.settings.RootSettingsSection
 import mega.privacy.android.navigation.contract.settings.SecuritySettingsSection
 import mega.privacy.android.navigation.contract.settings.SettingsSection
@@ -42,7 +41,7 @@ class SettingsSectionTitleMapperTest {
     }
 
     private fun headerlessSections() =
-        listOf(HelpAndFeedbackSettingsSection.Main, MediaSettingsSection.Main)
+        listOf(HelpAndFeedbackSettingsSection.Main)
 
     private fun headedSections() = screens().flatten() - headerlessSections().toSet()
 
@@ -50,7 +49,6 @@ class SettingsSectionTitleMapperTest {
         RootSettingsSection.entries,
         AppearanceSettingsSection.entries,
         FileManagementSettingsSection.entries,
-        MediaSettingsSection.entries,
         SecuritySettingsSection.entries,
         AdvancedSettingsSection.entries,
         HelpAndFeedbackSettingsSection.entries,

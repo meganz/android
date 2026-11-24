@@ -9,7 +9,6 @@ import mega.privacy.android.navigation.contract.settings.AdvancedSettings
 import mega.privacy.android.navigation.contract.settings.AppearanceSettings
 import mega.privacy.android.navigation.contract.settings.FileManagementSettings
 import mega.privacy.android.navigation.contract.settings.HelpAndFeedbackSettings
-import mega.privacy.android.navigation.contract.settings.MediaSettings
 import mega.privacy.android.navigation.contract.settings.RootSettings
 import mega.privacy.android.navigation.contract.settings.SecuritySettings
 import mega.privacy.android.navigation.contract.settings.SettingsItem
@@ -33,10 +32,6 @@ abstract class SettingsItemModule {
     @Multibinds
     @FileManagementSettings
     abstract fun fileManagementSettingsItems(): Set<@JvmSuppressWildcards SettingsItem>
-
-    @Multibinds
-    @MediaSettings
-    abstract fun mediaSettingsItems(): Set<@JvmSuppressWildcards SettingsItem>
 
     @Multibinds
     @SecuritySettings

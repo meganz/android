@@ -18,7 +18,7 @@ import mega.privacy.android.shared.resources.R as sharedR
 import mega.privacy.mobile.analytics.event.FileManagementSettingsItemSelectedEvent
 
 /**
- * Row of the settings landing screen that opens the File management settings screen.
+ * Row of the settings landing screen that opens the Files and media settings screen.
  */
 internal object FileManagementSettingsItem : SettingsItem {
     override val key = FILE_MANAGEMENT_SETTINGS_ITEM_KEY
@@ -44,7 +44,7 @@ internal fun FileManagementSettingsRow(
 ) {
     SettingsNavigationItem(
         key = FILE_MANAGEMENT_SETTINGS_ITEM_KEY,
-        title = stringResource(sharedR.string.settings_section_file_management),
+        title = stringResource(sharedR.string.settings_files_and_media_title),
         modifier = modifier,
         leadingIcon = rememberVectorPainter(IconPack.Medium.Thin.Outline.Folder),
         onClicked = { onClick() },

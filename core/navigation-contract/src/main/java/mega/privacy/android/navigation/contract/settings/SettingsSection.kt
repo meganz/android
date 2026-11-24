@@ -24,7 +24,7 @@ enum class RootSettingsSection : SettingsSection {
     Features,
 
     /**
-     * General settings of the app, for example Appearance and File management.
+     * General settings of the app, for example Appearance and Files and media.
      */
     General,
 
@@ -51,7 +51,7 @@ enum class AppearanceSettingsSection : SettingsSection {
 }
 
 /**
- * Sections of the File management settings screen, which shows the items bound with
+ * Sections of the Files and media settings screen, which shows the items bound with
  * [FileManagementSettings].
  */
 enum class FileManagementSettingsSection : SettingsSection {
@@ -79,18 +79,6 @@ enum class FileManagementSettingsSection : SettingsSection {
      * Settings of the audio player.
      */
     Audio,
-}
-
-/**
- * Sections of the Media settings screen, which shows the items bound with [MediaSettings].
- *
- * The screen has one section without a header.
- */
-enum class MediaSettingsSection : SettingsSection {
-    /**
-     * The only section of the screen.
-     */
-    Main,
 }
 
 /**

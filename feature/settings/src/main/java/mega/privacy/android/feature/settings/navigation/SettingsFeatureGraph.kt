@@ -23,7 +23,7 @@ class SettingsFeatureGraph : FeatureDestination {
         { navigationHandler, _ ->
             settingsHomeScreen(navigationHandler = navigationHandler)
             settingsItemListScreen<FileManagementSettingsNavKey, FileManagementSettingsViewModel>(
-                titleId = sharedR.string.settings_section_file_management,
+                titleId = sharedR.string.settings_files_and_media_title,
                 navigationHandler = navigationHandler,
             )
             settingsItemListScreen<SecuritySettingsNavKey, SecuritySettingsViewModel>(

@@ -6,7 +6,6 @@ import mega.privacy.android.navigation.contract.settings.AdvancedSettingsSection
 import mega.privacy.android.navigation.contract.settings.AppearanceSettingsSection
 import mega.privacy.android.navigation.contract.settings.FileManagementSettingsSection
 import mega.privacy.android.navigation.contract.settings.HelpAndFeedbackSettingsSection
-import mega.privacy.android.navigation.contract.settings.MediaSettingsSection
 import mega.privacy.android.navigation.contract.settings.RootSettingsSection
 import mega.privacy.android.navigation.contract.settings.SecuritySettingsSection
 import mega.privacy.android.navigation.contract.settings.SettingsSection
@@ -44,7 +43,6 @@ class SettingsSectionTitleMapper @Inject constructor() {
             sharedR.string.settings_section_header_unsupported_files
 
         FileManagementSettingsSection.Audio -> sharedR.string.file_type_name_audio
-        MediaSettingsSection.Main -> null
         SecuritySettingsSection.SignIn -> sharedR.string.settings_section_header_sign_in
         SecuritySettingsSection.Recovery -> sharedR.string.settings_section_header_recovery
         SecuritySettingsSection.AppLock -> sharedR.string.settings_section_header_app_lock

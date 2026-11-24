@@ -17,18 +17,11 @@ annotation class RootSettings
 annotation class AppearanceSettings
 
 /**
- * Qualifies the [SettingsItem] set of the File management settings screen.
+ * Qualifies the [SettingsItem] set of the Files and media settings screen.
  */
 @Retention(AnnotationRetention.RUNTIME)
 @Qualifier
 annotation class FileManagementSettings
-
-/**
- * Qualifies the [SettingsItem] set of the Media settings screen.
- */
-@Retention(AnnotationRetention.RUNTIME)
-@Qualifier
-annotation class MediaSettings
 
 /**
  * Qualifies the [SettingsItem] set of the Security settings screen.

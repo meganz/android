@@ -34,7 +34,7 @@ class FileManagementSettingsItemTest {
     private val navigationHandler = mock<NavigationHandler>()
 
     private fun fileManagementTitle() =
-        composeRule.activity.getString(sharedR.string.settings_section_file_management)
+        composeRule.activity.getString(sharedR.string.settings_files_and_media_title)
 
     private fun initComposeRuleContent() {
         composeRule.setContent {
