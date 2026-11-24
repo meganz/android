@@ -203,6 +203,33 @@ class CustomiseNavigationScreenTest {
     }
 
     @Test
+    fun `test that too many items warning selects the plural form by the maximum when one item is over the maximum`() {
+        val resources = composeTestRule.activity.resources
+        val bodyForMaximum = resources.getQuantityString(
+            sharedR.plurals.settings_customise_navigation_too_many_items_body,
+            5,
+            5,
+            1,
+        )
+        val bodyForExcessItemCount = resources.getQuantityString(
+            sharedR.plurals.settings_customise_navigation_too_many_items_body,
+            1,
+            5,
+            1,
+        )
+        assertThat(bodyForMaximum).isNotEqualTo(bodyForExcessItemCount)
+        setScreenContent(
+            selected = listOf(driveItem, mediaItem, chatItem),
+            available = listOf(sharesItem),
+        )
+
+        toggleFor(sharesItem.id).performScrollTo().performClick()
+
+        composeTestRule.onNodeWithText(bodyForMaximum).assertIsDisplayed()
+        composeTestRule.onNodeWithText(bodyForExcessItemCount).assertDoesNotExist()
+    }
+
+    @Test
     fun `test that too many items warning is not shown when the pending selection is within the maximum`() {
         setScreenContent(
             selected = listOf(driveItem, mediaItem, chatItem),
@@ -621,7 +648,7 @@ class CustomiseNavigationScreenTest {
     private fun tooManyItemsBody(excessItemCount: Int) =
         composeTestRule.activity.resources.getQuantityString(
             sharedR.plurals.settings_customise_navigation_too_many_items_body,
-            excessItemCount,
+            5,
             5,
             excessItemCount,
         )

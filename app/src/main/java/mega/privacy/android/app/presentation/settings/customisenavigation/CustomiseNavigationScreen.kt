@@ -369,7 +369,7 @@ private fun TooManyItemsWarningBanner(
             MegaText(
                 text = pluralStringResource(
                     sharedR.plurals.settings_customise_navigation_too_many_items_body,
-                    excessItemCount,
+                    MaxNavigationBarItems,
                     MaxNavigationBarItems,
                     excessItemCount,
                 ),

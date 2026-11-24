@@ -36,7 +36,7 @@ class CustomiseNavigationTooManyItemsTest : BottomNavigationTestBase() {
             By.text(
                 targetContext.resources.getQuantityString(
                     sharedR.plurals.settings_customise_navigation_too_many_items_body,
-                    1,
+                    MAX_ITEMS,
                     MAX_ITEMS,
                     1,
                 )
