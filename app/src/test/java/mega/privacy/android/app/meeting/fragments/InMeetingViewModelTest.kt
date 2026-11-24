@@ -5,6 +5,7 @@ import androidx.lifecycle.SavedStateHandle
 import app.cash.turbine.test
 import com.google.common.truth.Truth.assertThat
 import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.test.runTest
 import mega.privacy.android.app.components.ChatManagement
@@ -22,6 +23,8 @@ import mega.privacy.android.domain.entity.call.ChatSession
 import mega.privacy.android.domain.entity.call.ChatSessionChanges
 import mega.privacy.android.domain.entity.call.ChatSessionStatus
 import mega.privacy.android.domain.entity.call.ChatSessionUpdatesResult
+import mega.privacy.android.domain.entity.call.ParticipantsCountChange
+import mega.privacy.android.domain.entity.call.UnansweredOutgoingCall
 import mega.privacy.android.domain.entity.meeting.SubtitleCallType
 import mega.privacy.android.domain.usecase.GetChatRoomUseCase
 import mega.privacy.android.domain.usecase.MonitorChatListItemUpdates
@@ -33,6 +36,7 @@ import mega.privacy.android.domain.usecase.call.BroadcastCallEndedUseCase
 import mega.privacy.android.domain.usecase.call.GetChatCallUseCase
 import mega.privacy.android.domain.usecase.call.HangChatCallUseCase
 import mega.privacy.android.domain.usecase.call.MonitorParticipatingInAnotherCallUseCase
+import mega.privacy.android.domain.usecase.call.MonitorUnansweredOutgoingCallsUseCase
 import mega.privacy.android.domain.usecase.call.SetChatVideoInDeviceUseCase
 import mega.privacy.android.domain.usecase.call.StartCallUseCase
 import mega.privacy.android.domain.usecase.chat.EndCallUseCase
@@ -86,6 +90,17 @@ class InMeetingViewModelTest {
     private val calleeClientId = 5L
 
     private val callUpdates = MutableSharedFlow<ChatCall>()
+    private val participantsCountChanges = MutableSharedFlow<ParticipantsCountChange>()
+    private val unansweredOutgoingCalls = MutableStateFlow(
+        setOf(
+            UnansweredOutgoingCall(
+                chatId = chatId,
+                callId = callId,
+                status = ChatCallStatus.InProgress,
+                isOneToOne = true,
+            )
+        )
+    )
     private val sessionUpdates = MutableSharedFlow<ChatSessionUpdatesResult>()
 
     private val chatManagement = mock<ChatManagement>()
@@ -101,13 +116,17 @@ class InMeetingViewModelTest {
         mock<MonitorContactVisibilityUpdateUseCase>()
     private val getParticipantsChangesUseCase = mock<GetParticipantsChangesUseCase>()
     private val amIAloneOnAnyCallUseCase = mock<AmIAloneOnAnyCallUseCase>()
+    private val monitorUnansweredOutgoingCallsUseCase =
+        mock<MonitorUnansweredOutgoingCallsUseCase>()
     private val monitorUserAvatarUpdatesUseCase = mock<MonitorUserAvatarUpdatesUseCase>()
     private val monitorContactCacheUpdates = mock<MonitorContactCacheUpdates>()
     private val monitorUserUpdates = mock<MonitorUserUpdates>()
 
     @BeforeEach
     fun setUp() {
-        chatManagement.stub { on { isRequestSent(callId) } doReturn true }
+        monitorUnansweredOutgoingCallsUseCase.stub {
+            on { invoke() } doReturn unansweredOutgoingCalls
+        }
         monitorChatCallUpdatesUseCase.stub { on { invoke() } doReturn callUpdates }
         monitorChatSessionUpdatesUseCase.stub { on { invoke() } doReturn sessionUpdates }
         getMyUserHandleUseCase.stub { onBlocking { invoke() } doReturn myUserHandle }
@@ -120,7 +139,7 @@ class InMeetingViewModelTest {
         }
         monitorContactVisibilityUpdateUseCase.stub { on { invoke() } doReturn emptyFlow() }
         getParticipantsChangesUseCase.stub { on { invoke() } doReturn emptyFlow() }
-        amIAloneOnAnyCallUseCase.stub { on { invoke() } doReturn emptyFlow() }
+        amIAloneOnAnyCallUseCase.stub { on { invoke() } doReturn participantsCountChanges }
         monitorUserAvatarUpdatesUseCase.stub { on { invoke() } doReturn emptyFlow() }
         monitorContactCacheUpdates.stub { on { invoke() } doReturn emptyFlow() }
         monitorUserUpdates.stub { on { invoke() } doReturn emptyFlow() }
@@ -165,6 +184,7 @@ class InMeetingViewModelTest {
             isConnectedToInternetUseCase = mock<IsConnectedToInternetUseCase>(),
             getMyUserHandleUseCase = getMyUserHandleUseCase,
             amIAloneOnAnyCallUseCase = amIAloneOnAnyCallUseCase,
+            monitorUnansweredOutgoingCallsUseCase = monitorUnansweredOutgoingCallsUseCase,
             monitorChatListItemUpdates = monitorChatListItemUpdates,
             monitorWaitingForOtherParticipantsHasEndedUseCase = monitorWaitingForOtherParticipantsHasEndedUseCase,
             monitorLocalVideoChangedDueToProximitySensorUseCase = monitorLocalVideoChangedDueToProximitySensorUseCase,
@@ -245,6 +265,107 @@ class InMeetingViewModelTest {
                 assertThat(actual.showCallDuration).isFalse()
             }
         }
+
+    @Test
+    fun `test that updateCallSubtitle is Established when the outgoing call is not unanswered`() =
+        runTest {
+            unansweredOutgoingCalls.value = emptySet()
+            callUpdates.emit(outgoingCall(status = ChatCallStatus.InProgress))
+
+            underTest.state.test {
+                val actual = awaitItem()
+                assertThat(actual.updateCallSubtitle).isEqualTo(SubtitleCallType.Established)
+                assertThat(actual.showCallDuration).isTrue()
+            }
+        }
+
+    @Test
+    fun `test that updateCallSubtitle is Established when the outgoing call is answered`() =
+        runTest {
+            callUpdates.emit(outgoingCall(status = ChatCallStatus.InProgress))
+
+            underTest.state.test {
+                assertThat(awaitItem().updateCallSubtitle).isEqualTo(SubtitleCallType.Calling)
+
+                unansweredOutgoingCalls.value = emptySet()
+
+                assertThat(awaitItem().updateCallSubtitle)
+                    .isEqualTo(SubtitleCallType.Established)
+            }
+        }
+
+    @Test
+    fun `test that the waiting for others banner is shown when I am alone in an unanswered outgoing call`() =
+        runTest {
+            participantsCountChanges.emit(participantsCountChange(isReceivedChange = true))
+
+            assertThat(underTest.showWaitingForOthersBanner.value).isTrue()
+            assertThat(underTest.showOnlyMeBanner.value).isFalse()
+        }
+
+    @Test
+    fun `test that the only me banner is shown when I am alone in a call that is not unanswered`() =
+        runTest {
+            unansweredOutgoingCalls.value = emptySet()
+
+            participantsCountChanges.emit(participantsCountChange(isReceivedChange = false))
+
+            assertThat(underTest.showWaitingForOthersBanner.value).isFalse()
+            assertThat(underTest.showOnlyMeBanner.value).isTrue()
+        }
+
+    @Test
+    fun `test that the waiting for others banner is shown when the call becomes unanswered after I am alone`() =
+        runTest {
+            unansweredOutgoingCalls.value = emptySet()
+            participantsCountChanges.emit(participantsCountChange(isReceivedChange = false))
+
+            unansweredOutgoingCalls.value = setOf(
+                UnansweredOutgoingCall(
+                    chatId = chatId,
+                    callId = callId,
+                    status = ChatCallStatus.InProgress,
+                    isOneToOne = false,
+                )
+            )
+
+            assertThat(underTest.showWaitingForOthersBanner.value).isTrue()
+            assertThat(underTest.showOnlyMeBanner.value).isFalse()
+        }
+
+    @Test
+    fun `test that the banners do not change when the call is answered while the last participants change is only me`() =
+        runTest {
+            participantsCountChanges.emit(participantsCountChange(isReceivedChange = false))
+            assertThat(underTest.showWaitingForOthersBanner.value).isTrue()
+            assertThat(underTest.showOnlyMeBanner.value).isFalse()
+
+            unansweredOutgoingCalls.value = emptySet()
+
+            assertThat(underTest.showWaitingForOthersBanner.value).isTrue()
+            assertThat(underTest.showOnlyMeBanner.value).isFalse()
+        }
+
+    @Test
+    fun `test that the banners are hidden when the answer adds a participant`() =
+        runTest {
+            participantsCountChanges.emit(participantsCountChange(isReceivedChange = false))
+            unansweredOutgoingCalls.value = emptySet()
+
+            participantsCountChanges.emit(
+                participantsCountChange(isReceivedChange = true).copy(onlyMeInTheCall = false)
+            )
+
+            assertThat(underTest.showWaitingForOthersBanner.value).isFalse()
+            assertThat(underTest.showOnlyMeBanner.value).isFalse()
+        }
+
+    private fun participantsCountChange(isReceivedChange: Boolean) = ParticipantsCountChange(
+        chatId = chatId,
+        callId = callId,
+        onlyMeInTheCall = true,
+        isReceivedChange = isReceivedChange,
+    )
 
     private val calleeSessionInProgress
         get() = session(peerId = calleeUserHandle, status = ChatSessionStatus.Progress)

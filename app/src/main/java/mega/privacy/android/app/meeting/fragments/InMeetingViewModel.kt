@@ -23,14 +23,19 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.merge
+import kotlinx.coroutines.flow.onEach
+import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
@@ -91,6 +96,7 @@ import mega.privacy.android.domain.usecase.call.BroadcastCallEndedUseCase
 import mega.privacy.android.domain.usecase.call.GetChatCallUseCase
 import mega.privacy.android.domain.usecase.call.HangChatCallUseCase
 import mega.privacy.android.domain.usecase.call.MonitorParticipatingInAnotherCallUseCase
+import mega.privacy.android.domain.usecase.call.MonitorUnansweredOutgoingCallsUseCase
 import mega.privacy.android.domain.usecase.call.SetChatVideoInDeviceUseCase
 import mega.privacy.android.domain.usecase.call.StartCallUseCase
 import mega.privacy.android.domain.usecase.chat.EndCallUseCase
@@ -218,6 +224,7 @@ class InMeetingViewModel @Inject constructor(
     private val isConnectedToInternetUseCase: IsConnectedToInternetUseCase,
     private val getMyUserHandleUseCase: GetMyUserHandleUseCase,
     amIAloneOnAnyCallUseCase: AmIAloneOnAnyCallUseCase,
+    monitorUnansweredOutgoingCallsUseCase: MonitorUnansweredOutgoingCallsUseCase,
     private val monitorChatListItemUpdates: MonitorChatListItemUpdates,
     private val monitorWaitingForOtherParticipantsHasEndedUseCase: MonitorWaitingForOtherParticipantsHasEndedUseCase,
     private val monitorLocalVideoChangedDueToProximitySensorUseCase: MonitorLocalVideoChangedDueToProximitySensorUseCase,
@@ -241,6 +248,10 @@ class InMeetingViewModel @Inject constructor(
     )
 
     val state = _state.asStateFlow()
+
+    private val unansweredOutgoingCalls = monitorUnansweredOutgoingCallsUseCase()
+        .catch { Timber.e(it) }
+        .stateIn(viewModelScope, SharingStarted.Eagerly, emptySet())
 
     private var reconnectingJob: Job? = null
 
@@ -415,10 +426,23 @@ class InMeetingViewModel @Inject constructor(
                 }
         }
 
-        amIAloneOnAnyCallUseCase()
+        combine(
+            amIAloneOnAnyCallUseCase(),
+            unansweredOutgoingCalls,
+        ) { change, unansweredCalls ->
+            change to unansweredCalls.any { it.callId == change.callId }
+        }
+            // The unanswered calls are filled from the same call update in parallel, so a call
+            // that becomes unanswered must update the banners for this participants change again.
+            // A call that is answered gets a new participants change, so that case does not update
+            // the banners, because each update hides the bottom panels.
+            .distinctUntilChanged { old, new ->
+                old.first === new.first && (old.second || !new.second)
+            }
             .catch { Timber.e(it) }
-            .map { (chatId, callId, onlyMeInTheCall, isReceivedChange) ->
-                val waitingForOthers = onlyMeInTheCall && chatManagement.isRequestSent(callId)
+            .map { (change, isUnansweredOutgoingCall) ->
+                val (chatId, _, onlyMeInTheCall, isReceivedChange) = change
+                val waitingForOthers = onlyMeInTheCall && isUnansweredOutgoingCall
                 if (_state.value.currentChatId == chatId) {
                     val millisecondsOnlyMeInCallDialog =
                         TimeUnit.MILLISECONDS.toSeconds(chatManagement.millisecondsOnlyMeInCallDialog)
@@ -440,6 +464,10 @@ class InMeetingViewModel @Inject constructor(
                     }
                 }
             }
+            .launchIn(viewModelScope)
+
+        unansweredOutgoingCalls
+            .onEach { checkSubtitleToolbar() }
             .launchIn(viewModelScope)
 
         monitorAvatarUpdates()
@@ -1061,14 +1089,16 @@ class InMeetingViewModel @Inject constructor(
                 }
 
                 ChatCallStatus.InProgress -> {
-                    // The callee has joined when a remote session is in progress. The request-sent
-                    // flag alone is not sufficient because it is cleared in a separate collector of
-                    // the session updates, which can run after this check.
+                    // The callee has joined when a remote session is in progress. The unanswered
+                    // outgoing calls alone are not sufficient because they come from a separate
+                    // collector of the session updates, which can run after this check.
                     val hasRemoteSessionInProgress = sessionByClientId.values.any { session ->
                         session.status == ChatSessionStatus.Progress &&
                                 session.peerId != _state.value.myUserHandle
                     }
-                    val isCalling = !_state.value.isMeeting && isRequestSent() &&
+                    val isUnansweredOutgoingCall =
+                        unansweredOutgoingCalls.value.any { it.callId == callId }
+                    val isCalling = !_state.value.isMeeting && isUnansweredOutgoingCall &&
                             this.isOutgoing && !hasRemoteSessionInProgress
                     _state.update { state ->
                         state.copy(
@@ -1650,18 +1680,6 @@ class InMeetingViewModel @Inject constructor(
         }
 
         return false
-    }
-
-    /**
-     *  Method to know if it is a outgoing call
-     *
-     *  @return True, if it is a outgoing call. False, otherwise
-     */
-    fun isRequestSent(): Boolean {
-        val callId = state.value.call?.callId ?: return false
-
-        return callId != MEGACHAT_INVALID_HANDLE && chatManagement
-            .isRequestSent(callId)
     }
 
     /**

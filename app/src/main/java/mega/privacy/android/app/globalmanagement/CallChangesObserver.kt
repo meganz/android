@@ -36,6 +36,7 @@ import mega.privacy.android.domain.qualifier.ApplicationScope
 import mega.privacy.android.domain.qualifier.MainImmediateDispatcher
 import mega.privacy.android.domain.usecase.GetChatRoomUseCase
 import mega.privacy.android.domain.usecase.call.GetCallHandleListUseCase
+import mega.privacy.android.domain.usecase.call.GetOutgoingCallsStateUseCase
 import mega.privacy.android.domain.usecase.call.StartIncomingCallAlertUseCase
 import mega.privacy.android.domain.usecase.chat.IsChatNotifiableUseCase
 import mega.privacy.android.domain.usecase.chat.RemoveChatOpeningWithLinkUseCase
@@ -83,6 +84,7 @@ class CallChangesObserver @Inject constructor(
     private val setFakeIncomingCallUseCase: SetFakeIncomingCallStateUseCase,
     private val isPendingToHangUpUseCase: IsPendingToHangUpUseCase,
     private val startIncomingCallAlertUseCase: StartIncomingCallAlertUseCase,
+    private val getOutgoingCallsStateUseCase: GetOutgoingCallsStateUseCase,
     @ApplicationScope private val applicationScope: CoroutineScope,
     @MainImmediateDispatcher private val mainImmediateDispatcher: CoroutineDispatcher,
 ) {
@@ -222,7 +224,7 @@ class CallChangesObserver @Inject constructor(
         Timber.d("Handle call status change: chatId ${call.chatId}, callStatus ${call.status}, isRinging ${call.isRinging}")
         when (call.status) {
             ChatCallStatus.Connecting -> {
-                if (isOutgoing && chatManagement.isRequestSent(callId)) {
+                if (isWaitingForAnswer(call)) {
                     rtcAudioManagerGateway.removeRTCAudioManager()
                 }
             }
@@ -263,9 +265,11 @@ class CallChangesObserver @Inject constructor(
                     rtcAudioManagerGateway,
                     chatId,
                     callId,
-                    if (isOutgoing && chatManagement
-                            .isRequestSent(callId)
-                    ) Constants.AUDIO_MANAGER_CALL_OUTGOING else Constants.AUDIO_MANAGER_CALL_IN_PROGRESS
+                    if (isWaitingForAnswer(call)) {
+                        Constants.AUDIO_MANAGER_CALL_OUTGOING
+                    } else {
+                        Constants.AUDIO_MANAGER_CALL_IN_PROGRESS
+                    }
                 )
             }
 
@@ -291,6 +295,15 @@ class CallChangesObserver @Inject constructor(
             else -> Unit
         }
     }
+
+    /**
+     * Returns true if [call] is outgoing and no other user answered it and it did not stop ringing.
+     * The decision uses the call in hand and the history of the outgoing calls, not the set of the
+     * unanswered calls, because that set is filled from the same call update in parallel and can
+     * be empty at this point.
+     */
+    private fun isWaitingForAnswer(call: ChatCall) =
+        call.isOutgoing && !getOutgoingCallsStateUseCase().isAnsweredOrRingingStopped(call.callId)
 
     private suspend fun handleCallRinging(call: ChatCall) {
         val callStatus = call.status
@@ -531,11 +544,10 @@ class CallChangesObserver @Inject constructor(
         wakeLock?.takeIf { it.isHeld }?.release()
         chatManagement.removeNotificationShown(chatId)
 
-        val isRequestSent = chatManagement.isRequestSent(callId)
         chatManagement.setRequestSentCall(callId, false)
 
         try {
-            if (endCallReason == EndCallReason.NoAnswer && !isIgnored && !isRequestSent && !isOutgoing) {
+            if (endCallReason == EndCallReason.NoAnswer && !isIgnored && !isOutgoing) {
                 val chatRoom = megaChatApi.getChatRoom(chatId)
                 if (chatRoom != null
                     && !chatRoom.isGroup

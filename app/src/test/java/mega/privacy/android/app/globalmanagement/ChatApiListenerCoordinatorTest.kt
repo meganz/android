@@ -9,10 +9,10 @@ import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
-import mega.privacy.android.app.components.ChatManagement
 import mega.privacy.android.app.listeners.GlobalChatListener
 import mega.privacy.android.app.usecase.call.MonitorCallSoundsUseCase
 import mega.privacy.android.domain.entity.call.CallCue
+import mega.privacy.android.domain.usecase.call.GetOutgoingCallsStateUseCase
 import mega.privacy.android.domain.usecase.call.PlayCallCueUseCase
 import nz.mega.sdk.MegaChatApiAndroid
 import org.junit.jupiter.api.BeforeEach
@@ -38,7 +38,7 @@ class ChatApiListenerCoordinatorTest {
     private val monitorCallSoundsUseCase = mock<MonitorCallSoundsUseCase>()
     private val playCallCueUseCase = mock<PlayCallCueUseCase>()
     private val logoutState = LogoutState()
-    private val chatManagement = mock<ChatManagement>()
+    private val getOutgoingCallsStateUseCase = mock<GetOutgoingCallsStateUseCase>()
 
     @BeforeEach
     fun resetMocks() {
@@ -49,6 +49,7 @@ class ChatApiListenerCoordinatorTest {
             globalChatListener,
             monitorCallSoundsUseCase,
             playCallCueUseCase,
+            getOutgoingCallsStateUseCase,
         )
         whenever(monitorCallSoundsUseCase()).thenReturn(emptyFlow())
     }
@@ -61,7 +62,7 @@ class ChatApiListenerCoordinatorTest {
         monitorCallSoundsUseCase = monitorCallSoundsUseCase,
         playCallCueUseCase = playCallCueUseCase,
         logoutState = logoutState,
-        chatManagement = chatManagement,
+        getOutgoingCallsStateUseCase = getOutgoingCallsStateUseCase,
         applicationScope = applicationScope,
     )
 

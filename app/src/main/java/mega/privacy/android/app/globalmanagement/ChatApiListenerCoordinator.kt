@@ -3,11 +3,11 @@ package mega.privacy.android.app.globalmanagement
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
-import mega.privacy.android.app.components.ChatManagement
 import mega.privacy.android.app.listeners.GlobalChatListener
 import mega.privacy.android.app.meeting.listeners.MeetingListener
 import mega.privacy.android.app.usecase.call.MonitorCallSoundsUseCase
 import mega.privacy.android.domain.qualifier.ApplicationScope
+import mega.privacy.android.domain.usecase.call.GetOutgoingCallsStateUseCase
 import mega.privacy.android.domain.usecase.call.PlayCallCueUseCase
 import nz.mega.sdk.MegaChatApiAndroid
 import timber.log.Timber
@@ -29,10 +29,12 @@ class ChatApiListenerCoordinator @Inject constructor(
     private val monitorCallSoundsUseCase: MonitorCallSoundsUseCase,
     private val playCallCueUseCase: PlayCallCueUseCase,
     private val logoutState: LogoutState,
-    private val chatManagement: ChatManagement,
+    private val getOutgoingCallsStateUseCase: GetOutgoingCallsStateUseCase,
     @ApplicationScope private val applicationScope: CoroutineScope,
 ) {
-    private val meetingListener = MeetingListener(logoutState, chatManagement)
+    private val meetingListener = MeetingListener(logoutState) { callId ->
+        getOutgoingCallsStateUseCase().isAnsweredOrRingingStopped(callId)
+    }
     private var callSoundsJob: Job? = null
     private var registered = false
 

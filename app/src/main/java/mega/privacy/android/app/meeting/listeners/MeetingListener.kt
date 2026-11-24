@@ -1,6 +1,5 @@
 package mega.privacy.android.app.meeting.listeners
 
-import mega.privacy.android.app.components.ChatManagement
 import mega.privacy.android.app.components.CustomCountDownTimer
 import mega.privacy.android.app.globalmanagement.LogoutState
 import mega.privacy.android.app.utils.CallUtil.callStatusToString
@@ -12,9 +11,16 @@ import nz.mega.sdk.MegaChatCallListenerInterface
 import nz.mega.sdk.MegaChatSession
 import timber.log.Timber
 
+/**
+ * Meeting listener
+ *
+ * @property logoutState The logout state.
+ * @property isAnsweredOrRingingStopped Returns true if another user answered the call with the
+ * given call id, or the call stopped ringing at the other side.
+ */
 class MeetingListener(
     private val logoutState: LogoutState,
-    private val chatManagement: ChatManagement,
+    private val isAnsweredOrRingingStopped: (callId: Long) -> Boolean,
 ) : MegaChatCallListenerInterface {
 
     var customCountDownTimer: CustomCountDownTimer? = null
@@ -74,7 +80,7 @@ class MeetingListener(
         api.getChatRoom(call.chatid)?.let { chat ->
             if (chat.isMeeting || chat.isGroup) {
                 if (call.hasLocalAudio() && call.status == CALL_STATUS_IN_PROGRESS &&
-                    chatManagement.isRequestSent(call.callId)
+                    call.isOutgoing && !isAnsweredOrRingingStopped(call.callId)
                 ) {
                     stopCountDown()
                     if (customCountDownTimer == null) {

@@ -7,6 +7,8 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.channelFlow
 import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.firstOrNull
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -24,8 +26,10 @@ import mega.privacy.android.domain.entity.call.ChatSessionTermCode
 import mega.privacy.android.domain.qualifier.MainImmediateDispatcher
 import mega.privacy.android.domain.usecase.GetChatRoomUseCase
 import mega.privacy.android.domain.usecase.call.AmIAloneOnAnyCallUseCase
+import mega.privacy.android.domain.usecase.call.GetOutgoingCallsStateUseCase
 import mega.privacy.android.domain.usecase.call.HangChatCallUseCase
 import mega.privacy.android.domain.usecase.call.MonitorCallSoundEnabledUseCase
+import mega.privacy.android.domain.usecase.call.MonitorUnansweredOutgoingCallsUseCase
 import mega.privacy.android.domain.usecase.chat.MonitorCallsReconnectingStatusUseCase
 import mega.privacy.android.domain.usecase.meeting.BroadcastWaitingForOtherParticipantsHasEndedUseCase
 import mega.privacy.android.domain.usecase.meeting.GetParticipantsChangesUseCase
@@ -55,6 +59,8 @@ class MonitorCallSoundsUseCase @Inject constructor(
     private val hangChatCallUseCase: HangChatCallUseCase,
     private val amIAloneOnAnyCallUseCase: AmIAloneOnAnyCallUseCase,
     private val broadcastWaitingForOtherParticipantsHasEndedUseCase: BroadcastWaitingForOtherParticipantsHasEndedUseCase,
+    private val monitorUnansweredOutgoingCallsUseCase: MonitorUnansweredOutgoingCallsUseCase,
+    private val getOutgoingCallsStateUseCase: GetOutgoingCallsStateUseCase,
     private val chatManagement: ChatManagement,
     @MainImmediateDispatcher private val mainImmediateDispatcher: CoroutineDispatcher,
 ) {
@@ -152,13 +158,24 @@ class MonitorCallSoundsUseCase @Inject constructor(
         }
 
         launch {
-            amIAloneOnAnyCallUseCase()
-                .collectLatest { (chatId, callId, onlyMeInTheCall) ->
+            combine(
+                amIAloneOnAnyCallUseCase(),
+                monitorUnansweredOutgoingCallsUseCase(),
+            ) { change, unansweredCalls ->
+                change to unansweredCalls.any { it.callId == change.callId }
+            }
+                // The unanswered calls are filled from the same call update in parallel, so a call
+                // that becomes unanswered must check this participants change again. A call that
+                // is answered gets a new participants change, so that case does not check again.
+                .distinctUntilChanged { old, new ->
+                    old.first === new.first && (old.second || !new.second)
+                }
+                .collectLatest { (change, isUnansweredOutgoingCall) ->
+                    val (chatId, _, onlyMeInTheCall) = change
                     withContext(mainImmediateDispatcher) {
                         chatManagement.stopCounterToFinishCall()
                     }
-                    val waitingForOthers =
-                        onlyMeInTheCall && chatManagement.isRequestSent(callId)
+                    val waitingForOthers = onlyMeInTheCall && isUnansweredOutgoingCall
                     if (onlyMeInTheCall) {
                         if (waitingForOthers) {
                             delay(
@@ -225,8 +242,11 @@ class MonitorCallSoundsUseCase @Inject constructor(
                         }
 
                         if (contains(ChatCallChanges.OutgoingRingingStop)) {
-                            if (chatManagement
-                                    .isRequestSent(call.callId) && call.numParticipants == ONE_PARTICIPANT
+                            // The other user did not answer when nobody answered the own outgoing
+                            // call and it is still the only participant at the end of the ringing.
+                            if (call.isOutgoing &&
+                                call.callId !in getOutgoingCallsStateUseCase().answeredCallIds &&
+                                call.numParticipants == ONE_PARTICIPANT
                             ) {
                                 hangCall(call.callId)
                             }
