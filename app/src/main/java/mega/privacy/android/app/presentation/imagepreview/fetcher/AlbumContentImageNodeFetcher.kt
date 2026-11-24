@@ -8,6 +8,7 @@ import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.mapLatest
 import mega.privacy.android.core.sharedcomponents.serializable
+import mega.privacy.android.app.presentation.imagepreview.fetcher.TimelineImageNodeFetcher.Companion.readEnum
 import mega.privacy.android.app.presentation.photos.albums.model.AlbumType
 import mega.privacy.android.domain.entity.photos.Sort
 import mega.privacy.android.domain.entity.node.ImageNode
@@ -50,7 +51,7 @@ class AlbumContentImageNodeFetcher @Inject constructor(
                 emptyFlow()
             }
         }.mapLatest { imageNodes ->
-            when (bundle.serializable<Sort>(ALBUM_SORT_TYPE)) {
+            when (bundle.readEnum<Sort>(ALBUM_SORT_TYPE)) {
                 Sort.NEWEST -> imageNodes.sortedWith(compareByDescending<ImageNode> { it.modificationTime }.thenByDescending { it.id.longValue })
                 Sort.OLDEST -> imageNodes.sortedWith(compareBy<ImageNode> { it.modificationTime }.thenByDescending { it.id.longValue })
                 else -> imageNodes
