@@ -21,6 +21,8 @@ import mega.privacy.android.domain.entity.zipbrowser.ZipEntryType
 import mega.privacy.android.domain.entity.zipbrowser.ZipTreeNode
 import mega.privacy.android.domain.usecase.file.GetFileTypeInfoUseCase
 import mega.privacy.android.domain.usecase.zipbrowser.GetZipTreeMapUseCase
+import mega.privacy.android.domain.usecase.zipbrowser.GetZipUnzipRootPathUseCase
+import mega.privacy.android.domain.usecase.zipbrowser.IsZipEntryExtractedUseCase
 import mega.privacy.android.domain.usecase.zipbrowser.UnzipFileUseCase
 import org.junit.jupiter.api.AfterAll
 import org.junit.jupiter.api.AfterEach
@@ -28,8 +30,11 @@ import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.TestInstance
 import org.junit.jupiter.api.io.TempDir
+import org.mockito.kotlin.any
 import org.mockito.kotlin.anyOrNull
+import org.mockito.kotlin.eq
 import org.mockito.kotlin.mock
+import org.mockito.kotlin.never
 import org.mockito.kotlin.reset
 import org.mockito.kotlin.verify
 import org.mockito.kotlin.whenever
@@ -47,12 +52,15 @@ class ZipBrowserViewModelTest {
     private val getZipTreeMapUseCase = mock<GetZipTreeMapUseCase>()
     private val zipInfoUiEntityMapper = mock<ZipInfoUiEntityMapper>()
     private val unzipFileUseCase = mock<UnzipFileUseCase>()
+    private val getZipUnzipRootPathUseCase = mock<GetZipUnzipRootPathUseCase>()
+    private val isZipEntryExtractedUseCase = mock<IsZipEntryExtractedUseCase>()
     private val savedStateHandle = mock<SavedStateHandle>()
     private val getFileTypeInfoUseCase = mock<GetFileTypeInfoUseCase>()
 
     private val testDispatcher: CoroutineDispatcher = UnconfinedTestDispatcher()
 
     private val testZipFullPath = "/testZipFullPath.zip"
+    private val testUnzipRootPath = "/testZipFullPath_0123456789abcdef/"
 
     private val folderPath = "folder"
     private val subFolderPath = "folder/subFolder"
@@ -93,8 +101,10 @@ class ZipBrowserViewModelTest {
     }
 
     @BeforeEach
-    fun setUp() {
+    fun setUp() = runTest {
         Dispatchers.setMain(testDispatcher)
+        whenever(getZipUnzipRootPathUseCase(any())).thenReturn(testUnzipRootPath)
+        whenever(isZipEntryExtractedUseCase(any(), any())).thenReturn(false)
         initUnderTest()
     }
 
@@ -103,6 +113,8 @@ class ZipBrowserViewModelTest {
             getZipTreeMapUseCase = getZipTreeMapUseCase,
             zipInfoUiEntityMapper = zipInfoUiEntityMapper,
             unzipFileUseCase = unzipFileUseCase,
+            getZipUnzipRootPathUseCase = getZipUnzipRootPathUseCase,
+            isZipEntryExtractedUseCase = isZipEntryExtractedUseCase,
             savedStateHandle = savedStateHandle,
             getFileTypeInfoUseCase = getFileTypeInfoUseCase
         )
@@ -114,6 +126,8 @@ class ZipBrowserViewModelTest {
             getZipTreeMapUseCase,
             zipInfoUiEntityMapper,
             unzipFileUseCase,
+            getZipUnzipRootPathUseCase,
+            isZipEntryExtractedUseCase,
             savedStateHandle,
             getFileTypeInfoUseCase
         )
@@ -242,34 +256,33 @@ class ZipBrowserViewModelTest {
         }
 
     @Test
-    fun `test that shouldShowAlertDialog is true when the zip item does not exist`() =
+    fun `test that shouldShowAlertDialog is true when the zip item is still missing after unzip`() =
         runTest {
             whenever(savedStateHandle.get<String>(EXTRA_PATH_ZIP)).thenReturn(testZipFullPath)
             whenever(getZipTreeMapUseCase(anyOrNull())).thenReturn(testZipNodeTree)
             whenever(zipInfoUiEntityMapper(testSubFolderNode)).thenReturn(testZipFolderEntity)
             whenever(zipInfoUiEntityMapper(testSubFileNode)).thenReturn(testFileEntity)
-            whenever(unzipFileUseCase(anyOrNull(), anyOrNull())).thenReturn(false)
+            whenever(unzipFileUseCase(anyOrNull(), anyOrNull())).thenReturn(true)
 
             initUnderTest()
-            underTest.getUnzipRootPath()?.let { File(it).mkdirs() }
             underTest.itemClicked(testFileEntity)
 
             underTest.uiState.test {
-                assertThat(awaitItem().showAlertDialog).isTrue()
+                val actual = awaitItem()
+                assertThat(actual.showAlertDialog).isTrue()
+                assertThat(actual.openedFile).isNull()
             }
+            verify(unzipFileUseCase).invoke(anyOrNull(), any())
         }
 
     @Test
     fun `test that shouldShowAlertDialog is true when the zip item is not available for opening`() =
         runTest {
-            val zipFile = File(temporaryFolder, "zipFile.txt").apply { createNewFile() }
-            File(temporaryFolder, "zipFile").apply { createNewFile() }
-
-            whenever(savedStateHandle.get<String>(EXTRA_PATH_ZIP)).thenReturn(zipFile.path)
+            whenever(savedStateHandle.get<String>(EXTRA_PATH_ZIP)).thenReturn(testZipFullPath)
             whenever(getZipTreeMapUseCase(anyOrNull())).thenReturn(testZipNodeTree)
             whenever(zipInfoUiEntityMapper(testSubFolderNode)).thenReturn(testZipFolderEntity)
             whenever(zipInfoUiEntityMapper(testSubFileNode)).thenReturn(testZipFileEntity)
-            whenever(unzipFileUseCase(anyOrNull(), anyOrNull())).thenReturn(false)
+            whenever(isZipEntryExtractedUseCase(testUnzipRootPath, subFilePath)).thenReturn(true)
 
             initUnderTest()
             underTest.itemClicked(testZipFileEntity)
@@ -282,17 +295,14 @@ class ZipBrowserViewModelTest {
     @Test
     fun `test that shouldShowAlertDialog is true when the unzipFileUseCase throws an exception`() =
         runTest {
-            val zipFile = File(temporaryFolder, "zipFile.txt").apply { createNewFile() }
-            File(temporaryFolder, "zipFile").apply { createNewFile() }
-
-            whenever(savedStateHandle.get<String>(EXTRA_PATH_ZIP)).thenReturn(zipFile.path)
+            whenever(savedStateHandle.get<String>(EXTRA_PATH_ZIP)).thenReturn(testZipFullPath)
             whenever(getZipTreeMapUseCase(anyOrNull())).thenReturn(testZipNodeTree)
             whenever(zipInfoUiEntityMapper(testSubFolderNode)).thenReturn(testZipFolderEntity)
-            whenever(zipInfoUiEntityMapper(testSubFileNode)).thenReturn(testZipFileEntity)
+            whenever(zipInfoUiEntityMapper(testSubFileNode)).thenReturn(testFileEntity)
             whenever(unzipFileUseCase(anyOrNull(), anyOrNull())).thenThrow(NullPointerException())
 
             initUnderTest()
-            underTest.itemClicked(testZipFileEntity)
+            underTest.itemClicked(testFileEntity)
 
             underTest.uiState.test {
                 assertThat(awaitItem().showAlertDialog).isTrue()
@@ -300,27 +310,57 @@ class ZipBrowserViewModelTest {
         }
 
     @Test
-    fun `test that state is updated correctly when the zip item is available for opening`() =
+    fun `test that the zip item is opened without unzip when it is already extracted`() =
         runTest {
-            val fileName = "test.txt"
-            val file = File(temporaryFolder, fileName).apply { createNewFile() }
-            val fileEntry = mock<ZipInfoUiEntity> {
-                on { zipEntryType }.thenReturn(ZipEntryType.File)
-                on { path }.thenReturn(file.name)
-            }
-
-            whenever(savedStateHandle.get<String>(EXTRA_PATH_ZIP)).thenReturn(temporaryFolder.path + ".")
+            whenever(savedStateHandle.get<String>(EXTRA_PATH_ZIP)).thenReturn(testZipFullPath)
             whenever(getZipTreeMapUseCase(anyOrNull())).thenReturn(testZipNodeTree)
             whenever(zipInfoUiEntityMapper(testSubFolderNode)).thenReturn(testZipFolderEntity)
-            whenever(zipInfoUiEntityMapper(testSubFileNode)).thenReturn(fileEntry)
+            whenever(zipInfoUiEntityMapper(testSubFileNode)).thenReturn(testFileEntity)
+            whenever(isZipEntryExtractedUseCase(testUnzipRootPath, subFilePath)).thenReturn(true)
+
+            initUnderTest()
+            underTest.itemClicked(testFileEntity)
+
+            underTest.uiState.test {
+                assertThat(awaitItem().openedFile).isEqualTo(testFileEntity)
+            }
+            verify(unzipFileUseCase, never()).invoke(anyOrNull(), anyOrNull())
+        }
+
+    @Test
+    fun `test that the zip file is unzipped to the unzip root path and the item is opened when the item is not extracted`() =
+        runTest {
+            whenever(savedStateHandle.get<String>(EXTRA_PATH_ZIP)).thenReturn(testZipFullPath)
+            whenever(getZipTreeMapUseCase(anyOrNull())).thenReturn(testZipNodeTree)
+            whenever(zipInfoUiEntityMapper(testSubFolderNode)).thenReturn(testZipFolderEntity)
+            whenever(zipInfoUiEntityMapper(testSubFileNode)).thenReturn(testFileEntity)
+            whenever(isZipEntryExtractedUseCase(testUnzipRootPath, subFilePath))
+                .thenReturn(false, true)
             whenever(unzipFileUseCase(anyOrNull(), anyOrNull())).thenReturn(true)
 
             initUnderTest()
-            underTest.itemClicked(fileEntry)
+            underTest.itemClicked(testFileEntity)
 
             underTest.uiState.test {
-                assertThat(awaitItem().openedFile).isEqualTo(fileEntry)
+                val actual = awaitItem()
+                assertThat(actual.openedFile).isEqualTo(testFileEntity)
+                assertThat(actual.showUnzipProgressBar).isFalse()
             }
+            verify(unzipFileUseCase).invoke(anyOrNull(), eq(testUnzipRootPath))
+        }
+
+    @Test
+    fun `test that shouldShowAlertDialog is true when getZipUnzipRootPathUseCase throws an exception`() =
+        runTest {
+            whenever(savedStateHandle.get<String>(EXTRA_PATH_ZIP)).thenReturn(testZipFullPath)
+            whenever(getZipUnzipRootPathUseCase(testZipFullPath)).thenThrow(RuntimeException())
+
+            initUnderTest()
+
+            underTest.uiState.test {
+                assertThat(awaitItem().showAlertDialog).isTrue()
+            }
+            assertThat(underTest.getUnzipRootPath()).isNull()
         }
 
     @Test
@@ -351,9 +391,7 @@ class ZipBrowserViewModelTest {
         whenever(getZipTreeMapUseCase(anyOrNull())).thenReturn(emptyMap())
         initUnderTest()
 
-        assertThat(underTest.getUnzipRootPath()).isEqualTo(
-            "/testZipFullPath/"
-        )
+        assertThat(underTest.getUnzipRootPath()).isEqualTo(testUnzipRootPath)
     }
 
     @Test

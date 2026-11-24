@@ -19,6 +19,8 @@ import mega.privacy.android.domain.entity.zipbrowser.ZipEntryType
 import mega.privacy.android.domain.entity.zipbrowser.ZipTreeNode
 import mega.privacy.android.domain.usecase.file.GetFileTypeInfoUseCase
 import mega.privacy.android.domain.usecase.zipbrowser.GetZipTreeMapUseCase
+import mega.privacy.android.domain.usecase.zipbrowser.GetZipUnzipRootPathUseCase
+import mega.privacy.android.domain.usecase.zipbrowser.IsZipEntryExtractedUseCase
 import mega.privacy.android.domain.usecase.zipbrowser.UnzipFileUseCase
 import timber.log.Timber
 import java.io.File
@@ -34,6 +36,8 @@ class ZipBrowserViewModel @Inject constructor(
     private val getZipTreeMapUseCase: GetZipTreeMapUseCase,
     private val zipInfoUiEntityMapper: ZipInfoUiEntityMapper,
     private val unzipFileUseCase: UnzipFileUseCase,
+    private val getZipUnzipRootPathUseCase: GetZipUnzipRootPathUseCase,
+    private val isZipEntryExtractedUseCase: IsZipEntryExtractedUseCase,
     private val getFileTypeInfoUseCase: GetFileTypeInfoUseCase,
     savedStateHandle: SavedStateHandle,
 ) : ViewModel() {
@@ -53,8 +57,12 @@ class ZipBrowserViewModel @Inject constructor(
 
     private suspend fun initData() {
         zipFullPath?.let {
-            unzipRootPath =
-                "${zipFullPath.substring(0, zipFullPath.lastIndexOf("."))}${File.separator}"
+            unzipRootPath = runCatching {
+                getZipUnzipRootPathUseCase(it)
+            }.onFailure { e ->
+                Timber.e(e)
+                updateShowAlertDialog(true)
+            }.getOrNull() ?: return
             zipFile = runCatching {
                 ZipFile(zipFullPath)
             }.recover { e ->
@@ -106,14 +114,17 @@ class ZipBrowserViewModel @Inject constructor(
         }
     }
 
-    internal fun itemClicked(item: ZipInfoUiEntity) =
-        unzipRootPath?.let { unzipPath ->
-            handleItemClickedEventType(item, getItemClickedEventType(item, unzipPath))
+    internal fun itemClicked(item: ZipInfoUiEntity) {
+        val unzipPath = unzipRootPath ?: return
+        viewModelScope.launch {
+            handleItemClickedEventType(item, getItemClickedEventType(item, unzipPath), unzipPath)
         }
+    }
 
-    private fun handleItemClickedEventType(
+    private suspend fun handleItemClickedEventType(
         item: ZipInfoUiEntity,
         eventType: ZipItemClickedEventType,
+        rootPath: String,
     ) {
         when (eventType) {
             ZipItemClickedEventType.OpenFolder -> {
@@ -136,20 +147,26 @@ class ZipBrowserViewModel @Inject constructor(
                 }
 
             ZipItemClickedEventType.ZipFileNotUnpacked -> {
-                viewModelScope.launch {
-                    val unzipResult = runCatching {
-                        unzipFileUseCase(zipFile, unzipRootPath)
-                    }.recover { Timber.e(it) }.getOrNull()
+                val unzipResult = runCatching {
+                    unzipFileUseCase(zipFile, rootPath)
+                }.recover { Timber.e(it) }.getOrNull()
 
-                    if (unzipResult == true) {
-                        itemClicked(item)
-                    } else {
-                        updateShowAlertDialog(true)
-                    }
+                _uiState.update {
+                    it.copy(showUnzipProgressBar = false)
+                }
 
-                    _uiState.update {
-                        it.copy(showUnzipProgressBar = false)
-                    }
+                when {
+                    unzipResult != true -> updateShowAlertDialog(true)
+                    // Check `isEntryExtracted` here instead of calling `itemClicked` again, because
+                    // `itemClicked` unzips the zip file again if the entry is still missing.
+                    isEntryExtracted(item, rootPath) ->
+                        handleItemClickedEventType(item, ZipItemClickedEventType.OpenFile, rootPath)
+
+                    else -> handleItemClickedEventType(
+                        item,
+                        ZipItemClickedEventType.ZipItemNonExistent,
+                        rootPath
+                    )
                 }
             }
 
@@ -160,7 +177,7 @@ class ZipBrowserViewModel @Inject constructor(
         }
     }
 
-    private fun getItemClickedEventType(
+    private suspend fun getItemClickedEventType(
         zipInfoUiEntity: ZipInfoUiEntity,
         rootPath: String,
     ): ZipItemClickedEventType =
@@ -168,19 +185,21 @@ class ZipBrowserViewModel @Inject constructor(
             zipInfoUiEntity.zipEntryType == ZipEntryType.Folder ->
                 ZipItemClickedEventType.OpenFolder
 
-            File(rootPath).exists().not() -> {
+            isEntryExtracted(zipInfoUiEntity, rootPath) ->
+                ZipItemClickedEventType.OpenFile
+
+            else -> {
                 _uiState.update {
                     it.copy(showUnzipProgressBar = true)
                 }
                 ZipItemClickedEventType.ZipFileNotUnpacked
             }
-
-            File(rootPath + zipInfoUiEntity.path).exists() ->
-                ZipItemClickedEventType.OpenFile
-
-            else ->
-                ZipItemClickedEventType.ZipItemNonExistent
         }
+
+    private suspend fun isEntryExtracted(item: ZipInfoUiEntity, rootPath: String) =
+        runCatching {
+            isZipEntryExtractedUseCase(unzipRootPath = rootPath, entryPath = item.path)
+        }.onFailure { Timber.e(it) }.getOrDefault(false)
 
     /**
      * Get title of actionbar

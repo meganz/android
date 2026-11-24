@@ -261,4 +261,131 @@ class ZipBrowserRepositoryImplTest {
             val actual = underTest.unzipFile(testZipFile, testPath)
             assertThat(actual).isFalse()
         }
+
+    @Test
+    fun `test that getUnzipRootPath returns a folder next to the zip file named after it`() =
+        runTest {
+            val zipFile = File(temporaryFolder, "report.zip").apply { writeText("archive") }
+
+            val actual = File(underTest.getUnzipRootPath(zipFile.path))
+
+            assertThat(actual.parentFile).isEqualTo(temporaryFolder)
+            assertThat(actual.name).matches("report_[0-9a-f]{16}")
+        }
+
+    @Test
+    fun `test that getUnzipRootPath returns a path that ends with the separator`() = runTest {
+        val zipFile = File(temporaryFolder, "report.zip").apply { writeText("archive") }
+
+        assertThat(underTest.getUnzipRootPath(zipFile.path)).endsWith(File.separator)
+    }
+
+    @Test
+    fun `test that getUnzipRootPath returns the same folder when the zip file is not changed`() =
+        runTest {
+            val zipFile = File(temporaryFolder, "report.zip").apply { writeText("archive") }
+
+            assertThat(underTest.getUnzipRootPath(zipFile.path))
+                .isEqualTo(underTest.getUnzipRootPath(zipFile.path))
+        }
+
+    @Test
+    fun `test that getUnzipRootPath returns a different folder when another zip file replaces the zip file`() =
+        runTest {
+            val zipFile = File(temporaryFolder, "report.zip").apply {
+                writeText("private archive")
+                setLastModified(1_000_000L)
+            }
+            val earlierRootPath = underTest.getUnzipRootPath(zipFile.path)
+
+            zipFile.writeText("other archive with another size")
+            zipFile.setLastModified(1_000_000L)
+
+            assertThat(underTest.getUnzipRootPath(zipFile.path)).isNotEqualTo(earlierRootPath)
+        }
+
+    @Test
+    fun `test that getUnzipRootPath returns a different folder when only the last modified time changes`() =
+        runTest {
+            val zipFile = File(temporaryFolder, "report.zip").apply {
+                writeText("archive")
+                setLastModified(1_000_000L)
+            }
+            val earlierRootPath = underTest.getUnzipRootPath(zipFile.path)
+
+            zipFile.setLastModified(2_000_000L)
+
+            assertThat(underTest.getUnzipRootPath(zipFile.path)).isNotEqualTo(earlierRootPath)
+        }
+
+    @Test
+    fun `test that isZipEntryExtracted returns true when the entry file is inside the unzip root`() =
+        runTest {
+            val root = File(temporaryFolder, "report_root").apply { mkdirs() }
+            File(root, "folder").mkdirs()
+            File(root, "folder/document.csv").writeText("content")
+
+            val actual = underTest.isZipEntryExtracted(
+                unzipRootPath = root.path + File.separator,
+                entryPath = "folder/document.csv"
+            )
+
+            assertThat(actual).isTrue()
+        }
+
+    @Test
+    fun `test that isZipEntryExtracted returns false when the entry file does not exist`() =
+        runTest {
+            val root = File(temporaryFolder, "report_root").apply { mkdirs() }
+
+            val actual = underTest.isZipEntryExtracted(
+                unzipRootPath = root.path + File.separator,
+                entryPath = "document.csv"
+            )
+
+            assertThat(actual).isFalse()
+        }
+
+    @Test
+    fun `test that isZipEntryExtracted returns false when the entry is a folder`() = runTest {
+        val root = File(temporaryFolder, "report_root").apply { mkdirs() }
+        File(root, "folder").mkdirs()
+
+        val actual = underTest.isZipEntryExtracted(
+            unzipRootPath = root.path + File.separator,
+            entryPath = "folder"
+        )
+
+        assertThat(actual).isFalse()
+    }
+
+    @Test
+    fun `test that isZipEntryExtracted returns false when the entry path leaves the unzip root`() =
+        runTest {
+            val root = File(temporaryFolder, "report_new").apply { mkdirs() }
+            File(temporaryFolder, "report_old").mkdirs()
+            File(temporaryFolder, "report_old/document.csv").writeText("private content")
+
+            val actual = underTest.isZipEntryExtracted(
+                unzipRootPath = root.path + File.separator,
+                entryPath = "../report_old/document.csv"
+            )
+
+            assertThat(actual).isFalse()
+        }
+
+    @Test
+    fun `test that isZipEntryExtracted returns false when the entry path is a sibling folder with the same prefix`() =
+        runTest {
+            val root = File(temporaryFolder, "report").apply { mkdirs() }
+            File(temporaryFolder, "report2").mkdirs()
+            File(temporaryFolder, "report2/document.csv").writeText("private content")
+
+            val actual = underTest.isZipEntryExtracted(
+                unzipRootPath = root.path + File.separator,
+                entryPath = "../report2/document.csv"
+            )
+
+            assertThat(actual).isFalse()
+        }
 }

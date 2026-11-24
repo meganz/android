@@ -11,6 +11,7 @@ import timber.log.Timber
 import java.io.ByteArrayOutputStream
 import java.io.File
 import java.io.FileOutputStream
+import java.security.MessageDigest
 import java.util.zip.ZipFile
 import javax.inject.Inject
 
@@ -158,7 +159,35 @@ class ZipBrowserRepositoryImpl @Inject constructor(
             }.getOrNull() ?: false
         }
 
+    override suspend fun getUnzipRootPath(zipFullPath: String): String =
+        withContext(ioDispatcher) {
+            val zipFile = File(zipFullPath)
+            val identity = "${zipFile.length()}$IDENTITY_SEPARATOR${zipFile.lastModified()}"
+            File(zipFile.parentFile, "${zipFile.nameWithoutExtension}_${identity.digest()}")
+                .path + File.separator
+        }
+
+    override suspend fun isZipEntryExtracted(unzipRootPath: String, entryPath: String): Boolean =
+        withContext(ioDispatcher) {
+            // The entry path comes from the zip file, so it can contain ".." segments that point
+            // to a file outside the unzip root, for example a file extracted from another zip file.
+            runCatching {
+                val root = File(unzipRootPath).canonicalFile
+                val entryFile = File(root, entryPath).canonicalFile
+                entryFile != root && entryFile.startsWith(root) && entryFile.isFile
+            }.onFailure { Timber.e(it) }.getOrDefault(false)
+        }
+
+    private fun String.digest() =
+        MessageDigest.getInstance(DIGEST_ALGORITHM)
+            .digest(toByteArray())
+            .joinToString("") { "%02x".format(it) }
+            .take(DIGEST_LENGTH)
+
     companion object {
         private const val SUFFIX_ZIP = ".zip"
+        private const val IDENTITY_SEPARATOR = "\u0000"
+        private const val DIGEST_ALGORITHM = "SHA-256"
+        private const val DIGEST_LENGTH = 16
     }
 }
