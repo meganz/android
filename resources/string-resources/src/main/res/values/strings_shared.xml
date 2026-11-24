@@ -4488,6 +4488,10 @@
     <string name="name_collision_duplicate_counter">Duplicate %1$d of %2$d</string>
     <!-- Body of the duplicate items screen, telling the user which item already exists at the destination. %1$s is the name of the file or folder, shown between quotation marks. -->
     <string name="name_collision_already_exists_body">“%1$s” already exists in this location.</string>
+    <!-- Title of the row, in the file details card of the duplicate items screen, that shows the size and last modified date of the file that is already at the destination. -->
+    <string name="name_collision_file_details_existing_file">Existing file</string>
+    <!-- Title of the row, in the file details card of the duplicate items screen, that shows the size and last modified date of the file being uploaded, copied, moved or imported. -->
+    <string name="name_collision_file_details_new_file">New file</string>
     <!-- Title of the option, in the duplicate items screen, to replace the existing file with the one being uploaded, copied or moved. -->
     <string name="name_collision_option_replace_file">Replace existing file</string>
     <!-- Description under the “Replace existing file” option of the duplicate items screen, when file versioning is disabled and the existing file is overwritten. -->

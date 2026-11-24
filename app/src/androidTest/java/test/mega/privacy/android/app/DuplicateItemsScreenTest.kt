@@ -9,6 +9,7 @@ import com.google.common.truth.Truth.assertThat
 import dagger.hilt.android.testing.HiltAndroidRule
 import dagger.hilt.android.testing.HiltAndroidTest
 import kotlinx.coroutines.runBlocking
+import mega.privacy.android.app.NameCollisionFixtures.FILE_SIZE
 import mega.privacy.android.app.NameCollisionFixtures.HOME_NAV_ITEM_TAG
 import mega.privacy.android.app.NameCollisionFixtures.LAUNCH_ID
 import mega.privacy.android.app.NameCollisionFixtures.LAUNCH_TIMEOUT
@@ -16,7 +17,10 @@ import mega.privacy.android.app.NameCollisionFixtures.LOAD_TIMEOUT
 import mega.privacy.android.app.NameCollisionFixtures.NOTES
 import mega.privacy.android.app.NameCollisionFixtures.PHOTOS
 import mega.privacy.android.app.NameCollisionFixtures.REPORT
+import mega.privacy.android.app.NameCollisionFixtures.SOURCE_FILE_SIZE
+import mega.privacy.android.app.NameCollisionFixtures.SOURCE_TIMESTAMP
 import mega.privacy.android.app.NameCollisionFixtures.TARGET_FOLDER_HANDLE
+import mega.privacy.android.app.NameCollisionFixtures.TIMESTAMP
 import mega.privacy.android.app.NameCollisionFixtures.VIDEOS
 import mega.privacy.android.app.appstate.MegaActivity
 import mega.privacy.android.app.appstate.content.navigation.NavigationResultManager
@@ -28,6 +32,8 @@ import mega.privacy.android.domain.featuretoggle.ApiFeatures
 import mega.privacy.android.domain.usecase.account.GetSpecificAccountDetailUseCase
 import mega.privacy.android.domain.usecase.login.SaveAccountCredentialsUseCase
 import mega.privacy.android.navigation.destination.NameCollisionNavKey
+import mega.privacy.android.core.formatter.formatFileSize
+import mega.privacy.android.core.formatter.formatModifiedDate
 import mega.privacy.android.shared.nodes.namecollision.NameCollisionArgs
 import mega.privacy.android.shared.nodes.namecollision.NameCollisionLaunchSourceHolder
 import mega.privacy.android.shared.nodes.namecollision.NameCollisionOutcome
@@ -35,6 +41,9 @@ import mega.privacy.android.shared.nodes.namecollision.view.DUPLICATE_ITEMS_APPL
 import mega.privacy.android.shared.nodes.namecollision.view.DUPLICATE_ITEMS_APPLY_TO_ALL_TAG
 import mega.privacy.android.shared.nodes.namecollision.view.DUPLICATE_ITEMS_BODY_TAG
 import mega.privacy.android.shared.nodes.namecollision.view.DUPLICATE_ITEMS_BUTTON_GROUP_TAG
+import mega.privacy.android.shared.nodes.namecollision.view.DUPLICATE_ITEMS_EXISTING_FILE_TAG
+import mega.privacy.android.shared.nodes.namecollision.view.DUPLICATE_ITEMS_FILE_DETAILS_TAG
+import mega.privacy.android.shared.nodes.namecollision.view.DUPLICATE_ITEMS_NEW_FILE_TAG
 import mega.privacy.android.shared.nodes.namecollision.view.DUPLICATE_ITEMS_OPTION_KEEP_BOTH_TAG
 import mega.privacy.android.shared.nodes.namecollision.view.DUPLICATE_ITEMS_OPTION_REPLACE_TAG
 import mega.privacy.android.shared.nodes.namecollision.view.DUPLICATE_ITEMS_OPTION_SKIP_TAG
@@ -198,6 +207,39 @@ class DuplicateItemsScreenTest {
     }
 
     @Test
+    fun theFileDetailsCardShowsTheSizeAndModifiedDateOfBothFiles() {
+        launchScreen(NameCollisionArgs.Single(REPORT.collision(), isFolderUploadContext = false))
+
+        awaitCollisionPresented(REPORT)
+        listOf(
+            Triple(
+                DUPLICATE_ITEMS_EXISTING_FILE_TAG,
+                sharedR.string.name_collision_file_details_existing_file,
+                sizeAndDate(FILE_SIZE, TIMESTAMP),
+            ),
+            Triple(
+                DUPLICATE_ITEMS_NEW_FILE_TAG,
+                sharedR.string.name_collision_file_details_new_file,
+                sizeAndDate(SOURCE_FILE_SIZE, SOURCE_TIMESTAMP),
+            ),
+        ).forEach { (tag, title, subtitle) ->
+            device.awaitObject(
+                By.res(tag)
+                    .hasDescendant(By.text(targetContext.getString(title)))
+                    .hasDescendant(By.text(subtitle)),
+                LOAD_TIMEOUT,
+                "file-details-$tag",
+            )
+        }
+    }
+
+    private fun sizeAndDate(sizeInBytes: Long, timeInSeconds: Long) = targetContext.getString(
+        sharedR.string.file_info_subtitle_format,
+        formatFileSize(sizeInBytes, targetContext),
+        formatModifiedDate(targetContext.resources.configuration.locales[0], timeInSeconds),
+    )
+
+    @Test
     fun applyToAllCopiesEveryFileThenPresentsTheFirstFolder() {
         launchScreen(NameCollisionFixtures.mixedBatch())
 
@@ -299,6 +341,7 @@ class DuplicateItemsScreenTest {
         )
 
         awaitCollisionPresented(PHOTOS)
+        assertThat(device.hasObject(By.res(DUPLICATE_ITEMS_FILE_DETAILS_TAG))).isFalse()
         device.findObject(By.res(DUPLICATE_ITEMS_OPTION_REPLACE_TAG)).click()
         clickPrimary(sharedR.string.general_copy)
 

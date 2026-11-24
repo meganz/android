@@ -538,6 +538,7 @@ private fun NameCollisionScreenPreview() {
                     thumbnail = null,
                     choice = null,
                 ),
+                fileDetails = null,
                 fileVersioningInfo = FileVersioningInfo(
                     isFileVersioningEnabled = false,
                     nameCollisionType = NameCollisionType.UPLOAD,

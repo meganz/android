@@ -53,6 +53,7 @@ import mega.privacy.android.shared.nodes.mapper.message.CopyRequestMessageMapper
 import mega.privacy.android.shared.nodes.mapper.message.CopyRequestResult
 import mega.privacy.android.shared.nodes.mapper.message.FolderMergeBlockedMessageMapper
 import mega.privacy.android.shared.nodes.mapper.message.NodeMoveRequestMessageMapper
+import mega.privacy.android.shared.nodes.namecollision.mapper.DuplicateFileDetailsMapper
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.TestInstance
@@ -102,6 +103,7 @@ internal class NameCollisionViewModelTest {
     private val mergeCollidedFolderUseCase = mock<MergeCollidedFolderUseCase>()
     private val removeEmptyMergedFoldersUseCase = mock<RemoveEmptyMergedFoldersUseCase>()
     private val folderMergeBlockedMessageMapper = mock<FolderMergeBlockedMessageMapper>()
+    private val duplicateFileDetailsMapper = mock<DuplicateFileDetailsMapper>()
 
     private fun initUnderTest(args: NameCollisionArgs) {
         underTest = NameCollisionViewModel(
@@ -126,6 +128,7 @@ internal class NameCollisionViewModelTest {
             mergeCollidedFolderUseCase = mergeCollidedFolderUseCase,
             removeEmptyMergedFoldersUseCase = removeEmptyMergedFoldersUseCase,
             folderMergeBlockedMessageMapper = folderMergeBlockedMessageMapper,
+            duplicateFileDetailsMapper = duplicateFileDetailsMapper,
             applicationScope = applicationScope,
             args = args,
         )
@@ -170,6 +173,7 @@ internal class NameCollisionViewModelTest {
             mergeCollidedFolderUseCase,
             removeEmptyMergedFoldersUseCase,
             folderMergeBlockedMessageMapper,
+            duplicateFileDetailsMapper,
         )
         whenever(monitorUserUpdates()).thenReturn(emptyFlow())
         getFeatureFlagValueUseCase.stub {
@@ -2122,6 +2126,41 @@ internal class NameCollisionViewModelTest {
                 assertThat(resolved.map { it.nameCollision }).containsExactly(file1, file2).inOrder()
                 assertThat(resolved.map { it.choice })
                     .containsExactly(NameCollisionChoice.CANCEL, NameCollisionChoice.CANCEL)
+            }
+        }
+
+    @Test
+    internal fun `test that fileDetails is the mapped details of the current collision`() =
+        runTest {
+            val collision = copyCollision(isFile = true)
+            val result = NodeNameCollisionResult(nameCollision = collision)
+            val details = mock<DuplicateFileDetails>()
+            whenever(getNodeNameCollisionResultUseCase(collision)) doReturn result
+            whenever(duplicateFileDetailsMapper(result)) doReturn details
+
+            initUnderTest(singleArgs(collision))
+            advanceUntilIdle()
+
+            underTest.uiState.test {
+                assertThat(expectMostRecentItem().fileDetails).isSameInstanceAs(details)
+            }
+        }
+
+    @Test
+    internal fun `test that fileDetails is null and the collision is still presented when the mapper throws`() =
+        runTest {
+            val collision = copyCollision(isFile = true)
+            val result = NodeNameCollisionResult(nameCollision = collision)
+            whenever(getNodeNameCollisionResultUseCase(collision)) doReturn result
+            whenever(duplicateFileDetailsMapper(result)) doThrow RuntimeException()
+
+            initUnderTest(singleArgs(collision))
+            advanceUntilIdle()
+
+            underTest.uiState.test {
+                val state = expectMostRecentItem()
+                assertThat(state.currentCollision).isEqualTo(result)
+                assertThat(state.fileDetails).isNull()
             }
         }
 

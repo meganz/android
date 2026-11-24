@@ -1,20 +1,27 @@
 package mega.privacy.android.shared.nodes.namecollision.view
 
 import androidx.annotation.StringRes
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
@@ -34,6 +41,9 @@ import mega.android.core.ui.preview.CombinedThemePreviews
 import mega.android.core.ui.theme.AndroidThemeForPreviews
 import mega.android.core.ui.theme.AppTheme
 import mega.android.core.ui.theme.values.TextColor
+import mega.android.core.ui.tokens.theme.DSTokens
+import mega.privacy.android.core.formatter.formatFileSize
+import mega.privacy.android.core.formatter.formatModifiedDate
 import mega.privacy.android.domain.entity.node.FileNameCollision
 import mega.privacy.android.domain.entity.node.NameCollision
 import mega.privacy.android.domain.entity.node.NodeNameCollision
@@ -41,6 +51,11 @@ import mega.privacy.android.domain.entity.node.NodeNameCollisionType
 import mega.privacy.android.domain.entity.node.namecollision.NodeNameCollisionResult
 import mega.privacy.android.domain.entity.pitag.PitagTrigger
 import mega.privacy.android.domain.entity.uri.UriPath
+import mega.privacy.android.shared.nodes.components.NodeThumbnailView
+import mega.privacy.android.shared.nodes.components.ThumbnailLayoutType
+import mega.privacy.android.shared.nodes.mapper.FileTypeIconMapper
+import mega.privacy.android.shared.nodes.namecollision.DuplicateFileDetail
+import mega.privacy.android.shared.nodes.namecollision.DuplicateFileDetails
 import mega.privacy.android.shared.nodes.namecollision.FileVersioningInfo
 import mega.privacy.android.shared.nodes.namecollision.NameCollisionType
 import mega.privacy.android.shared.nodes.namecollision.NameCollisionUiState
@@ -158,6 +173,7 @@ internal fun DuplicateItemsScreenContent(
         } else {
             DuplicateItemsOptions(
                 collision = collision,
+                fileDetails = uiState.fileDetails,
                 fileVersioningInfo = uiState.fileVersioningInfo,
                 pendingForType = if (collision.isFile) {
                     uiState.pendingFileCollisions
@@ -180,6 +196,7 @@ internal fun DuplicateItemsScreenContent(
 @Composable
 private fun DuplicateItemsOptions(
     collision: NameCollision,
+    fileDetails: DuplicateFileDetails?,
     fileVersioningInfo: FileVersioningInfo?,
     pendingForType: Int,
     selectedOption: DuplicateItemOption?,
@@ -204,6 +221,15 @@ private fun DuplicateItemsOptions(
                 .padding(horizontal = 16.dp, vertical = 8.dp)
                 .testTag(DUPLICATE_ITEMS_BODY_TAG),
         )
+
+        if (isFile && fileDetails != null) {
+            DuplicateFileDetailsCard(
+                fileDetails = fileDetails,
+                modifier = Modifier
+                    .padding(horizontal = 16.dp, vertical = 8.dp)
+                    .testTag(DUPLICATE_ITEMS_FILE_DETAILS_TAG),
+            )
+        }
 
         if (fileVersioningInfo?.canReplaceOrUpdate == true) {
             DuplicateItemOptionRow(
@@ -297,6 +323,62 @@ private fun DuplicateItemsOptions(
 }
 
 @Composable
+private fun DuplicateFileDetailsCard(
+    fileDetails: DuplicateFileDetails,
+    modifier: Modifier = Modifier,
+) {
+    Column(
+        modifier = modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(12.dp))
+            .background(DSTokens.colors.background.surface1),
+    ) {
+        DuplicateFileDetailRow(
+            title = stringResource(sharedR.string.name_collision_file_details_existing_file),
+            detail = fileDetails.existingFile,
+            modifier = Modifier.testTag(DUPLICATE_ITEMS_EXISTING_FILE_TAG),
+        )
+        SubtleDivider()
+        DuplicateFileDetailRow(
+            title = stringResource(sharedR.string.name_collision_file_details_new_file),
+            detail = fileDetails.newFile,
+            modifier = Modifier.testTag(DUPLICATE_ITEMS_NEW_FILE_TAG),
+        )
+    }
+}
+
+@Composable
+private fun DuplicateFileDetailRow(
+    title: String,
+    detail: DuplicateFileDetail,
+    modifier: Modifier = Modifier,
+) {
+    val context = LocalContext.current
+    val locale = LocalConfiguration.current.locales[0]
+    val fileTypeIconMapper = remember { FileTypeIconMapper() }
+
+    FlexibleLineListItem(
+        modifier = modifier,
+        title = title,
+        subtitle = stringResource(
+            sharedR.string.file_info_subtitle_format,
+            formatFileSize(detail.sizeInBytes, context),
+            formatModifiedDate(locale, detail.lastModifiedInSeconds),
+        ),
+        leadingElement = {
+            NodeThumbnailView(
+                data = detail.thumbnail,
+                contentDescription = null,
+                defaultImage = fileTypeIconMapper(detail.name.substringAfterLast('.', "")),
+                modifier = Modifier.size(32.dp),
+                layoutType = ThumbnailLayoutType.List,
+            )
+        },
+        enableClick = false,
+    )
+}
+
+@Composable
 private fun DuplicateItemOptionRow(
     option: DuplicateItemOption,
     title: String,
@@ -337,6 +419,9 @@ private fun primaryButtonLabel(collision: NameCollision): Int = when (collision)
 const val DUPLICATE_ITEMS_SCREEN_TAG = "duplicate_items_screen:screen"
 const val DUPLICATE_ITEMS_LOADING_TAG = "duplicate_items_screen:loading"
 const val DUPLICATE_ITEMS_BODY_TAG = "duplicate_items_screen:body"
+const val DUPLICATE_ITEMS_FILE_DETAILS_TAG = "duplicate_items_screen:file_details"
+const val DUPLICATE_ITEMS_EXISTING_FILE_TAG = "duplicate_items_screen:existing_file"
+const val DUPLICATE_ITEMS_NEW_FILE_TAG = "duplicate_items_screen:new_file"
 const val DUPLICATE_ITEMS_OPTION_REPLACE_TAG = "duplicate_items_screen:option_replace"
 const val DUPLICATE_ITEMS_OPTION_KEEP_BOTH_TAG = "duplicate_items_screen:option_keep_both"
 const val DUPLICATE_ITEMS_OPTION_SKIP_TAG = "duplicate_items_screen:option_skip"
@@ -369,6 +454,20 @@ private fun DuplicateItemsScreenPreview() {
                     collisionThumbnail = null,
                     thumbnail = null,
                     choice = null,
+                ),
+                fileDetails = DuplicateFileDetails(
+                    existingFile = DuplicateFileDetail(
+                        name = "IMG000012.jpeg",
+                        thumbnail = null,
+                        sizeInBytes = 40_960L,
+                        lastModifiedInSeconds = 1_695_600_000L,
+                    ),
+                    newFile = DuplicateFileDetail(
+                        name = "IMG000012.jpeg",
+                        thumbnail = null,
+                        sizeInBytes = 57_344L,
+                        lastModifiedInSeconds = 1_695_700_000L,
+                    ),
                 ),
                 fileVersioningInfo = FileVersioningInfo(
                     isFileVersioningEnabled = false,

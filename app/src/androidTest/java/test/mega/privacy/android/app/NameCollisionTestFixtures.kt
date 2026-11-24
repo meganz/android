@@ -35,6 +35,8 @@ internal object NameCollisionFixtures {
     const val TARGET_FOLDER_HANDLE = 20L
     const val FILE_SIZE = 2_048L
     const val TIMESTAMP = 1_695_600_000L
+    const val SOURCE_FILE_SIZE = 3_072L
+    const val SOURCE_TIMESTAMP = 1_695_700_000L
 
     const val HOME_NAV_ITEM_TAG = "main_navigation:navigation_item_Home"
 
@@ -113,7 +115,12 @@ internal object NameCollisionFixtures {
         )
         ITEMS.forEach { item ->
             fakeMegaApi.nodeTree.addNode(
-                item.node(handle = item.sourceHandle, parentHandle = SOURCE_FOLDER_HANDLE),
+                item.node(
+                    handle = item.sourceHandle,
+                    parentHandle = SOURCE_FOLDER_HANDLE,
+                    size = SOURCE_FILE_SIZE,
+                    timestamp = SOURCE_TIMESTAMP,
+                ),
                 parentHandle = SOURCE_FOLDER_HANDLE,
             )
             fakeMegaApi.nodeTree.addNode(
@@ -138,14 +145,19 @@ internal data class CollidingItem(
     val isFile: Boolean,
     val renameName: String,
 ) {
-    fun node(handle: Long, parentHandle: Long): MegaNode = StubMegaNode(
+    fun node(
+        handle: Long,
+        parentHandle: Long,
+        size: Long = NameCollisionFixtures.FILE_SIZE,
+        timestamp: Long = NameCollisionFixtures.TIMESTAMP,
+    ): MegaNode = StubMegaNode(
         handle = handle,
         name = name,
         parentHandle = parentHandle,
         isFolder = !isFile,
-        size = if (isFile) NameCollisionFixtures.FILE_SIZE else 0L,
-        creationTime = NameCollisionFixtures.TIMESTAMP,
-        modificationTime = NameCollisionFixtures.TIMESTAMP,
+        size = if (isFile) size else 0L,
+        creationTime = timestamp,
+        modificationTime = timestamp,
     )
 
     fun collision(
@@ -154,10 +166,10 @@ internal data class CollidingItem(
         collisionHandle = collisionHandle,
         nodeHandle = sourceHandle,
         name = name,
-        size = if (isFile) NameCollisionFixtures.FILE_SIZE else 0L,
+        size = if (isFile) NameCollisionFixtures.SOURCE_FILE_SIZE else 0L,
         childFolderCount = 0,
         childFileCount = 0,
-        lastModified = NameCollisionFixtures.TIMESTAMP,
+        lastModified = NameCollisionFixtures.SOURCE_TIMESTAMP,
         parentHandle = NameCollisionFixtures.TARGET_FOLDER_HANDLE,
         isFile = isFile,
         type = type,

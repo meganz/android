@@ -144,6 +144,7 @@ class NameCollisionScreenshotTest {
         hasPendingCollisions: Boolean,
     ) = NameCollisionUiState(
         currentCollision = currentCollision,
+        fileDetails = null,
         fileVersioningInfo = fileVersioningInfo,
         isCopyToOrigin = false,
         pendingFileCollisions = pendingFileCollisions,

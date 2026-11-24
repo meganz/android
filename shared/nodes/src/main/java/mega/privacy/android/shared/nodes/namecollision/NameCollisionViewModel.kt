@@ -68,6 +68,7 @@ import mega.privacy.android.shared.nodes.mapper.message.CopyRequestResult
 import mega.privacy.android.shared.nodes.mapper.message.FolderMergeBlockedMessageMapper
 import mega.privacy.android.shared.nodes.mapper.message.NodeMoveRequestMessageMapper
 import mega.privacy.android.shared.nodes.mapper.message.toCopyRequestResult
+import mega.privacy.android.shared.nodes.namecollision.mapper.DuplicateFileDetailsMapper
 import timber.log.Timber
 
 /**
@@ -103,6 +104,7 @@ class NameCollisionViewModel @AssistedInject constructor(
     private val mergeCollidedFolderUseCase: MergeCollidedFolderUseCase,
     private val removeEmptyMergedFoldersUseCase: RemoveEmptyMergedFoldersUseCase,
     private val folderMergeBlockedMessageMapper: FolderMergeBlockedMessageMapper,
+    private val duplicateFileDetailsMapper: DuplicateFileDetailsMapper,
     @ApplicationScope private val applicationScope: CoroutineScope,
     @Assisted private val args: NameCollisionArgs,
 ) : ViewModel() {
@@ -191,6 +193,7 @@ class NameCollisionViewModel @AssistedInject constructor(
             }
             NameCollisionUiState(
                 currentCollision = resolution.currentCollision,
+                fileDetails = fileDetails(resolution.currentCollision),
                 fileVersioningInfo = fileVersioningInfo,
                 isCopyToOrigin = resolution.isCopyToOrigin,
                 pendingFileCollisions = resolution.pendingFileCollisions,
@@ -208,6 +211,7 @@ class NameCollisionViewModel @AssistedInject constructor(
                 scope = viewModelScope,
                 initialValue = NameCollisionUiState(
                     currentCollision = null,
+                    fileDetails = null,
                     fileVersioningInfo = null,
                     isCopyToOrigin = false,
                     pendingFileCollisions = 0,
@@ -233,6 +237,19 @@ class NameCollisionViewModel @AssistedInject constructor(
         fileVersionsOptionRefreshes(),
     ) { collision, _ -> collision }
         .mapLatest { collision -> collision?.let { fileVersioningInfo(it) } }
+
+    /**
+     * Returns the details of the existing and the new file of [collision]. The details are built
+     * from the same progress snapshot as the rest of the state, so that the details card never
+     * shows the details of the previous collision. If the mapping fails, only the details card is
+     * hidden, so that the user can still resolve the collision.
+     */
+    private fun fileDetails(collision: NodeNameCollisionResult?): DuplicateFileDetails? =
+        collision?.let {
+            runCatching { duplicateFileDetailsMapper(it) }
+                .onFailure { error -> Timber.e(error, "Error getting the file details") }
+                .getOrNull()
+        }
 
     /**
      * Emits once up front and again each time the user disables file versioning, after refreshing

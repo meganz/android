@@ -6,6 +6,7 @@ import mega.privacy.android.domain.entity.uri.UriPath
 /**
  * File name collision
  *
+ * @property lastModified Last modified time of the local file, in milliseconds since the epoch.
  * @property path
  */
 data class FileNameCollision(

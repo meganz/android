@@ -42,6 +42,7 @@ internal class MegaImageLoaderFactory @Inject constructor(
                 add(VideoFrameDecoder.Factory())
                 add(SvgDecoder.Factory())
                 add(AnimatedJxlDecoder.Factory(exceptionLogger = { Timber.e(it) }))
+                add(ThumbnailContentUriMapper)
                 add(thumbnailFactory)
                 add(avatarFactory)
                 add(mediaThumbnailFactory)

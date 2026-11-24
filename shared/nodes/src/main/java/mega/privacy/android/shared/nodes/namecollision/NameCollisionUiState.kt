@@ -10,6 +10,8 @@ import mega.privacy.android.domain.entity.transfer.event.TransferTriggerEvent
  *
  * @property currentCollision       Complete data of the collision currently being resolved, null while
  *                                  loading or once there are no more collisions to resolve.
+ * @property fileDetails            Details of the existing and the new file of the current collision,
+ *                                  null when it is a folder collision or the details are not known.
  * @property fileVersioningInfo     Info required to present the replace, update or merge option of the
  *                                  current collision, null until it has been resolved.
  * @property isCopyToOrigin         True when the node is being copied into the folder it already belongs
@@ -35,6 +37,7 @@ import mega.privacy.android.domain.entity.transfer.event.TransferTriggerEvent
  */
 data class NameCollisionUiState(
     val currentCollision: NodeNameCollisionResult?,
+    val fileDetails: DuplicateFileDetails?,
     val fileVersioningInfo: FileVersioningInfo?,
     val isCopyToOrigin: Boolean,
     val pendingFileCollisions: Int,

@@ -14,6 +14,8 @@ import mega.privacy.android.domain.entity.node.NodeNameCollisionType
 import mega.privacy.android.domain.entity.node.namecollision.NodeNameCollisionResult
 import mega.privacy.android.domain.entity.pitag.PitagTrigger
 import mega.privacy.android.domain.entity.uri.UriPath
+import mega.privacy.android.shared.nodes.namecollision.DuplicateFileDetail
+import mega.privacy.android.shared.nodes.namecollision.DuplicateFileDetails
 import mega.privacy.android.shared.nodes.namecollision.FileVersioningInfo
 import mega.privacy.android.shared.nodes.namecollision.NameCollisionType
 import mega.privacy.android.shared.nodes.namecollision.NameCollisionUiState
@@ -254,12 +256,14 @@ class DuplicateItemsScreenshotTest {
     private fun uiState(
         currentCollision: NodeNameCollisionResult,
         fileVersioningInfo: FileVersioningInfo,
+        fileDetails: DuplicateFileDetails? = currentCollision.fileDetails(),
         pendingFileCollisions: Int = 0,
         pendingFolderCollisions: Int = 0,
         currentCollisionIndex: Int = 1,
         currentTypeCollisionCount: Int = 1,
     ) = NameCollisionUiState(
         currentCollision = currentCollision,
+        fileDetails = fileDetails,
         fileVersioningInfo = fileVersioningInfo,
         isCopyToOrigin = false,
         pendingFileCollisions = pendingFileCollisions,
@@ -272,6 +276,24 @@ class DuplicateItemsScreenshotTest {
         outcome = consumed(),
         dismissEvent = consumed,
     )
+
+    private fun NodeNameCollisionResult.fileDetails(): DuplicateFileDetails? {
+        if (!nameCollision.isFile) return null
+        return DuplicateFileDetails(
+            existingFile = DuplicateFileDetail(
+                name = collisionName ?: nameCollision.name,
+                thumbnail = null,
+                sizeInBytes = collisionSize ?: 0L,
+                lastModifiedInSeconds = collisionLastModified ?: MODIFIED_SECONDS,
+            ),
+            newFile = DuplicateFileDetail(
+                name = nameCollision.name,
+                thumbnail = null,
+                sizeInBytes = nameCollision.size,
+                lastModifiedInSeconds = NEW_FILE_MODIFIED_SECONDS,
+            ),
+        )
+    }
 
     private fun fileVersioningInfo(
         type: NameCollisionType,
@@ -396,5 +418,6 @@ class DuplicateItemsScreenshotTest {
 
     private companion object {
         private const val MODIFIED_SECONDS = 1_600_000_000L
+        private const val NEW_FILE_MODIFIED_SECONDS = 1_600_259_200L
     }
 }
