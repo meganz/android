@@ -73,7 +73,7 @@ internal class ChatRoomMessageRowSource(
                 NodeAttachmentPreviewViewModel,
                 NodeAttachmentPreviewViewModel.Factory,
                 >(key = "node_attachment_preview_${message.msgId}") { factory ->
-            factory.create(message.fileNode)
+            factory.create(message)
         }
         val uiState by viewModel.uiState.collectAsStateWithLifecycle()
         return uiState.previewPath

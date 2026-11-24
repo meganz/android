@@ -1,11 +1,13 @@
 package mega.privacy.android.domain.usecase.chat.message
 
-import mega.privacy.android.domain.entity.node.chat.ChatFile
+import mega.privacy.android.domain.entity.chat.messages.NodeAttachmentMessage
+import mega.privacy.android.domain.entity.uri.UriPath
 import mega.privacy.android.domain.repository.chat.ChatMessageRepository
 import javax.inject.Inject
 
 /**
- * Get cached original path for a [ChatFile] if it's cached or null otherwise
+ * Gets the cached original path of the file of a [NodeAttachmentMessage], or null if the path
+ * is not cached.
  */
 class GetCachedOriginalPathUseCase @Inject constructor(
     private val chatMessageRepository: ChatMessageRepository,
@@ -14,10 +16,17 @@ class GetCachedOriginalPathUseCase @Inject constructor(
     /**
      * Invoke
      *
-     * @param chatFile
+     * Only a message sent by the current user can have a cached original path. For a message from
+     * another user, this returns null, because the node ID alone must not select a local file.
      *
-     * @return the cached original path of this [ChatFile] or null if not cached
+     * @param message
+     *
+     * @return the cached original path of the file of this message or null if not cached
      */
-    operator fun invoke(chatFile: ChatFile) =
-        chatMessageRepository.getCachedOriginalPathForNode(chatFile.id)
+    operator fun invoke(message: NodeAttachmentMessage): UriPath? =
+        if (message.isMine) {
+            chatMessageRepository.getCachedOriginalPathForNode(message.fileNode.id)
+        } else {
+            null
+        }
 }

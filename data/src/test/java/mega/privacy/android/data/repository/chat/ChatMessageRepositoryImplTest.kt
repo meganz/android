@@ -3,13 +3,16 @@ package mega.privacy.android.data.repository.chat
 import android.content.res.Resources.NotFoundException
 import app.cash.turbine.test
 import com.google.common.truth.Truth.assertThat
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.runTest
 import mega.privacy.android.data.cache.Cache
 import mega.privacy.android.data.database.converter.TypedMessageEntityConverters
 import mega.privacy.android.data.database.entity.chat.PendingMessageEntity
+import mega.privacy.android.data.gateway.AppEventGateway
 import mega.privacy.android.data.gateway.api.MegaApiGateway
 import mega.privacy.android.data.gateway.api.MegaChatApiGateway
 import mega.privacy.android.data.gateway.chat.ChatStorageGateway
@@ -73,6 +76,10 @@ class ChatMessageRepositoryImplTest {
     private val originalPathCache = mock<Cache<Map<NodeId, UriPath>>>()
     private val originalPathForPendingMessageCache = mock<Cache<Map<Long, UriPath>>>()
     private val typedMessagePagingSourceMapper = mock<TypedMessagePagingSourceMapper>()
+    private val logoutFlow = MutableSharedFlow<Boolean>()
+    private val appEventGateway = mock<AppEventGateway> {
+        on { monitorLogout() }.thenReturn(logoutFlow)
+    }
     private val megaChatErrorSuccess = mock<MegaChatError> {
         on { errorCode }.thenReturn(MegaChatError.ERROR_OK)
     }
@@ -97,6 +104,8 @@ class ChatMessageRepositoryImplTest {
             originalPathCache = originalPathCache,
             originalPathForPendingMessageCache = originalPathForPendingMessageCache,
             typedMessagePagingSourceMapper = typedMessagePagingSourceMapper,
+            appEventGateway = appEventGateway,
+            applicationScope = CoroutineScope(UnconfinedTestDispatcher()),
         )
     }
 
@@ -113,6 +122,7 @@ class ChatMessageRepositoryImplTest {
             pendingMessageMapper,
             typedMessageEntityConverters,
             originalPathCache,
+            originalPathForPendingMessageCache,
         )
     }
 
@@ -538,6 +548,15 @@ class ChatMessageRepositoryImplTest {
         underTest.cacheOriginalPathForPendingMessage(newId, newPath)
         verify(originalPathForPendingMessageCache).set(eq(previousCache + (newId to newPath)))
     }
+
+    @Test
+    fun `test that the cached original paths are cleared when the logout event is broadcast`() =
+        runTest {
+            logoutFlow.emit(true)
+
+            verify(originalPathCache).clear()
+            verify(originalPathForPendingMessageCache).clear()
+        }
 
     @Test
     internal fun `test that truncate messages calls the function on the message gateway`() =

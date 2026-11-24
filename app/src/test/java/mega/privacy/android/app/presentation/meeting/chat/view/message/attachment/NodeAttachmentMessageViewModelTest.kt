@@ -194,9 +194,8 @@ class NodeAttachmentMessageViewModelTest {
         }
         whenever(fileSizeStringMapper(any())).thenReturn("1byte")
 
-        whenever(getCachedOriginalPathUseCase(fileNode)).thenReturn(expected)
-
         val msg = buildNodeAttachmentMessage(fileNode)
+        whenever(getCachedOriginalPathUseCase(msg)).thenReturn(expected)
         underTest.updateAndGetUiStateFlow(msg).test {
             val actual = awaitItem()
             assertThat(actual.previewUri).isEqualTo(expected)

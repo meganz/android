@@ -106,7 +106,7 @@ class NodeAttachmentMessageViewModel @Inject constructor(
         with(super.createFirstUiState(attachmentMessage)) {
             when (attachmentMessage.fileType) {
                 is ImageFileTypeInfo, is VideoFileTypeInfo -> {
-                    copy(previewUri = getCachedOriginalPathUseCase(attachmentMessage.fileNode))
+                    copy(previewUri = getCachedOriginalPathUseCase(attachmentMessage))
                 }
 
                 else -> {

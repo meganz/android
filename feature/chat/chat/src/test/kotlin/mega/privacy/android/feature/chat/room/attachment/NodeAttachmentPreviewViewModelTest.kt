@@ -8,6 +8,7 @@ import mega.privacy.android.domain.entity.FileTypeInfo
 import mega.privacy.android.domain.entity.PdfFileTypeInfo
 import mega.privacy.android.domain.entity.StaticImageFileTypeInfo
 import mega.privacy.android.domain.entity.VideoFileTypeInfo
+import mega.privacy.android.domain.entity.chat.messages.NodeAttachmentMessage
 import mega.privacy.android.domain.entity.node.NodeId
 import mega.privacy.android.domain.entity.node.chat.ChatDefaultFile
 import mega.privacy.android.domain.entity.uri.UriPath
@@ -47,11 +48,15 @@ class NodeAttachmentPreviewViewModelTest {
         reset(getCachedOriginalPathUseCase, getPreviewUseCase)
     }
 
-    private fun createViewModel(file: ChatDefaultFile) = NodeAttachmentPreviewViewModel(
+    private fun createViewModel(message: NodeAttachmentMessage) = NodeAttachmentPreviewViewModel(
         getCachedOriginalPathUseCase = getCachedOriginalPathUseCase,
         getPreviewUseCase = getPreviewUseCase,
-        file = file,
+        message = message,
     )
+
+    private fun message(file: ChatDefaultFile) = mock<NodeAttachmentMessage> {
+        on { fileNode } doReturn file
+    }
 
     private fun file(type: FileTypeInfo, hasPreview: Boolean = true) = mock<ChatDefaultFile> {
         on { id } doReturn NodeId(1L)
@@ -62,9 +67,12 @@ class NodeAttachmentPreviewViewModelTest {
     @Test
     fun `test that uiState emits the cached original path when an image is cached`() = runTest {
         val file = file(image)
-        getCachedOriginalPathUseCase.stub { on { invoke(file) } doReturn UriPath(ORIGINAL_PATH) }
+        val message = message(file)
+        getCachedOriginalPathUseCase.stub {
+            on { invoke(message) } doReturn UriPath(ORIGINAL_PATH)
+        }
 
-        createViewModel(file).uiState.test {
+        createViewModel(message).uiState.test {
             assertThat(expectMostRecentItem())
                 .isEqualTo(NodeAttachmentPreviewUiState(previewPath = ORIGINAL_PATH))
         }
@@ -74,9 +82,12 @@ class NodeAttachmentPreviewViewModelTest {
     @Test
     fun `test that uiState emits the cached original path when a video is cached`() = runTest {
         val file = file(video)
-        getCachedOriginalPathUseCase.stub { on { invoke(file) } doReturn UriPath(ORIGINAL_PATH) }
+        val message = message(file)
+        getCachedOriginalPathUseCase.stub {
+            on { invoke(message) } doReturn UriPath(ORIGINAL_PATH)
+        }
 
-        createViewModel(file).uiState.test {
+        createViewModel(message).uiState.test {
             assertThat(expectMostRecentItem().previewPath).isEqualTo(ORIGINAL_PATH)
         }
     }
@@ -84,10 +95,11 @@ class NodeAttachmentPreviewViewModelTest {
     @Test
     fun `test that uiState emits the preview path when an image is not cached`() = runTest {
         val file = file(image)
-        getCachedOriginalPathUseCase.stub { on { invoke(file) } doReturn null }
+        val message = message(file)
+        getCachedOriginalPathUseCase.stub { on { invoke(message) } doReturn null }
         getPreviewUseCase.stub { onBlocking { invoke(file) } doReturn File(PREVIEW_PATH) }
 
-        createViewModel(file).uiState.test {
+        createViewModel(message).uiState.test {
             assertThat(expectMostRecentItem().previewPath).isEqualTo(PREVIEW_PATH)
         }
     }
@@ -96,9 +108,10 @@ class NodeAttachmentPreviewViewModelTest {
     fun `test that uiState emits the preview path without the cache when the file is not media`() =
         runTest {
             val file = file(PdfFileTypeInfo)
+            val message = message(file)
             getPreviewUseCase.stub { onBlocking { invoke(file) } doReturn File(PREVIEW_PATH) }
 
-            createViewModel(file).uiState.test {
+            createViewModel(message).uiState.test {
                 assertThat(expectMostRecentItem().previewPath).isEqualTo(PREVIEW_PATH)
             }
             verifyNoInteractions(getCachedOriginalPathUseCase)
@@ -107,8 +120,9 @@ class NodeAttachmentPreviewViewModelTest {
     @Test
     fun `test that uiState emits no preview path when the file has no preview`() = runTest {
         val file = file(PdfFileTypeInfo, hasPreview = false)
+        val message = message(file)
 
-        createViewModel(file).uiState.test {
+        createViewModel(message).uiState.test {
             assertThat(expectMostRecentItem().previewPath).isNull()
         }
         verifyNoInteractions(getPreviewUseCase)
@@ -117,9 +131,10 @@ class NodeAttachmentPreviewViewModelTest {
     @Test
     fun `test that uiState emits no preview path when the preview fails to load`() = runTest {
         val file = file(PdfFileTypeInfo)
+        val message = message(file)
         getPreviewUseCase.stub { onBlocking { invoke(any()) } doThrow RuntimeException() }
 
-        createViewModel(file).uiState.test {
+        createViewModel(message).uiState.test {
             assertThat(expectMostRecentItem().previewPath).isNull()
         }
     }
@@ -128,10 +143,11 @@ class NodeAttachmentPreviewViewModelTest {
     fun `test that uiState emits the preview path when the cached original path fails`() =
         runTest {
             val file = file(image)
+            val message = message(file)
             getCachedOriginalPathUseCase.stub { on { invoke(any()) } doThrow RuntimeException() }
             getPreviewUseCase.stub { onBlocking { invoke(file) } doReturn File(PREVIEW_PATH) }
 
-            createViewModel(file).uiState.test {
+            createViewModel(message).uiState.test {
                 assertThat(expectMostRecentItem().previewPath).isEqualTo(PREVIEW_PATH)
             }
         }

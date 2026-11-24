@@ -1,16 +1,20 @@
 package mega.privacy.android.data.repository.chat
 
 import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withContext
 import mega.privacy.android.data.cache.Cache
 import mega.privacy.android.data.database.converter.TypedMessageEntityConverters
 import mega.privacy.android.data.extensions.getChatRequestListener
+import mega.privacy.android.data.gateway.AppEventGateway
 import mega.privacy.android.data.gateway.api.MegaApiGateway
 import mega.privacy.android.data.gateway.api.MegaChatApiGateway
 import mega.privacy.android.data.gateway.chat.ChatStorageGateway
@@ -34,6 +38,7 @@ import mega.privacy.android.domain.entity.chat.messages.pending.UpdatePendingMes
 import mega.privacy.android.domain.entity.chat.messages.reactions.Reaction
 import mega.privacy.android.domain.entity.node.NodeId
 import mega.privacy.android.domain.entity.uri.UriPath
+import mega.privacy.android.domain.qualifier.ApplicationScope
 import mega.privacy.android.domain.qualifier.IoDispatcher
 import mega.privacy.android.domain.repository.chat.ChatMessageRepository
 import timber.log.Timber
@@ -56,9 +61,33 @@ internal class ChatMessageRepositoryImpl @Inject constructor(
     @OriginalPathForNodeCache private val originalPathCache: Cache<Map<NodeId, UriPath>>,
     @OriginalPathForPendingMessageCache private val originalPathForPendingMessageCache: Cache<Map<Long, UriPath>>,
     private val typedMessagePagingSourceMapper: TypedMessagePagingSourceMapper,
+    private val appEventGateway: AppEventGateway,
+    @ApplicationScope private val applicationScope: CoroutineScope,
 ) : ChatMessageRepository {
 
     private val compressionProgressFlow = MutableStateFlow<Map<Long, Progress>>(emptyMap())
+
+    init {
+        clearCachedOriginalPathsOnLogout()
+    }
+
+    /**
+     * The cached original paths point to local files of the current account. If they are not
+     * cleared, the next account can show these files. The LogoutTask implementations run only for
+     * a logout that the user starts, so both caches are cleared on [AppEventGateway.monitorLogout],
+     * which every logout path emits.
+     */
+    private fun clearCachedOriginalPathsOnLogout() {
+        applicationScope.launch {
+            appEventGateway.monitorLogout()
+                .catch { Timber.e(it) }
+                .collect {
+                    originalPathCache.clear()
+                    originalPathForPendingMessageCache.clear()
+                }
+        }
+    }
+
     override suspend fun setMessageSeen(chatId: Long, messageId: Long) = withContext(ioDispatcher) {
         megaChatApiGateway.setMessageSeen(chatId, messageId)
     }
