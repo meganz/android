@@ -84,7 +84,9 @@ fun <T : TypedNodeItem<TypedNode>> NodeViewWithHeader(
         )
     } else {
         val viewModel =
-            hiltViewModel<NodeHeaderItemViewModel, NodeHeaderItemViewModel.Factory> { factory ->
+            hiltViewModel<NodeHeaderItemViewModel, NodeHeaderItemViewModel.Factory>(
+                key = nodeHeaderItemViewModelKey(nodeSourceType),
+            ) { factory ->
                 factory.create(nodeSourceType = nodeSourceType)
             }
         val headerUiState by viewModel.uiState.collectAsStateWithLifecycle()
@@ -290,3 +292,12 @@ private fun <T : TypedNodeItem<TypedNode>> NodesGridView(
         }
     }
 }
+
+/**
+ * The key must be different for each [NodeSourceType], because one
+ * [androidx.lifecycle.ViewModelStoreOwner] can host headers for different sources (for example the
+ * tabs of the cloud explorer). With one shared key, all of these headers use the view model of the
+ * first source and show and save its sort order.
+ */
+internal fun nodeHeaderItemViewModelKey(nodeSourceType: NodeSourceType) =
+    "NodeHeaderItemViewModel:${nodeSourceType.value}"
