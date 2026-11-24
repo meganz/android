@@ -15,13 +15,4 @@ class AboutSettingsRowScreenshotTest {
             AboutSettingsRow(onClick = {})
         }
     }
-
-    @PreviewTest
-    @CombinedThemePreviews
-    @Composable
-    fun CookieSettingsRowDefault() {
-        AndroidThemeForPreviews {
-            CookieSettingsRow(onClick = {})
-        }
-    }
 }

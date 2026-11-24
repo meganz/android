@@ -24,7 +24,7 @@ enum class RootSettingsSection : SettingsSection {
     Features,
 
     /**
-     * General settings of the app, for example Appearance and Files and media.
+     * General settings of the app, for example Appearance, Files and media, and Data and storage.
      */
     General,
 
@@ -71,11 +71,6 @@ enum class FileManagementSettingsSection : SettingsSection {
     FolderView,
 
     /**
-     * Settings of the files that the app cannot open.
-     */
-    UnsupportedFiles,
-
-    /**
      * Settings of the audio player.
      */
     Audio,
@@ -107,7 +102,7 @@ enum class SecuritySettingsSection : SettingsSection {
 }
 
 /**
- * Sections of the Advanced settings screen, which shows the items bound with [AdvancedSettings].
+ * Sections of the Data and storage settings screen, which shows the items bound with [AdvancedSettings].
  */
 enum class AdvancedSettingsSection : SettingsSection {
     /**

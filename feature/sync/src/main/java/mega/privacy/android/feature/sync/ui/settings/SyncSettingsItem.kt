@@ -16,7 +16,7 @@ import mega.privacy.android.shared.resources.R as sharedR
 import mega.privacy.mobile.analytics.event.SyncSettingsItemSelectedEvent
 
 /**
- * Row of the settings landing screen that opens the Sync settings screen.
+ * Row of the settings landing screen that opens the Sync and backup settings screen.
  */
 internal object SyncSettingsItem : SettingsItem {
     override val key = SYNC_SETTINGS_ITEM_KEY
@@ -42,7 +42,7 @@ internal fun SyncSettingsRow(
 ) {
     SettingsNavigationItem(
         key = SYNC_SETTINGS_ITEM_KEY,
-        title = stringResource(sharedR.string.settings_section_sync),
+        title = stringResource(sharedR.string.settings_sync_and_backup_title),
         modifier = modifier,
         onClicked = { onClick() },
     )

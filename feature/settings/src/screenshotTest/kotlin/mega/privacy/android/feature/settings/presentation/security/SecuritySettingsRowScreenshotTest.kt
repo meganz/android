@@ -15,4 +15,13 @@ class SecuritySettingsRowScreenshotTest {
             SecuritySettingsRow(onClick = {})
         }
     }
+
+    @PreviewTest
+    @CombinedThemePreviews
+    @Composable
+    fun CookieSettingsRowDefault() {
+        AndroidThemeForPreviews {
+            CookieSettingsRow(onClick = {})
+        }
+    }
 }

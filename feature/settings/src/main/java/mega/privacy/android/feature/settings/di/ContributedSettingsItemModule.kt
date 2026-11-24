@@ -6,10 +6,10 @@ import dagger.hilt.InstallIn
 import dagger.hilt.components.SingletonComponent
 import dagger.multibindings.IntoSet
 import mega.privacy.android.feature.settings.presentation.about.AboutSettingsItem
-import mega.privacy.android.feature.settings.presentation.about.CookieSettingsItem
 import mega.privacy.android.feature.settings.presentation.advanced.AdvancedSettingsItem
 import mega.privacy.android.feature.settings.presentation.filemanagement.FileManagementSettingsItem
 import mega.privacy.android.feature.settings.presentation.filemanagement.SortingAndViewModeSettingsItem
+import mega.privacy.android.feature.settings.presentation.security.CookieSettingsItem
 import mega.privacy.android.feature.settings.presentation.security.SecuritySettingsItem
 import mega.privacy.android.navigation.contract.settings.FileManagementSettings
 import mega.privacy.android.navigation.contract.settings.RootSettings

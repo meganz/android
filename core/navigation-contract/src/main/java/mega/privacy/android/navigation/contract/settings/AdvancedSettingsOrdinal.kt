@@ -10,11 +10,6 @@ package mega.privacy.android.navigation.contract.settings
  */
 object AdvancedSettingsOrdinal {
     /**
-     * Position of the item that stops the use of HTTP for transfers.
-     */
-    const val DONT_USE_HTTP = 10
-
-    /**
      * Position of the Transfers item.
      */
     const val TRANSFERS = 20

@@ -31,7 +31,7 @@ class SettingsFeatureGraph : FeatureDestination {
                 navigationHandler = navigationHandler,
             )
             settingsItemListScreen<AdvancedSettingsNavKey, AdvancedSettingsViewModel>(
-                titleId = sharedR.string.settings_section_advanced,
+                titleId = sharedR.string.settings_data_and_storage_title,
                 navigationHandler = navigationHandler,
             )
             settingsItemListScreen<AboutSettingsNavKey, AboutSettingsViewModel>(

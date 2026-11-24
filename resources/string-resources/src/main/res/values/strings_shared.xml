@@ -5355,6 +5355,8 @@
     <string name="video_player_queue_select_title">Select tracks</string>
     <!-- Title of the Files and media settings screen, and of the row on the Settings screen that opens it. The screen has the settings for the files in the cloud, for example the Rubbish bin, the file versions, the sorting and view mode of file lists and the audio files -->
     <string name="settings_files_and_media_title">Files and media</string>
+    <!-- Title of the Data and storage settings screen, and of the row on the Settings screen that opens it. The screen has the settings for the data on this device and for the network, for example the download location, the transfer connections and the use of mobile data -->
+    <string name="settings_data_and_storage_title">Data and storage</string>
     <!-- Body of the banner on the Photos timeline shown when camera uploads keep running hours late because the system battery optimisation limits MEGA in the background. The action opens the battery optimisation list in the device settings. "Battery → Background usage limits → Sleeping apps" is the Samsung settings path; keep the arrows. -->
     <string name="camera_uploads_battery_optimised_banner_description">Camera uploads are being delayed because your device limits MEGA in the background. Turn off battery optimisation for MEGA. On Samsung devices, also remove MEGA from Battery → Background usage limits → Sleeping apps.</string>
     <!-- Body of the banner on the Photos timeline shown when camera uploads keep running hours late because background usage is restricted for MEGA. The action opens the MEGA app info screen in the device settings. "Battery → Background usage limits → Sleeping apps" is the Samsung settings path; keep the arrows. -->

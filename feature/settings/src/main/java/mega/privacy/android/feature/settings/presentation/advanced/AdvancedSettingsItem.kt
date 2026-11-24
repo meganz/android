@@ -18,7 +18,7 @@ import mega.privacy.android.shared.resources.R as sharedR
 import mega.privacy.mobile.analytics.event.AdvancedSettingsItemSelectedEvent
 
 /**
- * Row of the settings landing screen that opens the Advanced settings screen.
+ * Row of the settings landing screen that opens the Data and storage settings screen.
  */
 internal object AdvancedSettingsItem : SettingsItem {
     override val key = ADVANCED_SETTINGS_ITEM_KEY
@@ -44,9 +44,9 @@ internal fun AdvancedSettingsRow(
 ) {
     SettingsNavigationItem(
         key = ADVANCED_SETTINGS_ITEM_KEY,
-        title = stringResource(sharedR.string.settings_section_advanced),
+        title = stringResource(sharedR.string.settings_data_and_storage_title),
         modifier = modifier,
-        leadingIcon = rememberVectorPainter(IconPack.Medium.Thin.Outline.SlidersVertical02),
+        leadingIcon = rememberVectorPainter(IconPack.Medium.Thin.Outline.HardDrive),
         onClicked = { onClick() },
     )
 }

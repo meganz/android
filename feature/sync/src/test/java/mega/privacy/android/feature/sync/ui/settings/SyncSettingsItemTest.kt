@@ -32,7 +32,7 @@ class SyncSettingsItemTest {
 
     private val navigationHandler = mock<NavigationHandler>()
 
-    private fun syncTitle() = composeRule.activity.getString(sharedR.string.settings_section_sync)
+    private fun syncTitle() = composeRule.activity.getString(sharedR.string.settings_sync_and_backup_title)
 
     private fun initComposeRuleContent() {
         composeRule.setContent {

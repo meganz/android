@@ -1,4 +1,4 @@
-package mega.privacy.android.feature.settings.presentation.about
+package mega.privacy.android.feature.settings.presentation.security
 
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier

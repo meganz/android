@@ -34,7 +34,7 @@ class AdvancedSettingsItemTest {
     private val navigationHandler = mock<NavigationHandler>()
 
     private fun advancedTitle() =
-        composeRule.activity.getString(sharedR.string.settings_section_advanced)
+        composeRule.activity.getString(sharedR.string.settings_data_and_storage_title)
 
     private fun initComposeRuleContent() {
         composeRule.setContent {

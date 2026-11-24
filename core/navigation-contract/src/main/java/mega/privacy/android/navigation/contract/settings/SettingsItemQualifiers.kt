@@ -31,7 +31,7 @@ annotation class FileManagementSettings
 annotation class SecuritySettings
 
 /**
- * Qualifies the [SettingsItem] set of the Advanced settings screen.
+ * Qualifies the [SettingsItem] set of the Data and storage settings screen.
  */
 @Retention(AnnotationRetention.RUNTIME)
 @Qualifier

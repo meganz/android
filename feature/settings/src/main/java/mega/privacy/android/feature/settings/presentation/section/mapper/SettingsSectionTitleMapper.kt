@@ -39,9 +39,6 @@ class SettingsSectionTitleMapper @Inject constructor() {
         FileManagementSettingsSection.FolderView ->
             sharedR.string.settings_section_header_folder_view
 
-        FileManagementSettingsSection.UnsupportedFiles ->
-            sharedR.string.settings_section_header_unsupported_files
-
         FileManagementSettingsSection.Audio -> sharedR.string.file_type_name_audio
         SecuritySettingsSection.SignIn -> sharedR.string.settings_section_header_sign_in
         SecuritySettingsSection.Recovery -> sharedR.string.settings_section_header_recovery
