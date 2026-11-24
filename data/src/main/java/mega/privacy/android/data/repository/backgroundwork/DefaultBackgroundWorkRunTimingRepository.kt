@@ -6,6 +6,7 @@ import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.withContext
 import mega.privacy.android.data.gateway.preferences.BackgroundWorkRunTimingPreferenceGateway
 import mega.privacy.android.domain.entity.backgroundwork.BackgroundWorkKind
+import mega.privacy.android.domain.entity.backgroundwork.BackgroundWorkLatenessEvent
 import mega.privacy.android.domain.entity.backgroundwork.BackgroundWorkRunStart
 import mega.privacy.android.domain.entity.backgroundwork.BackgroundWorkRunTiming
 import mega.privacy.android.domain.qualifier.IoDispatcher
@@ -75,7 +76,29 @@ internal class DefaultBackgroundWorkRunTimingRepository @Inject constructor(
         backgroundWorkRunTimingPreferenceGateway.setPromptDismissedAt(timestamp)
     }
 
+    override suspend fun addPendingLatenessEvent(event: BackgroundWorkLatenessEvent) =
+        withContext(ioDispatcher) {
+            backgroundWorkRunTimingPreferenceGateway.addPendingLatenessEvent(
+                event = event,
+                limit = MAX_PENDING_LATENESS_EVENTS,
+            )
+        }
+
+    override suspend fun takePendingLatenessEvents(): List<BackgroundWorkLatenessEvent> =
+        withContext(ioDispatcher) {
+            backgroundWorkRunTimingPreferenceGateway.takePendingLatenessEvents()
+        }
+
+    override fun monitorPendingLatenessEvents(): Flow<List<BackgroundWorkLatenessEvent>> =
+        backgroundWorkRunTimingPreferenceGateway.monitorPendingLatenessEvents()
+            .flowOn(ioDispatcher)
+
     companion object {
         private val LONG_LATE_COUNT_WINDOW = 7.days
+
+        /**
+         * Limits the stored size while the app process does not start to report the events.
+         */
+        private const val MAX_PENDING_LATENESS_EVENTS = 50
     }
 }

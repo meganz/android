@@ -89,11 +89,14 @@ import mega.privacy.android.domain.repository.FileSystemRepository
 import mega.privacy.android.domain.repository.TimeSystemRepository
 import mega.privacy.android.domain.entity.backgroundwork.BackgroundWorkKind
 import mega.privacy.android.domain.entity.backgroundwork.BackgroundWorkLateness
+import mega.privacy.android.domain.entity.backgroundwork.BackgroundWorkNetworkConstraint
+import mega.privacy.android.domain.entity.backgroundwork.BackgroundWorkRunConditions
 import mega.privacy.android.domain.entity.environment.AppStandbyBucket
 import mega.privacy.android.domain.entity.environment.BackgroundExecutionState
 import mega.privacy.android.domain.entity.environment.ProcessExitReason
 import mega.privacy.android.domain.usecase.RootNodeExistsUseCase
 import mega.privacy.android.domain.usecase.account.IsStorageOverQuotaUseCase
+import mega.privacy.android.domain.usecase.backgroundwork.AddBackgroundWorkLatenessEventUseCase
 import mega.privacy.android.domain.usecase.backgroundwork.RecordBackgroundWorkRunEndUseCase
 import mega.privacy.android.domain.usecase.backgroundwork.RecordBackgroundWorkRunStartUseCase
 import mega.privacy.android.domain.usecase.backup.InitializeBackupsUseCase
@@ -164,6 +167,7 @@ import org.junit.runner.RunWith
 import org.mockito.Mockito
 import org.mockito.kotlin.any
 import org.mockito.kotlin.argThat
+import org.mockito.kotlin.argumentCaptor
 import org.mockito.kotlin.atLeastOnce
 import org.mockito.kotlin.doReturn
 import org.mockito.kotlin.doSuspendableAnswer
@@ -174,6 +178,7 @@ import org.mockito.kotlin.never
 import org.mockito.kotlin.times
 import org.mockito.kotlin.verify
 import org.mockito.kotlin.verifyNoInteractions
+import org.mockito.kotlin.verifyNoMoreInteractions
 import org.mockito.kotlin.whenever
 import kotlin.time.Duration.Companion.hours
 import org.robolectric.annotation.Config
@@ -285,6 +290,8 @@ internal class CameraUploadsWorkerTest {
     private val getBackgroundExecutionStateUseCase: GetBackgroundExecutionStateUseCase = mock()
     private val getLastProcessExitReasonUseCase: GetLastProcessExitReasonUseCase = mock()
     private val getBatteryInfoUseCase: GetBatteryInfoUseCase = mock()
+    private val addBackgroundWorkLatenessEventUseCase: AddBackgroundWorkLatenessEventUseCase =
+        mock()
 
     private val foregroundInfo = ForegroundInfo(1, mock())
     private val primaryNodeHandle = 1111L
@@ -408,6 +415,7 @@ internal class CameraUploadsWorkerTest {
                 getBackgroundExecutionStateUseCase = getBackgroundExecutionStateUseCase,
                 getLastProcessExitReasonUseCase = getLastProcessExitReasonUseCase,
                 getBatteryInfoUseCase = getBatteryInfoUseCase,
+                addBackgroundWorkLatenessEventUseCase = addBackgroundWorkLatenessEventUseCase,
             )
         )
 
@@ -592,6 +600,138 @@ internal class CameraUploadsWorkerTest {
         underTest.doWork()
 
         verifyNoInteractions(countCameraUploadsLongLatenessUseCase)
+    }
+
+    @Test
+    fun `test that the lateness event is stored with the count result after the scan`() =
+        runTest {
+            setupDefaultCheckConditionMocks()
+            val list = listOf<CameraUploadsRecord>(mock())
+            setupDefaultProcessingFilesConditionMocks(list)
+            whenever(countCameraUploadsLongLatenessUseCase(any(), any())).thenReturn(true)
+
+            underTest.doWork()
+
+            val conditions = argumentCaptor<BackgroundWorkRunConditions>()
+            val inOrder = inOrder(
+                countCameraUploadsLongLatenessUseCase,
+                addBackgroundWorkLatenessEventUseCase,
+            )
+            inOrder.verify(countCameraUploadsLongLatenessUseCase).invoke(runLateness, list)
+            inOrder.verify(addBackgroundWorkLatenessEventUseCase).invoke(
+                kind = eq(BackgroundWorkKind.CameraUploads),
+                lateness = eq(runLateness),
+                conditions = conditions.capture(),
+                isCounted = eq(true),
+            )
+            verifyNoMoreInteractions(addBackgroundWorkLatenessEventUseCase)
+            assertThat(conditions.firstValue.networkConstraint)
+                .isEqualTo(BackgroundWorkNetworkConstraint.None)
+            assertThat(conditions.firstValue.isCharging).isTrue()
+            assertThat(conditions.firstValue.executionState.standbyBucket)
+                .isEqualTo(AppStandbyBucket.Rare)
+        }
+
+    @Test
+    fun `test that the lateness event is stored as not counted when there is nothing to upload`() =
+        runTest {
+            setupDefaultCheckConditionMocks()
+
+            underTest.doWork()
+
+            verify(addBackgroundWorkLatenessEventUseCase).invoke(
+                kind = eq(BackgroundWorkKind.CameraUploads),
+                lateness = eq(runLateness),
+                conditions = any(),
+                isCounted = eq(false),
+            )
+            verifyNoMoreInteractions(addBackgroundWorkLatenessEventUseCase)
+        }
+
+    @Test
+    fun `test that the lateness event is stored as not counted when the work throws`() = runTest {
+        setupDefaultCheckConditionMocks()
+        whenever(isCameraUploadsEnabledUseCase()).thenThrow(RuntimeException())
+
+        underTest.doWork()
+
+        verify(addBackgroundWorkLatenessEventUseCase).invoke(
+            kind = eq(BackgroundWorkKind.CameraUploads),
+            lateness = eq(runLateness),
+            conditions = any(),
+            isCounted = eq(false),
+        )
+    }
+
+    @Test
+    fun `test that the run end is recorded before the lateness event when the run stops before the scan`() =
+        runTest {
+            setupDefaultCheckConditionMocks()
+
+            underTest.doWork()
+
+            val inOrder = inOrder(
+                recordBackgroundWorkRunEndUseCase,
+                addBackgroundWorkLatenessEventUseCase,
+            )
+            inOrder.verify(recordBackgroundWorkRunEndUseCase).invoke(BackgroundWorkKind.CameraUploads)
+            inOrder.verify(addBackgroundWorkLatenessEventUseCase).invoke(any(), any(), any(), any())
+        }
+
+    @Test
+    fun `test that the lateness event is stored once when the work is cancelled`() = runTest {
+        setupDefaultCheckConditionMocks()
+        val record = mock<CameraUploadsRecord> {
+            on { filePath }.thenReturn("test/path")
+            on { type }.thenReturn(CameraUploadsRecordType.TYPE_PHOTO)
+            on { tempFilePath }.thenReturn("temp/path")
+            on { folderType }.thenReturn(CameraUploadFolderType.Primary)
+            on { fileSize }.thenReturn(1024L)
+            on { mediaId }.thenReturn(1L)
+        }
+        setupDefaultProcessingFilesConditionMocks(listOf(record))
+        whenever(fileSystemRepository.doesFileExist(record.filePath)).thenReturn(true)
+        whenever(uploadCameraUploadsRecordsUseCase.invoke(any(), any(), any(), any()))
+            .thenReturn(flow { awaitCancellation() })
+        whenever(countCameraUploadsLongLatenessUseCase(any(), any())).thenReturn(true)
+        val workerJob = launch { underTest.doWork() }
+        advanceTimeBy(500)
+
+        workerJob.cancelAndJoin()
+
+        verify(addBackgroundWorkLatenessEventUseCase).invoke(
+            kind = eq(BackgroundWorkKind.CameraUploads),
+            lateness = eq(runLateness),
+            conditions = any(),
+            isCounted = eq(true),
+        )
+        verifyNoMoreInteractions(addBackgroundWorkLatenessEventUseCase)
+    }
+
+    @Test
+    fun `test that no lateness event is stored when the run start cannot be recorded`() =
+        runTest {
+            setupDefaultCheckConditionMocks()
+            whenever(recordBackgroundWorkRunStartUseCase(any(), any(), any()))
+                .thenThrow(RuntimeException())
+
+            underTest.doWork()
+
+            verifyNoInteractions(addBackgroundWorkLatenessEventUseCase)
+        }
+
+    @Test
+    fun `test that the worker uploads when the lateness event cannot be stored`() = runTest {
+        setupDefaultCheckConditionMocks()
+        val list = listOf<CameraUploadsRecord>(mock())
+        setupDefaultProcessingFilesConditionMocks(list)
+        whenever(addBackgroundWorkLatenessEventUseCase(any(), any(), any(), any()))
+            .thenThrow(RuntimeException())
+
+        underTest.doWork()
+
+        verify(uploadCameraUploadsRecordsUseCase).invoke(any(), any(), any(), any())
+        verify(addBackgroundWorkLatenessEventUseCase).invoke(any(), any(), any(), any())
     }
 
     @Test

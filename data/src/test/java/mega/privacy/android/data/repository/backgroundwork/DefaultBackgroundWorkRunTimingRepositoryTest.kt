@@ -1,6 +1,7 @@
 package mega.privacy.android.data.repository.backgroundwork
 
 import androidx.datastore.preferences.core.PreferenceDataStoreFactory
+import app.cash.turbine.test
 import com.google.common.truth.Truth.assertThat
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
@@ -8,12 +9,19 @@ import kotlinx.coroutines.test.runTest
 import mega.privacy.android.data.gateway.DeviceGateway
 import mega.privacy.android.data.preferences.BackgroundWorkRunTimingPreferenceDataStore
 import mega.privacy.android.domain.entity.backgroundwork.BackgroundWorkKind
+import mega.privacy.android.domain.entity.backgroundwork.BackgroundWorkLatenessEvent
+import mega.privacy.android.domain.entity.backgroundwork.BackgroundWorkNetworkConstraint
+import mega.privacy.android.domain.entity.backgroundwork.BackgroundWorkRunConditions
 import mega.privacy.android.domain.entity.backgroundwork.BackgroundWorkRunStart
+import mega.privacy.android.domain.entity.environment.AppStandbyBucket
+import mega.privacy.android.domain.entity.environment.BackgroundExecutionState
+import mega.privacy.android.domain.entity.environment.ProcessExitReason
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.io.TempDir
 import org.mockito.kotlin.mock
 import org.mockito.kotlin.whenever
 import java.io.File
+import kotlin.time.Duration
 import kotlin.time.Duration.Companion.days
 import kotlin.time.Duration.Companion.hours
 import kotlin.time.Duration.Companion.minutes
@@ -152,6 +160,83 @@ class DefaultBackgroundWorkRunTimingRepositoryTest {
             assertThat(countAfterClockChange).isEqualTo(3)
             assertThat(countAfterWindow).isEqualTo(0)
         }
+
+    @Test
+    fun `test that pending events are capped at 50`() = runTest {
+        val underTest = createUnderTest()
+        val events = (1..55).map { latenessEvent(longLateCount = it) }
+
+        events.forEach { underTest.addPendingLatenessEvent(it) }
+
+        assertThat(underTest.takePendingLatenessEvents()).isEqualTo(events.takeLast(50))
+    }
+
+    @Test
+    fun `test that takePendingLatenessEvents returns and removes the events`() = runTest {
+        val underTest = createUnderTest()
+        val first = latenessEvent(longLateCount = 1)
+        val second = latenessEvent(longLateCount = 2, lateness = null)
+        underTest.addPendingLatenessEvent(first)
+        underTest.addPendingLatenessEvent(second)
+
+        val taken = underTest.takePendingLatenessEvents()
+        val takenAgain = underTest.takePendingLatenessEvents()
+
+        assertThat(taken).containsExactly(first, second).inOrder()
+        assertThat(takenAgain).isEmpty()
+    }
+
+    @Test
+    fun `test that monitorPendingLatenessEvents emits the stored events`() = runTest {
+        val underTest = createUnderTest()
+        val event = latenessEvent(longLateCount = 1)
+
+        underTest.monitorPendingLatenessEvents().test {
+            assertThat(awaitItem()).isEmpty()
+            underTest.addPendingLatenessEvent(event)
+            assertThat(awaitItem()).containsExactly(event)
+            underTest.takePendingLatenessEvents()
+            assertThat(awaitItem()).isEmpty()
+        }
+    }
+
+    @Test
+    fun `test that clearAll removes the pending events`() = runTest {
+        val underTest = createUnderTest()
+        underTest.addPendingLatenessEvent(latenessEvent(longLateCount = 1))
+
+        underTest.clearAll()
+
+        assertThat(underTest.takePendingLatenessEvents()).isEmpty()
+    }
+
+    private fun latenessEvent(
+        longLateCount: Int,
+        lateness: Duration? = 5.hours,
+    ) = BackgroundWorkLatenessEvent(
+        kind = BackgroundWorkKind.Sync,
+        lateness = lateness,
+        isCounted = false,
+        longLateCount = longLateCount,
+        conditions = BackgroundWorkRunConditions(
+            executionState = BackgroundExecutionState(
+                isIgnoringBatteryOptimizations = true,
+                isBackgroundRestricted = false,
+                standbyBucket = AppStandbyBucket.Frequent,
+                isPowerSaveMode = false,
+                isDeviceIdleMode = true,
+            ),
+            isCharging = true,
+            lastExit = ProcessExitReason.UserForceStop,
+            isColdStart = false,
+            sdk = 34,
+            networkConstraint = BackgroundWorkNetworkConstraint.Unmetered,
+        ),
+        isReboot = false,
+        isAppUpdate = true,
+        isRetry = false,
+        isPreviousRunUnfinished = true,
+    )
 
     private fun runStart(startedAt: Long) = BackgroundWorkRunStart(
         startedAt = startedAt,

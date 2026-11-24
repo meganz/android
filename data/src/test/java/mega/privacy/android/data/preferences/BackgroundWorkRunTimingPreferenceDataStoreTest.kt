@@ -1,6 +1,8 @@
 package mega.privacy.android.data.preferences
 
 import androidx.datastore.preferences.core.PreferenceDataStoreFactory
+import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.stringPreferencesKey
 import app.cash.turbine.test
 import com.google.common.truth.Truth.assertThat
 import kotlinx.coroutines.flow.first
@@ -165,6 +167,22 @@ class BackgroundWorkRunTimingPreferenceDataStoreTest {
             underTest.setPromptDismissedAt(5_000L)
             assertThat(awaitItem()).isEqualTo(5_000L)
         }
+    }
+
+    @Test
+    fun `test that unreadable pending events are dropped`() = runTest {
+        val dataStore = PreferenceDataStoreFactory.create(
+            scope = backgroundScope,
+            produceFile = { File(tempDir, "run_timing.preferences_pb") },
+        )
+        dataStore.edit { it[stringPreferencesKey("PENDING_LATENESS_EVENTS")] = "{not json" }
+        val underTest = BackgroundWorkRunTimingPreferenceDataStore(
+            dataStore = dataStore,
+            deviceGateway = deviceGateway,
+        )
+
+        assertThat(underTest.monitorPendingLatenessEvents().first()).isEmpty()
+        assertThat(underTest.takePendingLatenessEvents()).isEmpty()
     }
 
     private val runStart = BackgroundWorkRunStart(

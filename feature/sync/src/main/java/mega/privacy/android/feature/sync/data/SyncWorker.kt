@@ -9,6 +9,7 @@ import android.os.SystemClock
 import androidx.hilt.work.HiltWorker
 import androidx.work.CoroutineWorker
 import androidx.work.ForegroundInfo
+import androidx.work.NetworkType
 import androidx.work.WorkerParameters
 import dagger.assisted.Assisted
 import dagger.assisted.AssistedInject
@@ -29,7 +30,10 @@ import mega.privacy.android.data.worker.ForegroundSetter
 import mega.privacy.android.domain.entity.backgroundwork.BackgroundWorkKind
 import mega.privacy.android.domain.entity.backgroundwork.BackgroundWorkLateness
 import mega.privacy.android.domain.entity.backgroundwork.BackgroundWorkLatenessSkipReason
+import mega.privacy.android.domain.entity.backgroundwork.BackgroundWorkNetworkConstraint
+import mega.privacy.android.domain.entity.backgroundwork.BackgroundWorkRunConditions
 import mega.privacy.android.domain.monitoring.CrashReporter
+import mega.privacy.android.domain.usecase.backgroundwork.AddBackgroundWorkLatenessEventUseCase
 import mega.privacy.android.domain.usecase.backgroundwork.RecordBackgroundWorkRunEndUseCase
 import mega.privacy.android.domain.usecase.backgroundwork.RecordBackgroundWorkRunStartUseCase
 import mega.privacy.android.domain.usecase.environment.GetBackgroundExecutionStateUseCase
@@ -84,6 +88,7 @@ internal class SyncWorker @AssistedInject constructor(
     private val getBackgroundExecutionStateUseCase: GetBackgroundExecutionStateUseCase,
     private val getLastProcessExitReasonUseCase: GetLastProcessExitReasonUseCase,
     private val getBatteryInfoUseCase: GetBatteryInfoUseCase,
+    private val addBackgroundWorkLatenessEventUseCase: AddBackgroundWorkLatenessEventUseCase,
 ) : CoroutineWorker(context, workerParams) {
 
     private var syncs: List<FolderPair> = emptyList()
@@ -155,23 +160,47 @@ internal class SyncWorker @AssistedInject constructor(
             if (it is CancellationException) throw it
             Timber.w(it, "Sync run start not recorded")
         }.getOrNull()
-        runCatching {
-            withTimeoutOrNull(RUN_TIMING_TIMEOUT) { buildRunLogLine(lateness) }
+        val runConditions = runCatching {
+            withTimeoutOrNull(RUN_TIMING_TIMEOUT) { readRunConditions() }
         }.onFailure {
             if (it is CancellationException) throw it
             Timber.w(it, "Sync run log line not built")
-        }.getOrNull()?.let {
+        }.getOrNull() ?: return
+        val (conditions, networkType) = runConditions
+        buildRunLogLine(lateness, conditions, networkType).let {
             Timber.d(it)
             crashReporter.log(it)
         }
+        // Sync never counts towards the prompt, so the event is stored at the start of the run.
+        lateness?.let { addLatenessEvent(it, conditions) }
     }
 
-    private suspend fun buildRunLogLine(lateness: BackgroundWorkLateness?): String {
-        val state = getBackgroundExecutionStateUseCase()
-        val skipReasons = lateness?.skipReasons.orEmpty()
+    private suspend fun readRunConditions(): Pair<BackgroundWorkRunConditions, NetworkType> {
         val processAge =
             (SystemClock.elapsedRealtime() - Process.getStartElapsedRealtime()).milliseconds
-        val networkConstraint = syncByWifiToNetworkTypeMapper(monitorSyncByWiFiUseCase().first())
+        val networkType = syncByWifiToNetworkTypeMapper(monitorSyncByWiFiUseCase().first())
+        val conditions = BackgroundWorkRunConditions(
+            executionState = getBackgroundExecutionStateUseCase(),
+            isCharging = getBatteryInfoUseCase().isCharging,
+            lastExit = getLastProcessExitReasonUseCase(),
+            isColdStart = processAge < COLD_START_PROCESS_AGE,
+            sdk = Build.VERSION.SDK_INT,
+            networkConstraint = if (networkType == NetworkType.UNMETERED) {
+                BackgroundWorkNetworkConstraint.Unmetered
+            } else {
+                BackgroundWorkNetworkConstraint.Connected
+            },
+        )
+        return conditions to networkType
+    }
+
+    private fun buildRunLogLine(
+        lateness: BackgroundWorkLateness?,
+        conditions: BackgroundWorkRunConditions,
+        networkType: NetworkType,
+    ): String {
+        val state = conditions.executionState
+        val skipReasons = lateness?.skipReasons.orEmpty()
         return buildString {
             append("BG run kind=Sync")
             append(" lateness=${lateness?.lateness?.toLogValue() ?: "-"}")
@@ -181,16 +210,16 @@ internal class SyncWorker @AssistedInject constructor(
             append(" reboot=${BackgroundWorkLatenessSkipReason.Reboot in skipReasons}")
             append(" update=${BackgroundWorkLatenessSkipReason.AppUpdate in skipReasons}")
             append(" skip=${skipReasons.joinToString(",").ifEmpty { "-" }}")
-            append(" lastExit=${getLastProcessExitReasonUseCase()}")
-            append(" coldStart=${processAge < COLD_START_PROCESS_AGE}")
-            append(" sdk=${Build.VERSION.SDK_INT}")
+            append(" lastExit=${conditions.lastExit}")
+            append(" coldStart=${conditions.isColdStart}")
+            append(" sdk=${conditions.sdk}")
             append(" ignoringBatteryOpt=${state.isIgnoringBatteryOptimizations}")
             append(" bgRestricted=${state.isBackgroundRestricted}")
             append(" bucket=${state.standbyBucket}")
             append(" powerSave=${state.isPowerSaveMode}")
             append(" deviceIdle=${state.isDeviceIdleMode}")
-            append(" charging=${getBatteryInfoUseCase().isCharging}")
-            append(" networkConstraint=$networkConstraint")
+            append(" charging=${conditions.isCharging}")
+            append(" networkConstraint=$networkType")
         }
     }
 
@@ -200,6 +229,27 @@ internal class SyncWorker @AssistedInject constructor(
     private fun Duration.toLogValue(): String {
         val sign = if (isNegative()) "-" else ""
         return absoluteValue.toComponents { hours, minutes, _, _ -> "$sign${hours}h${minutes}m" }
+    }
+
+    /**
+     * Runs without cancellation, so that a stop during the store does not lose the event.
+     */
+    private suspend fun addLatenessEvent(
+        lateness: BackgroundWorkLateness,
+        conditions: BackgroundWorkRunConditions,
+    ) {
+        withContext(NonCancellable) {
+            withTimeoutOrNull(RUN_TIMING_TIMEOUT) {
+                runCatching {
+                    addBackgroundWorkLatenessEventUseCase(
+                        kind = BackgroundWorkKind.Sync,
+                        lateness = lateness,
+                        conditions = conditions,
+                        isCounted = false,
+                    )
+                }.onFailure { Timber.w(it, "Sync lateness event not stored") }
+            }
+        }
     }
 
     /**

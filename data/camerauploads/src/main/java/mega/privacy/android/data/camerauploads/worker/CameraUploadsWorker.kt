@@ -76,6 +76,8 @@ import mega.privacy.android.domain.entity.account.EnableCameraUploadsStatus
 import mega.privacy.android.domain.entity.backgroundwork.BackgroundWorkKind
 import mega.privacy.android.domain.entity.backgroundwork.BackgroundWorkLateness
 import mega.privacy.android.domain.entity.backgroundwork.BackgroundWorkLatenessSkipReason
+import mega.privacy.android.domain.entity.backgroundwork.BackgroundWorkNetworkConstraint
+import mega.privacy.android.domain.entity.backgroundwork.BackgroundWorkRunConditions
 import mega.privacy.android.domain.entity.camerauploads.CameraUploadFolderType
 import mega.privacy.android.domain.entity.camerauploads.CameraUploadsFinishedReason
 import mega.privacy.android.domain.entity.camerauploads.CameraUploadsRecord
@@ -99,6 +101,7 @@ import mega.privacy.android.domain.qualifier.LoginMutex
 import mega.privacy.android.domain.repository.TimeSystemRepository
 import mega.privacy.android.domain.usecase.RootNodeExistsUseCase
 import mega.privacy.android.domain.usecase.account.IsStorageOverQuotaUseCase
+import mega.privacy.android.domain.usecase.backgroundwork.AddBackgroundWorkLatenessEventUseCase
 import mega.privacy.android.domain.usecase.backgroundwork.RecordBackgroundWorkRunEndUseCase
 import mega.privacy.android.domain.usecase.backgroundwork.RecordBackgroundWorkRunStartUseCase
 import mega.privacy.android.domain.usecase.backup.InitializeBackupsUseCase
@@ -167,6 +170,7 @@ import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.util.Hashtable
 import java.util.Locale
+import java.util.concurrent.atomic.AtomicBoolean
 import kotlin.coroutines.cancellation.CancellationException
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.milliseconds
@@ -246,6 +250,7 @@ class CameraUploadsWorker @AssistedInject constructor(
     private val getBackgroundExecutionStateUseCase: GetBackgroundExecutionStateUseCase,
     private val getLastProcessExitReasonUseCase: GetLastProcessExitReasonUseCase,
     private val getBatteryInfoUseCase: GetBatteryInfoUseCase,
+    private val addBackgroundWorkLatenessEventUseCase: AddBackgroundWorkLatenessEventUseCase,
     @LoginMutex private val loginMutex: Mutex,
 ) : CoroutineWorker(context, workerParams) {
 
@@ -366,21 +371,29 @@ class CameraUploadsWorker @AssistedInject constructor(
      */
     private var restartMode = CameraUploadsRestartMode.Reschedule
 
+    /**
+     * Set when the lateness event of this run is stored, so that it is stored once.
+     */
+    private val isLatenessEventAdded = AtomicBoolean(false)
+
     override suspend fun doWork(): Result = withContext(ioDispatcher) {
         val isPeriodic = tags.contains(CAMERA_UPLOAD_TAG)
+        var runStart: RunStart? = null
         // The finally block stays inside withContext, because a dispatching withContext throws on
         // return when the worker is cancelled.
         try {
-            val lateness = recordRunStart(isPeriodic)
-            runWork(isPeriodic, lateness)
+            runStart = recordRunStart(isPeriodic)
+            runWork(isPeriodic, runStart)
         } finally {
             recordRunEnd()
+            // A run that stops before the scan has no count result, so it is reported as not counted.
+            runStart?.let { addLatenessEvent(it, isCounted = false) }
         }
     }
 
     private suspend fun CoroutineScope.runWork(
         isPeriodic: Boolean,
-        lateness: BackgroundWorkLateness?,
+        runStart: RunStart,
     ): Result {
         runCatching {
             Timber.d("Start CU Worker")
@@ -408,7 +421,10 @@ class CameraUploadsWorker @AssistedInject constructor(
                         primaryUploadNodeId,
                         secondaryUploadNodeId,
                     )?.let {
-                        lateness?.let { runLateness -> countLongLateness(runLateness, it) }
+                        runStart.lateness?.let { lateness ->
+                            val isCounted = countLongLateness(lateness, it)
+                            addLatenessEvent(runStart, isCounted)
+                        }
                         sendBackupHeartbeatJob = workerScope.sendPeriodicBackupHeartBeat()
                         uploadFiles(it, primaryUploadNodeId, secondaryUploadNodeId, tempRoot)
                     }
@@ -464,7 +480,7 @@ class CameraUploadsWorker @AssistedInject constructor(
      * Records the run start and logs how late the run started. A failure or a slow store here
      * must not stop or delay the upload, so each step has a time budget and errors are ignored.
      */
-    private suspend fun recordRunStart(isPeriodic: Boolean): BackgroundWorkLateness? {
+    private suspend fun recordRunStart(isPeriodic: Boolean): RunStart {
         val lateness = runCatching {
             withTimeoutOrNull(RUN_TIMING_TIMEOUT) {
                 recordBackgroundWorkRunStartUseCase(
@@ -474,25 +490,36 @@ class CameraUploadsWorker @AssistedInject constructor(
                 )
             }
         }.onFailure { Timber.w(it, "Camera Uploads run start not recorded") }.getOrNull()
-        runCatching {
-            withTimeoutOrNull(RUN_TIMING_TIMEOUT) { buildRunLogLine(lateness, isPeriodic) }
-        }.onFailure { Timber.w(it, "Camera Uploads run log line not built") }
-            .getOrNull()
-            ?.let {
-                Timber.d(it)
-                crashReporter.log(it)
-            }
-        return lateness
+        val conditions = runCatching {
+            withTimeoutOrNull(RUN_TIMING_TIMEOUT) { readRunConditions() }
+        }.onFailure { Timber.w(it, "Camera Uploads run log line not built") }.getOrNull()
+        conditions?.let { buildRunLogLine(lateness, it, isPeriodic) }?.let {
+            Timber.d(it)
+            crashReporter.log(it)
+        }
+        return RunStart(lateness, conditions)
     }
 
-    private suspend fun buildRunLogLine(
-        lateness: BackgroundWorkLateness?,
-        isPeriodic: Boolean,
-    ): String {
-        val state = getBackgroundExecutionStateUseCase()
-        val skipReasons = lateness?.skipReasons.orEmpty()
+    private suspend fun readRunConditions(): BackgroundWorkRunConditions {
         val processAge =
             (SystemClock.elapsedRealtime() - Process.getStartElapsedRealtime()).milliseconds
+        return BackgroundWorkRunConditions(
+            executionState = getBackgroundExecutionStateUseCase(),
+            isCharging = getBatteryInfoUseCase().isCharging,
+            lastExit = getLastProcessExitReasonUseCase(),
+            isColdStart = processAge < COLD_START_PROCESS_AGE,
+            sdk = Build.VERSION.SDK_INT,
+            networkConstraint = BackgroundWorkNetworkConstraint.None,
+        )
+    }
+
+    private fun buildRunLogLine(
+        lateness: BackgroundWorkLateness?,
+        conditions: BackgroundWorkRunConditions,
+        isPeriodic: Boolean,
+    ): String {
+        val state = conditions.executionState
+        val skipReasons = lateness?.skipReasons.orEmpty()
         return buildString {
             append("BG run kind=CU")
             append(" lateness=${lateness?.lateness?.toLogValue() ?: "-"}")
@@ -502,15 +529,15 @@ class CameraUploadsWorker @AssistedInject constructor(
             append(" reboot=${BackgroundWorkLatenessSkipReason.Reboot in skipReasons}")
             append(" update=${BackgroundWorkLatenessSkipReason.AppUpdate in skipReasons}")
             append(" skip=${skipReasons.joinToString(",").ifEmpty { "-" }}")
-            append(" lastExit=${getLastProcessExitReasonUseCase()}")
-            append(" coldStart=${processAge < COLD_START_PROCESS_AGE}")
-            append(" sdk=${Build.VERSION.SDK_INT}")
+            append(" lastExit=${conditions.lastExit}")
+            append(" coldStart=${conditions.isColdStart}")
+            append(" sdk=${conditions.sdk}")
             append(" ignoringBatteryOpt=${state.isIgnoringBatteryOptimizations}")
             append(" bgRestricted=${state.isBackgroundRestricted}")
             append(" bucket=${state.standbyBucket}")
             append(" powerSave=${state.isPowerSaveMode}")
             append(" deviceIdle=${state.isDeviceIdleMode}")
-            append(" charging=${getBatteryInfoUseCase().isCharging}")
+            append(" charging=${conditions.isCharging}")
         }
     }
 
@@ -528,14 +555,43 @@ class CameraUploadsWorker @AssistedInject constructor(
     private suspend fun countLongLateness(
         lateness: BackgroundWorkLateness,
         records: List<CameraUploadsRecord>,
-    ) {
-        runCatching { countCameraUploadsLongLatenessUseCase(lateness, records) }
-            .onSuccess { if (it) Timber.d("Camera Uploads run counted as long late") }
-            .onFailure {
-                if (it is CancellationException) throw it
-                Timber.w(it, "Camera Uploads long lateness not counted")
+    ): Boolean = runCatching { countCameraUploadsLongLatenessUseCase(lateness, records) }
+        .onSuccess { if (it) Timber.d("Camera Uploads run counted as long late") }
+        .onFailure {
+            if (it is CancellationException) throw it
+            Timber.w(it, "Camera Uploads long lateness not counted")
+        }
+        .getOrDefault(false)
+
+    /**
+     * Runs once per run, without cancellation, so that a stop during the store neither loses
+     * the event nor lets the finally block store it a second time.
+     */
+    private suspend fun addLatenessEvent(runStart: RunStart, isCounted: Boolean) {
+        val lateness = runStart.lateness ?: return
+        val conditions = runStart.conditions ?: return
+        if (isLatenessEventAdded.getAndSet(true)) return
+        withContext(NonCancellable) {
+            withTimeoutOrNull(RUN_TIMING_TIMEOUT) {
+                runCatching {
+                    addBackgroundWorkLatenessEventUseCase(
+                        kind = BackgroundWorkKind.CameraUploads,
+                        lateness = lateness,
+                        conditions = conditions,
+                        isCounted = isCounted,
+                    )
+                }.onFailure { Timber.w(it, "Camera Uploads lateness event not stored") }
             }
+        }
     }
+
+    /**
+     * The values read at the run start. Each is null when it could not be read.
+     */
+    private class RunStart(
+        val lateness: BackgroundWorkLateness?,
+        val conditions: BackgroundWorkRunConditions?,
+    )
 
     /**
      * Runs on every exit path with its own short budget, because the timeout path already spends

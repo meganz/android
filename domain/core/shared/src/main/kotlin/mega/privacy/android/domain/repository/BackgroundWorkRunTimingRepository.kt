@@ -2,6 +2,7 @@ package mega.privacy.android.domain.repository
 
 import kotlinx.coroutines.flow.Flow
 import mega.privacy.android.domain.entity.backgroundwork.BackgroundWorkKind
+import mega.privacy.android.domain.entity.backgroundwork.BackgroundWorkLatenessEvent
 import mega.privacy.android.domain.entity.backgroundwork.BackgroundWorkRunStart
 import mega.privacy.android.domain.entity.backgroundwork.BackgroundWorkRunTiming
 import kotlin.time.Duration
@@ -72,4 +73,19 @@ interface BackgroundWorkRunTimingRepository {
      * Sets when the user dismissed the background restriction prompt.
      */
     suspend fun setPromptDismissedAt(timestamp: Long)
+
+    /**
+     * Stores [event] until it is taken. The oldest events are dropped above the limit.
+     */
+    suspend fun addPendingLatenessEvent(event: BackgroundWorkLatenessEvent)
+
+    /**
+     * Returns the stored events and removes them in one edit.
+     */
+    suspend fun takePendingLatenessEvents(): List<BackgroundWorkLatenessEvent>
+
+    /**
+     * Monitors the stored events. It emits the current events on collection.
+     */
+    fun monitorPendingLatenessEvents(): Flow<List<BackgroundWorkLatenessEvent>>
 }

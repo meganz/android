@@ -6,6 +6,7 @@ import dagger.hilt.InstallIn
 import dagger.hilt.components.SingletonComponent
 import mega.privacy.android.app.appstate.global.initialisation.appcreate.AnalyticsInitialiser
 import mega.privacy.android.app.appstate.global.initialisation.appcreate.ApiServerInitialiser
+import mega.privacy.android.app.appstate.global.initialisation.appcreate.BackgroundWorkLatenessAnalyticsInitialiser
 import mega.privacy.android.app.appstate.global.initialisation.appcreate.CallAudioInitialiser
 import mega.privacy.android.app.appstate.global.initialisation.appcreate.CallObserverInitialiser
 import mega.privacy.android.app.appstate.global.initialisation.appcreate.CameraUploadsWorkerNotificationInitialiser
@@ -89,6 +90,7 @@ internal class AppCreateInitialisersModule {
         sessionCheckStateInitialiser: SessionCheckStateInitialiser,
         zipCacheCleanupInitialiser: ZipCacheCleanupInitialiser,
         clearImageMemoryCacheOnLogoutInitialiser: ClearImageMemoryCacheOnLogoutInitialiser,
+        backgroundWorkLatenessAnalyticsInitialiser: BackgroundWorkLatenessAnalyticsInitialiser,
     ): Set<@JvmSuppressWildcards AsyncAppCreateInitialiser> = setOf(
         miscFlagsInitialiser,
         apiServerInitialiser,
@@ -104,6 +106,7 @@ internal class AppCreateInitialisersModule {
         sessionCheckStateInitialiser,
         zipCacheCleanupInitialiser,
         clearImageMemoryCacheOnLogoutInitialiser,
+        backgroundWorkLatenessAnalyticsInitialiser,
     )
 
     @Provides

@@ -7,15 +7,25 @@ import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.longPreferencesKey
+import androidx.datastore.preferences.core.stringPreferencesKey
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
+import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.Json
 import mega.privacy.android.data.gateway.DeviceGateway
 import mega.privacy.android.data.gateway.preferences.BackgroundWorkRunTimingPreferenceGateway
 import mega.privacy.android.data.qualifier.BackgroundWorkRunTimingPreference
 import mega.privacy.android.domain.entity.backgroundwork.BackgroundWorkKind
+import mega.privacy.android.domain.entity.backgroundwork.BackgroundWorkLatenessEvent
+import mega.privacy.android.domain.entity.backgroundwork.BackgroundWorkNetworkConstraint
+import mega.privacy.android.domain.entity.backgroundwork.BackgroundWorkRunConditions
 import mega.privacy.android.domain.entity.backgroundwork.BackgroundWorkRunStart
 import mega.privacy.android.domain.entity.backgroundwork.BackgroundWorkRunTiming
+import mega.privacy.android.domain.entity.environment.AppStandbyBucket
+import mega.privacy.android.domain.entity.environment.BackgroundExecutionState
+import mega.privacy.android.domain.entity.environment.ProcessExitReason
 import javax.inject.Inject
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.milliseconds
@@ -123,6 +133,27 @@ internal class BackgroundWorkRunTimingPreferenceDataStore @Inject constructor(
         dataStore.edit { it[PROMPT_DISMISSED_AT_KEY] = timestamp }
     }
 
+    override suspend fun addPendingLatenessEvent(event: BackgroundWorkLatenessEvent, limit: Int) {
+        dataStore.edit { preferences ->
+            val events = preferences.readPendingLatenessEvents() + event.toStored()
+            preferences[PENDING_LATENESS_EVENTS_KEY] = json.encodeToString(events.takeLast(limit))
+        }
+    }
+
+    override suspend fun takePendingLatenessEvents(): List<BackgroundWorkLatenessEvent> {
+        var events = emptyList<StoredLatenessEvent>()
+        dataStore.edit { preferences ->
+            events = preferences.readPendingLatenessEvents()
+            preferences.remove(PENDING_LATENESS_EVENTS_KEY)
+        }
+        return events.map { it.toEvent() }
+    }
+
+    override fun monitorPendingLatenessEvents(): Flow<List<BackgroundWorkLatenessEvent>> =
+        dataStore.data.map { preferences ->
+            preferences.readPendingLatenessEvents().map { it.toEvent() }
+        }.distinctUntilChanged()
+
     /**
      * Applies [transform] to the record of [kind] in one edit and returns the record from before.
      * A null result removes the record.
@@ -196,6 +227,87 @@ internal class BackgroundWorkRunTimingPreferenceDataStore @Inject constructor(
         if (value == null) remove(key) else this[key] = value
     }
 
+    /**
+     * Unreadable events are dropped, because a value written by another app version must not
+     * block the events that follow it.
+     */
+    private fun Preferences.readPendingLatenessEvents(): List<StoredLatenessEvent> =
+        this[PENDING_LATENESS_EVENTS_KEY]?.let {
+            runCatching { json.decodeFromString<List<StoredLatenessEvent>>(it) }.getOrNull()
+        }.orEmpty()
+
+    private fun BackgroundWorkLatenessEvent.toStored() = StoredLatenessEvent(
+        kind = kind,
+        latenessMillis = lateness?.inWholeMilliseconds,
+        isCounted = isCounted,
+        longLateCount = longLateCount,
+        isIgnoringBatteryOptimizations = conditions.executionState.isIgnoringBatteryOptimizations,
+        isBackgroundRestricted = conditions.executionState.isBackgroundRestricted,
+        standbyBucket = conditions.executionState.standbyBucket,
+        isPowerSaveMode = conditions.executionState.isPowerSaveMode,
+        isDeviceIdleMode = conditions.executionState.isDeviceIdleMode,
+        isCharging = conditions.isCharging,
+        lastExit = conditions.lastExit,
+        isColdStart = conditions.isColdStart,
+        sdk = conditions.sdk,
+        networkConstraint = conditions.networkConstraint,
+        isReboot = isReboot,
+        isAppUpdate = isAppUpdate,
+        isRetry = isRetry,
+        isPreviousRunUnfinished = isPreviousRunUnfinished,
+    )
+
+    private fun StoredLatenessEvent.toEvent() = BackgroundWorkLatenessEvent(
+        kind = kind,
+        lateness = latenessMillis?.milliseconds,
+        isCounted = isCounted,
+        longLateCount = longLateCount,
+        conditions = BackgroundWorkRunConditions(
+            executionState = BackgroundExecutionState(
+                isIgnoringBatteryOptimizations = isIgnoringBatteryOptimizations,
+                isBackgroundRestricted = isBackgroundRestricted,
+                standbyBucket = standbyBucket,
+                isPowerSaveMode = isPowerSaveMode,
+                isDeviceIdleMode = isDeviceIdleMode,
+            ),
+            isCharging = isCharging,
+            lastExit = lastExit,
+            isColdStart = isColdStart,
+            sdk = sdk,
+            networkConstraint = networkConstraint,
+        ),
+        isReboot = isReboot,
+        isAppUpdate = isAppUpdate,
+        isRetry = isRetry,
+        isPreviousRunUnfinished = isPreviousRunUnfinished,
+    )
+
+    /**
+     * A flat copy of [BackgroundWorkLatenessEvent], so that the stored JSON does not depend on
+     * the shape of the domain entities.
+     */
+    @Serializable
+    private data class StoredLatenessEvent(
+        val kind: BackgroundWorkKind,
+        val latenessMillis: Long?,
+        val isCounted: Boolean,
+        val longLateCount: Int,
+        val isIgnoringBatteryOptimizations: Boolean,
+        val isBackgroundRestricted: Boolean,
+        val standbyBucket: AppStandbyBucket,
+        val isPowerSaveMode: Boolean,
+        val isDeviceIdleMode: Boolean,
+        val isCharging: Boolean,
+        val lastExit: ProcessExitReason,
+        val isColdStart: Boolean,
+        val sdk: Int,
+        val networkConstraint: BackgroundWorkNetworkConstraint,
+        val isReboot: Boolean,
+        val isAppUpdate: Boolean,
+        val isRetry: Boolean,
+        val isPreviousRunUnfinished: Boolean,
+    )
+
     private class RunTimingKeys(prefix: String) {
         val isScheduled = booleanPreferencesKey("${prefix}_IS_SCHEDULED")
         val lastScheduledAt = longPreferencesKey("${prefix}_LAST_SCHEDULED_AT")
@@ -249,5 +361,7 @@ internal class BackgroundWorkRunTimingPreferenceDataStore @Inject constructor(
         private val LONG_LATE_WINDOW_STARTED_AT_KEY =
             longPreferencesKey("LONG_LATE_WINDOW_STARTED_AT")
         private val PROMPT_DISMISSED_AT_KEY = longPreferencesKey("PROMPT_DISMISSED_AT")
+        private val PENDING_LATENESS_EVENTS_KEY = stringPreferencesKey("PENDING_LATENESS_EVENTS")
+        private val json = Json { ignoreUnknownKeys = true }
     }
 }

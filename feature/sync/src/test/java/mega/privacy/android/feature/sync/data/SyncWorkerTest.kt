@@ -32,12 +32,15 @@ import mega.privacy.android.data.worker.ForegroundSetter
 import mega.privacy.android.domain.entity.BatteryInfo
 import mega.privacy.android.domain.entity.backgroundwork.BackgroundWorkKind
 import mega.privacy.android.domain.entity.backgroundwork.BackgroundWorkLateness
+import mega.privacy.android.domain.entity.backgroundwork.BackgroundWorkNetworkConstraint
+import mega.privacy.android.domain.entity.backgroundwork.BackgroundWorkRunConditions
 import mega.privacy.android.domain.entity.environment.AppStandbyBucket
 import mega.privacy.android.domain.entity.environment.BackgroundExecutionState
 import mega.privacy.android.domain.entity.environment.ProcessExitReason
 import mega.privacy.android.domain.entity.node.NodeId
 import mega.privacy.android.domain.entity.sync.SyncType
 import mega.privacy.android.domain.monitoring.CrashReporter
+import mega.privacy.android.domain.usecase.backgroundwork.AddBackgroundWorkLatenessEventUseCase
 import mega.privacy.android.domain.usecase.backgroundwork.RecordBackgroundWorkRunEndUseCase
 import mega.privacy.android.domain.usecase.backgroundwork.RecordBackgroundWorkRunStartUseCase
 import mega.privacy.android.domain.usecase.environment.GetBackgroundExecutionStateUseCase
@@ -63,7 +66,9 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.mockito.kotlin.any
 import org.mockito.kotlin.argThat
+import org.mockito.kotlin.argumentCaptor
 import org.mockito.kotlin.doSuspendableAnswer
+import org.mockito.kotlin.eq
 import org.mockito.kotlin.inOrder
 import org.mockito.kotlin.mock
 import org.mockito.kotlin.reset
@@ -107,6 +112,8 @@ internal class SyncWorkerTest {
     private val getBackgroundExecutionStateUseCase: GetBackgroundExecutionStateUseCase = mock()
     private val getLastProcessExitReasonUseCase: GetLastProcessExitReasonUseCase = mock()
     private val getBatteryInfoUseCase: GetBatteryInfoUseCase = mock()
+    private val addBackgroundWorkLatenessEventUseCase: AddBackgroundWorkLatenessEventUseCase =
+        mock()
 
     private val runLateness = BackgroundWorkLateness(
         dueAt = 1_000L,
@@ -180,6 +187,7 @@ internal class SyncWorkerTest {
             getBackgroundExecutionStateUseCase = getBackgroundExecutionStateUseCase,
             getLastProcessExitReasonUseCase = getLastProcessExitReasonUseCase,
             getBatteryInfoUseCase = getBatteryInfoUseCase,
+            addBackgroundWorkLatenessEventUseCase = addBackgroundWorkLatenessEventUseCase,
         )
     }
 
@@ -634,6 +642,72 @@ internal class SyncWorkerTest {
                 startsWith("BG run kind=Sync ") && endsWith(" networkConstraint=CONNECTED")
             })
         }
+
+    @Test
+    fun `test that the lateness event is stored as not counted before sync runs`() = runTest {
+        whenever(monitorSyncsUseCase()).thenReturn(flowOf(listOf(syncedFolderPair)))
+        whenever(getSyncWorkerForegroundPreferenceUseCase()).thenReturn(false)
+
+        underTest.doWork()
+
+        val conditions = argumentCaptor<BackgroundWorkRunConditions>()
+        inOrder(addBackgroundWorkLatenessEventUseCase, monitorSyncsUseCase) {
+            verify(addBackgroundWorkLatenessEventUseCase).invoke(
+                kind = eq(BackgroundWorkKind.Sync),
+                lateness = eq(runLateness),
+                conditions = conditions.capture(),
+                isCounted = eq(false),
+            )
+            verify(monitorSyncsUseCase).invoke()
+        }
+        assertThat(conditions.firstValue.networkConstraint)
+            .isEqualTo(BackgroundWorkNetworkConstraint.Unmetered)
+        assertThat(conditions.firstValue.lastExit).isEqualTo(ProcessExitReason.Other)
+    }
+
+    @Test
+    fun `test that the lateness event has a connected network constraint when sync is not Wi-Fi only`() =
+        runTest {
+            whenever(monitorSyncByWiFiUseCase()).thenReturn(flowOf(false))
+            whenever(monitorSyncsUseCase()).thenReturn(flowOf(listOf(syncedFolderPair)))
+            whenever(getSyncWorkerForegroundPreferenceUseCase()).thenReturn(false)
+
+            underTest.doWork()
+
+            val conditions = argumentCaptor<BackgroundWorkRunConditions>()
+            verify(addBackgroundWorkLatenessEventUseCase).invoke(
+                any(),
+                any(),
+                conditions.capture(),
+                any(),
+            )
+            assertThat(conditions.firstValue.networkConstraint)
+                .isEqualTo(BackgroundWorkNetworkConstraint.Connected)
+        }
+
+    @Test
+    fun `test that no lateness event is stored when the run start cannot be recorded`() = runTest {
+        whenever(recordBackgroundWorkRunStartUseCase(any(), any(), any()))
+            .thenThrow(RuntimeException("Store unavailable"))
+        whenever(monitorSyncsUseCase()).thenReturn(flowOf(listOf(syncedFolderPair)))
+        whenever(getSyncWorkerForegroundPreferenceUseCase()).thenReturn(false)
+
+        underTest.doWork()
+
+        verifyNoInteractions(addBackgroundWorkLatenessEventUseCase)
+    }
+
+    @Test
+    fun `test that sync still runs when the lateness event cannot be stored`() = runTest {
+        whenever(addBackgroundWorkLatenessEventUseCase(any(), any(), any(), any()))
+            .thenThrow(RuntimeException("Store unavailable"))
+        whenever(monitorSyncsUseCase()).thenReturn(flowOf(listOf(syncedFolderPair)))
+        whenever(getSyncWorkerForegroundPreferenceUseCase()).thenReturn(false)
+
+        val result = underTest.doWork()
+
+        assertThat(result).isEqualTo(Result.success())
+    }
 
     @Test
     fun `test that sync still runs when the run start cannot be recorded`() = runTest {
