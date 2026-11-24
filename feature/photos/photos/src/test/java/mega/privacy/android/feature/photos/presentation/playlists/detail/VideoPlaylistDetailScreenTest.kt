@@ -20,13 +20,17 @@ import mega.privacy.android.feature.photos.presentation.playlists.detail.model.V
 import mega.privacy.android.feature.photos.presentation.playlists.model.VideoPlaylistUiEntity
 import mega.privacy.android.feature.photos.presentation.videos.model.VideoUiEntity
 import mega.privacy.android.navigation.contract.menu.CommonMenuAction
+import mega.privacy.android.navigation.contract.queue.snackbar.SnackbarEventQueue
+import mega.privacy.android.navigation.destination.SelectVideosForPlaylistNavKey
 import mega.privacy.android.shared.nodes.model.NodeSortConfiguration
 import mega.privacy.android.shared.nodes.model.NodeSortOption
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
+import org.mockito.kotlin.any
 import org.mockito.kotlin.mock
 import org.mockito.kotlin.verify
+import org.mockito.kotlin.verifyBlocking
 import org.robolectric.annotation.Config
 import kotlin.time.Duration.Companion.seconds
 
@@ -59,6 +63,9 @@ class VideoPlaylistDetailScreenTest {
         clearSelection: () -> Unit = {},
         removeVideosFromPlaylist: (List<Long>) -> Unit = {},
         resetRemoveVideosEvent: () -> Unit = {},
+        resetAddedVideosEvent: () -> Unit = {},
+        clearResultFlow: (String) -> Unit = {},
+        snackBarQueue: SnackbarEventQueue = mock(),
         onBack: () -> Unit = {},
         onMenuClick: (NavKey) -> Unit = {},
         onSortNodes: (NodeSortConfiguration) -> Unit = {},
@@ -85,10 +92,96 @@ class VideoPlaylistDetailScreenTest {
                 numberOfAddedVideos = numberOfAddedVideos,
                 removeVideosFromPlaylist = removeVideosFromPlaylist,
                 resetRemoveVideosEvent = resetRemoveVideosEvent,
+                resetAddedVideosEvent = resetAddedVideosEvent,
+                clearResultFlow = clearResultFlow,
+                snackBarQueue = snackBarQueue,
                 onMenuClick = onMenuClick,
                 onSortNodes = onSortNodes,
             )
         }
+    }
+
+    @Test
+    fun `test that the added videos event queues the snackbar and is consumed`() {
+        val resetAddedVideosEvent = mock<() -> Unit>()
+        val snackBarQueue = mock<SnackbarEventQueue>()
+        setComposeContent(
+            videoPlaylistEditState = VideoPlaylistEditState(
+                numberOfAddedVideosEvent = triggered(1)
+            ),
+            resetAddedVideosEvent = resetAddedVideosEvent,
+            snackBarQueue = snackBarQueue,
+        )
+
+        composeTestRule.waitForIdle()
+
+        verifyBlocking(snackBarQueue) { queueMessage(any<String>()) }
+        verify(resetAddedVideosEvent).invoke()
+    }
+
+    @Test
+    fun `test that the removed videos event queues the snackbar and is consumed`() {
+        val resetRemoveVideosEvent = mock<() -> Unit>()
+        val snackBarQueue = mock<SnackbarEventQueue>()
+        setComposeContent(
+            videoPlaylistEditState = VideoPlaylistEditState(
+                numberOfRemovedVideosEvent = triggered(1)
+            ),
+            resetRemoveVideosEvent = resetRemoveVideosEvent,
+            snackBarQueue = snackBarQueue,
+        )
+
+        composeTestRule.waitForIdle()
+
+        verifyBlocking(snackBarQueue) { queueMessage(any<String>()) }
+        verify(resetRemoveVideosEvent).invoke()
+    }
+
+    @Test
+    fun `test that the rename success event queues the snackbar and is consumed`() {
+        val resetUpdateTitleSuccessEvent = mock<() -> Unit>()
+        val snackBarQueue = mock<SnackbarEventQueue>()
+        setComposeContent(
+            videoPlaylistEditState = VideoPlaylistEditState(
+                updateTitleSuccessEvent = triggered
+            ),
+            resetUpdateTitleSuccessEvent = resetUpdateTitleSuccessEvent,
+            snackBarQueue = snackBarQueue,
+        )
+
+        composeTestRule.waitForIdle()
+
+        verifyBlocking(snackBarQueue) { queueMessage(any<String>()) }
+        verify(resetUpdateTitleSuccessEvent).invoke()
+    }
+
+    @Test
+    fun `test that the added videos result queues the snackbar and is cleared`() {
+        val clearResultFlow = mock<(String) -> Unit>()
+        val snackBarQueue = mock<SnackbarEventQueue>()
+        val videoPlaylistEntity = mock<VideoPlaylistUiEntity> {
+            on { thumbnailList }.thenReturn(emptyList())
+            on { title }.thenReturn("Playlist")
+        }
+        val playlistDetail = mock<VideoPlaylistDetailUiEntity> {
+            on { uiEntity }.thenReturn(videoPlaylistEntity)
+            on { videos }.thenReturn(emptyList())
+        }
+        setComposeContent(
+            uiState = VideoPlaylistDetailUiState.Data(
+                playlistDetail = playlistDetail,
+                sortOptions = sortOptions,
+                isCloudExplorerAvailable = false,
+            ),
+            numberOfAddedVideos = 1,
+            clearResultFlow = clearResultFlow,
+            snackBarQueue = snackBarQueue,
+        )
+
+        composeTestRule.waitForIdle()
+
+        verifyBlocking(snackBarQueue) { queueMessage(any<String>()) }
+        verify(clearResultFlow).invoke(SelectVideosForPlaylistNavKey.RESULT)
     }
 
     @Test

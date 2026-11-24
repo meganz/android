@@ -69,6 +69,8 @@ import mega.privacy.android.feature.photos.presentation.videos.VIDEO_TAB_SORT_BO
 import mega.privacy.android.feature.photos.presentation.videos.model.VideoUiEntity
 import mega.privacy.android.icon.pack.R as iconPackR
 import mega.privacy.android.navigation.contract.menu.CommonMenuAction
+import mega.privacy.android.navigation.contract.queue.snackbar.SnackbarEventQueue
+import mega.privacy.android.navigation.contract.queue.snackbar.rememberSnackBarQueue
 import mega.privacy.android.navigation.destination.AddVideoToPlaylistNavKey
 import mega.privacy.android.navigation.destination.SelectVideosForPlaylistNavKey
 import mega.privacy.android.shared.nodes.components.NodeLabelCircle
@@ -187,6 +189,7 @@ internal fun VideoPlaylistDetailScreen(
     onMenuClick: (NavKey) -> Unit = {},
     onSortNodes: (NodeSortConfiguration) -> Unit = {},
     multiNodeActionHandler: MultiNodeActionHandler = rememberMultiNodeActionHandler(),
+    snackBarQueue: SnackbarEventQueue = rememberSnackBarQueue(),
 ) {
     val resources = LocalResources.current
     val lazyListState = rememberLazyListState()
@@ -343,7 +346,7 @@ internal fun VideoPlaylistDetailScreen(
                     onConsumed = resetUpdateTitleSuccessEvent,
                     action = {
                         resetShowRenameVideoPlaylistDialog()
-                        snackbarHostState?.showAutoDurationSnackbar(
+                        snackBarQueue.queueMessage(
                             resources.getString(sharedR.string.context_correctly_renamed)
                         )
                     }
@@ -387,7 +390,7 @@ internal fun VideoPlaylistDetailScreen(
                             number,
                             title
                         )
-                        snackbarHostState?.showAutoDurationSnackbar(message)
+                        snackBarQueue.queueMessage(message)
                     }
                 }
 
@@ -403,7 +406,7 @@ internal fun VideoPlaylistDetailScreen(
                             number,
                             title
                         )
-                        snackbarHostState?.showAutoDurationSnackbar(message)
+                        snackBarQueue.queueMessage(message)
                     }
                 }
 
@@ -417,7 +420,7 @@ internal fun VideoPlaylistDetailScreen(
                         number,
                         title
                     )
-                    snackbarHostState?.showAutoDurationSnackbar(message)
+                    snackBarQueue.queueMessage(message)
                     clearResultFlow(SelectVideosForPlaylistNavKey.RESULT)
                 }
 
