@@ -51,6 +51,8 @@ class VideoPlayerScreenshotTest {
                 onQueueSelectClick = {},
                 onQueueRemoveClick = {},
                 onQueueItemMove = { _, _ -> },
+                onQueueSearchModeChange = {},
+                onQueueSearchQueryChange = {},
                 onQueueItemClick = {},
             )
         }
@@ -81,6 +83,8 @@ class VideoPlayerScreenshotTest {
                 onQueueSelectClick = {},
                 onQueueRemoveClick = {},
                 onQueueItemMove = { _, _ -> },
+                onQueueSearchModeChange = {},
+                onQueueSearchQueryChange = {},
                 onQueueItemClick = {},
             )
         }
@@ -111,6 +115,8 @@ class VideoPlayerScreenshotTest {
                 onQueueSelectClick = {},
                 onQueueRemoveClick = {},
                 onQueueItemMove = { _, _ -> },
+                onQueueSearchModeChange = {},
+                onQueueSearchQueryChange = {},
                 onQueueItemClick = {},
             )
         }
@@ -152,6 +158,8 @@ class VideoPlayerScreenshotTest {
                 onQueueSelectClick = {},
                 onQueueRemoveClick = {},
                 onQueueItemMove = { _, _ -> },
+                onQueueSearchModeChange = {},
+                onQueueSearchQueryChange = {},
                 onQueueItemClick = {},
             )
         }
@@ -186,6 +194,8 @@ class VideoPlayerScreenshotTest {
                 onQueueSelectClick = {},
                 onQueueRemoveClick = {},
                 onQueueItemMove = { _, _ -> },
+                onQueueSearchModeChange = {},
+                onQueueSearchQueryChange = {},
                 onQueueItemClick = {},
                 onSaveToMegaClick = {},
             )
@@ -225,6 +235,8 @@ class VideoPlayerScreenshotTest {
                 onQueueSelectClick = {},
                 onQueueRemoveClick = {},
                 onQueueItemMove = { _, _ -> },
+                onQueueSearchModeChange = {},
+                onQueueSearchQueryChange = {},
                 onQueueItemClick = {},
             )
         }
@@ -284,6 +296,8 @@ class VideoPlayerScreenshotTest {
                 onQueueSelectClick = {},
                 onQueueRemoveClick = {},
                 onQueueItemMove = { _, _ -> },
+                onQueueSearchModeChange = {},
+                onQueueSearchQueryChange = {},
                 onQueueItemClick = {},
             )
         }
@@ -329,6 +343,57 @@ class VideoPlayerScreenshotTest {
                 onQueueSelectClick = {},
                 onQueueRemoveClick = {},
                 onQueueItemMove = { _, _ -> },
+                onQueueSearchModeChange = {},
+                onQueueSearchQueryChange = {},
+                onQueueItemClick = {},
+            )
+        }
+    }
+
+    /**
+     * The results of a queue search, without the headers. The search field fades in, so it is
+     * not drawn.
+     */
+    @PreviewTest
+    @CombinedThemePreviews
+    @Composable
+    fun VideoPlayerQueueSearch() {
+        AndroidThemeForPreviews {
+            VideoPlayerScreen(
+                uiState = videoState(isLoading = false).copy(
+                    queueItems = List(5) { index ->
+                        VideoQueueItem(
+                            name = "video$index.mp4",
+                            handle = index.toLong(),
+                            durationMs = 225_000L,
+                            playerIndex = PlayerIndex(index),
+                        )
+                    },
+                    currentQueueIndex = 2,
+                    queueTitle = VideoQueueTitle.Text("Videos"),
+                    isQueueShown = true,
+                    queueSearchQuery = "video",
+                ),
+                onSurfaceReady = {},
+                onSurfaceReleased = {},
+                onPlayPauseClick = {},
+                onSeekTo = {},
+                onPreviousClick = {},
+                onRewindClick = {},
+                onFastForwardClick = {},
+                onNextClick = {},
+                onPlayerTap = {},
+                onBackClick = {},
+                onMoreActionsClick = {},
+                onMoreOptionsClick = {},
+                onMoreOptionsDismiss = {},
+                onPlayQueueClick = {},
+                onQueueBackClick = {},
+                onQueueSelectClick = {},
+                onQueueRemoveClick = {},
+                onQueueItemMove = { _, _ -> },
+                onQueueSearchModeChange = {},
+                onQueueSearchQueryChange = {},
                 onQueueItemClick = {},
             )
         }
@@ -374,6 +439,8 @@ class VideoPlayerScreenshotTest {
                 onQueueSelectClick = {},
                 onQueueRemoveClick = {},
                 onQueueItemMove = { _, _ -> },
+                onQueueSearchModeChange = {},
+                onQueueSearchQueryChange = {},
                 onQueueItemClick = {},
             )
         }
@@ -413,4 +480,5 @@ private fun videoState(
     isQueueShown = false,
     isQueueInSelectMode = false,
     selectedQueueHandles = emptySet(),
+    queueSearchQuery = null,
 )

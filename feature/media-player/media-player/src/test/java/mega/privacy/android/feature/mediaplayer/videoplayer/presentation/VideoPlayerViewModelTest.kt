@@ -1625,6 +1625,182 @@ internal class VideoPlayerViewModelTest {
     }
 
     @Test
+    fun `test that onQueueSearchModeChange keeps the query when the search is already open`() = runTest {
+        whenever(launchSourceHolder.peek(LAUNCH_ID)).thenReturn(launchSource())
+        initViewModel()
+
+        underTest.uiState.test {
+            playerState.value = threeItemQueue()
+            awaitUntilData { it.queueItems.size == 3 }
+            underTest.onPlayQueueClick()
+            awaitUntilData { it.isQueueShown }
+
+            underTest.onQueueSearchModeChange(true)
+            underTest.onQueueSearchQueryChange("sec")
+            awaitUntilData { it.queueSearchQuery == "sec" }
+            underTest.onQueueSearchModeChange(true)
+
+            expectNoEvents()
+            assertThat((underTest.uiState.value as VideoPlayerUiState.Data).queueSearchQuery)
+                .isEqualTo("sec")
+            cancelAndIgnoreRemainingEvents()
+        }
+    }
+
+    @Test
+    fun `test that onQueueSearchQueryChange does not reopen the search after it closes`() =
+        runTest {
+            whenever(launchSourceHolder.peek(LAUNCH_ID)).thenReturn(launchSource())
+            initViewModel()
+
+            underTest.uiState.test {
+                playerState.value = threeItemQueue()
+                awaitUntilData { it.queueItems.size == 3 }
+                underTest.onPlayQueueClick()
+                underTest.onQueueSearchModeChange(true)
+                underTest.onQueueSearchQueryChange("sec")
+                awaitUntilData { it.queueSearchQuery == "sec" }
+
+                // The search bar closes and then clears its query, in this order.
+                underTest.onQueueSearchModeChange(false)
+                underTest.onQueueSearchQueryChange("")
+                underTest.onQueueSelectClick()
+
+                val state = awaitUntilData { it.isQueueInSelectMode }
+                assertThat(state.queueSearchQuery).isNull()
+                cancelAndIgnoreRemainingEvents()
+            }
+        }
+
+    @Test
+    fun `test that onQueueSearchModeChange does not open the search when the queue is closed`() =
+        runTest {
+            whenever(launchSourceHolder.peek(LAUNCH_ID)).thenReturn(launchSource())
+            initViewModel()
+
+            underTest.uiState.test {
+                playerState.value = threeItemQueue()
+                awaitUntilData { it.queueItems.size == 3 }
+
+                underTest.onQueueSearchModeChange(true)
+
+                expectNoEvents()
+                assertThat((underTest.uiState.value as VideoPlayerUiState.Data).queueSearchQuery)
+                    .isNull()
+                cancelAndIgnoreRemainingEvents()
+            }
+        }
+
+    @Test
+    fun `test that onQueueSearchModeChange does not open the search in select mode`() = runTest {
+        whenever(launchSourceHolder.peek(LAUNCH_ID)).thenReturn(launchSource())
+        initViewModel()
+
+        underTest.uiState.test {
+            playerState.value = threeItemQueue()
+            awaitUntilData { it.queueItems.size == 3 }
+            underTest.onPlayQueueClick()
+            underTest.onQueueSelectClick()
+            awaitUntilData { it.isQueueInSelectMode }
+
+            underTest.onQueueSearchModeChange(true)
+            underTest.onQueueSearchQueryChange("sec")
+            underTest.onQueueBackClick()
+
+            assertThat(awaitUntilData { !it.isQueueInSelectMode }.queueSearchQuery).isNull()
+            cancelAndIgnoreRemainingEvents()
+        }
+    }
+
+    @Test
+    fun `test that onQueueSelectClick does nothing while the search is open`() = runTest {
+        whenever(launchSourceHolder.peek(LAUNCH_ID)).thenReturn(launchSource())
+        initViewModel()
+
+        underTest.uiState.test {
+            playerState.value = threeItemQueue()
+            awaitUntilData { it.queueItems.size == 3 }
+            underTest.onPlayQueueClick()
+            underTest.onQueueSearchModeChange(true)
+            underTest.onQueueSearchQueryChange("sec")
+            awaitUntilData { it.queueSearchQuery == "sec" }
+
+            underTest.onQueueSelectClick()
+            underTest.onQueueSearchModeChange(true)
+            underTest.onQueueSearchQueryChange("seco")
+
+            assertThat(awaitUntilData { it.queueSearchQuery == "seco" }.isQueueInSelectMode)
+                .isFalse()
+            cancelAndIgnoreRemainingEvents()
+        }
+    }
+
+    @Test
+    fun `test that onQueueBackClick closes the search and keeps the queue open`() = runTest {
+        whenever(launchSourceHolder.peek(LAUNCH_ID)).thenReturn(launchSource())
+        initViewModel()
+
+        underTest.uiState.test {
+            playerState.value = threeItemQueue()
+            awaitUntilData { it.queueItems.size == 3 }
+            underTest.onPlayQueueClick()
+            underTest.onQueueSearchModeChange(true)
+            underTest.onQueueSearchQueryChange("sec")
+            awaitUntilData { it.queueSearchQuery == "sec" }
+
+            underTest.onQueueBackClick()
+
+            assertThat(awaitUntilData { it.queueSearchQuery == null }.isQueueShown).isTrue()
+
+            underTest.onQueueBackClick()
+            awaitUntilData { !it.isQueueShown }
+            cancelAndIgnoreRemainingEvents()
+        }
+    }
+
+    @Test
+    fun `test that onQueueItemClick plays the item and closes the search with the queue`() =
+        runTest {
+            whenever(launchSourceHolder.peek(LAUNCH_ID)).thenReturn(launchSource())
+            whenever(isParticipatingInChatCallUseCase()).thenReturn(false)
+            initViewModel()
+
+            underTest.uiState.test {
+                playerState.value = threeItemQueue()
+                awaitUntilData { it.queueItems.size == 3 }
+                underTest.onPlayQueueClick()
+                underTest.onQueueSearchModeChange(true)
+                underTest.onQueueSearchQueryChange("third")
+                awaitUntilData { it.queueSearchQuery == "third" }
+
+                underTest.onQueueItemClick(queueItem(2, "third.mp4"))
+
+                awaitUntilData { !it.isQueueShown && it.queueSearchQuery == null }
+                cancelAndIgnoreRemainingEvents()
+            }
+            verify(gateway).seekToItem(PlayerIndex(2))
+        }
+
+    @Test
+    fun `test that onQueueItemMove does nothing while the search is open`() = runTest {
+        whenever(launchSourceHolder.peek(LAUNCH_ID)).thenReturn(launchSource())
+        initViewModel()
+
+        underTest.uiState.test {
+            playerState.value = threeItemQueue()
+            awaitUntilData { it.queueItems.size == 3 }
+            underTest.onPlayQueueClick()
+            underTest.onQueueSearchModeChange(true)
+            awaitUntilData { it.queueSearchQuery == "" }
+
+            underTest.onQueueItemMove(from = 1, to = 2)
+
+            cancelAndIgnoreRemainingEvents()
+        }
+        verify(gateway, never()).moveItem(PlayerIndex(anyInt()), PlayerIndex(anyInt()))
+    }
+
+    @Test
     fun `test that onQueueItemClick plays the item by its player index and closes the queue`() =
         runTest {
             whenever(launchSourceHolder.peek(LAUNCH_ID)).thenReturn(launchSource())

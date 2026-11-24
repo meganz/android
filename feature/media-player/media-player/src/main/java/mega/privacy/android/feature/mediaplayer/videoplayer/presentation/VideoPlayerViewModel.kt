@@ -121,6 +121,9 @@ internal class VideoPlayerViewModel @AssistedInject constructor(
     /** Node handles of the selected rows; null when the queue is not in select mode. */
     private val queueSelection = MutableStateFlow<Set<Long>?>(null)
 
+    /** What the user searches the queue for; null when the search is closed. */
+    private val queueSearch = MutableStateFlow<String?>(null)
+
     /**
      * The launch is resolved once; everything after it tracks the player.
      *
@@ -136,8 +139,9 @@ internal class VideoPlayerViewModel @AssistedInject constructor(
                 controlsVisible,
                 moreOptionsShown,
                 queueShown,
-                queueTitle.combine(queueSelection, ::Pair),
-            ) { player, areControlsVisible, isMoreOptionsShown, isQueueShown, (title, selection) ->
+                combine(queueTitle, queueSelection, queueSearch, ::Triple),
+            ) { player, areControlsVisible, isMoreOptionsShown, isQueueShown, queue ->
+                val (title, selection, search) = queue
                 val name = player.currentMediaName ?: resolved.currentPlayingItemName
                 resolved.copy(
                     areControlsVisible = areControlsVisible,
@@ -168,6 +172,7 @@ internal class VideoPlayerViewModel @AssistedInject constructor(
                     isQueueShown = isQueueShown,
                     isQueueInSelectMode = selection != null,
                     selectedQueueHandles = selection.orEmpty(),
+                    queueSearchQuery = search,
                 )
             }
         } else {
@@ -276,6 +281,7 @@ internal class VideoPlayerViewModel @AssistedInject constructor(
     fun onQueueDismissed() {
         queueShown.value = false
         queueSelection.value = null
+        queueSearch.value = null
         if (resumePlaybackOnQueueClose) {
             resumePlaybackOnQueueClose = false
             gateway.play()
@@ -283,14 +289,34 @@ internal class VideoPlayerViewModel @AssistedInject constructor(
         restartAutoHideIfRunning()
     }
 
-    /** Leaves the select mode when the queue is in it, and closes the queue when it is not. */
+    /** Leaves the select mode or the search when the queue is in one, and closes it when not. */
     fun onQueueBackClick() {
-        if (queueSelection.value != null) queueSelection.value = null else onQueueDismissed()
+        when {
+            queueSelection.value != null -> queueSelection.value = null
+            queueSearch.value != null -> queueSearch.value = null
+            else -> onQueueDismissed()
+        }
     }
 
     /** Puts the queue in select mode, where a tap on a row selects it. */
     fun onQueueSelectClick() {
-        if (queueShown.value) queueSelection.value = emptySet()
+        if (queueShown.value && queueSearch.value == null) queueSelection.value = emptySet()
+    }
+
+    /** Opens the search of the queue, or closes it. Not in select mode. */
+    fun onQueueSearchModeChange(isOpen: Boolean) {
+        when {
+            !isOpen -> queueSearch.value = null
+            queueShown.value && queueSelection.value == null -> queueSearch.update { it ?: "" }
+        }
+    }
+
+    /**
+     * Searches the queue for the items whose name holds [query]. Ignored while the search is
+     * closed, because the search bar also clears its query when it closes.
+     */
+    fun onQueueSearchQueryChange(query: String) {
+        queueSearch.update { current -> current?.let { query } }
     }
 
     /** Removes the selected rows from the queue and leaves the select mode. */
@@ -313,6 +339,7 @@ internal class VideoPlayerViewModel @AssistedInject constructor(
         val state = uiState.value as? VideoPlayerUiState.Data ?: return@withResolvedLaunch
         val upcoming = state.currentQueueIndex + 1..state.queueItems.lastIndex
         if (!queueShown.value || from !in upcoming || to !in upcoming) return@withResolvedLaunch
+        if (queueSearch.value != null) return@withResolvedLaunch
         val isInPlayerOrder = state.queueItems.zipWithNext()
             .all { (a, b) -> a.playerIndex.value < b.playerIndex.value }
         if (!isInPlayerOrder) return@withResolvedLaunch
@@ -439,6 +466,7 @@ internal class VideoPlayerViewModel @AssistedInject constructor(
                 isQueueShown = false,
                 isQueueInSelectMode = false,
                 selectedQueueHandles = emptySet(),
+                queueSearchQuery = null,
             )
         }
     }

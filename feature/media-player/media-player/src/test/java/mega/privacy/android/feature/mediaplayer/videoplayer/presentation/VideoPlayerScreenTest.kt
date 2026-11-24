@@ -5,6 +5,8 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.size
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotEnabled
@@ -69,6 +71,7 @@ class VideoPlayerScreenTest {
         queueTitle: VideoQueueTitle? = VideoQueueTitle.Text(QUEUE_TITLE),
         isQueueInSelectMode: Boolean = false,
         selectedQueueHandles: Set<Long> = emptySet(),
+        queueSearchQuery: String? = null,
     ) = VideoPlayerUiState.Data(
         currentPlayingHandle = 1L,
         currentPlayingItemName = "video.mp4",
@@ -94,6 +97,7 @@ class VideoPlayerScreenTest {
         isQueueShown = isQueueShown,
         isQueueInSelectMode = isQueueInSelectMode,
         selectedQueueHandles = selectedQueueHandles,
+        queueSearchQuery = queueSearchQuery,
     )
 
     private fun queue(size: Int, durationMs: Long? = 60_000L) = List(size) { index ->
@@ -127,6 +131,8 @@ class VideoPlayerScreenTest {
         onQueueSelectClick: () -> Unit = {},
         onQueueRemoveClick: () -> Unit = {},
         onQueueItemMove: (Int, Int) -> Unit = { _, _ -> },
+        onQueueSearchModeChange: (Boolean) -> Unit = {},
+        onQueueSearchQueryChange: (String) -> Unit = {},
         onQueueItemClick: (VideoQueueItem) -> Unit = {},
         onSaveToMegaClick: (() -> Unit)? = null,
         containerWidth: Dp = CONTAINER_WIDTH,
@@ -154,6 +160,8 @@ class VideoPlayerScreenTest {
                     onQueueSelectClick = onQueueSelectClick,
                     onQueueRemoveClick = onQueueRemoveClick,
                     onQueueItemMove = onQueueItemMove,
+                    onQueueSearchModeChange = onQueueSearchModeChange,
+                    onQueueSearchQueryChange = onQueueSearchQueryChange,
                     onQueueItemClick = onQueueItemClick,
                     onSaveToMegaClick = onSaveToMegaClick,
                 )
@@ -767,6 +775,75 @@ class VideoPlayerScreenTest {
         assertNoReorderHandle(queue(3).reversed())
     }
 
+    @Test
+    fun `test that the search shows the matching rows without headers or reorder handles`() {
+        setScreen(
+            data(
+                queueItems = queue(5),
+                currentQueueIndex = 1,
+                isQueueShown = true,
+                queueSearchQuery = "VIDEO",
+            ),
+            containerWidth = TRANSPORT_CONTAINER_WIDTH,
+            containerHeight = TRANSPORT_CONTAINER_HEIGHT,
+        )
+
+        composeTestRule.onAllNodesWithTag(VIDEO_PLAYER_QUEUE_ITEM_TEST_TAG, useUnmergedTree = true)
+            .assertCountEquals(5)
+        listOf(
+            VIDEO_PLAYER_QUEUE_HEADER_TEST_TAG,
+            VIDEO_PLAYER_QUEUE_FOOTER_TEST_TAG,
+            VIDEO_PLAYER_QUEUE_REORDER_TEST_TAG,
+        ).forEach { tag ->
+            composeTestRule.onAllNodesWithTag(tag, useUnmergedTree = true).assertCountEquals(0)
+        }
+    }
+
+    @Test
+    fun `test that the search shows only the rows whose name holds the query`() {
+        setScreen(
+            data(
+                queueItems = queue(5),
+                currentQueueIndex = 1,
+                isQueueShown = true,
+                queueSearchQuery = "video3",
+            ),
+            containerWidth = TRANSPORT_CONTAINER_WIDTH,
+            containerHeight = TRANSPORT_CONTAINER_HEIGHT,
+        )
+
+        composeTestRule.onAllNodesWithTag(VIDEO_PLAYER_QUEUE_ITEM_TEST_TAG, useUnmergedTree = true)
+            .assertCountEquals(1)
+        composeTestRule.onNodeWithText("video3.mp4").assertExists()
+    }
+
+    @Test
+    fun `test that the search shows no rows when no name holds the query`() {
+        setScreen(
+            data(queueItems = queue(5), isQueueShown = true, queueSearchQuery = "zzz"),
+            containerWidth = TRANSPORT_CONTAINER_WIDTH,
+            containerHeight = TRANSPORT_CONTAINER_HEIGHT,
+        )
+
+        composeTestRule.onAllNodesWithTag(VIDEO_PLAYER_QUEUE_ITEM_TEST_TAG, useUnmergedTree = true)
+            .assertCountEquals(0)
+    }
+
+    @Test
+    fun `test that typing in the search field reports the query`() {
+        var query: String? = null
+        setScreen(
+            data(queueItems = queue(3), isQueueShown = true, queueSearchQuery = ""),
+            onQueueSearchQueryChange = { query = it },
+            containerWidth = TRANSPORT_CONTAINER_WIDTH,
+            containerHeight = TRANSPORT_CONTAINER_HEIGHT,
+        )
+
+        composeTestRule.onNode(hasSetTextAction()).performTextInput("vid")
+
+        assertThat(query).isEqualTo("vid")
+    }
+
     private fun assertNoReorderHandle(queueItems: List<VideoQueueItem>) {
         setScreen(
             data(
@@ -940,6 +1017,27 @@ class VideoPlayerScreenTest {
         composeTestRule.onAllNodesWithTag(VIDEO_PLAYER_QUEUE_ITEM_TEST_TAG)[2].performClick()
 
         assertThat(tapped).isEqualTo(items[2])
+    }
+
+    @Test
+    fun `test that a tap on a search result reports that item`() {
+        val items = queue(5)
+        var tapped: VideoQueueItem? = null
+        setScreen(
+            data(
+                queueItems = items,
+                currentQueueIndex = 0,
+                isQueueShown = true,
+                queueSearchQuery = "video3",
+            ),
+            onQueueItemClick = { tapped = it },
+            containerWidth = TRANSPORT_CONTAINER_WIDTH,
+            containerHeight = TRANSPORT_CONTAINER_HEIGHT,
+        )
+
+        composeTestRule.onAllNodesWithTag(VIDEO_PLAYER_QUEUE_ITEM_TEST_TAG)[0].performClick()
+
+        assertThat(tapped).isEqualTo(items[3])
     }
 
     @Test

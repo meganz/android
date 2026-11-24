@@ -31,6 +31,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.selected
@@ -40,8 +41,10 @@ import mega.android.core.ui.components.MegaText
 import mega.android.core.ui.components.image.MegaIcon
 import mega.android.core.ui.components.list.MegaReorderableLazyColumn
 import mega.android.core.ui.components.toolbar.AppBarNavigationType
+import mega.android.core.ui.components.toolbar.MegaSearchTopAppBar
 import mega.android.core.ui.components.toolbar.MegaTopAppBar
 import mega.android.core.ui.model.menu.MenuActionString
+import mega.android.core.ui.model.menu.MenuActionWithClick
 import mega.android.core.ui.model.menu.MenuActionWithoutIcon
 import mega.android.core.ui.theme.values.IconColor
 import mega.android.core.ui.theme.values.TextColor
@@ -80,6 +83,8 @@ internal data object VideoPlayerQueueRemoveMenuAction : MenuActionString(
  * item carries none.
  * @param isSelectMode Whether a tap on a row selects it.
  * @param selectedHandles Node handles of the selected rows.
+ * @param searchQuery What the queue is searched for; null when the search is closed. The
+ * results are the rows whose name holds it, listed without the headers.
  */
 @Composable
 internal fun VideoPlayerQueueContent(
@@ -90,19 +95,29 @@ internal fun VideoPlayerQueueContent(
     currentDurationMs: Long,
     isSelectMode: Boolean,
     selectedHandles: Set<Long>,
+    searchQuery: String?,
     onBackClick: () -> Unit,
     onSelectClick: () -> Unit,
     onRemoveClick: () -> Unit,
     onItemClick: (VideoQueueItem) -> Unit,
     onItemMove: (from: Int, to: Int) -> Unit,
+    onSearchModeChange: (Boolean) -> Unit,
+    onSearchQueryChange: (String) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val listState = rememberLazyListState(
         initialFirstVisibleItemIndex = currentIndex.coerceIn(0, (items.size - 1).coerceAtLeast(0)),
     )
 
-    LaunchedEffect(currentIndex) {
-        if (currentIndex in items.indices) listState.animateScrollToItem(currentIndex)
+    val isSearching = searchQuery != null
+    val keyboardController = LocalSoftwareKeyboardController.current
+    LaunchedEffect(currentIndex, isSearching) {
+        if (!isSearching && currentIndex in items.indices) {
+            listState.animateScrollToItem(currentIndex)
+        }
+    }
+    LaunchedEffect(searchQuery) {
+        if (searchQuery != null) listState.scrollToItem(0)
     }
 
     Column(
@@ -129,23 +144,32 @@ internal fun VideoPlayerQueueContent(
                 onActionPressed = { if (it == VideoPlayerQueueRemoveMenuAction) onRemoveClick() },
             )
         } else {
-            MegaTopAppBar(
-                title = title,
+            MegaSearchTopAppBar(
                 navigationType = AppBarNavigationType.Back(onBackClick),
-                actions = listOf(VideoPlayerQueueSelectMenuAction),
-                onActionPressed = { if (it == VideoPlayerQueueSelectMenuAction) onSelectClick() },
+                title = title,
+                query = searchQuery.orEmpty(),
+                onQueryChanged = onSearchQueryChange,
+                isSearchingMode = isSearching,
+                onSearchingModeChanged = onSearchModeChange,
+                searchPlaceholder = stringResource(sharedR.string.search_bar_placeholder_text),
+                onSearchAction = { keyboardController?.hide() },
+                actions = if (isSearching) {
+                    emptyList()
+                } else {
+                    listOf(MenuActionWithClick(VideoPlayerQueueSelectMenuAction, onSelectClick))
+                },
             )
         }
         val hasUniqueHandles = remember(items) {
             items.all { it.handle != null } && items.distinctBy { it.handle }.size == items.size
         }
         // A move is by player index, which is a move by row only when the two orders agree.
-        val canReorder = hasUniqueHandles && remember(items) {
+        val canReorder = !isSearching && hasUniqueHandles && remember(items) {
             items.zipWithNext().all { (a, b) -> a.playerIndex.value < b.playerIndex.value }
         }
         // Reordered at once on each step of a drag. The next queue from the player replaces it.
         var localItems by remember(items, currentIndex) { mutableStateOf(items) }
-        val rows = remember(localItems, currentIndex) {
+        val rows = remember(localItems, currentIndex, searchQuery) {
             localItems.mapIndexed { index, item ->
                 QueueRowModel.Video(
                     item = item,
@@ -157,7 +181,7 @@ internal fun VideoPlayerQueueContent(
                     isFirst = index == 0,
                     isLast = index == localItems.lastIndex,
                 )
-            } + QueueRowModel.BottomInset
+            }.filter { it.matches(searchQuery) } + QueueRowModel.BottomInset
         }
         MegaReorderableLazyColumn(
             items = rows,
@@ -196,6 +220,7 @@ internal fun VideoPlayerQueueContent(
                         section = row.section,
                         isFirst = row.isFirst,
                         isLast = row.isLast,
+                        isSearchResult = isSearching,
                         isDraggable = canReorder && row.section == QueueSection.Next,
                         isSelectable = isSelectMode && !isCurrent && row.item.handle != null,
                         isSelected = row.item.handle in selectedHandles,
@@ -221,6 +246,9 @@ internal fun VideoPlayerQueueContent(
 
 private enum class QueueSection { Previous, Playing, Next }
 
+private fun QueueRowModel.Video.matches(query: String?): Boolean =
+    query == null || item.name.orEmpty().contains(query, ignoreCase = true)
+
 private sealed interface QueueRowModel {
     data class Video(
         val item: VideoQueueItem,
@@ -238,6 +266,7 @@ private fun QueueRow(
     section: QueueSection,
     isFirst: Boolean,
     isLast: Boolean,
+    isSearchResult: Boolean,
     isDraggable: Boolean,
     isSelectable: Boolean,
     isSelected: Boolean,
@@ -245,10 +274,11 @@ private fun QueueRow(
     onClick: () -> Unit,
 ) {
     val isCurrent = section == QueueSection.Playing
-    val rowBackground =
-        if (section == QueueSection.Next) QUEUE_UPCOMING_BACKGROUND else QUEUE_PLAYED_BACKGROUND
+    // A search result has no section: no header, no footer, and the background of a played row.
+    val isUpcoming = section == QueueSection.Next && !isSearchResult
+    val rowBackground = if (isUpcoming) QUEUE_UPCOMING_BACKGROUND else QUEUE_PLAYED_BACKGROUND
     Column(modifier = Modifier.fillMaxWidth().background(rowBackground)) {
-        if (isCurrent || (isFirst && section == QueueSection.Previous)) {
+        if (!isSearchResult && (isCurrent || (isFirst && section == QueueSection.Previous))) {
             MegaText(
                 text = stringResource(
                     if (isCurrent) {
@@ -317,7 +347,7 @@ private fun QueueRow(
                 )
             }
         }
-        if (isCurrent && !isLast) {
+        if (isCurrent && !isLast && !isSearchResult) {
             Box(modifier = Modifier.fillMaxWidth().background(QUEUE_UPCOMING_BACKGROUND)) {
                 MegaText(
                     text = stringResource(sharedR.string.video_player_queue_next_header),
@@ -333,7 +363,7 @@ private fun QueueRow(
             modifier = Modifier
                 .fillMaxWidth()
                 .background(
-                    if (section == QueueSection.Previous) {
+                    if (section == QueueSection.Previous || isSearchResult) {
                         QUEUE_PLAYED_BACKGROUND
                     } else {
                         QUEUE_UPCOMING_BACKGROUND
