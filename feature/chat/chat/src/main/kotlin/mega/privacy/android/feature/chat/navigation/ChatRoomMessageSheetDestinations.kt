@@ -3,6 +3,7 @@ package mega.privacy.android.feature.chat.navigation
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation3.runtime.EntryProviderScope
@@ -13,6 +14,7 @@ import kotlinx.serialization.Serializable
 import mega.privacy.android.analytics.Analytics
 import mega.privacy.android.feature.chat.components.reaction.ReactionsInfoView
 import mega.privacy.android.feature.chat.room.actions.model.MessageAction
+import mega.privacy.android.feature.chat.room.participants.ChatRoomParticipantsViewModel
 import mega.privacy.android.feature.chat.room.reactions.ChatReactionsInfoViewModel
 import mega.privacy.android.feature.chat.room.reactions.model.ChatReactionsInfoUiState
 import mega.privacy.android.feature.chat.room.reactions.model.ReactionUserClick
@@ -21,6 +23,7 @@ import mega.privacy.android.feature.chat.room.view.ChatRoomEmojiPickerSheet
 import mega.privacy.android.feature.chat.room.view.ChatRoomMessageNotSentSheet
 import mega.privacy.android.feature.chat.room.view.ChatRoomMessageOptionsSheet
 import mega.privacy.android.feature.chat.room.view.ChatRoomMessageSheetTexts
+import mega.privacy.android.feature.chat.room.view.reactionsWithUserDetails
 import mega.privacy.android.navigation.contract.NavigationHandler
 import mega.privacy.android.navigation.contract.bottomsheet.bottomSheetMetadata
 import mega.privacy.android.navigation.destination.ContactInfoNavKey
@@ -216,7 +219,13 @@ fun EntryProviderScope<NavKey>.chatRoomMessageSheetDestinations(
                 ChatReactionsInfoViewModel.Args(chatId = key.chatId, messageId = key.messageId)
             )
         }
+        val participantsViewModel = hiltViewModel<
+                ChatRoomParticipantsViewModel,
+                ChatRoomParticipantsViewModel.Factory,
+                > { factory -> factory.create(key.chatId) }
         val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+        val participantsUiState by participantsViewModel.uiState.collectAsStateWithLifecycle()
+        val sheetTexts = texts()
         val state = uiState as? ChatReactionsInfoUiState.Data ?: return@entry
         if (state.reactions.isEmpty()) {
             LaunchedEffect(Unit) { navigationHandler.back() }
@@ -243,9 +252,18 @@ fun EntryProviderScope<NavKey>.chatRoomMessageSheetDestinations(
                 ReactionUserClick.NotContact -> navigationHandler.back()
             }
         }
+        val reactions = remember(state, participantsUiState, sheetTexts, participantsViewModel) {
+            reactionsWithUserDetails(
+                reactions = state.reactions,
+                myUserHandle = state.myUserHandle,
+                participants = participantsUiState.participants,
+                texts = sheetTexts,
+                onUserShown = participantsViewModel::onUserShown,
+            )
+        }
         ReactionsInfoView(
             currentReaction = key.initialReaction,
-            reactionList = state.reactions,
+            reactionList = reactions,
             onUserClick = viewModel::onUserClick,
         )
     }

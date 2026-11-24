@@ -78,9 +78,10 @@ class ChatReactionsInfoViewModel @AssistedInject constructor(
         combine(
             monitorReactions(),
             userClickEventChannel.receiveAsFlow().onStart { emit(consumed()) },
-        ) { reactions, userClickEvent ->
+        ) { (myUserHandle, reactions), userClickEvent ->
             ChatReactionsInfoUiState.Data(
                 reactions = reactions,
+                myUserHandle = myUserHandle,
                 userClickEvent = userClickEvent,
             )
         }.catch { Timber.e(it, "Failed to observe the reactions information") }
@@ -89,7 +90,7 @@ class ChatReactionsInfoViewModel @AssistedInject constructor(
 
     // The reactions show first without the names, so that the sheet does not stay empty while
     // the names of many users are resolved.
-    private fun monitorReactions(): Flow<ImmutableList<UIReaction>> = flow {
+    private fun monitorReactions(): Flow<Pair<Long?, ImmutableList<UIReaction>>> = flow {
         val myHandle = getMyUserHandle()
         val reactions = runCatchingCancellable {
             uiReactionMapper(
@@ -97,13 +98,13 @@ class ChatReactionsInfoViewModel @AssistedInject constructor(
             )
         }.onFailure { Timber.e(it, "Failed to get the reactions of the message") }
             .getOrDefault(persistentListOf())
-        emit(reactions)
+        emit(myHandle to reactions)
         if (reactions.isEmpty()) return@flow
         val names = getFullNames(
             reactions.flatMap { reaction -> reaction.userList.map { it.userHandle } }.distinct()
         )
         emit(
-            reactions.map { reaction ->
+            myHandle to reactions.map { reaction ->
                 reaction.copy(
                     userList = reaction.userList.map { user ->
                         user.copy(name = names[user.userHandle].orEmpty())

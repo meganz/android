@@ -136,6 +136,31 @@ class ChatReactionsInfoViewModelTest {
     }
 
     @Test
+    fun `test that uiState has the handle of the current user`() = runTest {
+        underTest.uiState.test {
+            assertThat(awaitDataState().myUserHandle).isEqualTo(MY_HANDLE)
+            cancelAndIgnoreRemainingEvents()
+        }
+    }
+
+    @Test
+    fun `test that uiState has no handle of the current user when the handle cannot be loaded`() =
+        runTest {
+            getMyUserHandleUseCase.stub { onBlocking { invoke() } doThrow RuntimeException() }
+            getReactionsUseCase.stub {
+                onBlocking { invoke(CHAT_ID, MESSAGE_ID, -1L) } doReturn reactions
+            }
+
+            underTest.uiState.test {
+                val actual = awaitDataState()
+
+                assertThat(actual.myUserHandle).isNull()
+                assertThat(actual.reactions.map { it.reaction }).containsExactly("a", "b")
+                cancelAndIgnoreRemainingEvents()
+            }
+        }
+
+    @Test
     fun `test that uiState has no reactions when the reactions cannot be loaded`() = runTest {
         getReactionsUseCase.stub {
             onBlocking { invoke(any(), any(), any()) } doThrow RuntimeException()

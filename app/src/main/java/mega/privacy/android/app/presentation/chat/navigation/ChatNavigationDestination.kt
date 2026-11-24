@@ -328,6 +328,9 @@ private fun rememberChatRoomMessageSheetTexts(): ChatRoomMessageSheetTexts {
             notSentTitle = resources.getString(R.string.title_message_not_sent_options),
             transfersPausedTitle = resources.getString(R.string.attachment_uploading_state_paused),
             reactionUserIsMe = resources.getString(R.string.contact_is_me),
+            myReactionUserName = { name ->
+                resources.getString(R.string.chat_me_text_bracket, name)
+            },
         )
     }
 }

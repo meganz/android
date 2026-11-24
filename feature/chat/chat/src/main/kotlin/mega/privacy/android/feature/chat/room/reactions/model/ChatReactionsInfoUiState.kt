@@ -21,10 +21,13 @@ sealed interface ChatReactionsInfoUiState {
      *
      * @property reactions The reactions of the message. The name of each user is the full name,
      * or empty while the name is not resolved. Empty if the reactions could not be loaded.
+     * @property myUserHandle Handle of the current user, or null if it is not known. The sheet
+     * shows the name of the current user in a different form.
      * @property userClickEvent Carries what the sheet must do for the user that was clicked.
      */
     data class Data(
         val reactions: ImmutableList<UIReaction>,
+        val myUserHandle: Long?,
         val userClickEvent: StateEventWithContent<ReactionUserClick>,
     ) : ChatReactionsInfoUiState
 }

@@ -9,17 +9,23 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.rememberVectorPainter
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
 import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.persistentListOf
+import kotlinx.collections.immutable.toImmutableList
 import mega.android.core.ui.components.divider.SubtleDivider
 import mega.android.core.ui.components.image.MegaIcon
 import mega.android.core.ui.components.list.FlexibleLineListItem
 import mega.android.core.ui.components.list.HeaderTextStyle
 import mega.android.core.ui.components.list.SecondaryHeaderListItem
+import mega.android.core.ui.components.profile.SmallProfilePicture
 import mega.android.core.ui.components.toggle.Toggle
 import mega.android.core.ui.preview.CombinedThemePreviews
 import mega.android.core.ui.theme.AndroidThemeForPreviews
@@ -27,7 +33,11 @@ import mega.android.core.ui.theme.values.IconColor
 import mega.android.core.ui.theme.values.TextColor
 import mega.privacy.android.feature.chat.components.emoji.ChatEmojiPicker
 import mega.privacy.android.feature.chat.components.reaction.AddReactionsSheetItem
+import mega.privacy.android.feature.chat.components.reaction.model.UIReaction
 import mega.privacy.android.feature.chat.room.actions.model.MessageAction
+import mega.privacy.android.feature.chat.room.model.ChatSenderAvatar
+import mega.privacy.android.feature.chat.room.participants.model.ChatRoomParticipant
+import java.io.File
 
 /**
  * The texts of the message sheets that the caller supplies.
@@ -37,12 +47,15 @@ import mega.privacy.android.feature.chat.room.actions.model.MessageAction
  * transfers are paused.
  * @property reactionUserIsMe Message that tells the user that the current user was selected in
  * the reactions information sheet.
+ * @property myReactionUserName Name of the current user in the reactions information sheet. It
+ * receives the full name of the current user.
  */
 @Immutable
 data class ChatRoomMessageSheetTexts(
     val notSentTitle: String,
     val transfersPausedTitle: String,
     val reactionUserIsMe: String,
+    val myReactionUserName: (String) -> String,
 )
 
 /**
@@ -151,6 +164,66 @@ internal fun ChatRoomEmojiPickerSheet(
     )
 }
 
+/**
+ * Adds the avatars to the users of the reactions information sheet and gives the current user
+ * the name from [ChatRoomMessageSheetTexts.myReactionUserName].
+ *
+ * @param reactions The reactions of the message, with the full names of the users.
+ * @param myUserHandle Handle of the current user, or null if it is not known.
+ * @param participants The loaded names and avatars of the users of the chat room.
+ * @param texts Texts of the sheets that the caller supplies.
+ * @param onUserShown Called with the handle of a user when the avatar of the user shows, so
+ * that the name and the avatar of the user load.
+ */
+internal fun reactionsWithUserDetails(
+    reactions: List<UIReaction>,
+    myUserHandle: Long?,
+    participants: Map<Long, ChatRoomParticipant>,
+    texts: ChatRoomMessageSheetTexts,
+    onUserShown: (Long) -> Unit,
+): ImmutableList<UIReaction> = reactions.map { reaction ->
+    reaction.copy(
+        userList = reaction.userList.map { user ->
+            val participant = participants[user.userHandle]
+            // The full name is empty when it is not known. Then the name of the participant is
+            // used, because it falls back to the email.
+            val name = user.name.ifEmpty { participant?.name.orEmpty() }
+            user.copy(
+                name = if (user.userHandle == myUserHandle && name.isNotEmpty()) {
+                    texts.myReactionUserName(name)
+                } else {
+                    name
+                },
+                avatarContent = { userHandle, modifier ->
+                    ReactionUserAvatar(
+                        avatar = participant?.avatar,
+                        onShown = { onUserShown(userHandle) },
+                        modifier = modifier,
+                    )
+                },
+            )
+        }
+    )
+}.toImmutableList()
+
+@Composable
+private fun ReactionUserAvatar(
+    avatar: ChatSenderAvatar?,
+    onShown: () -> Unit,
+    modifier: Modifier,
+) {
+    val currentOnShown by rememberUpdatedState(onShown)
+    LaunchedEffect(Unit) { currentOnShown() }
+    // The name of the user shows next to the avatar, so the avatar has no content description.
+    SmallProfilePicture(
+        imageFile = avatar?.imageFilePath?.let(::File),
+        name = avatar?.name,
+        contentDescription = null,
+        avatarColor = avatar?.color?.let(::Color) ?: Color.Unspecified,
+        modifier = modifier.testTag(CHAT_ROOM_REACTION_USER_AVATAR_TAG),
+    )
+}
+
 @Composable
 private fun MessageActionItems(
     actions: ImmutableList<MessageAction>,
@@ -250,6 +323,7 @@ internal fun previewChatRoomMessageSheetTexts() = ChatRoomMessageSheetTexts(
     notSentTitle = "Message not sent",
     transfersPausedTitle = "Transfers paused",
     reactionUserIsMe = "No options available, you have selected yourself",
+    myReactionUserName = { "$it (Me)" },
 )
 
 /**
@@ -265,3 +339,5 @@ internal const val CHAT_ROOM_MESSAGE_OPTIONS_OFFLINE_SWITCH_TAG =
     "chat_room_message_sheet:options_offline_switch"
 internal const val CHAT_ROOM_MESSAGE_NOT_SENT_SHEET_TAG = "chat_room_message_sheet:not_sent"
 internal const val CHAT_ROOM_MESSAGE_NOT_SENT_HEADER_TAG = "chat_room_message_sheet:not_sent_header"
+internal const val CHAT_ROOM_REACTION_USER_AVATAR_TAG =
+    "chat_room_message_sheet:reaction_user_avatar"

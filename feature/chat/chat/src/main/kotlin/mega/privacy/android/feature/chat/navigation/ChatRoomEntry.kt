@@ -223,6 +223,7 @@ fun ChatRoomEntry(
     val fileNavKeyMapper = remember { ChatFileNavKeyMapper(ChatPdfViewerNavKeyMapper()) }
     val context = LocalContext.current
     val focusManager = LocalFocusManager.current
+    val openSheet = rememberChatRoomSheetOpener(navigate = navigationHandler::navigate)
     val snackbarHostState = LocalSnackBarHostState.current
     val coroutineScope = rememberCoroutineScope()
     val noteToSelfTitle = stringResource(sharedR.string.chat_note_to_self_chat_title)
@@ -441,6 +442,10 @@ fun ChatRoomEntry(
                 is ChatRoomActionEvent.OpenWith ->
                     context.startActivity(event.toOpenWithChooser(context))
 
+                is ChatRoomActionEvent.ShowMessageOptions,
+                is ChatRoomActionEvent.ShowNotSentOptions,
+                    -> event.actionNavKey(chatId)?.let(openSheet)
+
                 else -> (event.actionNavKey(chatId)
                     ?: event.openFileNavKey(fileNavKeyMapper))
                     ?.let(navigationHandler::navigate)
@@ -646,14 +651,15 @@ fun ChatRoomEntry(
                 selectionState,
                 canActOnMessages,
                 focusManager,
-                navigationHandler,
                 chatId,
+                openSheet,
             ) {
                 ChatMessageRowCallbacks(
                     onLongClick = if (canActOnMessages) {
                         { item ->
                             Analytics.tracker.trackEvent(ChatMessageLongPressedEvent)
-                            // The sheet must not open above the keyboard.
+                            // The keyboard starts to hide while the actions of the message
+                            // load, so that the sheet opens sooner.
                             focusManager.clearFocus()
                             actionsViewModel.onMessageLongClick(item.message)
                         }
@@ -674,7 +680,7 @@ fun ChatRoomEntry(
                     },
                     onReactionLongClick = { item, emoji ->
                         if (emoji.isNotEmpty() && item.reactions.isNotEmpty()) {
-                            navigationHandler.navigate(
+                            openSheet(
                                 ChatRoomReactionsInfoSheetNavKey(
                                     chatId = chatId,
                                     messageId = item.id,
@@ -684,7 +690,7 @@ fun ChatRoomEntry(
                         }
                     },
                     onMoreReactionsClick = { item ->
-                        navigationHandler.navigate(
+                        openSheet(
                             ChatRoomEmojiPickerSheetNavKey(chatId = chatId, messageId = item.id)
                         )
                     },
