@@ -4,6 +4,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import mega.privacy.android.app.presentation.logout.LogoutConfirmationDialog
@@ -37,31 +38,34 @@ internal fun PasscodeContainer(
     content: @Composable () -> Unit = {},
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
+    // The lock screen removes the content from composition. The holder keeps the saveable state
+    // of the content, so that the content (for example its navigation back stack and the
+    // ViewModels scoped to it) is restored after unlock and is not created again.
+    val saveableStateHolder = rememberSaveableStateHolder()
 
     LaunchedEffect(state) {
         Timber.d("PasscodeContainer: state changed: $state")
     }
 
-    Box {
-        when (state) {
-            is PasscodeCheckState.Locked -> {
-                if (canLock()) {
-                    Timber.d("PasscodeContainer: canLock() == true, showing lock screen.")
-                    passcodeUI()
-                } else {
-                    Timber.d("PasscodeContainer: canLock() == false, showing content")
-                    content()
-                }
-            }
+    val showLockScreen = state is PasscodeCheckState.Locked && canLock()
 
-            is PasscodeCheckState.Loading -> {
+    Box {
+        when {
+            state is PasscodeCheckState.Loading -> {
                 Timber.d("PasscodeContainer: unlocked")
                 loading()
             }
 
-            PasscodeCheckState.UnLocked -> {
+            showLockScreen -> {
+                Timber.d("PasscodeContainer: canLock() == true, showing lock screen.")
+                passcodeUI()
+            }
+
+            else -> saveableStateHolder.SaveableStateProvider(CONTENT_STATE_KEY) {
                 content()
             }
         }
     }
 }
+
+private const val CONTENT_STATE_KEY = "PasscodeContainerContent"
