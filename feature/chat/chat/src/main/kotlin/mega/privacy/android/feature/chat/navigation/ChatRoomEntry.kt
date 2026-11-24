@@ -1,24 +1,16 @@
 package mega.privacy.android.feature.chat.navigation
 
-import android.Manifest
 import android.annotation.SuppressLint
-import android.content.pm.PackageManager
-import android.os.Build
 import androidx.activity.compose.BackHandler
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
-import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalFocusManager
-import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
-import androidx.core.content.ContextCompat
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -26,7 +18,6 @@ import androidx.navigation3.runtime.NavKey
 import androidx.paging.compose.collectAsLazyPagingItems
 import de.palm.composestateevents.EventEffect
 import kotlinx.coroutines.flow.filter
-import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.launch
 import mega.android.core.ui.components.LocalSnackBarHostState
 import mega.android.core.ui.extensions.showAutoDurationSnackbar
@@ -35,11 +26,9 @@ import mega.privacy.android.domain.entity.ChatRoomPermission
 import mega.privacy.android.domain.entity.chat.messages.NodeAttachmentMessage
 import mega.privacy.android.domain.entity.node.FileNodeContent
 import mega.privacy.android.feature.chat.files.mapper.ChatFileNavKeyMapper
-import mega.privacy.android.core.sharedcomponents.handler.rememberAppSettingsHandler
 import mega.privacy.android.feature.chat.files.mapper.ChatPdfViewerNavKeyMapper
 import mega.privacy.android.feature.chat.files.navigation.rememberForwardDestinationsPicker
 import mega.privacy.android.feature.chat.files.navigation.rememberImportFolderPicker
-import mega.privacy.android.feature.chat.meeting.call.isJoined
 import mega.privacy.android.feature.chat.room.actions.ChatRoomActionsViewModel
 import mega.privacy.android.feature.chat.room.actions.model.ChatRoomActionEvent
 import mega.privacy.android.feature.chat.room.actions.model.ChatRoomActionsUiState
@@ -48,10 +37,7 @@ import mega.privacy.android.feature.chat.room.actions.rememberChatMessageSelecti
 import mega.privacy.android.feature.chat.room.attachment.ChatRoomAttachmentViewModel
 import mega.privacy.android.feature.chat.room.composer.ChatComposerViewModel
 import mega.privacy.android.feature.chat.room.info.ChatRoomInfoViewModel
-import mega.privacy.android.feature.chat.room.info.model.CallAfterPermission
-import mega.privacy.android.feature.chat.room.info.model.CallToOpen
 import mega.privacy.android.feature.chat.room.info.model.ChatRoomInfoUiState
-import mega.privacy.android.feature.chat.room.info.model.ChatRoomMenuOption
 import mega.privacy.android.feature.chat.room.link.ChatLinkContentViewModel
 import mega.privacy.android.feature.chat.room.messages.ChatMessageListViewModel
 import mega.privacy.android.feature.chat.room.model.ChatMessageItem
@@ -66,34 +52,20 @@ import mega.privacy.android.feature.chat.room.view.ChatRoomAppBarTexts
 import mega.privacy.android.feature.chat.room.view.ChatRoomAttachTexts
 import mega.privacy.android.feature.chat.room.view.ChatRoomBottomBar
 import mega.privacy.android.feature.chat.room.view.ChatRoomBottomBarTexts
-import mega.privacy.android.feature.chat.room.view.ChatRoomCallAction
 import mega.privacy.android.feature.chat.room.view.ChatRoomCallTexts
 import mega.privacy.android.feature.chat.room.view.ChatMessageActionTexts
 import mega.privacy.android.feature.chat.room.view.ChatRoomMessageSheetTexts
-import mega.privacy.android.feature.chat.room.view.ChatRoomScreen
 import mega.privacy.android.feature.chat.room.view.ChatRoomSelectionAppBar
 import mega.privacy.android.navigation.contract.NavigationHandler
 import mega.privacy.android.navigation.contract.TransferHandler
 import mega.privacy.android.shared.nodes.namecollision.NameCollisionOutcome
 import mega.privacy.android.shared.nodes.namecollision.NameCollisionResultEffect
 import mega.privacy.android.shared.nodes.namecollision.rememberNameCollisionLauncher
-import mega.privacy.android.navigation.destination.AddChatParticipantsNavKey
-import mega.privacy.android.navigation.destination.ChatInfoNavKey
 import mega.privacy.android.navigation.destination.ContactInfoNavKey
 import mega.privacy.android.navigation.destination.GiphyViewerNavKey
-import mega.privacy.android.navigation.destination.GroupChatInfoNavKey
-import mega.privacy.android.navigation.destination.LegacyMeetingNavKey
 import mega.privacy.android.navigation.destination.LegacyTextEditorNavKey
-import mega.privacy.android.navigation.destination.LegacyWaitingRoomNavKey
-import mega.privacy.android.navigation.destination.MeetingNavKeyInfo
-import mega.privacy.android.navigation.destination.OverDiskQuotaPaywallWarningNavKey
-import mega.privacy.android.navigation.destination.WaitingRoomNavKeyInfo
-import mega.privacy.mobile.analytics.event.ChatConversationAddParticipantsMenuToolbarEvent
 import mega.privacy.mobile.analytics.event.ChatMessageLongPressedEvent
-import mega.privacy.mobile.analytics.event.ChatConversationArchiveMenuToolbarEvent
-import mega.privacy.mobile.analytics.event.ChatConversationCallMenuToolbarEvent
 import mega.privacy.mobile.analytics.event.ChatConversationAddToCloudDriveActionMenuEvent
-import mega.privacy.mobile.analytics.event.ChatConversationClearMenuToolbarEvent
 import mega.privacy.mobile.analytics.event.ChatConversationCopyActionMenuEvent
 import mega.privacy.mobile.analytics.event.ChatConversationDeleteActionMenuEvent
 import mega.privacy.mobile.analytics.event.ChatConversationDownloadActionMenuEvent
@@ -106,12 +78,7 @@ import mega.privacy.mobile.analytics.event.ChatConversationRetryMenuItemEvent
 import mega.privacy.mobile.analytics.event.ChatConversationSelectMenuToolbarEvent
 import mega.privacy.mobile.analytics.event.ChatConversationSendMessageActionMenuEvent
 import mega.privacy.mobile.analytics.event.ChatConversationShareActionMenuEvent
-import mega.privacy.mobile.analytics.event.ChatConversationEndCallForAllMenuToolbarEvent
-import mega.privacy.mobile.analytics.event.ChatConversationInfoMenuToolbarEvent
-import mega.privacy.mobile.analytics.event.ChatConversationMuteMenuToolbarEvent
 import mega.privacy.mobile.analytics.event.ChatConversationScreenEvent
-import mega.privacy.mobile.analytics.event.ChatConversationUnarchiveMenuToolbarEvent
-import mega.privacy.mobile.analytics.event.ChatConversationVideoMenuToolbarEvent
 import mega.privacy.android.shared.resources.R as sharedR
 
 /**
@@ -119,12 +86,12 @@ import mega.privacy.android.shared.resources.R as sharedR
  * flag (`ApiFeatures.SingleActivityChatRoom`).
  *
  * Hosted by the app module's gated `ChatNavKey` and `ShowChatMessagesNavKey` destinations. It
- * hosts [ChatRoomInfoViewModel] and opens the call, the waiting room, the paywall, the
- * information of the chat room and the chat room close from its events. It runs the message actions
- * of [ChatRoomActionsViewModel] in select mode. It opens the dialogs of
- * [chatRoomDialogDestinations] and the message sheets of [chatRoomMessageSheetDestinations], and
- * runs the actions that they return. It opens the attach sheets of [chatRoomAttachDestinations]
- * and sends what the user picks.
+ * creates the view models of the chat room, and builds the bottom bar, the select mode app bar and
+ * the message list. [ChatRoomInfoHost] shows the chat room information, opens its dialogs and
+ * destinations, and runs the call actions. The entry runs the message actions of
+ * [ChatRoomActionsViewModel] in select mode. It opens the message sheets of
+ * [chatRoomMessageSheetDestinations], and runs the actions that they return. It opens the attach
+ * sheets of [chatRoomAttachDestinations] and sends what the user picks.
  *
  * @param navigationHandler Opens the destinations of the chat room.
  * @param transferHandler Starts the transfers of the chat room, for example the upload of a voice
@@ -227,45 +194,6 @@ fun ChatRoomEntry(
     val snackbarHostState = LocalSnackBarHostState.current
     val coroutineScope = rememberCoroutineScope()
     val noteToSelfTitle = stringResource(sharedR.string.chat_note_to_self_chat_title)
-    val callPermissionsLauncher = rememberLauncherForActivityResult(
-        ActivityResultContracts.RequestMultiplePermissions()
-    ) { results ->
-        viewModel.onCallPermissionsResult(
-            isMicrophoneGranted = results[Manifest.permission.RECORD_AUDIO] == true
-        )
-    }
-    val appSettingsHandler = rememberAppSettingsHandler(
-        message = stringResource(sharedR.string.contact_info_microphone_permission_message),
-        actionLabel = stringResource(sharedR.string.general_allow_button),
-        Manifest.permission.RECORD_AUDIO,
-        onPermissionsGranted = {},
-    )
-    LaunchedEffect(navigationHandler, chatId) {
-        navigationHandler.monitorResult<ChatRoomDialogResult>(ChatRoomDialogResult.KEY)
-            .filter { it?.chatId == chatId }
-            .collect {
-                val result = navigationHandler
-                    .takeResult<ChatRoomDialogResult>(ChatRoomDialogResult.KEY)
-                    ?.takeIf { it.chatId == chatId }
-                when (result) {
-                    is ChatRoomDialogResult.ClearHistory -> viewModel.onClearHistory()
-                    is ChatRoomDialogResult.Mute -> viewModel.onMute(result.option)
-                    is ChatRoomDialogResult.EndCallForAll -> viewModel.onEndCallForAll()
-                    is ChatRoomDialogResult.HoldAndAnswerCall ->
-                        viewModel.onCallRequested(CallAfterPermission.HoldAndAnswerCall)
-
-                    is ChatRoomDialogResult.EndAndAnswerCall ->
-                        viewModel.onCallRequested(CallAfterPermission.EndAndAnswerCall)
-
-                    is ChatRoomDialogResult.DeleteMessages -> actionsViewModel.onDeleteConfirmed(
-                        currentLoadedMessageItems.messagesWithIds(result.messageIds)
-                    )
-
-                    null -> Unit
-                }
-            }
-    }
-
     LaunchedEffect(navigationHandler, chatId) {
         navigationHandler.monitorResult<ChatRoomMessageSheetResult>(ChatRoomMessageSheetResult.KEY)
             .filter { it?.chatId == chatId }
@@ -300,16 +228,6 @@ fun ChatRoomEntry(
             }
     }
 
-    LaunchedEffect(navigationHandler) {
-        navigationHandler.monitorResult<List<String>>(AddChatParticipantsNavKey.KEY)
-            .filterNotNull()
-            .collect {
-                navigationHandler.takeResult<List<String>>(AddChatParticipantsNavKey.KEY)
-                    ?.takeIf { emails -> emails.isNotEmpty() }
-                    ?.let(viewModel::onInviteContacts)
-            }
-    }
-
     BackHandler(enabled = selectionState.isSelectMode) { selectionState.exitSelectMode() }
 
     LifecycleResumeEffect(chatId) {
@@ -320,46 +238,6 @@ fun ChatRoomEntry(
             viewModel.onChatHidden()
             messageListViewModel.onChatHidden()
         }
-    }
-
-    when (val state = uiState) {
-        is ChatRoomInfoUiState.Unavailable -> LaunchedEffect(Unit) { onBack() }
-
-        is ChatRoomInfoUiState.Data -> {
-            EventEffect(
-                event = state.openCallEvent,
-                onConsumed = viewModel::onOpenCallEventConsumed,
-            ) { call -> navigationHandler.navigate(call.toNavKey()) }
-            EventEffect(
-                event = state.closeEvent,
-                onConsumed = viewModel::onCloseEventConsumed,
-            ) { onBack() }
-            EventEffect(
-                event = state.openWaitingRoomEvent,
-                onConsumed = viewModel::onOpenWaitingRoomEventConsumed,
-            ) {
-                navigationHandler.navigate(
-                    LegacyWaitingRoomNavKey(
-                        chatId = state.chatRoom.chatId,
-                        waitingRoomInfo = WaitingRoomNavKeyInfo.OpenFromChat,
-                    )
-                )
-            }
-            EventEffect(
-                event = state.paywallEvent,
-                onConsumed = viewModel::onPaywallEventConsumed,
-            ) { navigationHandler.navigate(OverDiskQuotaPaywallWarningNavKey) }
-            EventEffect(
-                event = state.microphonePermissionDeniedEvent,
-                onConsumed = viewModel::onMicrophonePermissionDeniedEventConsumed,
-            ) { appSettingsHandler.onPermissionDenied() }
-            EventEffect(
-                event = state.requestCallPermissionsEvent,
-                onConsumed = viewModel::onRequestCallPermissionsEventConsumed,
-            ) { callPermissionsLauncher.launch(callPermissions()) }
-        }
-
-        ChatRoomInfoUiState.Loading -> Unit
     }
 
     val chatRoom = (uiState as? ChatRoomInfoUiState.Data)?.chatRoom
@@ -457,121 +335,17 @@ fun ChatRoomEntry(
         ) { event -> transferHandler.setTransferEvent(event) }
     }
 
-    ChatRoomScreen(
+    ChatRoomInfoHost(
         uiState = uiState,
+        actions = rememberChatRoomInfoActions(viewModel),
+        navigationHandler = navigationHandler,
+        chatId = chatId,
         appBarTexts = appBarTexts,
         callTexts = callTexts,
         onBack = onBack,
-        onMenuOptionClick = onMenuOptionClick@{ option ->
-            val state = uiState as? ChatRoomInfoUiState.Data ?: return@onMenuOptionClick
-            option.analyticsEvent()?.let { Analytics.tracker.trackEvent(it) }
-            when (option) {
-                is ChatRoomMenuOption.AudioCall, is ChatRoomMenuOption.VideoCall -> {
-                    val callInOtherChat = state.callsInOtherChats
-                        .find { it.status?.isJoined == true }
-                    if (callInOtherChat != null) {
-                        navigationHandler.navigate(
-                            ChatRoomParticipatingInACallDialogNavKey(
-                                callChatId = callInOtherChat.chatId
-                            )
-                        )
-                    } else {
-                        viewModel.onCallRequested(
-                            if (option is ChatRoomMenuOption.VideoCall) {
-                                CallAfterPermission.VideoCall
-                            } else {
-                                CallAfterPermission.AudioCall
-                            }
-                        )
-                    }
-                }
-
-                ChatRoomMenuOption.Info -> navigationHandler.navigate(state.chatInfoNavKey())
-
-                ChatRoomMenuOption.Archive -> viewModel.onArchive(
-                    title = if (state.chatRoom.isNoteToSelf) noteToSelfTitle else state.chatRoom.title
-                )
-
-                ChatRoomMenuOption.Unarchive -> viewModel.onUnarchive()
-                ChatRoomMenuOption.Unmute -> viewModel.onUnmute()
-
-                ChatRoomMenuOption.AddParticipants -> navigationHandler.navigate(
-                    when {
-                        !state.hasAnyContact ->
-                            ChatRoomInviteContactsDialogNavKey(allContactsAdded = false)
-
-                        state.allContactsParticipateInChat ->
-                            ChatRoomInviteContactsDialogNavKey(allContactsAdded = true)
-
-                        else -> AddChatParticipantsNavKey(chatId = state.chatRoom.chatId)
-                    }
-                )
-
-                ChatRoomMenuOption.ClearHistory -> navigationHandler.navigate(
-                    ChatRoomClearHistoryDialogNavKey(
-                        chatId = state.chatRoom.chatId,
-                        isMeeting = state.chatRoom.isMeeting,
-                    )
-                )
-
-                ChatRoomMenuOption.EndCallForAll -> navigationHandler.navigate(
-                    ChatRoomEndCallForAllDialogNavKey(chatId = state.chatRoom.chatId)
-                )
-
-                ChatRoomMenuOption.Mute -> navigationHandler.navigate(
-                    ChatRoomMuteDialogNavKey(
-                        chatId = state.chatRoom.chatId,
-                        options = viewModel.muteOptions(),
-                    )
-                )
-            }
+        onDeleteMessages = { messageIds ->
+            actionsViewModel.onDeleteConfirmed(currentLoadedMessageItems.messagesWithIds(messageIds))
         },
-        onCallAction = { action ->
-            when (action) {
-                ChatRoomCallAction.StartOrJoinMeeting ->
-                    viewModel.onCallRequested(CallAfterPermission.StartOrJoinMeeting)
-
-                ChatRoomCallAction.AnswerCall -> {
-                    val isMicrophoneGranted = ContextCompat.checkSelfPermission(
-                        context,
-                        Manifest.permission.RECORD_AUDIO,
-                    ) == PackageManager.PERMISSION_GRANTED
-                    if (isMicrophoneGranted) {
-                        viewModel.onCallRequested(CallAfterPermission.AnswerCall)
-                    } else {
-                        // The incoming call screen lets the user answer with the microphone off,
-                        // so that a denied microphone permission does not block the call.
-                        navigationHandler.navigate(
-                            LegacyMeetingNavKey(
-                                chatId = chatId,
-                                meetingInfo = MeetingNavKeyInfo.RingingCallWithMicrophoneOff,
-                            )
-                        )
-                    }
-                }
-
-                ChatRoomCallAction.JoinCallFromOtherCall -> {
-                    val state = uiState as? ChatRoomInfoUiState.Data
-                    if (state != null) {
-                        navigationHandler.navigate(
-                            ChatRoomJoinAnswerCallDialogNavKey(
-                                chatId = state.chatRoom.chatId,
-                                isGroup = state.chatRoom.isGroup,
-                                canHoldOtherCall = state.callsInOtherChats.size <= 1,
-                            )
-                        )
-                    }
-                }
-
-                is ChatRoomCallAction.ReturnToCall -> navigationHandler.navigate(
-                    LegacyMeetingNavKey(
-                        chatId = action.chatId,
-                        meetingInfo = MeetingNavKeyInfo.ReturnToInProgressCall(isGuest = false),
-                    )
-                )
-            }
-        },
-        modifier = Modifier.testTag(CHAT_ROOM_ENTRY_TAG),
         onSelectClick = if (loadedMessageItems.any { it.isSelectable }) {
             {
                 Analytics.tracker.trackEvent(ChatConversationSelectMenuToolbarEvent)
@@ -722,22 +496,31 @@ fun ChatRoomEntry(
 }
 
 /**
- * The destination that opens the information of the chat room: the chat information for a note
- * to self chat or a pending scheduled meeting, the group information for another group and the
- * contact information for a 1:1 chat.
+ * The [ChatRoomInfoActions] that call [viewModel].
  */
-internal fun ChatRoomInfoUiState.Data.chatInfoNavKey(): NavKey {
-    val chatId = chatRoom.chatId
-    val scheduledMeetingId = scheduledMeetingId
-    return when {
-        chatRoom.isNoteToSelf -> ChatInfoNavKey(chatId = chatId)
-        isScheduledMeetingPending && chatRoom.isActive && scheduledMeetingId != null ->
-            ChatInfoNavKey(chatId = chatId, scheduledMeetingId = scheduledMeetingId)
-
-        chatRoom.isGroup -> GroupChatInfoNavKey(chatId = chatId)
-        else -> ContactInfoNavKey(chatId = chatId)
+@Composable
+internal fun rememberChatRoomInfoActions(viewModel: ChatRoomInfoViewModel) =
+    remember(viewModel) {
+        ChatRoomInfoActions(
+            onCallRequested = viewModel::onCallRequested,
+            onCallPermissionsResult = viewModel::onCallPermissionsResult,
+            onClearHistory = viewModel::onClearHistory,
+            onMute = viewModel::onMute,
+            onEndCallForAll = viewModel::onEndCallForAll,
+            onInviteContacts = viewModel::onInviteContacts,
+            onArchive = viewModel::onArchive,
+            onUnarchive = viewModel::onUnarchive,
+            onUnmute = viewModel::onUnmute,
+            muteOptions = viewModel::muteOptions,
+            onOpenCallEventConsumed = viewModel::onOpenCallEventConsumed,
+            onCloseEventConsumed = viewModel::onCloseEventConsumed,
+            onOpenWaitingRoomEventConsumed = viewModel::onOpenWaitingRoomEventConsumed,
+            onPaywallEventConsumed = viewModel::onPaywallEventConsumed,
+            onMicrophonePermissionDeniedEventConsumed =
+                viewModel::onMicrophonePermissionDeniedEventConsumed,
+            onRequestCallPermissionsEventConsumed = viewModel::onRequestCallPermissionsEventConsumed,
+        )
     }
-}
 
 /**
  * The destination that opens the file of a message, or null if the event does not open a file.
@@ -767,38 +550,6 @@ internal fun ChatRoomActionEvent.openFileNavKey(fileNavKeyMapper: ChatFileNavKey
 
         else -> null
     }
-
-private fun CallToOpen.toNavKey() = LegacyMeetingNavKey(
-    chatId = chatId,
-    meetingInfo = MeetingNavKeyInfo.OpenCall(
-        callId = callId,
-        isGuest = isGuest,
-        hasLocalVideo = hasLocalVideo,
-        isOutgoing = isOutgoing,
-        answer = isAnswer,
-    ),
-)
-
-private fun callPermissions(): Array<String> = buildList {
-    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-        add(Manifest.permission.BLUETOOTH_CONNECT)
-    }
-    add(Manifest.permission.CAMERA)
-    add(Manifest.permission.RECORD_AUDIO)
-}.toTypedArray()
-
-private fun ChatRoomMenuOption.analyticsEvent() = when (this) {
-    is ChatRoomMenuOption.AudioCall -> ChatConversationCallMenuToolbarEvent
-    is ChatRoomMenuOption.VideoCall -> ChatConversationVideoMenuToolbarEvent
-    ChatRoomMenuOption.AddParticipants -> ChatConversationAddParticipantsMenuToolbarEvent
-    ChatRoomMenuOption.Info -> ChatConversationInfoMenuToolbarEvent
-    ChatRoomMenuOption.ClearHistory -> ChatConversationClearMenuToolbarEvent
-    ChatRoomMenuOption.Archive -> ChatConversationArchiveMenuToolbarEvent
-    ChatRoomMenuOption.Unarchive -> ChatConversationUnarchiveMenuToolbarEvent
-    ChatRoomMenuOption.EndCallForAll -> ChatConversationEndCallForAllMenuToolbarEvent
-    ChatRoomMenuOption.Mute -> ChatConversationMuteMenuToolbarEvent
-    ChatRoomMenuOption.Unmute -> null
-}
 
 /**
  * The messages of the loaded rows with the given ids. A message that is not loaded any more is
