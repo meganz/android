@@ -33,7 +33,9 @@ import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.TestInstance
 import org.junit.jupiter.api.extension.ExtendWith
 import org.junit.jupiter.params.ParameterizedTest
+import org.junit.jupiter.params.provider.CsvSource
 import org.junit.jupiter.params.provider.ValueSource
+import org.mockito.ArgumentMatchers.anyInt
 import org.mockito.kotlin.any
 import org.mockito.kotlin.doSuspendableAnswer
 import org.mockito.kotlin.inOrder
@@ -1871,6 +1873,94 @@ internal class VideoPlayerViewModelTest {
             cancelAndIgnoreRemainingEvents()
         }
         verify(gateway, never()).removeItems(any())
+    }
+
+    @Test
+    fun `test that onQueueItemMove moves a row that is after the playing one`() = runTest {
+        whenever(launchSourceHolder.peek(LAUNCH_ID)).thenReturn(launchSource())
+        initViewModel()
+
+        underTest.uiState.test {
+            playerState.value = VideoControllerState(
+                queueItems = listOf(
+                    queueItem(0, "first.mp4"),
+                    queueItem(3, "second.mp4"),
+                    queueItem(5, "third.mp4"),
+                ),
+                currentQueueIndex = 0,
+            )
+            awaitUntilData { it.queueItems.size == 3 }
+            underTest.onPlayQueueClick()
+            awaitUntilData { it.isQueueShown }
+
+            underTest.onQueueItemMove(from = 1, to = 2)
+
+            cancelAndIgnoreRemainingEvents()
+        }
+        verify(gateway).moveItem(PlayerIndex(3), PlayerIndex(5))
+    }
+
+    @Test
+    fun `test that onQueueItemMove does nothing when the queue is shuffled`() = runTest {
+        whenever(launchSourceHolder.peek(LAUNCH_ID)).thenReturn(launchSource())
+        initViewModel()
+
+        underTest.uiState.test {
+            playerState.value = VideoControllerState(
+                queueItems = listOf(
+                    queueItem(0, "first.mp4"),
+                    queueItem(2, "second.mp4"),
+                    queueItem(1, "third.mp4"),
+                ),
+                currentQueueIndex = 0,
+            )
+            awaitUntilData { it.queueItems.size == 3 }
+            underTest.onPlayQueueClick()
+            awaitUntilData { it.isQueueShown }
+
+            underTest.onQueueItemMove(from = 1, to = 2)
+
+            cancelAndIgnoreRemainingEvents()
+        }
+        verify(gateway, never()).moveItem(PlayerIndex(anyInt()), PlayerIndex(anyInt()))
+    }
+
+    @ParameterizedTest(name = "from {0} to {1}")
+    @CsvSource("1, 2", "2, 1", "0, 2", "2, 0", "2, 3", "-1, 2")
+    fun `test that onQueueItemMove does nothing when a row is not after the playing one`(
+        from: Int,
+        to: Int,
+    ) = runTest {
+        whenever(launchSourceHolder.peek(LAUNCH_ID)).thenReturn(launchSource())
+        initViewModel()
+
+        underTest.uiState.test {
+            playerState.value = threeItemQueue(playing = 1)
+            awaitUntilData { it.queueItems.size == 3 }
+            underTest.onPlayQueueClick()
+            awaitUntilData { it.isQueueShown }
+
+            underTest.onQueueItemMove(from, to)
+
+            cancelAndIgnoreRemainingEvents()
+        }
+        verify(gateway, never()).moveItem(PlayerIndex(anyInt()), PlayerIndex(anyInt()))
+    }
+
+    @Test
+    fun `test that onQueueItemMove does nothing when the queue is closed`() = runTest {
+        whenever(launchSourceHolder.peek(LAUNCH_ID)).thenReturn(launchSource())
+        initViewModel()
+
+        underTest.uiState.test {
+            playerState.value = threeItemQueue()
+            awaitUntilData { it.queueItems.size == 3 }
+
+            underTest.onQueueItemMove(from = 1, to = 2)
+
+            cancelAndIgnoreRemainingEvents()
+        }
+        verify(gateway, never()).moveItem(PlayerIndex(anyInt()), PlayerIndex(anyInt()))
     }
 
     private fun queueItem(index: Int, name: String) = VideoQueueItem(

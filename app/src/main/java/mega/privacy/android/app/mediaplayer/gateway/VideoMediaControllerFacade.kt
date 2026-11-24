@@ -529,6 +529,15 @@ internal class VideoMediaControllerFacade @Inject constructor(
         descendingRuns(targets).forEach { run -> ctrl.removeMediaItems(run.first, run.last + 1) }
     }
 
+    @MainThread
+    override fun moveItem(from: PlayerIndex, to: PlayerIndex) {
+        if (isReleased) return
+        val ctrl = controller ?: return
+        val held = 0 until ctrl.mediaItemCount
+        if (from == to || from.value !in held || to.value !in held) return
+        ctrl.moveMediaItem(from.value, to.value)
+    }
+
     private fun descendingRuns(indices: List<Int>): List<IntRange> =
         indices.sortedDescending().fold(mutableListOf<IntRange>()) { runs, index ->
             val current = runs.lastOrNull()

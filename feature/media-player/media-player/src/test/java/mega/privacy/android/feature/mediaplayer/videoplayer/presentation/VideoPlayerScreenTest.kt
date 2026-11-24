@@ -126,6 +126,7 @@ class VideoPlayerScreenTest {
         onQueueBackClick: () -> Unit = {},
         onQueueSelectClick: () -> Unit = {},
         onQueueRemoveClick: () -> Unit = {},
+        onQueueItemMove: (Int, Int) -> Unit = { _, _ -> },
         onQueueItemClick: (VideoQueueItem) -> Unit = {},
         onSaveToMegaClick: (() -> Unit)? = null,
         containerWidth: Dp = CONTAINER_WIDTH,
@@ -152,6 +153,7 @@ class VideoPlayerScreenTest {
                     onQueueBackClick = onQueueBackClick,
                     onQueueSelectClick = onQueueSelectClick,
                     onQueueRemoveClick = onQueueRemoveClick,
+                    onQueueItemMove = onQueueItemMove,
                     onQueueItemClick = onQueueItemClick,
                     onSaveToMegaClick = onSaveToMegaClick,
                 )
@@ -748,6 +750,38 @@ class VideoPlayerScreenTest {
             VIDEO_PLAYER_QUEUE_REORDER_TEST_TAG,
             useUnmergedTree = true,
         ).assertCountEquals(1)
+    }
+
+    @Test
+    fun `test that no row shows a reorder handle when two rows share a handle`() {
+        assertNoReorderHandle(queue(3).map { it.copy(handle = 1L) })
+    }
+
+    @Test
+    fun `test that no row shows a reorder handle when a row has no handle`() {
+        assertNoReorderHandle(queue(3).map { it.copy(handle = null) })
+    }
+
+    @Test
+    fun `test that no row shows a reorder handle when the queue is shuffled`() {
+        assertNoReorderHandle(queue(3).reversed())
+    }
+
+    private fun assertNoReorderHandle(queueItems: List<VideoQueueItem>) {
+        setScreen(
+            data(
+                queueItems = queueItems,
+                currentQueueIndex = 0,
+                isQueueShown = true,
+            ),
+            containerWidth = TRANSPORT_CONTAINER_WIDTH,
+            containerHeight = TRANSPORT_CONTAINER_HEIGHT,
+        )
+
+        composeTestRule.onAllNodesWithTag(
+            VIDEO_PLAYER_QUEUE_REORDER_TEST_TAG,
+            useUnmergedTree = true,
+        ).assertCountEquals(0)
     }
 
     @Test

@@ -101,6 +101,13 @@ interface VideoMediaControllerGateway {
     fun removeItems(indices: Set<PlayerIndex>)
 
     /**
+     * Moves the item at [from] to [to]. The items between the two get new indices, so an index
+     * from before the call must not be used again. A call with an index that the player does not
+     * hold, before the controller connects, or after [release], is ignored.
+     */
+    fun moveItem(from: PlayerIndex, to: PlayerIndex)
+
+    /**
      * Skips to the previous item in the queue, or restarts the current one when playback is past
      * its first few seconds — Media3 `seekToPrevious` semantics. Until the queue is built, every
      * press takes the second path.

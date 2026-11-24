@@ -6,8 +6,8 @@ import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -15,14 +15,17 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.layout.windowInsetsBottomHeight
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -35,6 +38,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import mega.android.core.ui.components.MegaText
 import mega.android.core.ui.components.image.MegaIcon
+import mega.android.core.ui.components.list.MegaReorderableLazyColumn
 import mega.android.core.ui.components.toolbar.AppBarNavigationType
 import mega.android.core.ui.components.toolbar.MegaTopAppBar
 import mega.android.core.ui.model.menu.MenuActionString
@@ -66,8 +70,8 @@ internal data object VideoPlayerQueueRemoveMenuAction : MenuActionString(
  * the screen's player. Laid out as the live queue is: what has played, what is playing and what
  * is next, each under its own header.
  *
- * The playing row always reads as paused, as the live queue's does. The reorder handles do
- * nothing yet.
+ * The playing row always reads as paused, as the live queue's does. A row still to play moves
+ * with a drag after a long press, as in the live queue.
  *
  * @param items The queue, in play order.
  * @param currentIndex Which row is playing.
@@ -90,6 +94,7 @@ internal fun VideoPlayerQueueContent(
     onSelectClick: () -> Unit,
     onRemoveClick: () -> Unit,
     onItemClick: (VideoQueueItem) -> Unit,
+    onItemMove: (from: Int, to: Int) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val listState = rememberLazyListState(
@@ -131,34 +136,83 @@ internal fun VideoPlayerQueueContent(
                 onActionPressed = { if (it == VideoPlayerQueueSelectMenuAction) onSelectClick() },
             )
         }
-        LazyColumn(
-            state = listState,
-            modifier = Modifier.fillMaxWidth(),
-            contentPadding = WindowInsets.navigationBars.asPaddingValues(),
-        ) {
-            // Keyed on the player index rather than the media id, which is unique only by
-            // convention; a repeated key would fail the list.
-            itemsIndexed(items, key = { _, item -> item.playerIndex.value }) { index, item ->
-                val section = when {
-                    index < currentIndex -> QueueSection.Previous
-                    index == currentIndex -> QueueSection.Playing
-                    else -> QueueSection.Next
-                }
-                val isCurrent = section == QueueSection.Playing
-                QueueRow(
+        val hasUniqueHandles = remember(items) {
+            items.all { it.handle != null } && items.distinctBy { it.handle }.size == items.size
+        }
+        // A move is by player index, which is a move by row only when the two orders agree.
+        val canReorder = hasUniqueHandles && remember(items) {
+            items.zipWithNext().all { (a, b) -> a.playerIndex.value < b.playerIndex.value }
+        }
+        // Reordered at once on each step of a drag. The next queue from the player replaces it.
+        var localItems by remember(items, currentIndex) { mutableStateOf(items) }
+        val rows = remember(localItems, currentIndex) {
+            localItems.mapIndexed { index, item ->
+                QueueRowModel.Video(
                     item = item,
-                    section = section,
-                    isFirst = index == 0,
-                    isLast = index == items.lastIndex,
-                    isSelectable = isSelectMode && !isCurrent && item.handle != null,
-                    isSelected = item.handle in selectedHandles,
-                    subtitle = if (isCurrent) {
-                        val duration = item.durationMs ?: currentDurationMs.takeIf { it > 0 } ?: 0L
-                        "${formatPlaybackTime(currentPositionMs)} / ${formatPlaybackTime(duration)}"
-                    } else {
-                        item.durationMs?.let { formatPlaybackTime(it) }.orEmpty()
+                    section = when {
+                        index < currentIndex -> QueueSection.Previous
+                        index == currentIndex -> QueueSection.Playing
+                        else -> QueueSection.Next
                     },
-                    onClick = { onItemClick(item) },
+                    isFirst = index == 0,
+                    isLast = index == localItems.lastIndex,
+                )
+            } + QueueRowModel.BottomInset
+        }
+        MegaReorderableLazyColumn(
+            items = rows,
+            // A handle stays with its row through a move and a player index does not, so a queue
+            // that cannot be keyed on handles is not reordered.
+            key = { row ->
+                when (row) {
+                    is QueueRowModel.Video ->
+                        row.item.handle.takeIf { hasUniqueHandles } ?: row.item.playerIndex.value
+
+                    QueueRowModel.BottomInset -> BOTTOM_INSET_KEY
+                }
+            },
+            lazyListState = listState,
+            modifier = Modifier.fillMaxWidth(),
+            onMove = { from, to ->
+                val upcoming = currentIndex + 1..localItems.lastIndex
+                if (from.index in upcoming && to.index in upcoming) {
+                    localItems = localItems.toMutableList().apply {
+                        add(to.index, removeAt(from.index))
+                    }
+                    onItemMove(from.index, to.index)
+                }
+            },
+            dragEnabled = {
+                canReorder && it is QueueRowModel.Video && it.section == QueueSection.Next
+            },
+            // The rows of the live queue change places without an animation.
+            itemAnimationEnabled = false,
+        ) { row ->
+            when (row) {
+                is QueueRowModel.Video -> {
+                    val isCurrent = row.section == QueueSection.Playing
+                    QueueRow(
+                        item = row.item,
+                        section = row.section,
+                        isFirst = row.isFirst,
+                        isLast = row.isLast,
+                        isDraggable = canReorder && row.section == QueueSection.Next,
+                        isSelectable = isSelectMode && !isCurrent && row.item.handle != null,
+                        isSelected = row.item.handle in selectedHandles,
+                        subtitle = if (isCurrent) {
+                            val duration =
+                                row.item.durationMs ?: currentDurationMs.takeIf { it > 0 } ?: 0L
+                            "${formatPlaybackTime(currentPositionMs)} / ${formatPlaybackTime(duration)}"
+                        } else {
+                            row.item.durationMs?.let { formatPlaybackTime(it) }.orEmpty()
+                        },
+                        onClick = { onItemClick(row.item) },
+                    )
+                }
+
+                // The last row ends above the navigation bar, and the rows scroll under it.
+                QueueRowModel.BottomInset -> Spacer(
+                    modifier = Modifier.windowInsetsBottomHeight(WindowInsets.navigationBars),
                 )
             }
         }
@@ -167,12 +221,24 @@ internal fun VideoPlayerQueueContent(
 
 private enum class QueueSection { Previous, Playing, Next }
 
+private sealed interface QueueRowModel {
+    data class Video(
+        val item: VideoQueueItem,
+        val section: QueueSection,
+        val isFirst: Boolean,
+        val isLast: Boolean,
+    ) : QueueRowModel
+
+    data object BottomInset : QueueRowModel
+}
+
 @Composable
 private fun QueueRow(
     item: VideoQueueItem,
     section: QueueSection,
     isFirst: Boolean,
     isLast: Boolean,
+    isDraggable: Boolean,
     isSelectable: Boolean,
     isSelected: Boolean,
     subtitle: String,
@@ -239,7 +305,7 @@ private fun QueueRow(
                     maxLines = 1,
                 )
             }
-            if (section == QueueSection.Next) {
+            if (isDraggable) {
                 MegaIcon(
                     imageVector = IconPack.Medium.Thin.Outline.Menu01,
                     tint = IconColor.OnColor,
@@ -379,3 +445,5 @@ const val VIDEO_PLAYER_QUEUE_REORDER_TEST_TAG = "video_player:queue_reorder"
 
 /** Test tag for the paused badge on the current row's thumbnail. */
 const val VIDEO_PLAYER_QUEUE_PAUSED_BADGE_TEST_TAG = "video_player:queue_paused_badge"
+
+private const val BOTTOM_INSET_KEY = "bottom_inset"

@@ -82,6 +82,7 @@ internal fun VideoPlayerScreen(
     onQueueBackClick: () -> Unit,
     onQueueSelectClick: () -> Unit,
     onQueueRemoveClick: () -> Unit,
+    onQueueItemMove: (from: Int, to: Int) -> Unit,
     onQueueItemClick: (VideoQueueItem) -> Unit,
     modifier: Modifier = Modifier,
     onSaveToMegaClick: (() -> Unit)? = null,
@@ -111,6 +112,7 @@ internal fun VideoPlayerScreen(
             onQueueBackClick = onQueueBackClick,
             onQueueSelectClick = onQueueSelectClick,
             onQueueRemoveClick = onQueueRemoveClick,
+            onQueueItemMove = onQueueItemMove,
             onQueueItemClick = onQueueItemClick,
             modifier = modifier,
             onSaveToMegaClick = onSaveToMegaClick,
@@ -138,6 +140,7 @@ private fun VideoPlayerContent(
     onQueueBackClick: () -> Unit,
     onQueueSelectClick: () -> Unit,
     onQueueRemoveClick: () -> Unit,
+    onQueueItemMove: (from: Int, to: Int) -> Unit,
     onQueueItemClick: (VideoQueueItem) -> Unit,
     modifier: Modifier = Modifier,
     onSaveToMegaClick: (() -> Unit)? = null,
@@ -283,6 +286,7 @@ private fun VideoPlayerContent(
                     onBackClick = onQueueBackClick,
                     onSelectClick = onQueueSelectClick,
                     onRemoveClick = onQueueRemoveClick,
+                    onItemMove = onQueueItemMove,
                     onItemClick = onQueueItemClick,
                 )
             }
@@ -362,6 +366,7 @@ private fun VideoPlayerScreenExternalFilePreview() {
             onQueueBackClick = {},
             onQueueSelectClick = {},
             onQueueRemoveClick = {},
+            onQueueItemMove = { _, _ -> },
             onQueueItemClick = {},
             onSaveToMegaClick = {},
         )

@@ -27,6 +27,7 @@ import org.junit.jupiter.api.TestInstance
 import org.junit.jupiter.api.extension.ExtendWith
 import org.junit.jupiter.params.ParameterizedTest
 import org.junit.jupiter.params.provider.Arguments
+import org.junit.jupiter.params.provider.CsvSource
 import org.junit.jupiter.params.provider.MethodSource
 import org.mockito.kotlin.any
 import org.mockito.kotlin.atLeastOnce
@@ -1067,6 +1068,48 @@ internal class VideoMediaControllerFacadeTest {
         underTest.removeItems(setOf(PlayerIndex(1)))
 
         verify(controller, never()).removeMediaItems(any(), any())
+    }
+
+    @Test
+    fun `test that moveItem moves the item in the player`() = runTest {
+        connected()
+        whenever(controller.mediaItemCount).thenReturn(4)
+
+        underTest.moveItem(PlayerIndex(1), PlayerIndex(3))
+
+        verify(controller).moveMediaItem(1, 3)
+    }
+
+    @ParameterizedTest(name = "from {0} to {1}")
+    @CsvSource("-1, 2", "4, 2", "1, -1", "1, 4", "2, 2")
+    fun `test that moveItem ignores an index the player does not hold and a move to the same index`(
+        from: Int,
+        to: Int,
+    ) = runTest {
+        connected()
+        whenever(controller.mediaItemCount).thenReturn(4)
+
+        underTest.moveItem(PlayerIndex(from), PlayerIndex(to))
+
+        verify(controller, never()).moveMediaItem(any(), any())
+    }
+
+    @Test
+    fun `test that moveItem does nothing before the controller connects`() = runTest {
+        underTest.moveItem(PlayerIndex(1), PlayerIndex(2))
+        connected()
+
+        verify(controller, never()).moveMediaItem(any(), any())
+    }
+
+    @Test
+    fun `test that moveItem does nothing after release`() = runTest {
+        connected()
+        underTest.release()
+
+        underTest.moveItem(PlayerIndex(1), PlayerIndex(2))
+
+        verify(controller, never()).moveMediaItem(any(), any())
     }
 
     private fun playbackStates(): Stream<Arguments> = Stream.of(

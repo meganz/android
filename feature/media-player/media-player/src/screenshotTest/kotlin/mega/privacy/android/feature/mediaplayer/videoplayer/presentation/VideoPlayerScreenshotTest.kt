@@ -50,6 +50,7 @@ class VideoPlayerScreenshotTest {
                 onQueueBackClick = {},
                 onQueueSelectClick = {},
                 onQueueRemoveClick = {},
+                onQueueItemMove = { _, _ -> },
                 onQueueItemClick = {},
             )
         }
@@ -79,6 +80,7 @@ class VideoPlayerScreenshotTest {
                 onQueueBackClick = {},
                 onQueueSelectClick = {},
                 onQueueRemoveClick = {},
+                onQueueItemMove = { _, _ -> },
                 onQueueItemClick = {},
             )
         }
@@ -108,6 +110,7 @@ class VideoPlayerScreenshotTest {
                 onQueueBackClick = {},
                 onQueueSelectClick = {},
                 onQueueRemoveClick = {},
+                onQueueItemMove = { _, _ -> },
                 onQueueItemClick = {},
             )
         }
@@ -148,6 +151,7 @@ class VideoPlayerScreenshotTest {
                 onQueueBackClick = {},
                 onQueueSelectClick = {},
                 onQueueRemoveClick = {},
+                onQueueItemMove = { _, _ -> },
                 onQueueItemClick = {},
             )
         }
@@ -181,6 +185,7 @@ class VideoPlayerScreenshotTest {
                 onQueueBackClick = {},
                 onQueueSelectClick = {},
                 onQueueRemoveClick = {},
+                onQueueItemMove = { _, _ -> },
                 onQueueItemClick = {},
                 onSaveToMegaClick = {},
             )
@@ -219,6 +224,7 @@ class VideoPlayerScreenshotTest {
                 onQueueBackClick = {},
                 onQueueSelectClick = {},
                 onQueueRemoveClick = {},
+                onQueueItemMove = { _, _ -> },
                 onQueueItemClick = {},
             )
         }
@@ -251,7 +257,7 @@ class VideoPlayerScreenshotTest {
                     queueItems = List(5) { index ->
                         VideoQueueItem(
                             name = "video$index.mp4",
-                            handle = null,
+                            handle = index.toLong(),
                             durationMs = 225_000L,
                             playerIndex = PlayerIndex(index),
                         )
@@ -277,6 +283,7 @@ class VideoPlayerScreenshotTest {
                 onQueueBackClick = {},
                 onQueueSelectClick = {},
                 onQueueRemoveClick = {},
+                onQueueItemMove = { _, _ -> },
                 onQueueItemClick = {},
             )
         }
@@ -321,6 +328,7 @@ class VideoPlayerScreenshotTest {
                 onQueueBackClick = {},
                 onQueueSelectClick = {},
                 onQueueRemoveClick = {},
+                onQueueItemMove = { _, _ -> },
                 onQueueItemClick = {},
             )
         }
@@ -365,6 +373,7 @@ class VideoPlayerScreenshotTest {
                 onQueueBackClick = {},
                 onQueueSelectClick = {},
                 onQueueRemoveClick = {},
+                onQueueItemMove = { _, _ -> },
                 onQueueItemClick = {},
             )
         }

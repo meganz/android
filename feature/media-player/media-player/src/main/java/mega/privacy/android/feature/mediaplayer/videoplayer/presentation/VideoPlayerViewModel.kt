@@ -305,6 +305,21 @@ internal class VideoPlayerViewModel @AssistedInject constructor(
     }
 
     /**
+     * Moves the row at [from] to the row at [to]. Only a row after the playing one moves, and it
+     * stays after it, as in the live player. A shuffled queue is not reordered, as in the live
+     * player, because the player moves an item by its index and not by its row.
+     */
+    fun onQueueItemMove(from: Int, to: Int) = withResolvedLaunch {
+        val state = uiState.value as? VideoPlayerUiState.Data ?: return@withResolvedLaunch
+        val upcoming = state.currentQueueIndex + 1..state.queueItems.lastIndex
+        if (!queueShown.value || from !in upcoming || to !in upcoming) return@withResolvedLaunch
+        val isInPlayerOrder = state.queueItems.zipWithNext()
+            .all { (a, b) -> a.playerIndex.value < b.playerIndex.value }
+        if (!isInPlayerOrder) return@withResolvedLaunch
+        gateway.moveItem(state.queueItems[from].playerIndex, state.queueItems[to].playerIndex)
+    }
+
+    /**
      * Selects [item], or takes it out of the selection. The playing item cannot be selected, as
      * in the live player.
      */

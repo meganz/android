@@ -113,6 +113,7 @@ internal fun VideoPlayerRoute(
         onQueueBackClick = viewModel::onQueueBackClick,
         onQueueSelectClick = viewModel::onQueueSelectClick,
         onQueueRemoveClick = viewModel::onQueueRemoveClick,
+        onQueueItemMove = viewModel::onQueueItemMove,
         onQueueItemClick = viewModel::onQueueItemClick,
         onSaveToMegaClick = onSaveToMegaClick,
     )
