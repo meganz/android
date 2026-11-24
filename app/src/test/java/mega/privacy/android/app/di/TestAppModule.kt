@@ -13,6 +13,7 @@ import mega.privacy.android.core.sharedcomponents.container.AppContainerProvider
 import mega.privacy.android.data.database.LegacyDatabaseMigration
 import mega.privacy.android.data.qualifier.MegaApi
 import mega.privacy.android.data.qualifier.MegaApiFolder
+import mega.privacy.android.data.qualifier.MegaApiOtherAccount
 import mega.privacy.android.domain.usecase.MonitorThemeModeUseCase
 import mega.privacy.android.domain.usecase.login.DisableChatApiUseCase
 import mega.privacy.android.navigation.MegaActivityResultContract
@@ -42,8 +43,16 @@ object TestAppModule {
     @Provides
     fun provideMegaApiFolder(): MegaApiAndroid = mock()
 
+    @MegaApiOtherAccount
+    @Provides
+    fun provideMegaApiOtherAccount(): MegaApiAndroid = mock()
+
     @Provides
     fun provideMegaChatApi(): MegaChatApiAndroid = mock()
+
+    @MegaApiOtherAccount
+    @Provides
+    fun provideMegaChatApiOtherAccount(): MegaChatApiAndroid = mock()
 
     @Provides
     fun providePreferences(): SharedPreferences = mock()

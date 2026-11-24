@@ -59,6 +59,7 @@ import mega.privacy.android.data.filewrapper.FileWrapper
 import mega.privacy.android.data.gateway.FileGateway
 import mega.privacy.android.data.qualifier.MegaApi
 import mega.privacy.android.data.qualifier.MegaApiFolder
+import mega.privacy.android.data.qualifier.MegaApiOtherAccount
 import mega.privacy.android.domain.usecase.account.MonitorAchievementsEnabledUseCase
 import mega.privacy.android.domain.usecase.account.contactrequest.MonitorContactRequestsUseCase
 import mega.privacy.android.domain.usecase.login.DisableChatApiUseCase
@@ -102,11 +103,31 @@ internal class AppModule {
         return MegaApiAndroid(MegaApplication.APP_KEY, BuildConfig.USER_AGENT, path)
     }
 
+    /**
+     * Uses the base path of the [MegaApi] instance, because an SDK instance removes the cache of a
+     * session only from the base path of that SDK instance.
+     */
+    @MegaApiOtherAccount
+    @Singleton
+    @Provides
+    fun provideMegaApiOtherAccount(@ApplicationContext context: Context): MegaApiAndroid {
+        NativeLibraryLoader.awaitLoaded()
+        val userAgent = "${BuildConfig.USER_AGENT} ${BuildConfig.ENVIRONMENT}".trim()
+        return MegaApiAndroid(MegaApplication.APP_KEY, userAgent, "${context.dataDir.path}/")
+    }
+
     @Singleton
     @Provides
     fun provideMegaChatApi(@MegaApi megaApi: MegaApiAndroid): MegaChatApiAndroid {
         return MegaChatApiAndroid(megaApi)
     }
+
+    @MegaApiOtherAccount
+    @Singleton
+    @Provides
+    fun provideMegaChatApiOtherAccount(
+        @MegaApiOtherAccount megaApi: MegaApiAndroid,
+    ): MegaChatApiAndroid = MegaChatApiAndroid(megaApi)
 
     @Singleton
     @Provides

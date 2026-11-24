@@ -27,6 +27,7 @@ import mega.privacy.android.data.facade.FirebaseRemoteConfigFacade
 import mega.privacy.android.data.facade.HttpConnectionFacade
 import mega.privacy.android.data.facade.MediaRecorderFacade
 import mega.privacy.android.data.facade.MegaApiFolderFacade
+import mega.privacy.android.data.facade.MegaApiOtherAccountFacade
 import mega.privacy.android.data.facade.MegaLocalRoomFacade
 import mega.privacy.android.data.facade.MegaLocalStorageFacade
 import mega.privacy.android.data.facade.NotificationsFacade
@@ -81,6 +82,7 @@ import mega.privacy.android.data.gateway.ZipArchiveGateway
 import mega.privacy.android.data.gateway.ZipDestinationGateway
 import mega.privacy.android.data.gateway.ZipFileCompressionGateway
 import mega.privacy.android.data.gateway.api.MegaApiFolderGateway
+import mega.privacy.android.data.gateway.api.MegaApiOtherAccountGateway
 import mega.privacy.android.data.gateway.api.StreamingGateway
 import mega.privacy.android.data.gateway.chat.ChatStorageGateway
 import mega.privacy.android.data.gateway.contact.ContactGateway
@@ -202,6 +204,11 @@ internal abstract class GatewayModule {
     @Binds
     @Singleton
     abstract fun bindRegisteredAccountsGateway(implementation: RegisteredAccountsFacade): RegisteredAccountsGateway
+
+    @Binds
+    abstract fun bindMegaApiOtherAccountGateway(
+        implementation: MegaApiOtherAccountFacade,
+    ): MegaApiOtherAccountGateway
 
     @Binds
     @Singleton

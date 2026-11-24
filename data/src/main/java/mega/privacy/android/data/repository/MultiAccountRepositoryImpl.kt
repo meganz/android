@@ -3,9 +3,11 @@ package mega.privacy.android.data.repository
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.withContext
 import mega.privacy.android.data.gateway.DeviceGateway
-import mega.privacy.android.data.gateway.api.MegaApiGateway
 import mega.privacy.android.data.gateway.RegisteredAccountsGateway
+import mega.privacy.android.data.gateway.api.MegaApiGateway
+import mega.privacy.android.data.gateway.api.MegaApiOtherAccountGateway
 import mega.privacy.android.domain.entity.AccountType
+import mega.privacy.android.domain.entity.account.AccountSession
 import mega.privacy.android.domain.entity.account.RegisteredAccount
 import mega.privacy.android.domain.entity.user.UserId
 import mega.privacy.android.domain.qualifier.IoDispatcher
@@ -18,6 +20,7 @@ import javax.inject.Inject
  */
 internal class MultiAccountRepositoryImpl @Inject constructor(
     private val registeredAccountsGateway: RegisteredAccountsGateway,
+    private val megaApiOtherAccountGateway: MegaApiOtherAccountGateway,
     private val megaApiGateway: MegaApiGateway,
     private val deviceGateway: DeviceGateway,
     @IoDispatcher private val ioDispatcher: CoroutineDispatcher,
@@ -28,6 +31,13 @@ internal class MultiAccountRepositoryImpl @Inject constructor(
             ?.let(::UserId) ?: return@withContext
         val email = megaApiGateway.accountEmail?.takeIf { it.isNotBlank() } ?: return@withContext
         val session = megaApiGateway.dumpSession?.takeIf { it.isNotBlank() } ?: return@withContext
+        register(userId, email, session)
+    }
+
+    override suspend fun registerAccount(userId: UserId, email: String, session: String) =
+        withContext(ioDispatcher) { register(userId, email, session) }
+
+    private suspend fun register(userId: UserId, email: String, session: String) {
         val loginTime = deviceGateway.getCurrentTimeInMillis()
         registeredAccountsGateway.updateAccount(userId) { existing ->
             RegisteredAccount(
@@ -64,4 +74,19 @@ internal class MultiAccountRepositoryImpl @Inject constructor(
                 it?.copy(fullName = fullName.ifBlank { null })
             }
         }
+
+    override suspend fun logInToAccountToAdd(
+        email: String,
+        password: String,
+        pin: String?,
+    ): AccountSession = megaApiOtherAccountGateway.login(email, password, pin)
+
+    override suspend fun validateSession(session: String) =
+        megaApiOtherAccountGateway.validateSession(session)
+
+    override suspend fun logOutSession(session: String) = withContext(ioDispatcher) {
+        // The logout would sign out the signed-in account and delete the cache that it uses.
+        require(session != megaApiGateway.dumpSession) { "The session of the signed-in account" }
+        megaApiOtherAccountGateway.logout(session)
+    }
 }

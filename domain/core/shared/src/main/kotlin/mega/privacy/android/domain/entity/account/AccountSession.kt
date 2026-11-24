@@ -1,7 +1,7 @@
 package mega.privacy.android.domain.entity.account
 
 /**
- * Account session of the current logged in account.
+ * Session of an account.
  *
  * @property email    User's email.
  * @property session  User's session.
