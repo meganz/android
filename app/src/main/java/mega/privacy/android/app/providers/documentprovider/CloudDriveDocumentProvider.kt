@@ -509,9 +509,10 @@ class CloudDriveDocumentProvider : DocumentsProvider() {
         }
 
         trackFolderOpenIfNew(parentDocumentId)
+        val sessionAtQuery = dataProvider.sessionState.value
         val result = childDocumentsCursor(parentDocumentId, projection)
         setNotificationUriForChildDocuments(parentDocumentId, result)
-        listenForChildDocumentChanges(parentDocumentId)
+        listenForChildDocumentChanges(parentDocumentId, sessionAtQuery)
         return result
     }
 
@@ -598,9 +599,24 @@ class CloudDriveDocumentProvider : DocumentsProvider() {
         }
     }
 
-    private fun listenForChildDocumentChanges(parentDocumentId: String) {
+    private fun listenForChildDocumentChanges(
+        parentDocumentId: String,
+        sessionAtQuery: CloudDriveSessionState,
+    ) {
         childDocumentsNotifyJob?.cancel()
         childDocumentsNotifyJob = applicationScope.launch {
+            // If the cursor was returned while the session was Initialising and the session then
+            // changes to Offline, PasscodeLockEnabled or NotLoggedIn, `childrenState` never sends
+            // a matching `ChildrenSlot`, so the client keeps showing the loading cursor. Notify
+            // only on a change from `sessionAtQuery`, so that the re-query in the same state does
+            // not notify again in a loop.
+            launch {
+                dataProvider.sessionState.first {
+                    it != sessionAtQuery && it.hasNoChildrenSlot()
+                }
+                delay(NOTIFY_DELAY_MS)
+                notifyChildDocumentsChanged(parentDocumentId)
+            }
             dataProvider.childrenState.collect { slot ->
                 val matches = when (slot) {
                     is ChildrenSlot.Loaded -> slot.parentDocumentId == parentDocumentId
@@ -614,6 +630,11 @@ class CloudDriveDocumentProvider : DocumentsProvider() {
             }
         }
     }
+
+    private fun CloudDriveSessionState.hasNoChildrenSlot(): Boolean =
+        this is CloudDriveSessionState.Offline ||
+                this is CloudDriveSessionState.PasscodeLockEnabled ||
+                this == CloudDriveSessionState.NotLoggedIn
 
     private fun loadChildrenAsync(
         parentId: String,

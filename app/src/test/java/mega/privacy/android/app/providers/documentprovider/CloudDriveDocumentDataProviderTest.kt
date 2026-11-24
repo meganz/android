@@ -2,6 +2,8 @@ package mega.privacy.android.app.providers.documentprovider
 
 import android.content.Context
 import android.net.ConnectivityManager
+import android.net.Network
+import android.net.NetworkCapabilities
 import android.provider.DocumentsContract.Document
 import app.cash.turbine.test
 import com.google.common.truth.Truth.assertThat
@@ -218,6 +220,57 @@ class CloudDriveDocumentDataProviderTest {
 
             verify(connectivityManager).registerDefaultNetworkCallback(any())
         }
+
+    @Test
+    fun `test that sessionState is Offline when monitorConnectivity starts without an active network`() =
+        runTest {
+            whenever(getRootNodeIdUseCase()).thenReturn(ROOT_NODE_ID)
+            whenever(getAccountCredentialsUseCase()).thenReturn(mockedCredentials)
+            val connectivityManager = mock<ConnectivityManager> {
+                on { activeNetwork } doReturn null
+            }
+
+            underTest.monitorConnectivity(mockContext(connectivityManager))
+            advanceUntilIdle()
+
+            underTest.sessionState.test {
+                skipItems(1) // skip Initialising
+                assertThat(awaitItem()).isEqualTo(
+                    CloudDriveSessionState.Offline("test@mega.co.nz")
+                )
+                cancelAndIgnoreRemainingEvents()
+            }
+        }
+
+    @Test
+    fun `test that sessionState is Ready when monitorConnectivity starts with an internet network`() =
+        runTest {
+            whenever(getRootNodeIdUseCase()).thenReturn(ROOT_NODE_ID)
+            whenever(getAccountCredentialsUseCase()).thenReturn(mockedCredentials)
+            val network = mock<Network>()
+            val capabilities = mock<NetworkCapabilities> {
+                on { hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET) } doReturn true
+            }
+            val connectivityManager = mock<ConnectivityManager> {
+                on { activeNetwork } doReturn network
+                on { getNetworkCapabilities(network) } doReturn capabilities
+            }
+
+            underTest.monitorConnectivity(mockContext(connectivityManager))
+            advanceUntilIdle()
+
+            underTest.sessionState.test {
+                skipItems(1) // skip Initialising
+                assertThat(awaitItem()).isInstanceOf(CloudDriveSessionState.Ready::class.java)
+                cancelAndIgnoreRemainingEvents()
+            }
+        }
+
+    private fun mockContext(connectivityManager: ConnectivityManager) = mock<Context> {
+        on { getSystemService(ConnectivityManager::class.java) } doReturn connectivityManager
+        on { getSystemServiceName(ConnectivityManager::class.java) } doReturn Context.CONNECTIVITY_SERVICE
+        on { getSystemService(Context.CONNECTIVITY_SERVICE) } doReturn connectivityManager
+    }
 
     // region sessionState
 

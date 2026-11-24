@@ -165,9 +165,17 @@ class CloudDriveDocumentDataProvider @Inject constructor(
                 )
             }
         }
+        // `registerDefaultNetworkCallback` does not call `callback` if no network is available at
+        // registration, so send the internet capability of the active network first. Otherwise,
+        // after a cold start without a network, `sessionState` never changes to Offline.
+        connectivityManager?.let { trySend(it.hasInternetCapability()) }
         connectivityManager?.registerDefaultNetworkCallback(callback)
         awaitClose { connectivityManager?.unregisterNetworkCallback(callback) }
     }
+
+    private fun ConnectivityManager.hasInternetCapability(): Boolean =
+        activeNetwork?.let { getNetworkCapabilities(it) }
+            ?.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET) == true
 
     private val refreshRootNodeChannel =
         Channel<Unit>(1, onBufferOverflow = BufferOverflow.DROP_LATEST)

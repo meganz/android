@@ -141,6 +141,15 @@ class CloudDriveDocumentProviderTest {
         )
     }
 
+    private fun notifiedUris() =
+        shadowOf(ApplicationProvider.getApplicationContext<Context>().contentResolver)
+            .notifiedUris.map { it.uri }
+
+    private fun rootChildDocumentsUri() = DocumentsContract.buildChildDocumentsUri(
+        BuildConfig.CLOUD_DRIVE_DOCUMENT_PROVIDER_AUTHORITY,
+        CLOUD_DRIVE_ROOT_ID,
+    )
+
     @Test
     fun `test that onCreate returns true`() = runTest {
         createProvider()
@@ -548,6 +557,30 @@ class CloudDriveDocumentProviderTest {
                 .getString(sharedR.string.saf_passcode_lock_enabled_message)
             assertThat(cursor.extras?.getString(DocumentsContract.EXTRA_ERROR))
                 .isEqualTo(passcodeLockEnabledMessage)
+        }
+
+    @Test
+    fun `test that queryChildDocuments notifies the children uri when session changes from Initialising to Offline`() =
+        runTest {
+            createProvider()
+
+            underTest.queryChildDocuments(parentDocumentId = CLOUD_DRIVE_ROOT_ID, null, null)
+            sessionState.value = CloudDriveSessionState.Offline("test@mega.co.nz")
+            testScheduler.advanceUntilIdle()
+
+            assertThat(notifiedUris()).contains(rootChildDocumentsUri())
+        }
+
+    @Test
+    fun `test that queryChildDocuments does not notify the children uri when session is Offline at query time`() =
+        runTest {
+            sessionState.value = CloudDriveSessionState.Offline("test@mega.co.nz")
+            createProvider()
+
+            underTest.queryChildDocuments(parentDocumentId = CLOUD_DRIVE_ROOT_ID, null, null)
+            testScheduler.advanceUntilIdle()
+
+            assertThat(notifiedUris()).doesNotContain(rootChildDocumentsUri())
         }
 
     @Test
