@@ -3,6 +3,7 @@ package mega.privacy.android.feature.photos.presentation.timeline
 import android.Manifest.permission.POST_NOTIFICATIONS
 import android.annotation.SuppressLint
 import android.app.Activity
+import android.content.ActivityNotFoundException
 import android.content.Intent
 import android.os.Build
 import android.provider.Settings
@@ -23,17 +24,20 @@ import kotlinx.coroutines.launch
 import mega.android.core.ui.components.LocalSnackBarHostState
 import mega.android.core.ui.extensions.showAutoDurationSnackbar
 import mega.privacy.android.core.sharedcomponents.permission.getCameraUploadsPermissions
+import mega.privacy.android.domain.entity.backgroundwork.BackgroundRestriction
 import mega.privacy.android.feature.photos.presentation.MediaCameraUploadUiState
 import mega.privacy.android.shared.resources.R as sharedR
 import timber.log.Timber
 
 /**
  * The callbacks [mega.privacy.android.feature.photos.presentation.timeline.component.CameraUploadsBanner]
- * needs to request the Camera Uploads media permissions and, on API 33+, the notification permission.
+ * needs to request the Camera Uploads media permissions, on API 33+ the notification permission,
+ * and to open the settings screen that removes a background restriction.
  */
 internal class CameraUploadsBannerHandlers(
     val onChangeCameraUploadsPermissions: () -> Unit,
     val onRequestNotificationPermission: () -> Unit,
+    val onOpenBackgroundRestrictionSettings: (BackgroundRestriction) -> Unit,
 )
 
 /**
@@ -100,7 +104,36 @@ internal fun rememberCameraUploadsBannerHandlers(
                 }
             }
         },
+        onOpenBackgroundRestrictionSettings = { restriction ->
+            activity?.openBackgroundRestrictionSettings(restriction)
+        },
     )
+}
+
+/**
+ * Opens the battery optimisation list instead of the direct exemption dialog, because the Play
+ * policy for that dialog does not clearly cover Camera Uploads.
+ */
+private fun Activity.openBackgroundRestrictionSettings(restriction: BackgroundRestriction) {
+    val appDetailsIntent = Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS).apply {
+        data = "package:$packageName".toUri()
+    }
+    val intent = when (restriction) {
+        BackgroundRestriction.BatteryOptimised ->
+            Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS)
+
+        BackgroundRestriction.BackgroundRestricted -> appDetailsIntent
+    }
+    runCatching { startActivity(intent) }
+        .recoverCatching {
+            // Some devices have no battery optimisation list. App info shows the battery settings.
+            if (it is ActivityNotFoundException && intent !== appDetailsIntent) {
+                startActivity(appDetailsIntent)
+            } else {
+                throw it
+            }
+        }
+        .onFailure { Timber.e(it, "Failed to open the background restriction settings") }
 }
 
 @SuppressLint("QueryPermissionsNeeded")

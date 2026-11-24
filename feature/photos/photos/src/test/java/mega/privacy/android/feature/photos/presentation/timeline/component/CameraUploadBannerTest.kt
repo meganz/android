@@ -3,6 +3,7 @@ package mega.privacy.android.feature.photos.presentation.timeline.component
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.ComposeContentTestRule
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -10,6 +11,7 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import mega.privacy.android.analytics.Analytics
 import mega.privacy.android.analytics.tracker.AnalyticsTracker
+import mega.privacy.android.domain.entity.backgroundwork.BackgroundRestriction
 import mega.privacy.android.feature.photos.presentation.CUStatusUiState
 import mega.privacy.android.shared.resources.R as SharedR
 import org.junit.Before
@@ -190,6 +192,142 @@ class CameraUploadBannerTest {
         }
     }
 
+    @Test
+    fun `test that the background restriction banner is shown for a battery optimised app`() {
+        composeRuleScope {
+            setBanner(backgroundRestriction = BackgroundRestriction.BatteryOptimised)
+
+            onNodeWithTag(TIMELINE_CAMERA_UPLOADS_BACKGROUND_RESTRICTION_BANNER_TEST_TAG)
+                .assertIsDisplayed()
+            onNodeWithText(
+                context.getString(SharedR.string.camera_uploads_battery_optimised_banner_description)
+            ).assertIsDisplayed()
+        }
+    }
+
+    @Test
+    fun `test that the background restriction banner is shown for a background restricted app`() {
+        composeRuleScope {
+            setBanner(backgroundRestriction = BackgroundRestriction.BackgroundRestricted)
+
+            onNodeWithTag(TIMELINE_CAMERA_UPLOADS_BACKGROUND_RESTRICTION_BANNER_TEST_TAG)
+                .assertIsDisplayed()
+            onNodeWithText(
+                context.getString(SharedR.string.camera_uploads_background_restricted_banner_description)
+            ).assertIsDisplayed()
+        }
+    }
+
+    @Test
+    fun `test that the background restriction banner is hidden when there is no restriction`() {
+        composeRuleScope {
+            setBanner(backgroundRestriction = null)
+
+            onNodeWithTag(TIMELINE_CAMERA_UPLOADS_BACKGROUND_RESTRICTION_BANNER_TEST_TAG)
+                .assertDoesNotExist()
+        }
+    }
+
+    @Test
+    fun `test that the background restriction banner is hidden while a warning shows`() {
+        composeRuleScope {
+            setBanner(
+                status = CUStatusUiState.Warning.BatteryLevelTooLow,
+                backgroundRestriction = BackgroundRestriction.BatteryOptimised,
+            )
+
+            onNodeWithTag(TIMELINE_CAMERA_UPLOADS_LOW_BATTERY_BANNER_TEST_TAG).assertIsDisplayed()
+            onNodeWithTag(TIMELINE_CAMERA_UPLOADS_BACKGROUND_RESTRICTION_BANNER_TEST_TAG)
+                .assertDoesNotExist()
+        }
+    }
+
+    @Test
+    fun `test that the background restriction banner is shown when the warning is dismissed`() {
+        composeRuleScope {
+            setBanner(
+                status = CUStatusUiState.Warning.BatteryLevelTooLow,
+                isWarningDismissed = true,
+                backgroundRestriction = BackgroundRestriction.BatteryOptimised,
+            )
+
+            onNodeWithTag(TIMELINE_CAMERA_UPLOADS_BACKGROUND_RESTRICTION_BANNER_TEST_TAG)
+                .assertIsDisplayed()
+        }
+    }
+
+    @Test
+    fun `test that the background restriction banner is hidden while the enable banner shows`() {
+        composeRuleScope {
+            setBanner(
+                status = CUStatusUiState.Disabled(shouldNotifyUser = true),
+                backgroundRestriction = BackgroundRestriction.BatteryOptimised,
+            )
+
+            onNodeWithTag(TIMELINE_ENABLE_CAMERA_UPLOADS_BANNER_TEST_TAG).assertIsDisplayed()
+            onNodeWithTag(TIMELINE_CAMERA_UPLOADS_BACKGROUND_RESTRICTION_BANNER_TEST_TAG)
+                .assertDoesNotExist()
+        }
+    }
+
+    @Test
+    fun `test that the background restriction banner is shown while uploads are in progress`() {
+        composeRuleScope {
+            setBanner(
+                status = CUStatusUiState.UploadInProgress(progress = 0.5f, pending = 3),
+                backgroundRestriction = BackgroundRestriction.BatteryOptimised,
+            )
+
+            onNodeWithTag(TIMELINE_CAMERA_UPLOADS_BACKGROUND_RESTRICTION_BANNER_TEST_TAG)
+                .assertIsDisplayed()
+        }
+    }
+
+    @Test
+    fun `test that the background restriction banner is shown when the enable banner is not notified`() {
+        composeRuleScope {
+            setBanner(
+                status = CUStatusUiState.Disabled(shouldNotifyUser = false),
+                backgroundRestriction = BackgroundRestriction.BatteryOptimised,
+            )
+
+            onNodeWithTag(TIMELINE_CAMERA_UPLOADS_BACKGROUND_RESTRICTION_BANNER_TEST_TAG)
+                .assertIsDisplayed()
+        }
+    }
+
+    @Test
+    fun `test that the background restriction action passes the restriction`() {
+        val onBackgroundRestrictionAction = mock<(BackgroundRestriction) -> Unit>()
+        composeRuleScope {
+            setBanner(
+                backgroundRestriction = BackgroundRestriction.BackgroundRestricted,
+                onBackgroundRestrictionAction = onBackgroundRestrictionAction,
+            )
+
+            onNodeWithText(
+                context.getString(SharedR.string.camera_uploads_background_restriction_banner_action)
+            ).performClick()
+
+            verify(onBackgroundRestrictionAction).invoke(BackgroundRestriction.BackgroundRestricted)
+        }
+    }
+
+    @Test
+    fun `test that closing the background restriction banner calls the dismiss callback`() {
+        val onBackgroundRestrictionDismiss = mock<() -> Unit>()
+        composeRuleScope {
+            setBanner(
+                backgroundRestriction = BackgroundRestriction.BatteryOptimised,
+                onBackgroundRestrictionDismiss = onBackgroundRestrictionDismiss,
+            )
+
+            onNodeWithContentDescription(BANNER_CANCEL_DESCRIPTION).performClick()
+
+            verify(onBackgroundRestrictionDismiss).invoke()
+        }
+    }
+
     private fun ComposeContentTestRule.setBanner(
         status: CUStatusUiState = CUStatusUiState.None,
         onEnableCameraUploads: () -> Unit = {},
@@ -200,6 +338,9 @@ class CameraUploadBannerTest {
         onNavigateToCameraUploadsSettings: () -> Unit = {},
         onNavigateMobileDataSetting: () -> Unit = {},
         onNavigateUpgradeScreen: () -> Unit = {},
+        backgroundRestriction: BackgroundRestriction? = null,
+        onBackgroundRestrictionAction: (BackgroundRestriction) -> Unit = {},
+        onBackgroundRestrictionDismiss: () -> Unit = {},
     ) {
         setContent {
             CameraUploadsBanner(
@@ -211,8 +352,15 @@ class CameraUploadBannerTest {
                 onRequestNotificationPermission = onRequestNotificationPermission,
                 onNavigateToCameraUploadsSettings = onNavigateToCameraUploadsSettings,
                 onNavigateMobileDataSetting = onNavigateMobileDataSetting,
-                onNavigateUpgradeScreen = onNavigateUpgradeScreen
+                onNavigateUpgradeScreen = onNavigateUpgradeScreen,
+                backgroundRestriction = backgroundRestriction,
+                onBackgroundRestrictionAction = onBackgroundRestrictionAction,
+                onBackgroundRestrictionDismiss = onBackgroundRestrictionDismiss,
             )
         }
+    }
+
+    companion object {
+        private const val BANNER_CANCEL_DESCRIPTION = "Banner Cancel"
     }
 }

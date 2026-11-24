@@ -5349,4 +5349,10 @@
     <string name="settings_security_and_privacy_title">Security and privacy</string>
     <!-- Title of the top bar of the play queue of the video player, shown after the user taps "Select" and before any video is selected. -->
     <string name="video_player_queue_select_title">Select tracks</string>
+    <!-- Body of the banner on the Photos timeline shown when camera uploads keep running hours late because the system battery optimisation limits MEGA in the background. The action opens the battery optimisation list in the device settings. "Battery → Background usage limits → Sleeping apps" is the Samsung settings path; keep the arrows. -->
+    <string name="camera_uploads_battery_optimised_banner_description">Camera uploads are being delayed because your device limits MEGA in the background. Turn off battery optimisation for MEGA. On Samsung devices, also remove MEGA from Battery → Background usage limits → Sleeping apps.</string>
+    <!-- Body of the banner on the Photos timeline shown when camera uploads keep running hours late because background usage is restricted for MEGA. The action opens the MEGA app info screen in the device settings. "Battery → Background usage limits → Sleeping apps" is the Samsung settings path; keep the arrows. -->
+    <string name="camera_uploads_background_restricted_banner_description">Camera uploads are being delayed because MEGA can’t run in the background. In App info, allow background usage for MEGA. On Samsung devices, also remove MEGA from Battery → Background usage limits → Sleeping apps.</string>
+    <!-- Action of the banner on the Photos timeline that asks the user to let MEGA run in the background. Opens the device settings. -->
+    <string name="camera_uploads_background_restriction_banner_action">Open settings</string>
 </resources>

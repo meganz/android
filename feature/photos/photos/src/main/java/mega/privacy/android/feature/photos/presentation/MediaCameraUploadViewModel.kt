@@ -5,6 +5,7 @@ import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
 import de.palm.composestateevents.consumed
 import de.palm.composestateevents.triggered
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -22,6 +23,8 @@ import mega.privacy.android.domain.entity.camerauploads.CameraUploadsFinishedRea
 import mega.privacy.android.domain.entity.camerauploads.CameraUploadsRestartMode
 import mega.privacy.android.domain.entity.camerauploads.CameraUploadsStatusInfo
 import mega.privacy.android.domain.usecase.SetInitialCUPreferences
+import mega.privacy.android.domain.usecase.backgroundwork.GetBackgroundRestrictionPromptUseCase
+import mega.privacy.android.domain.usecase.backgroundwork.SetBackgroundRestrictionPromptDismissedUseCase
 import mega.privacy.android.domain.usecase.camerauploads.IsCameraUploadsEnabledUseCase
 import mega.privacy.android.domain.usecase.camerauploads.MonitorCameraUploadsStatusInfoUseCase
 import mega.privacy.android.domain.usecase.permisison.HasCameraUploadsPermissionUseCase
@@ -58,6 +61,8 @@ class MediaCameraUploadViewModel @Inject constructor(
     private val setEnableCameraUploadBannerDismissedTimestampUseCase: SetEnableCameraUploadBannerDismissedTimestampUseCase,
     private val hasCameraUploadsPermissionUseCase: HasCameraUploadsPermissionUseCase,
     private val hasNotificationPermissionUseCase: HasNotificationPermissionUseCase,
+    private val getBackgroundRestrictionPromptUseCase: GetBackgroundRestrictionPromptUseCase,
+    private val setBackgroundRestrictionPromptDismissedUseCase: SetBackgroundRestrictionPromptDismissedUseCase,
 ) : ViewModel() {
 
     // Due to time constraint, this approach will be updated to the lazy approach in phase 2.
@@ -68,6 +73,8 @@ class MediaCameraUploadViewModel @Inject constructor(
     )
 
     private var isCameraUploadsFirstSyncTriggered = false
+
+    private var isBackgroundRestrictionPromptDismissed = false
 
     private val permissionsStateFlow = MutableStateFlow(MediaCUPermissionsState.Unknown)
     private val notificationPermissionFlow = MutableStateFlow<Boolean?>(null)
@@ -339,6 +346,37 @@ class MediaCameraUploadViewModel @Inject constructor(
                 isWarningBannerDismissed = false,
                 revealWarningBannerRequest = it.revealWarningBannerRequest + 1,
             )
+        }
+    }
+
+    /**
+     * Reads whether the timeline must ask the user to remove a background restriction. The UI
+     * calls this on every resume, so the banner hides after the user returns from Settings.
+     * A failed check hides the banner, because the app can be exempt by then.
+     */
+    internal fun checkBackgroundRestriction() {
+        viewModelScope.launch {
+            val restriction = runCatching { getBackgroundRestrictionPromptUseCase() }
+                .onFailure {
+                    if (it is CancellationException) throw it
+                    Timber.e(it, "Unable to check the background restriction prompt")
+                }
+                .getOrNull()
+            // The dismissal write can still be in progress, so the stored time can be stale.
+            val prompt = restriction.takeUnless { isBackgroundRestrictionPromptDismissed }
+            _uiState.update { it.copy(backgroundRestrictionPrompt = prompt) }
+        }
+    }
+
+    internal fun dismissBackgroundRestrictionPrompt() {
+        isBackgroundRestrictionPromptDismissed = true
+        _uiState.update { it.copy(backgroundRestrictionPrompt = null) }
+        viewModelScope.launch {
+            runCatching { setBackgroundRestrictionPromptDismissedUseCase() }
+                .onFailure {
+                    if (it is CancellationException) throw it
+                    Timber.e(it, "Unable to dismiss the background restriction prompt")
+                }
         }
     }
 }

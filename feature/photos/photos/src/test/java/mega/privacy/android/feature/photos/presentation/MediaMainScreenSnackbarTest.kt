@@ -159,6 +159,7 @@ class MediaMainScreenSnackbarTest {
                     onNavigateToCameraUploadsSettings = {},
                     handleCameraUploadsPermissionsResult = {},
                     onCUBannerDismissRequest = {},
+                    onBackgroundRestrictionPromptDismiss = {},
                     onNavigateToUpgradeAccount = {},
                     onTimelineRevampMediaTimePeriodSelected = {},
                     onNavigateToCameraUploadsProgressScreen = {},

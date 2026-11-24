@@ -40,6 +40,7 @@ import mega.android.core.ui.theme.values.IconColor
 import mega.android.core.ui.theme.values.LinkColor
 import mega.android.core.ui.theme.values.TextColor
 import mega.privacy.android.analytics.Analytics
+import mega.privacy.android.domain.entity.backgroundwork.BackgroundRestriction
 import mega.privacy.android.feature.photos.R
 import mega.privacy.android.feature.photos.presentation.CUStatusUiState
 import mega.privacy.android.icon.pack.IconPack
@@ -58,7 +59,23 @@ internal fun CameraUploadsBanner(
     onNavigateToCameraUploadsSettings: () -> Unit,
     onNavigateMobileDataSetting: () -> Unit,
     onNavigateUpgradeScreen: () -> Unit,
+    backgroundRestriction: BackgroundRestriction?,
+    onBackgroundRestrictionAction: (BackgroundRestriction) -> Unit,
+    onBackgroundRestrictionDismiss: () -> Unit,
 ) {
+    val isStatusBannerShown = when (status) {
+        is CUStatusUiState.Disabled -> status.shouldNotifyUser
+        is CUStatusUiState.Warning -> !isWarningDismissed
+        else -> false
+    }
+    if (backgroundRestriction != null && !isStatusBannerShown) {
+        BackgroundRestrictionBanner(
+            restriction = backgroundRestriction,
+            onClick = { onBackgroundRestrictionAction(backgroundRestriction) },
+            onClose = onBackgroundRestrictionDismiss,
+        )
+        return
+    }
     if (status is CUStatusUiState.Warning && isWarningDismissed) return
 
     when (status) {
@@ -140,6 +157,31 @@ private fun NotificationNotGrantedBanner(
         showCancelButton = true,
         onActionButtonClick = onClick,
         onCancelButtonClick = onClose
+    )
+}
+
+@Composable
+private fun BackgroundRestrictionBanner(
+    restriction: BackgroundRestriction,
+    onClick: () -> Unit,
+    onClose: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val body = when (restriction) {
+        BackgroundRestriction.BatteryOptimised ->
+            sharedR.string.camera_uploads_battery_optimised_banner_description
+
+        BackgroundRestriction.BackgroundRestricted ->
+            sharedR.string.camera_uploads_background_restricted_banner_description
+    }
+    TopWarningBanner(
+        modifier = modifier.testTag(TIMELINE_CAMERA_UPLOADS_BACKGROUND_RESTRICTION_BANNER_TEST_TAG),
+        title = null,
+        body = stringResource(body),
+        actionButtonText = stringResource(sharedR.string.camera_uploads_background_restriction_banner_action),
+        showCancelButton = true,
+        onActionButtonClick = onClick,
+        onCancelButtonClick = onClose,
     )
 }
 
@@ -436,6 +478,18 @@ private fun PreviewFullStorageBanner() {
     }
 }
 
+@CombinedThemePreviews
+@Composable
+private fun BackgroundRestrictionBannerPreview() {
+    AndroidThemeForPreviews {
+        BackgroundRestrictionBanner(
+            restriction = BackgroundRestriction.BatteryOptimised,
+            onClick = {},
+            onClose = {},
+        )
+    }
+}
+
 /**
  * Test tag for camera uploads no full access banner
  */
@@ -483,3 +537,9 @@ const val TIMELINE_CAMERA_UPLOADS_NETWORK_REQUIREMENT_NOT_MET_PAUSED_BANNER_TEST
  */
 const val TIMELINE_CAMERA_UPLOADS_FULL_STORAGE_BANNER_TEST_TAG =
     "timeline_camera_uploads_full_storage_banner_test_tag"
+
+/**
+ * Test tag for camera uploads background restriction banner
+ */
+const val TIMELINE_CAMERA_UPLOADS_BACKGROUND_RESTRICTION_BANNER_TEST_TAG =
+    "timeline_camera_uploads_background_restriction_banner_test_tag"

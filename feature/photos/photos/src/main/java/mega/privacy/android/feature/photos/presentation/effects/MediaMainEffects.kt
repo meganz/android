@@ -7,6 +7,7 @@ import androidx.lifecycle.compose.LifecycleResumeEffect
 internal fun MediaMainEffects(
     checkCameraUploadsPermissions: () -> Unit,
     checkNotificationPermission: () -> Unit,
+    checkBackgroundRestriction: () -> Unit,
 ) {
     LifecycleResumeEffect(Unit) {
         checkCameraUploadsPermissions()
@@ -15,6 +16,11 @@ internal fun MediaMainEffects(
 
     LifecycleResumeEffect(Unit) {
         checkNotificationPermission()
+        onPauseOrDispose {}
+    }
+
+    LifecycleResumeEffect(Unit) {
+        checkBackgroundRestriction()
         onPauseOrDispose {}
     }
 }

@@ -170,6 +170,7 @@ class MediaMainScreenAnalyticsTest {
                     onNavigateToCameraUploadsSettings = {},
                     handleCameraUploadsPermissionsResult = {},
                     onCUBannerDismissRequest = {},
+                    onBackgroundRestrictionPromptDismiss = {},
                     onNavigateToUpgradeAccount = {},
                     onTimelineRevampMediaTimePeriodSelected = {},
                     onNavigateToCameraUploadsProgressScreen = {},

@@ -3,6 +3,12 @@ package mega.privacy.android.feature.photos.presentation.timeline.revamp
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import android.app.Application
+import android.content.Intent
+import android.content.pm.ActivityInfo
+import android.content.pm.ResolveInfo
+import android.net.Uri
+import android.provider.Settings
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.test.TouchInjectionScope
 import androidx.compose.ui.test.assertAll
@@ -16,15 +22,19 @@ import androidx.compose.ui.test.junit4.ComposeContentTestRule
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onFirst
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.height
 import androidx.compose.ui.unit.width
+import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.google.common.truth.Truth.assertThat
 import mega.privacy.android.analytics.test.AnalyticsTestRule
+import mega.privacy.android.domain.entity.backgroundwork.BackgroundRestriction
 import mega.privacy.android.domain.entity.media.MediaTimelineSection
 import mega.privacy.android.feature.photos.model.MediaType
 import mega.privacy.android.feature.photos.model.PhotosNodeContentItemV2
@@ -33,14 +43,17 @@ import mega.privacy.android.feature.photos.presentation.MediaCameraUploadUiState
 import mega.privacy.android.feature.photos.presentation.component.PHOTOS_NODE_BODY_IMAGE_NODE_TAG
 import mega.privacy.android.feature.photos.presentation.component.PHOTOS_NODE_BODY_SHIMMER_TAG
 import mega.privacy.android.feature.photos.presentation.timeline.component.PHOTOS_NODE_LIST_CARD_LIST_VIEW_CARD_TAG
+import mega.privacy.android.feature.photos.presentation.timeline.component.TIMELINE_CAMERA_UPLOADS_BACKGROUND_RESTRICTION_BANNER_TEST_TAG
 import mega.privacy.android.feature.photos.presentation.timeline.model.MediaTimePeriod
 import mega.privacy.android.feature.photos.presentation.timeline.model.PhotosNodeListCard
 import mega.privacy.android.feature.photos.presentation.timeline.model.PhotosNodeListCardPeriod
 import mega.privacy.mobile.analytics.event.MediaScreenDateHeaderSelectAllPressedEvent
+import mega.privacy.android.shared.resources.R as sharedR
 import mega.privacy.mobile.analytics.event.MediaScreenDragToSelectStartedEvent
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
+import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 import java.util.TimeZone
 
@@ -625,6 +638,114 @@ class TimelineRevampScreenTest {
         assertThat(aprilHeader.getUnclippedBoundsInRoot().top).isEqualTo(gridTop)
     }
 
+    @Test
+    fun `test that the background restriction banner is shown when the prompt is set`() {
+        composeRule.setScreenContent(
+            uiState = { newYear2000UiState() },
+            mediaCameraUploadUiState = {
+                MediaCameraUploadUiState(
+                    backgroundRestrictionPrompt = BackgroundRestriction.BatteryOptimised,
+                )
+            },
+        )
+
+        composeRule.onNodeWithTag(TIMELINE_CAMERA_UPLOADS_BACKGROUND_RESTRICTION_BANNER_TEST_TAG)
+            .assertIsDisplayed()
+    }
+
+    @Test
+    fun `test that the background restriction banner is visible when the prompt arrives after the grid`() {
+        var cameraUploadUiState by mutableStateOf(MediaCameraUploadUiState())
+        composeRule.setScreenContent(
+            uiState = { threeMonthsUiState(MediaTimePeriod.All) },
+            mediaCameraUploadUiState = { cameraUploadUiState },
+        )
+        composeRule.waitForIdle()
+
+        cameraUploadUiState = MediaCameraUploadUiState(
+            backgroundRestrictionPrompt = BackgroundRestriction.BatteryOptimised,
+        )
+
+        composeRule.onNodeWithTag(TIMELINE_CAMERA_UPLOADS_BACKGROUND_RESTRICTION_BANNER_TEST_TAG)
+            .assertIsDisplayed()
+    }
+
+    @Test
+    fun `test that closing the background restriction banner calls the dismiss callback`() {
+        var dismissCount = 0
+        composeRule.setScreenContent(
+            uiState = { newYear2000UiState() },
+            mediaCameraUploadUiState = {
+                MediaCameraUploadUiState(
+                    backgroundRestrictionPrompt = BackgroundRestriction.BatteryOptimised,
+                )
+            },
+            onBackgroundRestrictionPromptDismiss = { dismissCount++ },
+        )
+
+        composeRule.onNodeWithContentDescription("Banner Cancel").performClick()
+
+        assertThat(dismissCount).isEqualTo(1)
+    }
+
+    @Test
+    fun `test that the battery optimised action opens the battery optimisation settings list`() {
+        val intent = clickBackgroundRestrictionAction(BackgroundRestriction.BatteryOptimised)
+
+        assertThat(intent?.action).isEqualTo(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS)
+    }
+
+    @Test
+    fun `test that the background restricted action opens the app details settings`() {
+        val application = ApplicationProvider.getApplicationContext<Application>()
+
+        val intent = clickBackgroundRestrictionAction(BackgroundRestriction.BackgroundRestricted)
+
+        assertThat(intent?.action).isEqualTo(Settings.ACTION_APPLICATION_DETAILS_SETTINGS)
+        assertThat(intent?.data?.schemeSpecificPart).isEqualTo(application.packageName)
+    }
+
+    @Test
+    fun `test that the battery optimised action opens the app details when the settings list is missing`() {
+        val application = ApplicationProvider.getApplicationContext<Application>()
+        val appDetailsIntent = Intent(
+            Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+            Uri.parse("package:${application.packageName}"),
+        )
+        shadowOf(application.packageManager).addResolveInfoForIntent(
+            appDetailsIntent,
+            ResolveInfo().apply {
+                activityInfo = ActivityInfo().apply {
+                    packageName = "com.android.settings"
+                    name = "AppDetails"
+                }
+            },
+        )
+        shadowOf(application).checkActivities(true)
+
+        clickBackgroundRestrictionAction(BackgroundRestriction.BatteryOptimised)
+
+        val started = generateSequence { shadowOf(application).nextStartedActivity }.toList()
+        assertThat(started.map { it.action })
+            .containsExactly(Settings.ACTION_APPLICATION_DETAILS_SETTINGS)
+    }
+
+    private fun clickBackgroundRestrictionAction(restriction: BackgroundRestriction): Intent? {
+        val application = ApplicationProvider.getApplicationContext<Application>()
+        composeRule.setScreenContent(
+            uiState = { newYear2000UiState() },
+            mediaCameraUploadUiState = {
+                MediaCameraUploadUiState(backgroundRestrictionPrompt = restriction)
+            },
+        )
+
+        composeRule.onNodeWithText(
+            application.getString(sharedR.string.camera_uploads_background_restriction_banner_action)
+        ).performClick()
+
+        return shadowOf(application).peekNextStartedActivity()
+    }
+
     private fun selectionOf(vararg ids: Long) = TimelineSelection(
         selectedIds = ids.toSet(),
         count = ids.size,
@@ -812,11 +933,13 @@ class TimelineRevampScreenTest {
         onPinchActiveChanged: (Boolean) -> Unit = {},
         isPinchToZoomEnabled: Boolean = true,
         onMediaTimePeriodSelected: (MediaTimePeriod) -> Unit = {},
+        mediaCameraUploadUiState: () -> MediaCameraUploadUiState = { MediaCameraUploadUiState() },
+        onBackgroundRestrictionPromptDismiss: () -> Unit = {},
     ) {
         setContent {
             TimelineRevampScreen(
                 uiState = uiState(),
-                mediaCameraUploadUiState = MediaCameraUploadUiState(),
+                mediaCameraUploadUiState = mediaCameraUploadUiState(),
                 showEnableCameraUploadsPage = false,
                 onVisibleRangeChanged = { _, _ -> },
                 onGridSizeChange = {},
@@ -837,6 +960,7 @@ class TimelineRevampScreenTest {
                 onNavigateToMobileDataSettings = {},
                 onNavigateToUpgradeAccount = {},
                 onCameraUploadsBannerDismiss = {},
+                onBackgroundRestrictionPromptDismiss = onBackgroundRestrictionPromptDismiss,
                 handleCameraUploadsPermissionsResult = {},
                 handleNotificationPermissionResult = {},
             )

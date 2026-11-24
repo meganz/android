@@ -119,6 +119,7 @@ internal fun TimelineRevampScreen(
     onNavigateToMobileDataSettings: () -> Unit,
     onNavigateToUpgradeAccount: () -> Unit,
     onCameraUploadsBannerDismiss: (status: CUStatusUiState) -> Unit,
+    onBackgroundRestrictionPromptDismiss: () -> Unit,
     handleCameraUploadsPermissionsResult: () -> Unit,
     handleNotificationPermissionResult: () -> Unit,
     modifier: Modifier = Modifier,
@@ -176,6 +177,7 @@ internal fun TimelineRevampScreen(
         uiState is TimelineRevampUiState.Data -> {
             TimelineRevampContent(
                 revealBannerRequest = mediaCameraUploadUiState.revealWarningBannerRequest,
+                bannerKey = mediaCameraUploadUiState.backgroundRestrictionPrompt,
                 modifier = insetModifier.fillMaxSize(),
                 contentPadding = contentPadding,
                 sections = uiState.sections,
@@ -216,6 +218,11 @@ internal fun TimelineRevampScreen(
                             onNavigateToCameraUploadsSettings = onNavigateToCameraUploadsSettings,
                             onNavigateMobileDataSetting = onNavigateToMobileDataSettings,
                             onNavigateUpgradeScreen = onNavigateToUpgradeAccount,
+                            backgroundRestriction =
+                                mediaCameraUploadUiState.backgroundRestrictionPrompt,
+                            onBackgroundRestrictionAction =
+                                cameraUploadsBannerHandlers.onOpenBackgroundRestrictionSettings,
+                            onBackgroundRestrictionDismiss = onBackgroundRestrictionPromptDismiss,
                         )
                     }
                 } else {
@@ -262,6 +269,7 @@ private fun TimelineRevampContent(
     contentPadding: PaddingValues,
     revealBannerRequest: Int,
     modifier: Modifier = Modifier,
+    bannerKey: Any? = null,
     bannerContent: (@Composable () -> Unit)? = null,
 ) {
     val lazyGridState = rememberLazyGridState()
@@ -274,6 +282,17 @@ private fun TimelineRevampContent(
             cardListState.scrollToItem(0)
         },
     )
+    // The empty banner slot has no height, so a grid laid out before the banner content arrives
+    // keeps the month header as its first item, and the new banner then grows above the viewport.
+    LaunchedEffect(bannerKey) {
+        if (bannerKey != null &&
+            bannerContent != null &&
+            lazyGridState.firstVisibleItemIndex <= 1 &&
+            lazyGridState.firstVisibleItemScrollOffset == 0
+        ) {
+            lazyGridState.scrollToItem(0)
+        }
+    }
     val configuration = LocalConfiguration.current
 
     val contentPaddingWithSelector = PaddingValues(
@@ -1076,6 +1095,7 @@ private fun TimelineRevampScreenPreview() {
             onNavigateToMobileDataSettings = {},
             onNavigateToUpgradeAccount = {},
             onCameraUploadsBannerDismiss = {},
+            onBackgroundRestrictionPromptDismiss = {},
             handleCameraUploadsPermissionsResult = {},
             handleNotificationPermissionResult = {},
         )
@@ -1126,6 +1146,7 @@ private fun TimelineRevampWithBannerPreview() {
             onNavigateToMobileDataSettings = {},
             onNavigateToUpgradeAccount = {},
             onCameraUploadsBannerDismiss = {},
+            onBackgroundRestrictionPromptDismiss = {},
             handleCameraUploadsPermissionsResult = {},
             handleNotificationPermissionResult = {},
         )
@@ -1157,6 +1178,7 @@ private fun TimelineRevampEmptyPreview() {
             onNavigateToMobileDataSettings = {},
             onNavigateToUpgradeAccount = {},
             onCameraUploadsBannerDismiss = {},
+            onBackgroundRestrictionPromptDismiss = {},
             handleCameraUploadsPermissionsResult = {},
             handleNotificationPermissionResult = {},
         )

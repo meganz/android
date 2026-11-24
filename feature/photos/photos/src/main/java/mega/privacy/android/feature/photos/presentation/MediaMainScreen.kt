@@ -234,6 +234,7 @@ fun MediaMainRoute(
     MediaMainEffects(
         checkCameraUploadsPermissions = mediaCameraUploadViewModel::checkCameraUploadsPermissions,
         checkNotificationPermission = mediaCameraUploadViewModel::updateNotificationPermission,
+        checkBackgroundRestriction = mediaCameraUploadViewModel::checkBackgroundRestriction,
     )
 
     LaunchedEffect(
@@ -352,6 +353,7 @@ fun MediaMainRoute(
         handleCameraUploadsPermissionsResult = mediaCameraUploadViewModel::handleCameraUploadsPermissionsResult,
         handleNotificationPermissionResult = mediaCameraUploadViewModel::updateNotificationPermission,
         onCUBannerDismissRequest = mediaCameraUploadViewModel::dismissCUBanner,
+        onBackgroundRestrictionPromptDismiss = mediaCameraUploadViewModel::dismissBackgroundRestrictionPrompt,
         onCameraUploadsWarningClick = mediaCameraUploadViewModel::onWarningStatusClicked,
         onNavigateToUpgradeAccount = onNavigateToUpgradeAccount,
         onTimelineRevampMediaTimePeriodSelected = timelineRevampViewModel::onMediaTimePeriodSelected,
@@ -406,6 +408,7 @@ fun MediaMainScreen(
     handleCameraUploadsPermissionsResult: () -> Unit,
     handleNotificationPermissionResult: () -> Unit,
     onCUBannerDismissRequest: (status: CUStatusUiState) -> Unit,
+    onBackgroundRestrictionPromptDismiss: () -> Unit,
     onCameraUploadsWarningClick: () -> Unit,
     onNavigateToUpgradeAccount: (key: UpgradeAccountNavKey) -> Unit,
     onTimelineRevampMediaTimePeriodSelected: (MediaTimePeriod) -> Unit,
@@ -712,6 +715,7 @@ fun MediaMainScreen(
                                     handleCameraUploadsPermissionsResult = handleCameraUploadsPermissionsResult,
                                     handleNotificationPermissionResult = handleNotificationPermissionResult,
                                     onCUBannerDismissRequest = onCUBannerDismissRequest,
+                                    onBackgroundRestrictionPromptDismiss = onBackgroundRestrictionPromptDismiss,
                                     onCameraUploadsWarningClick = onCameraUploadsWarningClick,
                                     onNavigateToUpgradeAccount = onNavigateToUpgradeAccount,
                                     onMediaTimePeriodSelected = onTimelineRevampMediaTimePeriodSelected,
@@ -807,6 +811,7 @@ private fun MediaScreen.MediaContent(
     handleCameraUploadsPermissionsResult: () -> Unit,
     handleNotificationPermissionResult: () -> Unit,
     onCUBannerDismissRequest: (status: CUStatusUiState) -> Unit,
+    onBackgroundRestrictionPromptDismiss: () -> Unit,
     onCameraUploadsWarningClick: () -> Unit,
     onNavigateToUpgradeAccount: (key: UpgradeAccountNavKey) -> Unit,
     onMediaTimePeriodSelected: (MediaTimePeriod) -> Unit,
@@ -878,6 +883,7 @@ private fun MediaScreen.MediaContent(
                         onNavigateToUpgradeAccount(UpgradeAccountNavKey())
                     },
                     onCameraUploadsBannerDismiss = onCUBannerDismissRequest,
+                    onBackgroundRestrictionPromptDismiss = onBackgroundRestrictionPromptDismiss,
                     handleCameraUploadsPermissionsResult = handleCameraUploadsPermissionsResult,
                     handleNotificationPermissionResult = handleNotificationPermissionResult,
                     onSelectorVisibleChanged = onTimePeriodSelectorVisibleChanged,
@@ -1045,6 +1051,7 @@ private fun PhotosMainScreenPreview() {
             handleCameraUploadsPermissionsResult = {},
             handleNotificationPermissionResult = {},
             onCUBannerDismissRequest = {},
+            onBackgroundRestrictionPromptDismiss = {},
             onCameraUploadsWarningClick = {},
             onNavigateToUpgradeAccount = {},
             onTimelineRevampMediaTimePeriodSelected = {},

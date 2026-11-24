@@ -3,14 +3,18 @@ package mega.privacy.android.feature.photos.presentation
 import app.cash.turbine.test
 import com.google.common.truth.Truth.assertThat
 import de.palm.composestateevents.triggered
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.test.runTest
 import mega.privacy.android.core.test.extension.CoroutineMainDispatcherExtension
 import mega.privacy.android.domain.entity.Progress
+import mega.privacy.android.domain.entity.backgroundwork.BackgroundRestriction
 import mega.privacy.android.domain.entity.camerauploads.CameraUploadsFinishedReason
 import mega.privacy.android.domain.entity.camerauploads.CameraUploadsRestartMode
 import mega.privacy.android.domain.entity.camerauploads.CameraUploadsStatusInfo
 import mega.privacy.android.domain.usecase.SetInitialCUPreferences
+import mega.privacy.android.domain.usecase.backgroundwork.GetBackgroundRestrictionPromptUseCase
+import mega.privacy.android.domain.usecase.backgroundwork.SetBackgroundRestrictionPromptDismissedUseCase
 import mega.privacy.android.domain.usecase.camerauploads.IsCameraUploadsEnabledUseCase
 import mega.privacy.android.domain.usecase.camerauploads.MonitorCameraUploadsStatusInfoUseCase
 import mega.privacy.android.domain.usecase.permisison.HasCameraUploadsPermissionUseCase
@@ -34,6 +38,8 @@ import org.junit.jupiter.params.provider.ValueSource
 import org.mockito.kotlin.doReturn
 import org.mockito.kotlin.mock
 import org.mockito.kotlin.reset
+import org.mockito.kotlin.doSuspendableAnswer
+import org.mockito.kotlin.stub
 import org.mockito.kotlin.verify
 import org.mockito.kotlin.whenever
 
@@ -66,6 +72,9 @@ class MediaCameraUploadViewModelTest {
     private var enableCameraUploadBannerVisibilityFlow = MutableStateFlow(false)
     private var isCameraUploadsEnabledFlow = MutableStateFlow(false)
     private val hasNotificationPermissionUseCase: HasNotificationPermissionUseCase = mock()
+    private val getBackgroundRestrictionPromptUseCase: GetBackgroundRestrictionPromptUseCase = mock()
+    private val setBackgroundRestrictionPromptDismissedUseCase: SetBackgroundRestrictionPromptDismissedUseCase =
+        mock()
 
     @BeforeEach
     fun setup() = runTest {
@@ -97,7 +106,9 @@ class MediaCameraUploadViewModelTest {
             resetEnableCameraUploadBannerVisibilityUseCase = resetEnableCameraUploadBannerVisibilityUseCase,
             setEnableCameraUploadBannerDismissedTimestampUseCase = setEnableCameraUploadBannerDismissedTimestampUseCase,
             hasCameraUploadsPermissionUseCase = hasCameraUploadsPermissionUseCase,
-            hasNotificationPermissionUseCase = hasNotificationPermissionUseCase
+            hasNotificationPermissionUseCase = hasNotificationPermissionUseCase,
+            getBackgroundRestrictionPromptUseCase = getBackgroundRestrictionPromptUseCase,
+            setBackgroundRestrictionPromptDismissedUseCase = setBackgroundRestrictionPromptDismissedUseCase,
         )
     }
 
@@ -116,7 +127,9 @@ class MediaCameraUploadViewModelTest {
             resetEnableCameraUploadBannerVisibilityUseCase,
             setEnableCameraUploadBannerDismissedTimestampUseCase,
             hasCameraUploadsPermissionUseCase,
-            hasNotificationPermissionUseCase
+            hasNotificationPermissionUseCase,
+            getBackgroundRestrictionPromptUseCase,
+            setBackgroundRestrictionPromptDismissedUseCase,
         )
     }
 
@@ -394,6 +407,101 @@ class MediaCameraUploadViewModelTest {
             val state = expectMostRecentItem()
             assertThat(state.isWarningBannerDismissed).isFalse()
             assertThat(state.revealWarningBannerRequest).isEqualTo(1)
+        }
+    }
+
+    @ParameterizedTest(name = "restriction {0}")
+    @EnumSource(BackgroundRestriction::class)
+    fun `test that the prompt is set when the use case returns a restriction`(
+        restriction: BackgroundRestriction,
+    ) = runTest {
+        whenever(getBackgroundRestrictionPromptUseCase()) doReturn restriction
+
+        underTest.checkBackgroundRestriction()
+
+        underTest.uiState.test {
+            assertThat(expectMostRecentItem().backgroundRestrictionPrompt).isEqualTo(restriction)
+        }
+    }
+
+    @Test
+    fun `test that the prompt is cleared when the use case returns null`() = runTest {
+        whenever(getBackgroundRestrictionPromptUseCase()) doReturn BackgroundRestriction.BatteryOptimised
+        underTest.checkBackgroundRestriction()
+        whenever(getBackgroundRestrictionPromptUseCase()) doReturn null
+
+        underTest.checkBackgroundRestriction()
+
+        underTest.uiState.test {
+            assertThat(expectMostRecentItem().backgroundRestrictionPrompt).isNull()
+        }
+    }
+
+    @Test
+    fun `test that the prompt is cleared on dismiss`() = runTest {
+        whenever(getBackgroundRestrictionPromptUseCase()) doReturn BackgroundRestriction.BackgroundRestricted
+        underTest.checkBackgroundRestriction()
+
+        underTest.dismissBackgroundRestrictionPrompt()
+
+        underTest.uiState.test {
+            assertThat(expectMostRecentItem().backgroundRestrictionPrompt).isNull()
+        }
+        verify(setBackgroundRestrictionPromptDismissedUseCase).invoke()
+    }
+
+    @Test
+    fun `test that a check started before the dismiss does not show the prompt again`() = runTest {
+        val pending = CompletableDeferred<BackgroundRestriction?>()
+        getBackgroundRestrictionPromptUseCase.stub {
+            onBlocking { invoke() } doSuspendableAnswer { pending.await() }
+        }
+        underTest.checkBackgroundRestriction()
+
+        underTest.dismissBackgroundRestrictionPrompt()
+        pending.complete(BackgroundRestriction.BatteryOptimised)
+
+        underTest.uiState.test {
+            assertThat(expectMostRecentItem().backgroundRestrictionPrompt).isNull()
+        }
+    }
+
+    @Test
+    fun `test that the prompt is cleared when the use case fails`() = runTest {
+        whenever(getBackgroundRestrictionPromptUseCase()) doReturn BackgroundRestriction.BatteryOptimised
+        underTest.checkBackgroundRestriction()
+        whenever(getBackgroundRestrictionPromptUseCase()).thenThrow(RuntimeException("failure"))
+
+        underTest.checkBackgroundRestriction()
+
+        underTest.uiState.test {
+            assertThat(expectMostRecentItem().backgroundRestrictionPrompt).isNull()
+        }
+    }
+
+    @Test
+    fun `test that a check after the dismiss does not show the prompt again`() = runTest {
+        whenever(getBackgroundRestrictionPromptUseCase()) doReturn BackgroundRestriction.BatteryOptimised
+        underTest.checkBackgroundRestriction()
+        underTest.dismissBackgroundRestrictionPrompt()
+
+        underTest.checkBackgroundRestriction()
+
+        underTest.uiState.test {
+            assertThat(expectMostRecentItem().backgroundRestrictionPrompt).isNull()
+        }
+    }
+
+    @Test
+    fun `test that errors from the dismiss use case are ignored`() = runTest {
+        whenever(getBackgroundRestrictionPromptUseCase()) doReturn BackgroundRestriction.BatteryOptimised
+        underTest.checkBackgroundRestriction()
+        whenever(setBackgroundRestrictionPromptDismissedUseCase()).thenThrow(RuntimeException("failure"))
+
+        underTest.dismissBackgroundRestrictionPrompt()
+
+        underTest.uiState.test {
+            assertThat(expectMostRecentItem().backgroundRestrictionPrompt).isNull()
         }
     }
 }

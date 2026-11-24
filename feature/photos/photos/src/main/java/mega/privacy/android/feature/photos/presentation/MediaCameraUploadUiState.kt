@@ -2,6 +2,7 @@ package mega.privacy.android.feature.photos.presentation
 
 import de.palm.composestateevents.StateEventWithContent
 import de.palm.composestateevents.consumed
+import mega.privacy.android.domain.entity.backgroundwork.BackgroundRestriction
 import mega.privacy.android.domain.entity.camerauploads.CameraUploadsStatusInfo
 
 typealias TotalUploaded = Int
@@ -30,6 +31,12 @@ data class MediaCameraUploadUiState(
      * the regression that this fix repairs.
      */
     val isWarningBannerDismissed: Boolean = false,
+    /**
+     * The system restriction that delays Camera Uploads, when the timeline must ask the user to
+     * remove it. This is not a [CUStatusUiState.Warning], because a warning also changes the
+     * toolbar icon and shares the warning dismissal.
+     */
+    val backgroundRestrictionPrompt: BackgroundRestriction? = null,
 )
 
 sealed interface CUStatusUiState {
