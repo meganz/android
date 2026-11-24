@@ -101,16 +101,18 @@ class WebViewActivity : BaseActivity() {
         enableEdgeToEdgeAndConsumeInsets()
         super.onCreate(savedInstanceState)
 
-        if (intent == null || intent.dataString == null) {
+        val url = intent?.dataString
+
+        if (url == null) {
             Timber.e("Unable to open web. Intent is null")
             finish()
+            return
         }
-
-        val url = intent.dataString
 
         if (!url.isURLSanitized()) {
             Timber.e("WebViewActivity::onCreate Vulnerable/Malicious Url detected: $url")
             finish()
+            return
         }
 
         binding = ActivityWebViewBinding.inflate(layoutInflater)
@@ -167,9 +169,7 @@ class WebViewActivity : BaseActivity() {
                 MegaApplication.setIsWebOpenDueToEmailVerification(true)
             }
 
-            if (url != null) {
-                loadUrl(url)
-            }
+            loadUrl(url)
             binding.webProgressView.visibility = VISIBLE
             binding.webView.isEnabled = false
         }
@@ -184,7 +184,9 @@ class WebViewActivity : BaseActivity() {
      * onDestroy
      */
     override fun onDestroy() {
-        binding.webView.destroy()
+        if (::binding.isInitialized) {
+            binding.webView.destroy()
+        }
         MegaApplication.setIsWebOpenDueToEmailVerification(false)
         super.onDestroy()
     }
@@ -422,7 +424,7 @@ class WebViewActivity : BaseActivity() {
                         )
                     )
 
-                    flags = FLAG_GRANT_WRITE_URI_PERMISSION and FLAG_GRANT_READ_URI_PERMISSION
+                    flags = FLAG_GRANT_WRITE_URI_PERMISSION or FLAG_GRANT_READ_URI_PERMISSION
                 }
             } else {
                 contentIntent = null
