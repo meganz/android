@@ -319,6 +319,30 @@ class ChatListScreenTest {
     }
 
     @Test
+    fun `test that the empty Chats tab shows the offline empty state when offline`() {
+        setupEmptyScreen(showMeetingTab = false, hasAnyContact = true, isOfflineMode = true)
+
+        composeRule.onNodeWithTag(CHAT_LIST_OFFLINE_EMPTY_TAG).assertIsDisplayed()
+        composeRule.onNodeWithTag(CHAT_LIST_EMPTY_TAG).assertDoesNotExist()
+    }
+
+    @Test
+    fun `test that the empty Meetings tab shows the offline empty state when offline`() {
+        setupEmptyScreen(showMeetingTab = true, hasAnyContact = true, isOfflineMode = true)
+
+        composeRule.onNodeWithTag(MEETING_LIST_OFFLINE_EMPTY_TAG).assertIsDisplayed()
+        composeRule.onNodeWithTag(MEETING_LIST_EMPTY_TAG).assertDoesNotExist()
+    }
+
+    @Test
+    fun `test that the empty Chats tab shows the onboarding empty state when online`() {
+        setupEmptyScreen(showMeetingTab = false, hasAnyContact = true, isOfflineMode = false)
+
+        composeRule.onNodeWithTag(CHAT_LIST_EMPTY_TAG).assertIsDisplayed()
+        composeRule.onNodeWithTag(CHAT_LIST_OFFLINE_EMPTY_TAG).assertDoesNotExist()
+    }
+
+    @Test
     fun `test that both meeting actions are shown on the empty Meetings tab`() {
         setupEmptyScreen(showMeetingTab = true, hasAnyContact = true)
 
@@ -460,6 +484,7 @@ class ChatListScreenTest {
         onNewChatClick: () -> Unit = {},
         onInviteFriendClick: () -> Unit = {},
         onMeetingActionClick: (MeetingAction) -> Unit = {},
+        isOfflineMode: Boolean = false,
     ) {
         composeRule.setContent {
             CompositionLocalProvider(LocalTopLevelNavKeyClass provides ChatListNavKey::class) {
@@ -476,6 +501,7 @@ class ChatListScreenTest {
                             chatStatus = ChatStatus.Online,
                             isDoNotDisturbEnabled = false,
                             meetingTooltip = MeetingTooltipItem.NONE,
+                            isOfflineMode = isOfflineMode,
                         ),
                         showMeetingTab = showMeetingTab,
                         onBackClick = {},
@@ -668,6 +694,108 @@ class ChatListScreenTest {
         composeRule.waitForIdle()
 
         assertThat(picked).containsExactly(UserChatStatus.Busy)
+    }
+
+    @Test
+    fun `test that the no connection prompt is shown when offline`() {
+        setupOfflineScreen(isOfflineMode = true)
+
+        composeRule.onNodeWithTag(CHAT_LIST_NO_CONNECTION_PROMPT_TAG).assertIsDisplayed()
+        composeRule.onNodeWithText(composeRule.activity.getString(sharedR.string.sync_no_network_state))
+            .assertIsDisplayed()
+    }
+
+    @Test
+    fun `test that the no connection prompt is not shown when online`() {
+        setupOfflineScreen(isOfflineMode = false)
+
+        composeRule.onNodeWithTag(CHAT_LIST_NO_CONNECTION_PROMPT_TAG).assertDoesNotExist()
+    }
+
+    @Test
+    fun `test that the presence subtitle and chevron are hidden when offline`() {
+        setupOfflineScreen(isOfflineMode = true)
+
+        composeRule.onNodeWithText(
+            composeRule.activity.getString(sharedR.string.error_server_connection_problem)
+        ).assertDoesNotExist()
+        composeRule.onNodeWithTag(MEGA_TOP_APP_BAR_SUBTITLE_CHEVRON_TAG, useUnmergedTree = true)
+            .assertDoesNotExist()
+    }
+
+    @Test
+    fun `test that tapping the toolbar does not open the presence picker when offline`() {
+        setupOfflineScreen(isOfflineMode = true)
+
+        composeRule.onNodeWithTag(CHAT_LIST_TOP_BAR_TAG).performClick()
+        composeRule.waitForIdle()
+
+        composeRule.onAllNodesWithTag(CHAT_STATUS_DIALOG_TAG).assertCountEquals(0)
+    }
+
+    @Test
+    fun `test that the presence picker closes when the connection drops`() {
+        var isOfflineMode by mutableStateOf(false)
+        setupOfflineScreen(isOfflineMode = { isOfflineMode })
+
+        composeRule.onNodeWithTag(CHAT_LIST_TOP_BAR_TAG).performClick()
+        composeRule.waitForIdle()
+        composeRule.onAllNodesWithTag(CHAT_STATUS_DIALOG_TAG)[0].assertIsDisplayed()
+
+        isOfflineMode = true
+        composeRule.waitForIdle()
+
+        composeRule.onAllNodesWithTag(CHAT_STATUS_DIALOG_TAG).assertCountEquals(0)
+    }
+
+    @Test
+    fun `test that the status line and presence picker stay available when offline with Offline Mode off`() {
+        setupOfflineScreen(
+            isOfflineMode = { false },
+            chatStatus = { ChatStatus.NoNetworkConnection },
+        )
+
+        composeRule.onNodeWithTag(CHAT_LIST_NO_CONNECTION_PROMPT_TAG).assertDoesNotExist()
+        composeRule.onNodeWithText(
+            composeRule.activity.getString(sharedR.string.error_server_connection_problem)
+        ).assertIsDisplayed()
+
+        composeRule.onNodeWithTag(CHAT_LIST_TOP_BAR_TAG).performClick()
+        composeRule.waitForIdle()
+
+        composeRule.onAllNodesWithTag(CHAT_STATUS_DIALOG_TAG)[0].assertIsDisplayed()
+    }
+
+    private fun setupOfflineScreen(isOfflineMode: Boolean) =
+        setupOfflineScreen(isOfflineMode = { isOfflineMode })
+
+    private fun setupOfflineScreen(
+        isOfflineMode: () -> Boolean,
+        chatStatus: () -> ChatStatus = {
+            if (isOfflineMode()) ChatStatus.NoNetworkConnection else ChatStatus.Online
+        },
+    ) {
+        composeRule.setContent {
+            CompositionLocalProvider(LocalTopLevelNavKeyClass provides ChatListNavKey::class) {
+                AndroidThemeForPreviews {
+                    ChatListScreen(
+                        uiState = populatedState().copy(
+                            chatStatus = chatStatus(),
+                            isOfflineMode = isOfflineMode(),
+                        ),
+                        showMeetingTab = false,
+                        onBackClick = {},
+                        onItemClick = {},
+                        onNewChatClick = {},
+                        onInviteFriendClick = {},
+                        onMeetingActionClick = {},
+                        onArchivedClick = {},
+                        onOpenLinkClick = {},
+                        onSearchQueryChange = {},
+                    )
+                }
+            }
+        }
     }
 
     @Test

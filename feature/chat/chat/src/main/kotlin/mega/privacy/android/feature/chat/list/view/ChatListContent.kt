@@ -64,6 +64,9 @@ import mega.privacy.android.shared.resources.R as sharedR
  * @param onSelectionToggle Optional callback when a row's selection is toggled, with the chat id.
  * @param scrollToTopToken Token whose every change scrolls the list back to its first row, so
  * re-selecting the tab the list is already on returns to the top.
+ * @param isOfflineMode Whether the app is offline with Offline Mode on. An empty tab then shows a
+ * no connection empty state instead of the onboarding empty state, because offline an empty list
+ * means that the chats could not load, not that the user has no chats.
  */
 @Composable
 internal fun ChatListContent(
@@ -83,17 +86,25 @@ internal fun ChatListContent(
     selectedChatIds: Set<Long> = emptySet(),
     onSelectionToggle: ((Long) -> Unit)? = null,
     scrollToTopToken: Int = 0,
+    isOfflineMode: Boolean = false,
 ) {
     when (state) {
-        ChatListTabState.Empty -> ChatListEmptyView(
-            isMeetingsTab = isMeetingsTab,
-            hasAnyContact = hasAnyContact,
-            onNewChatClick = onNewChatClick,
-            onInviteFriendClick = onInviteFriendClick,
-            areActionsEnabled = areActionsEnabled,
-            onMeetingActionClick = onMeetingActionClick,
-            modifier = modifier,
-        )
+        ChatListTabState.Empty -> if (isOfflineMode) {
+            ChatListOfflineEmptyView(
+                isMeetingsTab = isMeetingsTab,
+                modifier = modifier,
+            )
+        } else {
+            ChatListEmptyView(
+                isMeetingsTab = isMeetingsTab,
+                hasAnyContact = hasAnyContact,
+                onNewChatClick = onNewChatClick,
+                onInviteFriendClick = onInviteFriendClick,
+                areActionsEnabled = areActionsEnabled,
+                onMeetingActionClick = onMeetingActionClick,
+                modifier = modifier,
+            )
+        }
 
         ChatListTabState.NoSearchResults -> ChatListNoResultsView(
             isMeetingsTab = isMeetingsTab,
@@ -244,6 +255,27 @@ private fun ChatListEmptyView(
 }
 
 @Composable
+private fun ChatListOfflineEmptyView(
+    isMeetingsTab: Boolean,
+    modifier: Modifier = Modifier,
+) {
+    Box(
+        modifier = modifier
+            .fillMaxSize()
+            .verticalScroll(rememberScrollState())
+            .testTag(
+                if (isMeetingsTab) MEETING_LIST_OFFLINE_EMPTY_TAG else CHAT_LIST_OFFLINE_EMPTY_TAG
+            ),
+        contentAlignment = Alignment.Center,
+    ) {
+        EmptyStateView(
+            illustration = iconPackR.drawable.ic_no_cloud,
+            title = stringResource(sharedR.string.sync_no_network_state),
+        )
+    }
+}
+
+@Composable
 private fun ChatListNoResultsView(
     isMeetingsTab: Boolean,
     modifier: Modifier = Modifier,
@@ -270,6 +302,8 @@ internal const val CHAT_LIST_TAG = "chat_list_content:chat_list"
 internal const val MEETING_LIST_TAG = "chat_list_content:meeting_list"
 internal const val CHAT_LIST_EMPTY_TAG = "chat_list_content:chat_empty"
 internal const val MEETING_LIST_EMPTY_TAG = "chat_list_content:meeting_empty"
+internal const val CHAT_LIST_OFFLINE_EMPTY_TAG = "chat_list_content:chat_offline_empty"
+internal const val MEETING_LIST_OFFLINE_EMPTY_TAG = "chat_list_content:meeting_offline_empty"
 internal const val CHAT_LIST_EMPTY_NEW_CHAT_TAG = "chat_list_content:chat_empty_new_chat"
 internal const val CHAT_LIST_EMPTY_INVITE_TAG = "chat_list_content:chat_empty_invite_friend"
 internal const val MEETING_LIST_EMPTY_START_TAG = "chat_list_content:meeting_empty_start"

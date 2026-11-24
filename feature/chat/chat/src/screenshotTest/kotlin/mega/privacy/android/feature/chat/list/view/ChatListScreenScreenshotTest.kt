@@ -42,11 +42,66 @@ class ChatListScreenScreenshotTest {
     @PreviewTest
     @CombinedThemePreviews
     @Composable
+    fun ChatListScreenOffline() {
+        AndroidThemeForPreviews {
+            ChatListScreen(
+                uiState = populatedState().copy(
+                    chatStatus = ChatStatus.NoNetworkConnection,
+                    isOfflineMode = true,
+                ),
+                showMeetingTab = false,
+                onBackClick = {},
+                onItemClick = {},
+                onNewChatClick = {},
+                onInviteFriendClick = {},
+                onMeetingActionClick = {},
+                onArchivedClick = {},
+                onOpenLinkClick = {},
+                onSearchQueryChange = {},
+            )
+        }
+    }
+
+    @PreviewTest
+    @CombinedThemePreviews
+    @Composable
     fun ChatListScreenMeetingsTab() {
         AndroidThemeForPreviews {
             ChatListScreen(
                 uiState = populatedState(),
                 showMeetingTab = true,
+                onBackClick = {},
+                onItemClick = {},
+                onNewChatClick = {},
+                onInviteFriendClick = {},
+                onMeetingActionClick = {},
+                onArchivedClick = {},
+                onOpenLinkClick = {},
+                onSearchQueryChange = {},
+            )
+        }
+    }
+
+    @PreviewTest
+    @CombinedThemePreviews
+    @Composable
+    fun ChatListScreenOfflineEmpty() {
+        AndroidThemeForPreviews {
+            ChatListScreen(
+                uiState = ChatListUiState.Data(
+                    chats = ChatListTabState.Empty,
+                    meetings = ChatListTabState.Empty,
+                    chatsHaveUnread = false,
+                    meetingsHaveUnread = false,
+                    hasAnyContact = true,
+                    hasArchivedChats = false,
+                    isSearchAvailable = false,
+                    chatStatus = ChatStatus.NoNetworkConnection,
+                    isDoNotDisturbEnabled = false,
+                    meetingTooltip = MeetingTooltipItem.NONE,
+                    isOfflineMode = true,
+                ),
+                showMeetingTab = false,
                 onBackClick = {},
                 onItemClick = {},
                 onNewChatClick = {},

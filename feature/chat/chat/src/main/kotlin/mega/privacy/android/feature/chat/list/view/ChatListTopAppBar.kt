@@ -39,7 +39,9 @@ import mega.privacy.android.shared.resources.R as sharedR
  * @param isSearchAvailable Whether there is anything worth searching.
  * @param hasArchivedChats Whether the user has any archived chat.
  * @param areActionsEnabled Whether the actions can be used. Every action needs the server, so
- * while offline they stay visible and are shown disabled.
+ * while offline they stay visible and are shown disabled. The presence picker also needs the
+ * server, so while offline the subtitle and its chevron are omitted and a tap does nothing; the
+ * screen shows the connection state in its no connection prompt instead.
  * @param navigationType Navigation affordance of the app bar.
  * @param onPresenceClick Called when the user asks to change their presence.
  * @param onSearchClick Called when the search affordance is pressed.
@@ -66,14 +68,17 @@ internal fun ChatListTopAppBar(
     MegaTopAppBar(
         modifier = modifier
             .clickable(
+                enabled = areActionsEnabled,
                 onClickLabel = stringResource(sharedR.string.status_label),
                 onClick = onPresenceClick,
             )
             .testTag(CHAT_LIST_TOP_BAR_TAG),
         title = stringResource(sharedR.string.general_chats_label),
-        subtitle = chatStatus?.labelId()?.let { stringResource(it) },
+        subtitle = chatStatus?.takeIf { areActionsEnabled }?.labelId()?.let { stringResource(it) },
         subtitleTrailingContent = {
-            MegaTopAppBarSubtitleChevron(isExpanded = isPresencePickerOpen)
+            if (areActionsEnabled) {
+                MegaTopAppBarSubtitleChevron(isExpanded = isPresencePickerOpen)
+            }
         },
         navigationType = navigationType,
         trailingIcons = {

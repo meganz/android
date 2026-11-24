@@ -1,11 +1,14 @@
 package mega.privacy.android.feature.chat.list.view
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.runtime.Composable
@@ -32,6 +35,7 @@ import kotlinx.collections.immutable.persistentListOf
 import mega.android.core.ui.components.MegaScaffoldWithTopAppBarScrollBehavior
 import mega.android.core.ui.components.contact.state.ContactItemStatus
 import mega.android.core.ui.components.fab.MegaFab
+import mega.android.core.ui.components.prompt.ErrorPrompt
 import mega.android.core.ui.components.tabs.MegaCollapsibleTabRow
 import mega.android.core.ui.components.toolbar.AppBarNavigationType
 import mega.android.core.ui.components.toolbar.MegaSearchTopAppBar
@@ -143,10 +147,14 @@ internal fun ChatListScreen(
 
     val canActOnRooms = (uiState as? ChatListUiState.Data)?.canActOnRooms ?: true
 
-    // Selection mode acts on the server, so leave it when the connection drops. Without this the
-    // selection app bar stays up with the row checkboxes no longer responding.
+    // Selection mode and the presence picker act on the server, so exit selection mode and close
+    // the picker when the connection drops. Otherwise the selection app bar stays visible while the
+    // row checkboxes do not respond, and a presence picked in the open picker fails with an error.
     LaunchedEffect(canActOnRooms) {
-        if (!canActOnRooms) exitSelection()
+        if (!canActOnRooms) {
+            exitSelection()
+            showStatusDialog = false
+        }
     }
 
     ChatListScreenContent(
@@ -321,42 +329,53 @@ internal fun ChatListScreenContent(
             .fillMaxSize()
             .testTag(CHAT_LIST_SCREEN_TAG),
         topBar = {
-            when {
-                selectionMode -> ChatListSelectionAppBar(
-                    count = selectedCount,
-                    isAllSelected = isAllSelected,
-                    onSelectAllClick = onSelectAll,
-                    onCancelClick = onCancelSelection,
-                    onMoreClick = onBulkActionsClick,
-                )
+            val isOfflineMode = (uiState as? ChatListUiState.Data)?.isOfflineMode == true
+            Column(
+                modifier = if (isOfflineMode) Modifier.statusBarsPadding() else Modifier,
+            ) {
+                AnimatedVisibility(visible = isOfflineMode) {
+                    ErrorPrompt(
+                        message = stringResource(sharedR.string.sync_no_network_state),
+                        modifier = Modifier.testTag(CHAT_LIST_NO_CONNECTION_PROMPT_TAG),
+                    )
+                }
+                when {
+                    selectionMode -> ChatListSelectionAppBar(
+                        count = selectedCount,
+                        isAllSelected = isAllSelected,
+                        onSelectAllClick = onSelectAll,
+                        onCancelClick = onCancelSelection,
+                        onMoreClick = onBulkActionsClick,
+                    )
 
-                searchMode -> MegaSearchTopAppBar(
-                    modifier = Modifier.testTag(CHAT_LIST_SEARCH_BAR_TAG),
-                    title = stringResource(sharedR.string.general_chats_label),
-                    navigationType = navigationType,
-                    query = searchQuery,
-                    isSearchingMode = true,
-                    onQueryChanged = onQueryChange,
-                    onSearchingModeChanged = onSearchModeChange,
-                    searchPlaceholder = stringResource(sharedR.string.search_placeholder_chat),
-                )
+                    searchMode -> MegaSearchTopAppBar(
+                        modifier = Modifier.testTag(CHAT_LIST_SEARCH_BAR_TAG),
+                        title = stringResource(sharedR.string.general_chats_label),
+                        navigationType = navigationType,
+                        query = searchQuery,
+                        isSearchingMode = true,
+                        onQueryChanged = onQueryChange,
+                        onSearchingModeChanged = onSearchModeChange,
+                        searchPlaceholder = stringResource(sharedR.string.search_placeholder_chat),
+                    )
 
-                else -> ChatListTopAppBar(
-                    chatStatus = (uiState as? ChatListUiState.Data)?.chatStatus,
-                    isSearchAvailable = (uiState as? ChatListUiState.Data)?.isSearchAvailable
-                        ?: false,
-                    areActionsEnabled = (uiState as? ChatListUiState.Data)?.areActionsEnabled
-                        != false,
-                    hasArchivedChats = (uiState as? ChatListUiState.Data)?.hasArchivedChats
-                        ?: false,
-                    navigationType = navigationType,
-                    isPresencePickerOpen = isPresencePickerOpen,
-                    onPresenceClick = onPresenceClick,
-                    onSearchClick = { onSearchModeChange(true) },
-                    onArchivedClick = onArchivedClick,
-                    onOpenLinkClick = onOpenLinkClick,
-                    onDoNotDisturbClick = onDoNotDisturbClick,
-                )
+                    else -> ChatListTopAppBar(
+                        chatStatus = (uiState as? ChatListUiState.Data)?.chatStatus,
+                        isSearchAvailable = (uiState as? ChatListUiState.Data)?.isSearchAvailable
+                            ?: false,
+                        areActionsEnabled = (uiState as? ChatListUiState.Data)?.areActionsEnabled
+                            != false,
+                        hasArchivedChats = (uiState as? ChatListUiState.Data)?.hasArchivedChats
+                            ?: false,
+                        navigationType = navigationType,
+                        isPresencePickerOpen = isPresencePickerOpen,
+                        onPresenceClick = onPresenceClick,
+                        onSearchClick = { onSearchModeChange(true) },
+                        onArchivedClick = onArchivedClick,
+                        onOpenLinkClick = onOpenLinkClick,
+                        onDoNotDisturbClick = onDoNotDisturbClick,
+                    )
+                }
             }
         },
         floatingActionButton = {
@@ -449,6 +468,7 @@ internal fun ChatListScreenContent(
                                 bottom = paddingValues.calculateBottomPadding() + FAB_BOTTOM_CLEARANCE,
                             ),
                             areActionsEnabled = areActionsEnabled,
+                            isOfflineMode = uiState.isOfflineMode,
                             onItemLongClick = onItemLongClick,
                             onItemMoreClick = onItemMoreClick,
                             selectionMode = selectionMode,
@@ -477,6 +497,7 @@ internal fun ChatListScreenContent(
                                 bottom = paddingValues.calculateBottomPadding() + FAB_BOTTOM_CLEARANCE,
                             ),
                             areActionsEnabled = areActionsEnabled,
+                            isOfflineMode = uiState.isOfflineMode,
                             onItemLongClick = onItemLongClick,
                             onItemMoreClick = onItemMoreClick,
                             selectionMode = selectionMode,
@@ -573,6 +594,7 @@ internal val MEETING_TOOLTIP_ANCHOR_WIDTH = 34.dp
 
 internal const val CHAT_LIST_SCREEN_TAG = "chat_list_screen:screen"
 internal const val CHAT_LIST_SEARCH_BAR_TAG = "chat_list_screen:search_bar"
+internal const val CHAT_LIST_NO_CONNECTION_PROMPT_TAG = "chat_list_screen:no_connection_prompt"
 internal const val CHAT_LIST_LOADING_TAG = "chat_list_screen:loading"
 internal const val CHAT_LIST_TAB_ROW_TAG = "chat_list_screen:tab_row"
 internal const val CHAT_LIST_CHATS_TAB_TAG = "chat_list_screen:chats_tab"
