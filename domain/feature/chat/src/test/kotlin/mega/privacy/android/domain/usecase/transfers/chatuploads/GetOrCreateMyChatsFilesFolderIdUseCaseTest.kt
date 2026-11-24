@@ -13,7 +13,7 @@ import mega.privacy.android.domain.repository.FileSystemRepository
 import mega.privacy.android.domain.usecase.GetRootNodeUseCase
 import mega.privacy.android.domain.usecase.node.CreateFolderNodeUseCase
 import mega.privacy.android.domain.usecase.node.GetChildNodeUseCase
-import mega.privacy.android.domain.usecase.node.IsNodeInRubbishOrDeletedUseCase
+import mega.privacy.android.domain.usecase.node.IsNodeInCloudDriveUseCase
 import org.junit.jupiter.api.BeforeAll
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
@@ -33,7 +33,7 @@ class GetOrCreateMyChatsFilesFolderIdUseCaseTest {
 
     private val chatRepository = mock<ChatRepository>()
     private val createFolderNodeUseCase = mock<CreateFolderNodeUseCase>()
-    private val isNodeInRubbishOrDeletedUseCase = mock<IsNodeInRubbishOrDeletedUseCase>()
+    private val isNodeInCloudDriveUseCase = mock<IsNodeInCloudDriveUseCase>()
     private val getRootNodeUseCase = mock<GetRootNodeUseCase>()
     private val getChildNodeUseCase = mock<GetChildNodeUseCase>()
 
@@ -42,7 +42,7 @@ class GetOrCreateMyChatsFilesFolderIdUseCaseTest {
         underTest = GetOrCreateMyChatsFilesFolderIdUseCase(
             createFolderNodeUseCase = createFolderNodeUseCase,
             chatRepository = chatRepository,
-            isNodeInRubbishOrDeletedUseCase = isNodeInRubbishOrDeletedUseCase,
+            isNodeInCloudDriveUseCase = isNodeInCloudDriveUseCase,
             getChildNodeUseCase = getChildNodeUseCase,
             getRootNodeUseCase = getRootNodeUseCase,
         )
@@ -53,7 +53,7 @@ class GetOrCreateMyChatsFilesFolderIdUseCaseTest {
         reset(
             chatRepository,
             createFolderNodeUseCase,
-            isNodeInRubbishOrDeletedUseCase,
+            isNodeInCloudDriveUseCase,
             getRootNodeUseCase,
             getChildNodeUseCase,
         )
@@ -63,7 +63,7 @@ class GetOrCreateMyChatsFilesFolderIdUseCaseTest {
         runTest {
             val folderId = NodeId(11L)
             whenever(chatRepository.getMyChatsFilesFolderId()).thenReturn(folderId)
-            whenever(isNodeInRubbishOrDeletedUseCase(folderId.longValue)).thenReturn(false)
+            whenever(isNodeInCloudDriveUseCase(folderId.longValue)).thenReturn(true)
             val actual = underTest()
             assertThat(actual).isEqualTo(folderId)
         }
@@ -78,15 +78,18 @@ class GetOrCreateMyChatsFilesFolderIdUseCaseTest {
     }
 
     @Test
-    fun `test that created folder is returned when existing folder id is in rubbish bin`() =
+    fun `test that a new folder is created and set when the existing folder is not in the cloud drive`() =
         runTest {
-            val handle = 11L
-            val folderId = NodeId(handle)
-            whenever(chatRepository.getMyChatsFilesFolderId()).thenReturn(folderId)
-            whenever(isNodeInRubbishOrDeletedUseCase(folderId.longValue)).thenReturn(true)
-            stubFolderCreation()
+            val existingFolderId = NodeId(22L)
+            val newHandle = 11L
+            stubFolderCreation(handle = newHandle)
+            whenever(chatRepository.getMyChatsFilesFolderId()).thenReturn(existingFolderId)
+            whenever(isNodeInCloudDriveUseCase(existingFolderId.longValue)).thenReturn(false)
+
             val actual = underTest()
-            assertThat(actual).isEqualTo(folderId)
+
+            assertThat(actual).isEqualTo(NodeId(newHandle))
+            verify(chatRepository).setMyChatFilesFolder(newHandle)
         }
 
     @Test

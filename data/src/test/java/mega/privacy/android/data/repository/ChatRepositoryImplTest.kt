@@ -172,6 +172,7 @@ class ChatRepositoryImplTest {
     @BeforeEach
     fun setUp() {
         whenever(megaApiGateway.globalUpdates).thenReturn(emptyFlow())
+        whenever(appEventGateway.monitorLogout()).thenReturn(emptyFlow())
         initUnderTest()
     }
 
@@ -1498,6 +1499,24 @@ class ChatRepositoryImplTest {
             underTest.getMyChatsFilesFolderId()
             verify(megaApiGateway).getMyChatFilesFolder(any())
         }
+
+        @Test
+        fun `test that the cached folder id is cleared when the logout event is broadcast`() =
+            runTest {
+                val logoutFlow = MutableSharedFlow<Boolean>()
+                whenever(appEventGateway.monitorLogout()).thenReturn(logoutFlow)
+                initUnderTest(TestScope(testDispatcher))
+                stubGetMyChatFilesFolder(11L)
+                underTest.getMyChatsFilesFolderId()
+
+                logoutFlow.emit(true)
+
+                assertThat(underTest.getCachedChatFilesFolderId()).isNull()
+                clearInvocations(megaApiGateway)
+                stubGetMyChatFilesFolder(22L)
+                assertThat(underTest.getMyChatsFilesFolderId()).isEqualTo(NodeId(22L))
+                verify(megaApiGateway).getMyChatFilesFolder(any())
+            }
 
         @ParameterizedTest
         @ValueSource(booleans = [true, false])

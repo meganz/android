@@ -197,6 +197,7 @@ internal class ChatRepositoryImpl @Inject constructor(
 
     init {
         monitorChatsFilesFolderIdChanges()
+        clearMyChatsFilesFolderIdOnLogout()
     }
 
     override suspend fun getChatInitState(): ChatInitState = withContext(ioDispatcher) {
@@ -367,6 +368,10 @@ internal class ChatRepositoryImpl @Inject constructor(
         myChatsFilesFolderIdFlow.value?.takeIf { it.longValue != MegaApiJava.INVALID_HANDLE }
 
     override suspend fun onLogoutSuccess() {
+        clearMyChatsFilesFolderId()
+    }
+
+    private fun clearMyChatsFilesFolderId() {
         // Clear the value before the flag, so that a concurrent read cannot return the folder id
         // of the previous account.
         myChatsFilesFolderIdFlow.value = null
@@ -1444,6 +1449,21 @@ internal class ChatRepositoryImpl @Inject constructor(
         }.also {
             myChatsFilesFolderIdFlow.value = it
             isMyChatsFilesFolderIdFetched = true
+        }
+    }
+
+    /**
+     * Clears the cached My chat files folder id when [AppEventGateway.monitorLogout] emits.
+     * [onLogoutSuccess] runs only for a logout that the user starts. A logout that the user does
+     * not start (for example, when the session is closed from another client) only emits the
+     * logout event, so without this collector the next account can use the folder of the previous
+     * account.
+     */
+    private fun clearMyChatsFilesFolderIdOnLogout() {
+        sharingScope.launch {
+            appEventGateway.monitorLogout()
+                .catch { Timber.e(it) }
+                .collect { clearMyChatsFilesFolderId() }
         }
     }
 

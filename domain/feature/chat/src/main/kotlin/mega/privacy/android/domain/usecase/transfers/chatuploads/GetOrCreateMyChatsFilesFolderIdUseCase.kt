@@ -6,7 +6,7 @@ import mega.privacy.android.domain.repository.ChatRepository
 import mega.privacy.android.domain.usecase.GetRootNodeUseCase
 import mega.privacy.android.domain.usecase.node.CreateFolderNodeUseCase
 import mega.privacy.android.domain.usecase.node.GetChildNodeUseCase
-import mega.privacy.android.domain.usecase.node.IsNodeInRubbishOrDeletedUseCase
+import mega.privacy.android.domain.usecase.node.IsNodeInCloudDriveUseCase
 import javax.inject.Inject
 import kotlin.Exception
 
@@ -16,7 +16,7 @@ import kotlin.Exception
 class GetOrCreateMyChatsFilesFolderIdUseCase @Inject constructor(
     private val createFolderNodeUseCase: CreateFolderNodeUseCase,
     private val chatRepository: ChatRepository,
-    private val isNodeInRubbishOrDeletedUseCase: IsNodeInRubbishOrDeletedUseCase,
+    private val isNodeInCloudDriveUseCase: IsNodeInCloudDriveUseCase,
     private val getChildNodeUseCase: GetChildNodeUseCase,
     private val getRootNodeUseCase: GetRootNodeUseCase,
 ) {
@@ -26,7 +26,9 @@ class GetOrCreateMyChatsFilesFolderIdUseCase @Inject constructor(
      */
     suspend operator fun invoke(): NodeId {
         val nodeId = chatRepository.getMyChatsFilesFolderId()
-        return if (nodeId == null || isNodeInRubbishOrDeletedUseCase(nodeId.longValue)) {
+        // The folder must be in the Cloud Drive of the current account. A folder that is deleted,
+        // in the Rubbish Bin or shared by another account is not a valid upload target.
+        return if (nodeId == null || !isNodeInCloudDriveUseCase(nodeId.longValue)) {
             val defaultChatFolderName = chatRepository.getDefaultChatFolderName()
             val chatFolderNodeId = runCatching {
                 createFolderNodeUseCase(defaultChatFolderName).longValue
