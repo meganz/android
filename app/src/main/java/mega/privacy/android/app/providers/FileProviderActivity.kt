@@ -6,7 +6,6 @@ import android.app.SearchManager
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Intent
-import android.net.Uri
 import android.os.Bundle
 import android.os.CountDownTimer
 import android.text.Editable
@@ -26,7 +25,6 @@ import android.widget.ProgressBar
 import android.widget.RelativeLayout
 import android.widget.ScrollView
 import android.widget.TextView
-import android.widget.Toast
 import androidx.activity.OnBackPressedCallback
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
@@ -45,12 +43,15 @@ import com.google.android.material.appbar.MaterialToolbar
 import com.google.android.material.tabs.TabLayout
 import com.google.android.material.textfield.TextInputLayout
 import dagger.hilt.android.AndroidEntryPoint
+import de.palm.composestateevents.StateEventWithContentTriggered
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.sync.Mutex
 import mega.privacy.android.app.BaseActivity.Companion.showSimpleSnackbar
 import mega.privacy.android.app.R
+import mega.privacy.android.app.arch.extensions.collectFlow
 import mega.privacy.android.app.components.CustomViewPager
 import mega.privacy.android.app.components.EditTextPIN
 import mega.privacy.android.app.extensions.consumeInsetsWithToolbar
@@ -59,6 +60,7 @@ import mega.privacy.android.app.main.providers.CloudDriveProviderFragment
 import mega.privacy.android.app.main.providers.IncomingSharesProviderFragment
 import mega.privacy.android.app.main.providers.ProviderPageAdapter
 import mega.privacy.android.app.presentation.container.AppContainerWrapper
+import mega.privacy.android.app.presentation.provider.AttachResult
 import mega.privacy.android.app.presentation.provider.FileProviderViewModel
 import mega.privacy.android.app.presentation.transfers.starttransfer.view.createStartTransferView
 import mega.privacy.android.app.usecase.orientation.enableAdaptiveLayout
@@ -81,7 +83,6 @@ import mega.privacy.android.data.qualifier.MegaApi
 import mega.privacy.android.data.qualifier.MegaApiFolder
 import mega.privacy.android.data.wrapper.CookieEnabledCheckWrapper
 import mega.privacy.android.domain.entity.StorageState
-import mega.privacy.android.domain.entity.node.NodeId
 import mega.privacy.android.domain.entity.user.UserCredentials
 import mega.privacy.android.domain.qualifier.LoginMutex
 import mega.privacy.android.domain.usecase.account.SetUserCredentialsUseCase
@@ -102,8 +103,6 @@ import nz.mega.sdk.MegaRequest
 import nz.mega.sdk.MegaRequestListenerInterface
 import nz.mega.sdk.MegaSet
 import nz.mega.sdk.MegaSetElement
-import nz.mega.sdk.MegaTransfer
-import nz.mega.sdk.MegaTransferListenerInterface
 import nz.mega.sdk.MegaUser
 import nz.mega.sdk.MegaUserAlert
 import timber.log.Timber
@@ -126,7 +125,7 @@ import javax.inject.Inject
 @SuppressLint("NewApi")
 @AndroidEntryPoint
 class FileProviderActivity : AppCompatActivity(), MegaRequestListenerInterface,
-    MegaGlobalListenerInterface, MegaTransferListenerInterface {
+    MegaGlobalListenerInterface {
 
     @Inject
     @LoginMutex
@@ -212,10 +211,6 @@ class FileProviderActivity : AppCompatActivity(), MegaRequestListenerInterface,
     @JvmField
     var incParentHandle = INVALID_HANDLE
     private var selectedNodes: List<MegaNode>? = null
-    private var totalTransfers = 0
-    private var progressTransfersFinish = 0
-    private var clipDataTransfers: ClipData? = null
-    private val contentUris = ArrayList<Uri>()
     private var loginVerificationLayout: LinearLayout? = null
     private var imm: InputMethodManager? = null
     private var firstPin: EditTextPIN? = null
@@ -306,7 +301,15 @@ class FileProviderActivity : AppCompatActivity(), MegaRequestListenerInterface,
         }
 
         megaApi.addGlobalListener(this@FileProviderActivity)
-        megaApi.addTransferListener(this@FileProviderActivity)
+        collectFlow(viewModel.uiState.map { it.isAttachInProgress }.distinctUntilChanged()) {
+            if (it && statusDialog?.isShowing != true) showPreparingDialog()
+        }
+        collectFlow(viewModel.uiState.map { it.attachResultEvent }) {
+            if (it is StateEventWithContentTriggered) {
+                viewModel.consumeAttachResultEvent()
+                returnAttachResult(it.content)
+            }
+        }
         checkLogin()
 
         val credentials = runBlocking { runCatching { getAccountCredentialsUseCase() }.getOrNull() }
@@ -494,32 +497,11 @@ class FileProviderActivity : AppCompatActivity(), MegaRequestListenerInterface,
     }
 
     private fun onAttachClicked() {
-        val temp: AlertDialog
-        try {
-            temp = createProgressDialog(
-                this@FileProviderActivity,
-                getString(R.string.context_preparing_provider)
-            )
-            temp.show()
-        } catch (e: Exception) {
-            return
-        }
-
-        statusDialog = temp
-        progressTransfersFinish = 0
-        clipDataTransfers = null
+        if (!showPreparingDialog()) return
         selectedNodes?.let {
-            var hashes = LongArray(it.size)
             val totalHashes = ArrayList<Long>()
-            for (i in it.indices) {
-                hashes[i] = it[i].handle
-                getTotalTransfers(it[i], totalHashes)
-            }
-            hashes = LongArray(totalTransfers)
-            for (i in totalHashes.indices) {
-                hashes[i] = totalHashes[i]
-            }
-            downloadAndAttach(hashes)
+            it.forEach { node -> getTotalTransfers(node, totalHashes) }
+            downloadAndAttach(totalHashes.toLongArray(), isSingleFile = false)
         }
     }
 
@@ -984,23 +966,23 @@ class FileProviderActivity : AppCompatActivity(), MegaRequestListenerInterface,
      * @param hash Node handle.
      */
     fun downloadAndAttachAfterClick(hash: Long) {
-        val temp: AlertDialog
-        try {
-            temp = createProgressDialog(
-                this@FileProviderActivity,
-                getString(R.string.context_preparing_provider)
-            )
-            temp.show()
-        } catch (e: Exception) {
-            return
-        }
-        statusDialog = temp
-        progressTransfersFinish = 0
-        clipDataTransfers = null
-        downloadAndAttach(longArrayOf(hash))
+        if (!showPreparingDialog()) return
+        downloadAndAttach(longArrayOf(hash), isSingleFile = true)
     }
 
-    private fun downloadAndAttach(hashes: LongArray?) {
+    /**
+     * Shows the progress dialog while the selected files are prepared.
+     *
+     * @return False if the dialog cannot be shown.
+     */
+    private fun showPreparingDialog(): Boolean = runCatching {
+        createProgressDialog(
+            this@FileProviderActivity,
+            getString(R.string.context_preparing_provider)
+        ).also { it.show() }
+    }.onSuccess { statusDialog = it }.isSuccess
+
+    private fun downloadAndAttach(hashes: LongArray?, isSingleFile: Boolean) {
         if (intent != null && intent.getBooleanExtra(FROM_MEGA_APP, false)) {
             dismissAlertDialogIfExists(statusDialog)
             setResult(
@@ -1026,93 +1008,36 @@ class FileProviderActivity : AppCompatActivity(), MegaRequestListenerInterface,
             showOverDiskQuotaPaywallWarning(this)
             return
         }
-        val destination: File? = cacheDir
-        val pathToDownload = destination?.path
-        val nodesToDownload = ArrayList<MegaNode>()
-        if (hashes != null && hashes.isNotEmpty()) {
-            for (hash in hashes) {
-                val tempNode = megaApi.getNodeByHandle(hash)
-                // If node doesn't exist continue to the next one
-                if (tempNode == null) {
-                    Timber.w("Temp node is null")
-                    continue
-                }
-                val localPath = FileUtil.getLocalFile(tempNode)
-                if (localPath != null) {
-                    try {
-                        Timber.d("COPY_FILE")
-                        val fileToShare = File(pathToDownload, tempNode.name)
-                        FileUtil.copyFile(File(localPath), fileToShare)
-                        if (fileToShare.exists()) {
-                            val contentUri = FileProvider.getUriForFile(
-                                this@FileProviderActivity,
-                                Constants.AUTHORITY_STRING_FILE_PROVIDER,
-                                fileToShare
-                            )
-                            grantUriPermission(
-                                "*",
-                                contentUri,
-                                Intent.FLAG_GRANT_READ_URI_PERMISSION
-                            )
-                            Timber.d("CONTENT URI: %s", contentUri)
-                            if (totalTransfers == 0) {
-                                val result = Intent()
-                                result.flags = Intent.FLAG_GRANT_READ_URI_PERMISSION
-                                result.data = contentUri
-                                result.action = Intent.ACTION_GET_CONTENT
-                                if (parent == null) {
-                                    setResult(RESULT_OK, result)
-                                } else {
-                                    parent.setResult(RESULT_OK, result)
-                                }
-                                finish()
-                            } else {
-                                contentUris.add(contentUri)
-                                progressTransfersFinish++
-                                //Send it
-                                if (progressTransfersFinish == totalTransfers) {
-                                    val result = Intent()
-                                    result.flags = Intent.FLAG_GRANT_READ_URI_PERMISSION
-                                    if (clipDataTransfers == null) {
-                                        clipDataTransfers = ClipData.newUri(
-                                            contentResolver, "", contentUris[0]
-                                        )
-                                    } else {
-                                        clipDataTransfers?.addItem(
-                                            ClipData.Item(
-                                                contentUris[0]
-                                            )
-                                        )
-                                    }
-                                    for (i in 1 until contentUris.size) {
-                                        clipDataTransfers?.addItem(
-                                            ClipData.Item(
-                                                contentUris[i]
-                                            )
-                                        )
-                                    }
-                                    result.clipData = clipDataTransfers
-                                    result.action = Intent.ACTION_GET_CONTENT
-                                    if (parent == null) {
-                                        setResult(RESULT_OK, result)
-                                    } else {
-                                        parent.setResult(RESULT_OK, result)
-                                    }
-                                    totalTransfers = 0
-                                    finish()
-                                }
-                            }
-                        }
-                    } catch (e: Exception) {
-                        finish()
-                    }
-                }
-                nodesToDownload.add(tempNode)
-            }
+        val pathToDownload = cacheDir?.path
+        val selectedFileNodes = hashes?.distinct().orEmpty().mapNotNull { hash ->
+            megaApi.getNodeByHandle(hash).also { if (it == null) Timber.w("Temp node is null") }
         }
-        if (nodesToDownload.isNotEmpty()) {
-            viewModel.startDownload(nodesToDownload.map { NodeId(it.handle) })
+        if (selectedFileNodes.isEmpty()) {
+            dismissAlertDialogIfExists(statusDialog)
+            return
         }
+        val localFilePaths = selectedFileNodes.mapNotNull { node ->
+            copyLocalFileToCache(node, pathToDownload)?.let { node.handle to it }
+        }.toMap()
+        viewModel.startAttach(
+            nodeHandles = selectedFileNodes.map { it.handle },
+            localFilePaths = localFilePaths,
+            isSingleFile = isSingleFile,
+        )
+    }
+
+    /**
+     * Copies the local copy of the node to the cache folder.
+     *
+     * @return Path of the copy, or null if the node must be downloaded.
+     */
+    private fun copyLocalFileToCache(node: MegaNode, pathToDownload: String?): String? {
+        val localPath = FileUtil.getLocalFile(node) ?: return null
+        return runCatching {
+            val fileToShare = File(pathToDownload, node.name)
+            FileUtil.copyFile(File(localPath), fileToShare)
+            fileToShare.takeIf { it.exists() }?.path
+        }.onFailure { Timber.e(it) }.getOrNull()
     }
 
     override fun onSaveInstanceState(bundle: Bundle) {
@@ -1128,16 +1053,13 @@ class FileProviderActivity : AppCompatActivity(), MegaRequestListenerInterface,
     }
 
     private fun getTotalTransfers(n: MegaNode, totalHashes: ArrayList<Long>) {
-        val total = 0
         if (n.isFile) {
-            totalTransfers++
             totalHashes.add(n.handle)
         } else {
             val nodes = megaApi.getChildren(n)
             for (i in nodes.indices) {
                 getTotalTransfers(nodes[i], totalHashes)
             }
-            totalTransfers += total
         }
     }
 
@@ -1574,109 +1496,48 @@ class FileProviderActivity : AppCompatActivity(), MegaRequestListenerInterface,
 
     public override fun onDestroy() {
         megaApi.removeRequestListener(this@FileProviderActivity)
-        megaApi.removeTransferListener(this@FileProviderActivity)
+        dismissAlertDialogIfExists(statusDialog)
         megaApi.removeGlobalListener(this@FileProviderActivity)
         super.onDestroy()
     }
 
-    override fun onTransferStart(api: MegaApiJava, transfer: MegaTransfer) {}
-    override fun onTransferFinish(
-        api: MegaApiJava, transfer: MegaTransfer,
-        e: MegaError,
-    ) {
-        Timber.d("onTransferFinish: %s", transfer.path)
-        if (transfer.isStreamingTransfer) {
+    /**
+     * Returns the files of the attach to the caller. If no file is available, the activity
+     * finishes without a result.
+     */
+    private fun returnAttachResult(attachResult: AttachResult) {
+        dismissAlertDialogIfExists(statusDialog)
+        val contentUris = attachResult.filePaths.mapNotNull { path ->
+            runCatching {
+                FileProvider.getUriForFile(
+                    this@FileProviderActivity,
+                    Constants.AUTHORITY_STRING_FILE_PROVIDER,
+                    File(path)
+                )
+            }.onFailure { Timber.e(it) }.getOrNull()
+        }
+        if (contentUris.isEmpty()) {
+            finish()
             return
         }
-        try {
-            //Get the URI of the file
-            val fileToShare = File(transfer.path)
-            //		File newFile = new File(fileToShare, "default_image.jpg");
-            val contentUri = FileProvider.getUriForFile(
-                this@FileProviderActivity,
-                Constants.AUTHORITY_STRING_FILE_PROVIDER,
-                fileToShare
-            )
-            grantUriPermission("*", contentUri, Intent.FLAG_GRANT_READ_URI_PERMISSION)
-            if (totalTransfers == 0) {
-                Timber.d("CONTENT URI: %s", contentUri)
-                //Send it
-                val result = Intent()
-                result.flags = Intent.FLAG_GRANT_READ_URI_PERMISSION
-                result.data = contentUri
-                result.action = Intent.ACTION_GET_CONTENT
-                if (parent == null) {
-                    setResult(RESULT_OK, result)
-                } else {
-                    Toast.makeText(
-                        this@FileProviderActivity,
-                        "parent no null",
-                        Toast.LENGTH_LONG
-                    ).show()
-                    parent.setResult(RESULT_OK, result)
-                }
-                finish()
-            } else {
-                contentUris.add(contentUri)
-                progressTransfersFinish++
-                if (progressTransfersFinish == totalTransfers) {
-                    val result = Intent()
-                    result.flags = Intent.FLAG_GRANT_READ_URI_PERMISSION
-                    if (clipDataTransfers == null) {
-                        clipDataTransfers = ClipData.newUri(contentResolver, "", contentUris[0])
-                    } else {
-                        clipDataTransfers?.addItem(ClipData.Item(contentUris[0]))
-                    }
-                    for (i in 1 until contentUris.size) {
-                        clipDataTransfers?.addItem(ClipData.Item(contentUris[i]))
-                    }
-                    result.clipData = clipDataTransfers
-                    result.action = Intent.ACTION_GET_CONTENT
-                    if (parent == null) {
-                        setResult(RESULT_OK, result)
-                    } else {
-                        Toast.makeText(
-                            this@FileProviderActivity,
-                            "parent no null",
-                            Toast.LENGTH_LONG
-                        ).show()
-                        parent.setResult(RESULT_OK, result)
-                    }
-                    totalTransfers = 0
-                    finish()
-                }
+        val result = Intent()
+        result.flags = Intent.FLAG_GRANT_READ_URI_PERMISSION
+        result.action = Intent.ACTION_GET_CONTENT
+        if (attachResult.isSingleFile) {
+            result.data = contentUris[0]
+        } else {
+            val clipData = ClipData.newUri(contentResolver, "", contentUris[0])
+            for (i in 1 until contentUris.size) {
+                clipData.addItem(ClipData.Item(contentUris[i]))
             }
-        } catch (exception: Exception) {
-            finish()
+            result.clipData = clipData
         }
-    }
-
-    override fun onTransferUpdate(api: MegaApiJava, transfer: MegaTransfer) {}
-    override fun onTransferTemporaryError(
-        api: MegaApiJava,
-        transfer: MegaTransfer, e: MegaError,
-    ) {
-
-        //Answer to the Intent GET_CONTENT with null
-    }
-
-    override fun onTransferData(
-        api: MegaApiJava, transfer: MegaTransfer,
-        buffer: ByteArray,
-    ): Boolean {
-        return false
-    }
-
-    override fun onFolderTransferUpdate(
-        api: MegaApiJava,
-        transfer: MegaTransfer,
-        stage: Int,
-        folderCount: Long,
-        createdFolderCount: Long,
-        fileCount: Long,
-        currentFolder: String?,
-        currentFileLeafName: String?,
-    ) {
+        if (parent == null) {
+            setResult(RESULT_OK, result)
+        } else {
+            parent.setResult(RESULT_OK, result)
+        }
+        finish()
     }
 
     override fun onAccountUpdate(api: MegaApiJava) {}
