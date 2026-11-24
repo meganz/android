@@ -107,6 +107,7 @@ internal fun VideoPlayerRoute(
         // The menu behind this is the node actions, which are not rebuilt yet. The button is
         // laid out so the bar matches the one that will ship, and does nothing until they are.
         onMoreActionsClick = {},
+        onShuffleClick = viewModel::onShuffleClick,
         onMoreOptionsClick = viewModel::onMoreOptionsClick,
         onMoreOptionsDismiss = viewModel::onMoreOptionsDismissed,
         onPlayQueueClick = viewModel::onPlayQueueClick,

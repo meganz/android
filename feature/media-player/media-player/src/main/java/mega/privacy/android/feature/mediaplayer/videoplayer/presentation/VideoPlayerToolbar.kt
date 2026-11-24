@@ -11,9 +11,13 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.disabled
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -26,14 +30,20 @@ import mega.privacy.android.icon.pack.IconPack
 
 /**
  * The row of buttons under the scrub bar, laid out as the live player has it: playback speed,
- * repeat, rotate, full screen and more options, in equal columns across the full width.
+ * shuffle, repeat, rotate, full screen and more options, in equal columns across the full width.
  *
- * Only more options does anything so far. The rest are drawn so the strip is laid out once, and
- * each is wired up with the feature it belongs to. Shuffle is absent: the live player keeps that
- * button gone until its feature flag is on.
+ * Only shuffle and more options do anything so far. The rest are drawn so the strip is laid out
+ * once, and each is wired up with the feature it belongs to.
+ *
+ * @param isShuffleEnabled Whether the queue plays in shuffle order, which tints the button.
+ * @param canShuffle Whether the queue is long enough to shuffle. When it is not, the button is
+ * greyed out and does nothing, as in the live player.
  */
 @Composable
 internal fun VideoPlayerToolbar(
+    isShuffleEnabled: Boolean,
+    canShuffle: Boolean,
+    onShuffleClick: () -> Unit,
     onMoreOptionsClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -48,6 +58,19 @@ internal fun VideoPlayerToolbar(
                 style = TextStyle(fontSize = 16.sp, fontWeight = FontWeight.Bold),
             )
         }
+        ToolbarIcon(
+            icon = IconPack.Medium.Regular.Solid.Shuffle,
+            contentDescription = "Shuffle",
+            testTag = VIDEO_PLAYER_SHUFFLE_TEST_TAG,
+            tint = if (canShuffle && isShuffleEnabled) IconColor.Brand else IconColor.OnColor,
+            modifier = Modifier
+                .alpha(if (canShuffle) 1f else DISABLED_ALPHA)
+                .semantics {
+                    selected = canShuffle && isShuffleEnabled
+                    if (!canShuffle) disabled()
+                },
+            onClick = onShuffleClick.takeIf { canShuffle },
+        )
         ToolbarIcon(
             icon = IconPack.Medium.Regular.Solid.Repeat,
             contentDescription = "Repeat",
@@ -77,12 +100,14 @@ private fun RowScope.ToolbarIcon(
     icon: ImageVector,
     contentDescription: String,
     testTag: String,
+    tint: IconColor = IconColor.OnColor,
+    modifier: Modifier = Modifier,
     onClick: (() -> Unit)? = null,
 ) {
-    ToolbarCell(testTag = testTag, onClick = onClick) {
+    ToolbarCell(testTag = testTag, modifier = modifier, onClick = onClick) {
         MegaIcon(
             imageVector = icon,
-            tint = IconColor.OnColor,
+            tint = tint,
             contentDescription = contentDescription,
             modifier = Modifier.size(TOOLBAR_ICON_SIZE),
         )
@@ -96,11 +121,12 @@ private fun RowScope.ToolbarIcon(
 @Composable
 private fun RowScope.ToolbarCell(
     testTag: String,
+    modifier: Modifier = Modifier,
     onClick: (() -> Unit)? = null,
     content: @Composable () -> Unit,
 ) {
     Box(
-        modifier = Modifier
+        modifier = modifier
             .weight(1f)
             .height(TOOLBAR_HEIGHT)
             .then(
@@ -126,8 +152,14 @@ private val TOOLBAR_HEIGHT = 52.dp
 /** The live buttons are 52dp with 16dp of padding all round, which leaves the glyph 20dp. */
 private val TOOLBAR_ICON_SIZE = 20.dp
 
+/** The live player greys a button out with this alpha. */
+private const val DISABLED_ALPHA = 0.38f
+
 /** Playback speed. */
 const val VIDEO_PLAYER_SPEED_TEST_TAG = "video_player:speed"
+
+/** Shuffle. */
+const val VIDEO_PLAYER_SHUFFLE_TEST_TAG = "video_player:shuffle"
 
 /** Repeat. */
 const val VIDEO_PLAYER_REPEAT_TEST_TAG = "video_player:repeat"

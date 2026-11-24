@@ -108,6 +108,12 @@ interface VideoMediaControllerGateway {
     fun moveItem(from: PlayerIndex, to: PlayerIndex)
 
     /**
+     * Plays the queue in the player's own shuffle order, or back in its order. The queue in
+     * [playerState] follows. Ignored before the controller connects and after [release].
+     */
+    fun setShuffleEnabled(enabled: Boolean)
+
+    /**
      * Skips to the previous item in the queue, or restarts the current one when playback is past
      * its first few seconds — Media3 `seekToPrevious` semantics. Until the queue is built, every
      * press takes the second path.

@@ -33,6 +33,7 @@ import mega.privacy.android.feature.mediaplayer.data.gateway.VideoMediaControlle
 import mega.privacy.android.feature.mediaplayer.data.model.VideoQueueItem
 import mega.privacy.android.feature.mediaplayer.videoplayer.navigation.VideoPlayerLaunchSourceHolder
 import mega.privacy.android.feature.mediaplayer.videoplayer.presentation.mapper.VideoQueueTitleMapper
+import mega.privacy.android.feature.mediaplayer.videoplayer.presentation.model.LARGEST_QUEUE_WITHOUT_PLAYLIST_ROW
 import mega.privacy.android.feature.mediaplayer.videoplayer.presentation.model.VideoPlayerLaunchSource
 import mega.privacy.android.feature.mediaplayer.videoplayer.presentation.model.VideoPlayerLaunchSourceType
 import mega.privacy.android.feature.mediaplayer.videoplayer.presentation.model.VideoPlayerUiState
@@ -165,6 +166,8 @@ internal class VideoPlayerViewModel @AssistedInject constructor(
                     hasPrevious = player.hasPrevious,
                     canRewind = player.canRewind,
                     canFastForward = player.canFastForward,
+                    isShuffleEnabled = player.isShuffleEnabled,
+                    canShuffle = player.queueItems.size > LARGEST_QUEUE_WITHOUT_PLAYLIST_ROW,
                     queueItems = player.queueItems,
                     currentQueueIndex = player.currentQueueIndex,
                     queueTitle = title,
@@ -218,6 +221,18 @@ internal class VideoPlayerViewModel @AssistedInject constructor(
                 }
                 .catch { Timber.e(it, "Failed to follow the queue for the selection") }
                 .collect { selectable -> queueSelection.update { it?.intersect(selectable) } }
+        }
+        // A queue that shrinks below the size shuffle needs plays in order again, so the greyed
+        // out button and the player agree, as in the live player.
+        viewModelScope.launch {
+            gateway.playerState
+                .map { state ->
+                    state.isShuffleEnabled &&
+                        state.queueItems.size in 1..LARGEST_QUEUE_WITHOUT_PLAYLIST_ROW
+                }
+                .distinctUntilChanged()
+                .catch { Timber.e(it, "Failed to follow the queue for shuffle") }
+                .collect { tooSmall -> if (tooSmall) gateway.setShuffleEnabled(false) }
         }
     }
 
@@ -296,6 +311,14 @@ internal class VideoPlayerViewModel @AssistedInject constructor(
             queueSearch.value != null -> queueSearch.value = null
             else -> onQueueDismissed()
         }
+    }
+
+    /** Turns shuffle on or off. Does nothing while the queue is too short to shuffle. */
+    fun onShuffleClick() = withResolvedLaunch {
+        val state = uiState.value as? VideoPlayerUiState.Data ?: return@withResolvedLaunch
+        if (!state.canShuffle) return@withResolvedLaunch
+        gateway.setShuffleEnabled(!state.isShuffleEnabled)
+        restartAutoHideIfRunning()
     }
 
     /** Puts the queue in select mode, where a tap on a row selects it. */
@@ -459,6 +482,8 @@ internal class VideoPlayerViewModel @AssistedInject constructor(
                 hasPrevious = false,
                 canRewind = false,
                 canFastForward = false,
+                isShuffleEnabled = false,
+                canShuffle = false,
                 queueItems = emptyList(),
                 currentQueueIndex = 0,
                 queueTitle = null,

@@ -350,7 +350,14 @@ internal class VideoMediaControllerFacade @Inject constructor(
             )
         }
         val current = order.playingRow(ctrl.currentMediaItemIndex)
-        updateState { copy(queueItems = items, currentQueueIndex = current) }
+        val isShuffleEnabled = ctrl.shuffleModeEnabled
+        updateState {
+            copy(
+                queueItems = items,
+                currentQueueIndex = current,
+                isShuffleEnabled = isShuffleEnabled,
+            )
+        }
     }
 
     /** Where the playing item sits in the queue the screen shows. */
@@ -536,6 +543,12 @@ internal class VideoMediaControllerFacade @Inject constructor(
         val held = 0 until ctrl.mediaItemCount
         if (from == to || from.value !in held || to.value !in held) return
         ctrl.moveMediaItem(from.value, to.value)
+    }
+
+    @MainThread
+    override fun setShuffleEnabled(enabled: Boolean) {
+        if (isReleased) return
+        controller?.shuffleModeEnabled = enabled
     }
 
     private fun descendingRuns(indices: List<Int>): List<IntRange> =

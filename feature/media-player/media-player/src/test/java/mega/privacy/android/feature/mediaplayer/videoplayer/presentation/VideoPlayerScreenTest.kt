@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.size
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.assertCountEquals
@@ -64,6 +65,8 @@ class VideoPlayerScreenTest {
         hasPrevious: Boolean = true,
         canRewind: Boolean = true,
         canFastForward: Boolean = true,
+        isShuffleEnabled: Boolean = false,
+        canShuffle: Boolean = true,
         isMoreOptionsShown: Boolean = false,
         queueItems: List<VideoQueueItem> = emptyList(),
         currentQueueIndex: Int = 0,
@@ -90,6 +93,8 @@ class VideoPlayerScreenTest {
         hasPrevious = hasPrevious,
         canRewind = canRewind,
         canFastForward = canFastForward,
+        isShuffleEnabled = isShuffleEnabled,
+        canShuffle = canShuffle,
         queueItems = queueItems,
         currentQueueIndex = currentQueueIndex,
         queueTitle = queueTitle,
@@ -124,6 +129,7 @@ class VideoPlayerScreenTest {
         onPlayerTap: () -> Unit = {},
         onBackClick: () -> Unit = {},
         onMoreActionsClick: () -> Unit = {},
+        onShuffleClick: () -> Unit = {},
         onMoreOptionsClick: () -> Unit = {},
         onMoreOptionsDismiss: () -> Unit = {},
         onPlayQueueClick: () -> Unit = {},
@@ -153,6 +159,7 @@ class VideoPlayerScreenTest {
                     onPlayerTap = onPlayerTap,
                     onBackClick = onBackClick,
                     onMoreActionsClick = onMoreActionsClick,
+                    onShuffleClick = onShuffleClick,
                     onMoreOptionsClick = onMoreOptionsClick,
                     onMoreOptionsDismiss = onMoreOptionsDismiss,
                     onPlayQueueClick = onPlayQueueClick,
@@ -606,6 +613,36 @@ class VideoPlayerScreenTest {
         ).forEach { composeTestRule.onNodeWithTag(it).performClick() }
 
         // The picture hides the controls on any tap that reaches it.
+        assertThat(taps).isEqualTo(0)
+    }
+
+    @Test
+    fun `test that the shuffle button asks to switch shuffle`() {
+        var clicks = 0
+        setScreen(data(isShuffleEnabled = true), onShuffleClick = { clicks++ })
+
+        composeTestRule.onNodeWithTag(VIDEO_PLAYER_SHUFFLE_TEST_TAG)
+            .assertIsSelected()
+            .performClick()
+
+        assertThat(clicks).isEqualTo(1)
+    }
+
+    @Test
+    fun `test that the shuffle button does nothing when the queue is too short`() {
+        var clicks = 0
+        var taps = 0
+        setScreen(
+            data(canShuffle = false),
+            onShuffleClick = { clicks++ },
+            onPlayerTap = { taps++ },
+        )
+
+        composeTestRule.onNodeWithTag(VIDEO_PLAYER_SHUFFLE_TEST_TAG)
+            .assertIsNotEnabled()
+            .performClick()
+
+        assertThat(clicks).isEqualTo(0)
         assertThat(taps).isEqualTo(0)
     }
 

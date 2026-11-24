@@ -29,6 +29,7 @@ import org.junit.jupiter.params.ParameterizedTest
 import org.junit.jupiter.params.provider.Arguments
 import org.junit.jupiter.params.provider.CsvSource
 import org.junit.jupiter.params.provider.MethodSource
+import org.junit.jupiter.params.provider.ValueSource
 import org.mockito.kotlin.any
 import org.mockito.kotlin.atLeastOnce
 import org.mockito.kotlin.clearInvocations
@@ -818,6 +819,49 @@ internal class VideoMediaControllerFacadeTest {
                 order.getOrElse(order.indexOf(invocation.getArgument<Int>(0)) + 1) { C.INDEX_UNSET }
             }
         whenever(controller.shuffleModeEnabled).thenReturn(true)
+    }
+
+    @ParameterizedTest(name = "enabled {0}")
+    @ValueSource(booleans = [true, false])
+    fun `test that setShuffleEnabled sets the shuffle mode of the player`(enabled: Boolean) =
+        runTest {
+            connected()
+
+            underTest.setShuffleEnabled(enabled)
+
+            verify(controller).shuffleModeEnabled = enabled
+        }
+
+    @Test
+    fun `test that setShuffleEnabled does nothing after release`() = runTest {
+        connected()
+        underTest.release()
+
+        underTest.setShuffleEnabled(true)
+
+        verify(controller, never()).shuffleModeEnabled = any()
+    }
+
+    @Test
+    fun `test that the state reports the shuffle mode of the player`() = runTest {
+        connected()
+        queueOf("first.mp4", "second.mp4", "third.mp4")
+        shuffledAs(2, 0, 1)
+
+        // The callback's own argument disagrees, so only a read from the player passes.
+        underTest.playerListener.onShuffleModeEnabledChanged(false)
+
+        assertThat(underTest.playerState.first().isShuffleEnabled).isTrue()
+    }
+
+    @Test
+    fun `test that the state reports the shuffle mode of the player it connects to`() = runTest {
+        queueOf("first.mp4", "second.mp4", "third.mp4")
+        shuffledAs(2, 0, 1)
+
+        connected()
+
+        assertThat(underTest.playerState.first().isShuffleEnabled).isTrue()
     }
 
     @Test

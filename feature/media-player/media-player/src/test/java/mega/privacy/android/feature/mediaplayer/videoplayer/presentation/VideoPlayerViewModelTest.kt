@@ -2052,6 +2052,79 @@ internal class VideoPlayerViewModelTest {
     }
 
     @Test
+    fun `test that onShuffleClick turns shuffle on and off`() = runTest {
+        whenever(launchSourceHolder.peek(LAUNCH_ID)).thenReturn(launchSource())
+        initViewModel()
+
+        underTest.uiState.test {
+            playerState.value = threeItemQueue()
+            awaitUntilData { it.canShuffle && !it.isShuffleEnabled }
+
+            underTest.onShuffleClick()
+            verify(gateway).setShuffleEnabled(true)
+
+            playerState.value = threeItemQueue().copy(isShuffleEnabled = true)
+            awaitUntilData { it.isShuffleEnabled }
+            underTest.onShuffleClick()
+            verify(gateway).setShuffleEnabled(false)
+            cancelAndIgnoreRemainingEvents()
+        }
+    }
+
+    @Test
+    fun `test that onShuffleClick does nothing when the queue is too short`() = runTest {
+        whenever(launchSourceHolder.peek(LAUNCH_ID)).thenReturn(launchSource())
+        initViewModel()
+
+        underTest.uiState.test {
+            playerState.value = VideoControllerState(
+                queueItems = listOf(queueItem(0, "first.mp4"), queueItem(1, "second.mp4")),
+            )
+            assertThat(awaitUntilData { it.queueItems.size == 2 }.canShuffle).isFalse()
+
+            underTest.onShuffleClick()
+
+            cancelAndIgnoreRemainingEvents()
+        }
+        verify(gateway, never()).setShuffleEnabled(any())
+    }
+
+    @Test
+    fun `test that shuffle stays on when the queue is empty`() = runTest {
+        whenever(launchSourceHolder.peek(LAUNCH_ID)).thenReturn(launchSource())
+        initViewModel()
+
+        underTest.uiState.test {
+            playerState.value = VideoControllerState(isShuffleEnabled = true)
+            awaitUntilData { it.isShuffleEnabled }
+
+            cancelAndIgnoreRemainingEvents()
+        }
+        verify(gateway, never()).setShuffleEnabled(any())
+    }
+
+    @Test
+    fun `test that shuffle turns off when the queue shrinks below three items`() = runTest {
+        whenever(launchSourceHolder.peek(LAUNCH_ID)).thenReturn(launchSource())
+        initViewModel()
+
+        underTest.uiState.test {
+            playerState.value = threeItemQueue().copy(isShuffleEnabled = true)
+            awaitUntilData { it.isShuffleEnabled }
+            verify(gateway, never()).setShuffleEnabled(any())
+
+            playerState.value = VideoControllerState(
+                queueItems = listOf(queueItem(0, "first.mp4"), queueItem(1, "second.mp4")),
+                isShuffleEnabled = true,
+            )
+            awaitUntilData { it.queueItems.size == 2 }
+
+            cancelAndIgnoreRemainingEvents()
+        }
+        verify(gateway).setShuffleEnabled(false)
+    }
+
+    @Test
     fun `test that onQueueItemMove moves a row that is after the playing one`() = runTest {
         whenever(launchSourceHolder.peek(LAUNCH_ID)).thenReturn(launchSource())
         initViewModel()

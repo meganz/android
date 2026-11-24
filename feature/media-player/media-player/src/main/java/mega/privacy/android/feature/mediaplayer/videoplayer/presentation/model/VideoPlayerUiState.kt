@@ -63,6 +63,8 @@ sealed interface VideoPlayerUiState {
      * the first item too, where that command restarts it.
      * @property canRewind Whether the player will accept a rewind within the current item.
      * @property canFastForward Whether the player will accept a fast-forward within the item.
+     * @property isShuffleEnabled Whether the player plays the queue in its shuffle order.
+     * @property canShuffle Whether the queue is long enough for shuffle to change anything.
      * @property queueItems The play queue in the order the player will play it. The more options
      * sheet offers the queue only above [LARGEST_QUEUE_WITHOUT_PLAYLIST_ROW].
      * @property currentQueueIndex Where the playing item sits in [queueItems].
@@ -93,6 +95,8 @@ sealed interface VideoPlayerUiState {
         val hasPrevious: Boolean,
         val canRewind: Boolean,
         val canFastForward: Boolean,
+        val isShuffleEnabled: Boolean,
+        val canShuffle: Boolean,
         val queueItems: List<VideoQueueItem>,
         val currentQueueIndex: Int,
         val queueTitle: VideoQueueTitle?,

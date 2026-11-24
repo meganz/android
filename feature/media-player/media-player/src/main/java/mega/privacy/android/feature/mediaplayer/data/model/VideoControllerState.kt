@@ -44,6 +44,7 @@ package mega.privacy.android.feature.mediaplayer.data.model
  * player holds.
  * @property currentQueueIndex Where the playing item sits in [queueItems]; `0` while the player
  * has no item.
+ * @property isShuffleEnabled Whether the player plays the queue in its shuffle order.
  */
 data class VideoControllerState(
     val playWhenReady: Boolean = false,
@@ -68,6 +69,7 @@ data class VideoControllerState(
     val canFastForward: Boolean = false,
     val queueItems: List<VideoQueueItem> = emptyList(),
     val currentQueueIndex: Int = 0,
+    val isShuffleEnabled: Boolean = false,
 ) {
     /**
      * True when the player is actively rendering frames, i.e. ready and not paused.
