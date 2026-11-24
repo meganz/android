@@ -80,6 +80,7 @@ import mega.privacy.android.data.repository.agesignal.AgeSignalRepositoryImpl
 import mega.privacy.android.data.repository.apiserver.ApiServerRepositoryImpl
 import mega.privacy.android.data.repository.backgroundwork.DefaultBackgroundWorkRunTimingRepository
 import mega.privacy.android.data.repository.banner.BannerRepositoryImpl
+import mega.privacy.android.data.repository.call.OutgoingCallRepositoryImpl
 import mega.privacy.android.data.repository.chat.ChatMessageRepositoryImpl
 import mega.privacy.android.data.repository.chat.ChatNodeHistoryRepositoryImpl
 import mega.privacy.android.data.repository.chat.DefaultGiphyRepository
@@ -136,6 +137,7 @@ import mega.privacy.android.domain.repository.MultiAccountRepository
 import mega.privacy.android.domain.repository.NetworkRepository
 import mega.privacy.android.domain.repository.NodeRepository
 import mega.privacy.android.domain.repository.NotificationsRepository
+import mega.privacy.android.domain.repository.OutgoingCallRepository
 import mega.privacy.android.domain.repository.PermissionRepository
 import mega.privacy.android.domain.repository.PhotosRepository
 import mega.privacy.android.domain.repository.PinnedItemsRepository
@@ -336,6 +338,9 @@ internal abstract class RepositoryModule {
 
     @Binds
     abstract fun bindCallRepository(repository: CallRepositoryImpl): CallRepository
+
+    @Binds
+    abstract fun bindOutgoingCallRepository(repository: OutgoingCallRepositoryImpl): OutgoingCallRepository
 
     @ExperimentalContracts
     @Binds
