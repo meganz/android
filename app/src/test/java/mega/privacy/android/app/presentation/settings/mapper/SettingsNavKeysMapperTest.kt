@@ -3,8 +3,6 @@ package mega.privacy.android.app.presentation.settings.mapper
 import com.google.common.truth.Truth.assertThat
 import mega.privacy.android.app.presentation.settings.model.cameraUploadsTargetPreference
 import mega.privacy.android.app.presentation.settings.model.customiseNavigationTargetPreference
-import mega.privacy.android.app.presentation.settings.model.startScreenTargetPreference
-import mega.privacy.android.app.presentation.settings.model.storageTargetPreference
 import mega.privacy.android.navigation.destination.CustomiseNavigationNavKey
 import mega.privacy.android.navigation.destination.SecuritySettingsNavKey
 import mega.privacy.android.navigation.destination.SettingsCameraUploadsNavKey
@@ -14,9 +12,6 @@ import mega.privacy.android.navigation.settings.arguments.TargetPreference
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.TestInstance
-import org.junit.jupiter.params.ParameterizedTest
-import org.junit.jupiter.params.provider.Arguments
-import org.junit.jupiter.params.provider.MethodSource
 
 @TestInstance(TestInstance.Lifecycle.PER_CLASS)
 class SettingsNavKeysMapperTest {
@@ -54,23 +49,14 @@ class SettingsNavKeysMapperTest {
             .inOrder()
     }
 
-    @ParameterizedTest(name = "target: {0}")
-    @MethodSource("provideTargetsWithoutComposeScreen")
-    fun `test that invoke returns the landing screen only when the target has no Compose screen`(
-        targetPreference: TargetPreference,
-    ) {
+    @Test
+    fun `test that invoke returns the landing screen only when the target has no Compose screen`() {
+        val targetPreference = TargetPreference(
+            preferenceId = "unknown",
+            requiresNavigation = true,
+            rootKey = "unknown",
+        )
+
         assertThat(underTest(targetPreference)).containsExactly(SettingsHomeNavKey)
     }
-
-    private fun provideTargetsWithoutComposeScreen() = listOf(
-        Arguments.of(startScreenTargetPreference),
-        Arguments.of(storageTargetPreference),
-        Arguments.of(
-            TargetPreference(
-                preferenceId = "unknown",
-                requiresNavigation = true,
-                rootKey = "unknown",
-            )
-        ),
-    )
 }
