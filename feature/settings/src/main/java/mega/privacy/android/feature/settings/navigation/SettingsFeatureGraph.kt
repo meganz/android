@@ -6,6 +6,7 @@ import mega.privacy.android.feature.settings.presentation.about.AboutSettingsVie
 import mega.privacy.android.feature.settings.presentation.advanced.AdvancedSettingsViewModel
 import mega.privacy.android.feature.settings.presentation.appearance.AppearanceSettingsViewModel
 import mega.privacy.android.feature.settings.presentation.filemanagement.FileManagementSettingsViewModel
+import mega.privacy.android.feature.settings.presentation.helpandfeedback.HelpAndFeedbackSettingsViewModel
 import mega.privacy.android.feature.settings.presentation.home.settingsHomeScreen
 import mega.privacy.android.feature.settings.presentation.list.settingsItemListScreen
 import mega.privacy.android.feature.settings.presentation.security.SecuritySettingsViewModel
@@ -17,6 +18,7 @@ import mega.privacy.android.navigation.destination.AboutSettingsNavKey
 import mega.privacy.android.navigation.destination.AdvancedSettingsNavKey
 import mega.privacy.android.navigation.destination.AppearanceSettingsNavKey
 import mega.privacy.android.navigation.destination.FileManagementSettingsNavKey
+import mega.privacy.android.navigation.destination.HelpAndFeedbackSettingsNavKey
 import mega.privacy.android.navigation.destination.SecuritySettingsNavKey
 import mega.privacy.android.shared.resources.R as sharedR
 
@@ -38,6 +40,10 @@ class SettingsFeatureGraph : FeatureDestination {
             )
             settingsItemListScreen<AdvancedSettingsNavKey, AdvancedSettingsViewModel>(
                 titleId = sharedR.string.settings_data_and_storage_title,
+                navigationHandler = navigationHandler,
+            )
+            settingsItemListScreen<HelpAndFeedbackSettingsNavKey, HelpAndFeedbackSettingsViewModel>(
+                titleId = sharedR.string.settings_help_and_feedback_title,
                 navigationHandler = navigationHandler,
             )
             settingsItemListScreen<AboutSettingsNavKey, AboutSettingsViewModel>(

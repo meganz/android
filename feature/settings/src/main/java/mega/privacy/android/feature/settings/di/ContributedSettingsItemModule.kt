@@ -10,9 +10,13 @@ import mega.privacy.android.feature.settings.presentation.advanced.AdvancedSetti
 import mega.privacy.android.feature.settings.presentation.appearance.AppearanceSettingsItem
 import mega.privacy.android.feature.settings.presentation.filemanagement.FileManagementSettingsItem
 import mega.privacy.android.feature.settings.presentation.filemanagement.SortingAndViewModeSettingsItem
+import mega.privacy.android.feature.settings.presentation.helpandfeedback.HelpAndFeedbackSettingsItem
+import mega.privacy.android.feature.settings.presentation.helpandfeedback.HelpCentreSettingsItem
+import mega.privacy.android.feature.settings.presentation.helpandfeedback.RateUsSettingsItem
 import mega.privacy.android.feature.settings.presentation.security.CookieSettingsItem
 import mega.privacy.android.feature.settings.presentation.security.SecuritySettingsItem
 import mega.privacy.android.navigation.contract.settings.FileManagementSettings
+import mega.privacy.android.navigation.contract.settings.HelpAndFeedbackSettings
 import mega.privacy.android.navigation.contract.settings.RootSettings
 import mega.privacy.android.navigation.contract.settings.SecuritySettings
 import mega.privacy.android.navigation.contract.settings.SettingsItem
@@ -47,6 +51,11 @@ object ContributedSettingsItemModule {
     @Provides
     @IntoSet
     @RootSettings
+    fun provideHelpAndFeedbackSettingsItem(): SettingsItem = HelpAndFeedbackSettingsItem
+
+    @Provides
+    @IntoSet
+    @RootSettings
     fun provideAboutSettingsItem(): SettingsItem = AboutSettingsItem
 
     @Provides
@@ -58,4 +67,14 @@ object ContributedSettingsItemModule {
     @IntoSet
     @SecuritySettings
     fun provideCookieSettingsItem(): SettingsItem = CookieSettingsItem
+
+    @Provides
+    @IntoSet
+    @HelpAndFeedbackSettings
+    fun provideHelpCentreSettingsItem(): SettingsItem = HelpCentreSettingsItem
+
+    @Provides
+    @IntoSet
+    @HelpAndFeedbackSettings
+    fun provideRateUsSettingsItem(): SettingsItem = RateUsSettingsItem
 }
