@@ -49,6 +49,7 @@ import mega.privacy.android.data.repository.FileSystemRepositoryImpl
 import mega.privacy.android.data.repository.FirebaseAnalyticsRepositoryImpl
 import mega.privacy.android.data.repository.FolderLinkRepositoryImpl
 import mega.privacy.android.data.repository.FolderPreferenceRepositoryImpl
+import mega.privacy.android.data.repository.DeviceLocationRepositoryImpl
 import mega.privacy.android.data.repository.GeocoderRepositoryImpl
 import mega.privacy.android.data.repository.GlobalStatesRepository
 import mega.privacy.android.data.repository.HttpConnectionRepositoryImpl
@@ -126,6 +127,7 @@ import mega.privacy.android.domain.repository.FirebaseAnalyticsRepository
 import mega.privacy.android.domain.repository.FolderLinkRepository
 import mega.privacy.android.domain.repository.FolderPreferenceRepository
 import mega.privacy.android.domain.repository.GalleryFilesRepository
+import mega.privacy.android.domain.repository.DeviceLocationRepository
 import mega.privacy.android.domain.repository.GeocoderRepository
 import mega.privacy.android.domain.repository.HttpConnectionRepository
 import mega.privacy.android.domain.repository.InAppUpdateRepository
@@ -189,6 +191,9 @@ import kotlin.contracts.ExperimentalContracts
 internal abstract class RepositoryModule {
     @Binds
     abstract fun bindGeocoderRepository(repository: GeocoderRepositoryImpl): GeocoderRepository
+
+    @Binds
+    abstract fun bindDeviceLocationRepository(repository: DeviceLocationRepositoryImpl): DeviceLocationRepository
 
     @Binds
     abstract fun bindRemoteConfigRepository(repository: RemoteConfigRepositoryImpl): RemoteConfigRepository

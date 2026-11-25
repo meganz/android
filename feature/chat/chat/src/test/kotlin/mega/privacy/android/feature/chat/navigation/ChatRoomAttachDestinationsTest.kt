@@ -1,7 +1,10 @@
 package mega.privacy.android.feature.chat.navigation
 
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
 import androidx.lifecycle.ViewModel
@@ -23,6 +26,10 @@ import mega.privacy.android.feature.chat.giphy.GiphyPickerViewModel
 import mega.privacy.android.feature.chat.giphy.model.GiphyPickerUiState
 import mega.privacy.android.feature.chat.giphy.view.GIPHY_PICKER_ITEM_TAG
 import mega.privacy.android.feature.chat.giphy.view.GIPHY_VIEWER_SEND_TAG
+import mega.privacy.android.feature.chat.location.ChatLocationPickerViewModel
+import mega.privacy.android.feature.chat.location.model.ChatLocationPickerUiState
+import mega.privacy.android.feature.chat.location.view.CHAT_LOCATION_PICKER_GEOLOCATION_DIALOG_TAG
+import mega.privacy.android.feature.chat.location.view.CHAT_LOCATION_PICKER_PIN_TAG
 import mega.privacy.android.feature.chat.room.attachment.ChatGalleryViewModel
 import mega.privacy.android.feature.chat.room.attachment.model.ChatGalleryUiState
 import mega.privacy.android.feature.chat.room.view.CHAT_ROOM_ATTACH_CAMERA_TAG
@@ -33,6 +40,7 @@ import mega.privacy.android.feature.chat.room.view.ChatRoomAttachOption
 import mega.privacy.android.feature.chat.room.view.previewChatRoomAttachTexts
 import mega.privacy.android.navigation.contract.NavigationHandler
 import mega.privacy.android.navigation.contract.bottomsheet.BottomSheetMetadata
+import mega.privacy.android.core.ui.test.onNodeWithText
 import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.RuleChain
@@ -43,6 +51,7 @@ import org.mockito.kotlin.mock
 import org.mockito.kotlin.never
 import org.mockito.kotlin.verify
 import kotlin.reflect.KClass
+import mega.privacy.android.shared.resources.R as sharedR
 
 @RunWith(AndroidJUnit4::class)
 class ChatRoomAttachDestinationsTest {
@@ -73,6 +82,18 @@ class ChatRoomAttachDestinationsTest {
             GiphyPickerUiState(gifs = persistentListOf(giphy), isLoading = false)
         )
     }
+
+    private val locationPickerViewModel = mock<ChatLocationPickerViewModel> {
+        on { uiState } doReturn MutableStateFlow(
+            ChatLocationPickerUiState.Data(
+                isGeolocationEnabled = false,
+                currentLocation = null,
+                selectedLocation = null,
+            )
+        )
+    }
+
+    private val locationPickerTexts = previewChatRoomAttachTexts().locationPicker
 
     private val underTest: (NavKey) -> NavEntry<NavKey> = entryProvider {
         chatRoomAttachDestinations(
@@ -162,6 +183,49 @@ class ChatRoomAttachDestinationsTest {
         verify(navigationHandler, never()).returnResult(any(), any<ChatRoomAttachResult>())
     }
 
+    @Test
+    fun `test that the location picker asks the user to accept the maps provider before it shows the map`() {
+        setContent(ChatRoomLocationPickerNavKey(CHAT_ID))
+
+        composeTestRule.onNodeWithTag(CHAT_LOCATION_PICKER_GEOLOCATION_DIALOG_TAG).assertExists()
+        composeTestRule.onNodeWithTag(CHAT_LOCATION_PICKER_PIN_TAG).assertDoesNotExist()
+    }
+
+    @Test
+    fun `test that the location picker shows the send title when it sends a new location`() {
+        setContent(ChatRoomLocationPickerNavKey(CHAT_ID))
+
+        composeTestRule.onAllNodesWithText(locationPickerTexts.title).onFirst().assertExists()
+        composeTestRule.onAllNodesWithText(locationPickerTexts.editTitle).assertCountEquals(0)
+    }
+
+    @Test
+    fun `test that the location picker shows the edit title when it changes a location message`() {
+        setContent(ChatRoomLocationPickerNavKey(CHAT_ID, editingMessageId = MESSAGE_ID))
+
+        composeTestRule.onAllNodesWithText(locationPickerTexts.editTitle).onFirst().assertExists()
+        composeTestRule.onAllNodesWithText(locationPickerTexts.title).assertCountEquals(0)
+    }
+
+    @Test
+    fun `test that the location picker enables geolocation when the user accepts the maps provider`() {
+        setContent(ChatRoomLocationPickerNavKey(CHAT_ID))
+
+        composeTestRule.onNodeWithText(sharedR.string.button_continue).performClick()
+
+        verify(locationPickerViewModel).onEnableGeolocation()
+    }
+
+    @Test
+    fun `test that the location picker closes when the user declines the maps provider`() {
+        setContent(ChatRoomLocationPickerNavKey(CHAT_ID))
+
+        composeTestRule.onNodeWithText(sharedR.string.general_dialog_cancel_button).performClick()
+
+        verify(navigationHandler).back()
+        verify(locationPickerViewModel, never()).onEnableGeolocation()
+    }
+
     private fun setContent(key: NavKey) {
         val entry = underTest(key)
         composeTestRule.setContent {
@@ -177,7 +241,7 @@ class ChatRoomAttachDestinationsTest {
      */
     private fun viewModelStoreOwner() = object : ViewModelStoreOwner {
         override val viewModelStore = ViewModelStore().also { store ->
-            val viewModels = listOf(galleryViewModel, giphyPickerViewModel)
+            val viewModels = listOf(galleryViewModel, giphyPickerViewModel, locationPickerViewModel)
             val provider = ViewModelProvider.create(
                 store = store,
                 factory = object : ViewModelProvider.Factory {
@@ -190,10 +254,12 @@ class ChatRoomAttachDestinationsTest {
             )
             provider[ChatGalleryViewModel::class]
             provider[GiphyPickerViewModel::class]
+            provider[ChatLocationPickerViewModel::class]
         }
     }
 
     private companion object {
         const val CHAT_ID = 123L
+        const val MESSAGE_ID = 789L
     }
 }

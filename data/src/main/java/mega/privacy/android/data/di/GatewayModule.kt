@@ -4,6 +4,8 @@ import android.content.Context
 import androidx.credentials.CredentialManager
 import com.google.android.gms.auth.blockstore.Blockstore
 import com.google.android.gms.auth.blockstore.BlockstoreClient
+import com.google.android.gms.location.FusedLocationProviderClient
+import com.google.android.gms.location.LocationServices
 import dagger.Binds
 import dagger.Module
 import dagger.Provides
@@ -19,6 +21,7 @@ import mega.privacy.android.data.facade.BlockStoreFacade
 import mega.privacy.android.data.facade.CacheFolderFacade
 import mega.privacy.android.data.facade.CameraUploadsMediaFacade
 import mega.privacy.android.data.facade.ClipboardFacade
+import mega.privacy.android.data.facade.DeviceLocationFacade
 import mega.privacy.android.data.facade.FileAttributeFacade
 import mega.privacy.android.data.facade.FileFacade
 import mega.privacy.android.data.facade.FileManagementPreferencesFacade
@@ -58,6 +61,7 @@ import mega.privacy.android.data.gateway.CameraUploadsMediaGateway
 import mega.privacy.android.data.gateway.ClipboardGateway
 import mega.privacy.android.data.gateway.DefaultStreamingGateway
 import mega.privacy.android.data.gateway.DeviceGateway
+import mega.privacy.android.data.gateway.DeviceLocationGateway
 import mega.privacy.android.data.gateway.FileAttributeGateway
 import mega.privacy.android.data.gateway.FileCompressionGateway
 import mega.privacy.android.data.gateway.FileGateway
@@ -414,6 +418,10 @@ internal abstract class GatewayModule {
 
     @Binds
     @Singleton
+    abstract fun bindDeviceLocationGateway(implementation: DeviceLocationFacade): DeviceLocationGateway
+
+    @Binds
+    @Singleton
     abstract fun bindRangeReaderGateway(implementation: RangeReaderGatewayImpl): RangeReaderGateway
 
     @Binds
@@ -430,5 +438,11 @@ internal abstract class GatewayModule {
         @Singleton
         fun provideBlockstoreClient(@ApplicationContext context: Context): BlockstoreClient =
             Blockstore.getClient(context)
+
+        @Provides
+        @Singleton
+        fun provideFusedLocationProviderClient(
+            @ApplicationContext context: Context,
+        ): FusedLocationProviderClient = LocationServices.getFusedLocationProviderClient(context)
     }
 }

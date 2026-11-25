@@ -31,6 +31,8 @@ import mega.privacy.android.domain.entity.chat.Giphy
 import mega.privacy.android.feature.chat.components.message.giphy.giphyUrl
 import mega.privacy.android.feature.chat.giphy.view.GiphyPickerScreen
 import mega.privacy.android.feature.chat.giphy.view.GiphyViewerScreen
+import mega.privacy.android.feature.chat.location.ChatLocationPickerViewModel
+import mega.privacy.android.feature.chat.location.view.ChatLocationPicker
 import mega.privacy.android.feature.chat.room.attachment.ChatGalleryViewModel
 import mega.privacy.android.feature.chat.room.view.ChatGalleryAccess
 import mega.privacy.android.feature.chat.room.view.ChatRoomAttachFileSheet
@@ -72,6 +74,26 @@ data class ChatRoomAttachFileSheetNavKey(val chatId: Long) : NavKey
  */
 @Serializable
 data class ChatRoomGiphyPickerNavKey(val chatId: Long) : NavKey
+
+/**
+ * Location picker that sends a location to a chat room, or changes the location of a location
+ * message.
+ *
+ * @property chatId Id of the chat room.
+ * @property editingMessageId Id of the location message to change, or null to send a new
+ * location message.
+ * @property initialLatitude Latitude of the place that the map shows when it opens, in degrees,
+ * or null to show the location of the device.
+ * @property initialLongitude Longitude of the place that the map shows when it opens, in degrees,
+ * or null to show the location of the device.
+ */
+@Serializable
+data class ChatRoomLocationPickerNavKey(
+    val chatId: Long,
+    val editingMessageId: Long? = null,
+    val initialLatitude: Double? = null,
+    val initialLongitude: Double? = null,
+) : NavKey
 
 /**
  * The attach action that the user selects in a chat room attach sheet. The sheet returns it under
@@ -123,6 +145,36 @@ sealed interface ChatRoomAttachResult {
      */
     data class SendGiphy(override val chatId: Long, val giphy: Giphy) : ChatRoomAttachResult
 
+    /**
+     * Send a location message, or change the location of a location message.
+     *
+     * @property latitude Latitude of the location, in degrees.
+     * @property longitude Longitude of the location, in degrees.
+     * @property snapshot JPEG image of the map at the location.
+     * @property editingMessageId Id of the location message to change, or null to send a new
+     * location message.
+     */
+    class SendLocation(
+        override val chatId: Long,
+        val latitude: Double,
+        val longitude: Double,
+        val snapshot: ByteArray,
+        val editingMessageId: Long?,
+    ) : ChatRoomAttachResult {
+
+        override fun equals(other: Any?): Boolean =
+            other is SendLocation &&
+                    chatId == other.chatId &&
+                    latitude == other.latitude &&
+                    longitude == other.longitude &&
+                    snapshot.contentEquals(other.snapshot) &&
+                    editingMessageId == other.editingMessageId
+
+        override fun hashCode(): Int =
+            listOf(chatId, latitude, longitude, snapshot.contentHashCode(), editingMessageId)
+                .hashCode()
+    }
+
     companion object {
         /**
          * The key that the chat room attach sheets return their result under.
@@ -132,7 +184,7 @@ sealed interface ChatRoomAttachResult {
 }
 
 /**
- * Registers the attach sheets and the GIF picker of the chat room.
+ * Registers the attach sheets, the GIF picker and the location picker of the chat room.
  *
  * The sheets only return the action that the user selects. The chat room runs it, because the
  * pickers return their results to the chat room after the sheet has closed.
@@ -185,6 +237,42 @@ fun EntryProviderScope<NavKey>.chatRoomAttachDestinations(
                 )
             },
             onBack = navigationHandler::back,
+        )
+    }
+
+    entry<ChatRoomLocationPickerNavKey> { key ->
+        val viewModel =
+            hiltViewModel<ChatLocationPickerViewModel, ChatLocationPickerViewModel.Factory> {
+                it.create(
+                    ChatLocationPickerViewModel.Args(
+                        initialLatitude = key.initialLatitude,
+                        initialLongitude = key.initialLongitude,
+                    )
+                )
+            }
+        val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+        ChatLocationPicker(
+            uiState = uiState,
+            texts = texts().locationPicker,
+            isEditing = key.editingMessageId != null,
+            initialLatitude = key.initialLatitude,
+            initialLongitude = key.initialLongitude,
+            onBack = navigationHandler::back,
+            onEnableGeolocation = viewModel::onEnableGeolocation,
+            onCanFollowDeviceChanged = viewModel::onCanFollowDeviceChanged,
+            onMapMoved = viewModel::onMapMoved,
+            onSend = { latitude, longitude, snapshot ->
+                navigationHandler.returnResult(
+                    ChatRoomAttachResult.KEY,
+                    ChatRoomAttachResult.SendLocation(
+                        chatId = key.chatId,
+                        latitude = latitude,
+                        longitude = longitude,
+                        snapshot = snapshot,
+                        editingMessageId = key.editingMessageId,
+                    ),
+                )
+            },
         )
     }
 }

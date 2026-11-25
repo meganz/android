@@ -3,16 +3,23 @@ package mega.privacy.android.feature.chat.location
 import app.cash.turbine.ReceiveTurbine
 import app.cash.turbine.test
 import com.google.common.truth.Truth.assertThat
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.test.runTest
 import mega.privacy.android.core.test.extension.CoroutineMainDispatcherExtension
+import mega.privacy.android.domain.entity.location.DeviceLocation
 import mega.privacy.android.domain.entity.location.LocationAddress
 import mega.privacy.android.domain.usecase.chat.EnableGeolocationUseCase
 import mega.privacy.android.domain.usecase.chat.IsGeolocationEnabledUseCase
 import mega.privacy.android.domain.usecase.chat.location.GetLocationAddressUseCase
+import mega.privacy.android.domain.usecase.chat.location.MonitorDeviceLocationUseCase
 import mega.privacy.android.feature.chat.location.model.ChatLocationPickerUiState
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.TestInstance
 import org.junit.jupiter.api.extension.ExtendWith
 import org.mockito.kotlin.any
 import org.mockito.kotlin.doReturn
@@ -22,8 +29,11 @@ import org.mockito.kotlin.reset
 import org.mockito.kotlin.stub
 import org.mockito.kotlin.times
 import org.mockito.kotlin.verify
+import org.mockito.kotlin.verifyNoInteractions
+import org.mockito.kotlin.whenever
 
 @ExtendWith(CoroutineMainDispatcherExtension::class)
+@TestInstance(TestInstance.Lifecycle.PER_CLASS)
 class ChatLocationPickerViewModelTest {
 
     private lateinit var underTest: ChatLocationPickerViewModel
@@ -31,6 +41,7 @@ class ChatLocationPickerViewModelTest {
     private val isGeolocationEnabledUseCase = mock<IsGeolocationEnabledUseCase>()
     private val enableGeolocationUseCase = mock<EnableGeolocationUseCase>()
     private val getLocationAddressUseCase = mock<GetLocationAddressUseCase>()
+    private val monitorDeviceLocationUseCase = mock<MonitorDeviceLocationUseCase>()
 
     private val home = LocationAddress(
         latitude = LATITUDE,
@@ -57,6 +68,7 @@ class ChatLocationPickerViewModelTest {
             isGeolocationEnabledUseCase = isGeolocationEnabledUseCase,
             enableGeolocationUseCase = enableGeolocationUseCase,
             getLocationAddressUseCase = getLocationAddressUseCase,
+            monitorDeviceLocationUseCase = monitorDeviceLocationUseCase,
             args = args,
         )
     }
@@ -67,6 +79,7 @@ class ChatLocationPickerViewModelTest {
             isGeolocationEnabledUseCase,
             enableGeolocationUseCase,
             getLocationAddressUseCase,
+            monitorDeviceLocationUseCase,
         )
     }
 
@@ -121,12 +134,23 @@ class ChatLocationPickerViewModelTest {
         }
 
     @Test
-    fun `test that onCurrentLocationChanged emits the location and then its address`() =
+    fun `test that uiState does not follow the device before the screen can follow it`() =
         runTest {
+            underTest.uiState.test {
+                assertThat(awaitData().currentLocation).isNull()
+            }
+            verifyNoInteractions(monitorDeviceLocationUseCase)
+        }
+
+    @Test
+    fun `test that onCanFollowDeviceChanged emits the location of the device and then its address`() =
+        runTest {
+            stubDeviceLocations(flowOf(DeviceLocation(LATITUDE, LONGITUDE)))
+
             underTest.uiState.test {
                 awaitData()
 
-                underTest.onCurrentLocationChanged(LATITUDE, LONGITUDE)
+                underTest.onCanFollowDeviceChanged(true)
 
                 val withAddress = awaitLocation { it.currentLocation?.address != null }
                 assertThat(withAddress.currentLocation).isEqualTo(home)
@@ -134,8 +158,9 @@ class ChatLocationPickerViewModelTest {
         }
 
     @Test
-    fun `test that onCurrentLocationChanged keeps the coordinates when the address is unknown`() =
+    fun `test that onCanFollowDeviceChanged keeps the coordinates when the address is unknown`() =
         runTest {
+            stubDeviceLocations(flowOf(DeviceLocation(LATITUDE, LONGITUDE)))
             getLocationAddressUseCase.stub {
                 onBlocking { invoke(any(), any()) } doThrow RuntimeException()
             }
@@ -143,7 +168,7 @@ class ChatLocationPickerViewModelTest {
             underTest.uiState.test {
                 awaitData()
 
-                underTest.onCurrentLocationChanged(LATITUDE, LONGITUDE)
+                underTest.onCanFollowDeviceChanged(true)
 
                 val state = awaitLocation { it.currentLocation != null }
                 assertThat(state.currentLocation).isEqualTo(
@@ -153,18 +178,55 @@ class ChatLocationPickerViewModelTest {
         }
 
     @Test
-    fun `test that onCurrentLocationChanged does not get the address again when the device barely moves`() =
+    fun `test that onCanFollowDeviceChanged does not get the address again when the device barely moves`() =
         runTest {
+            val locations = MutableSharedFlow<DeviceLocation>()
+            stubDeviceLocations(locations)
+
             underTest.uiState.test {
                 awaitData()
 
-                underTest.onCurrentLocationChanged(LATITUDE, LONGITUDE)
+                underTest.onCanFollowDeviceChanged(true)
+                locations.emit(DeviceLocation(LATITUDE, LONGITUDE))
                 awaitLocation { it.currentLocation?.address != null }
-                underTest.onCurrentLocationChanged(LATITUDE + 0.00001, LONGITUDE)
+                locations.emit(DeviceLocation(LATITUDE + 0.00001, LONGITUDE))
 
                 expectNoEvents()
             }
             verify(getLocationAddressUseCase, times(1)).invoke(any(), any())
+        }
+
+    @Test
+    fun `test that onCanFollowDeviceChanged stops following the device when it is false`() =
+        runTest {
+            val locations = MutableSharedFlow<DeviceLocation>()
+            stubDeviceLocations(locations)
+
+            underTest.uiState.test {
+                awaitData()
+
+                underTest.onCanFollowDeviceChanged(true)
+                locations.emit(DeviceLocation(LATITUDE, LONGITUDE))
+                awaitLocation { it.currentLocation?.address != null }
+                underTest.onCanFollowDeviceChanged(false)
+
+                expectNoEvents()
+                assertThat(locations.subscriptionCount.value).isEqualTo(0)
+            }
+        }
+
+    @Test
+    fun `test that onCanFollowDeviceChanged keeps no current location when the device location fails`() =
+        runTest {
+            stubDeviceLocations(flow { throw SecurityException() })
+
+            underTest.uiState.test {
+                awaitData()
+
+                underTest.onCanFollowDeviceChanged(true)
+
+                expectNoEvents()
+            }
         }
 
     @Test
@@ -227,6 +289,10 @@ class ChatLocationPickerViewModelTest {
             val state = awaitLocation { it.selectedLocation == centre }
             assertThat(state.selectedLocation).isEqualTo(centre)
         }
+    }
+
+    private fun stubDeviceLocations(locations: Flow<DeviceLocation>) {
+        whenever(monitorDeviceLocationUseCase()).thenReturn(locations)
     }
 
     private suspend fun ReceiveTurbine<ChatLocationPickerUiState>.awaitData(): ChatLocationPickerUiState.Data {

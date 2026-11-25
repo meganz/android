@@ -58,6 +58,8 @@ dependencies {
     implementation(androidx.paging.core)
     implementation(androidx.paging.compose)
     implementation(lib.logging.timber)
+    implementation(google.maps.compose)
+    implementation(google.services.maps)
 
     //test
     testImplementation(project(":core-test"))

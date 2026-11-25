@@ -63,6 +63,7 @@ dependencies {
     implementation(lib.okhttp3)
     implementation(google.play.age.signals)
     implementation(google.services.auth.blockstore)
+    implementation(google.services.location)
     implementation(google.zxing)
     implementation(androidx.java.core)
     implementation(androidx.exifinterface)

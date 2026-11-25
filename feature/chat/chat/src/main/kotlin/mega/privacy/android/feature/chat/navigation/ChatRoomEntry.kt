@@ -241,6 +241,10 @@ fun ChatRoomEntry(
     }
 
     val chatRoom = (uiState as? ChatRoomInfoUiState.Data)?.chatRoom
+    val pickLocation = rememberChatLocationPicker(
+        navigationHandler = navigationHandler,
+        permissionDeniedMessage = attachTexts.locationPermissionDenied,
+    )
     ChatRoomAttachEffects(
         navigationHandler = navigationHandler,
         transferHandler = transferHandler,
@@ -253,6 +257,15 @@ fun ChatRoomEntry(
         hasAnyContact = (uiState as? ChatRoomInfoUiState.Data)?.hasAnyContact == true,
         texts = attachTexts,
         viewModel = attachmentViewModel,
+        pickLocation = { pickLocation(ChatRoomLocationPickerNavKey(chatId)) },
+        onSendLocation = { location ->
+            composerViewModel.onSendLocation(
+                latitude = location.latitude.toFloat(),
+                longitude = location.longitude.toFloat(),
+                snapshot = location.snapshot,
+                editingMessageId = location.editingMessageId,
+            )
+        },
     )
 
     // The pickers need the app components, so they are created only when the message actions
@@ -303,6 +316,14 @@ fun ChatRoomEntry(
             when (event) {
                 is ChatRoomActionEvent.EditMessage ->
                     composerViewModel.onEditMessage(event.messageId, event.content)
+
+                is ChatRoomActionEvent.EditLocation -> pickLocation(
+                    editLocationPicker(
+                        chatId = chatId,
+                        messageId = event.messageId,
+                        messages = currentLoadedMessageItems,
+                    )
+                )
 
                 is ChatRoomActionEvent.CopyText -> event.copyToClipboard(context)
                 is ChatRoomActionEvent.PickForwardDestinations ->

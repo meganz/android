@@ -5367,4 +5367,6 @@
     <string name="camera_uploads_background_restriction_banner_action">Open settings</string>
     <!-- Title of the Appearance settings screen, and of the row on the Settings screen that opens it. The screen has the settings of the look of the app, for example the colour theme, the settings of the Home screen (the screen opened by the 'Home' icon in the bottom navigation bar) and the settings of the bottom navigation bar -->
     <string name="settings_appearance">Appearance</string>
+    <!-- Title of the top bar of the chat location picker when the user changes the location of a location message that was already sent. The picker shows a map where the user selects the new location. -->
+    <string name="chat_location_picker_edit_title">Edit location</string>
 </resources>

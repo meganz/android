@@ -16,6 +16,7 @@ import mega.privacy.android.app.presentation.meeting.chat.model.EXTRA_LINK
 import mega.privacy.android.app.utils.Constants
 import mega.privacy.android.domain.featuretoggle.ApiFeatures
 import mega.privacy.android.feature.chat.navigation.ChatRoomEntry
+import mega.privacy.android.feature.chat.location.view.ChatLocationPickerTexts
 import mega.privacy.android.feature.chat.navigation.chatRoomAttachDestinations
 import mega.privacy.android.feature.chat.navigation.chatRoomDialogDestinations
 import mega.privacy.android.feature.chat.navigation.chatRoomMessageSheetDestinations
@@ -32,6 +33,7 @@ import mega.privacy.android.navigation.contract.TransferHandler
 import mega.privacy.android.navigation.contract.featureflag.FeatureFlagGate
 import mega.privacy.android.navigation.destination.ChatNavKey
 import mega.privacy.android.navigation.destination.ShowChatMessagesNavKey
+import mega.privacy.android.shared.resources.R as sharedR
 
 /**
  * Destination for [ChatNavKey]. Behind [ApiFeatures.SingleActivityChatRoom] either renders the
@@ -297,6 +299,18 @@ private fun rememberChatRoomAttachTexts(): ChatRoomAttachTexts {
             filesNotSent = resources.getString(R.string.files_send_to_chat_error),
             allow = resources.getString(R.string.general_allow),
             cameraTitle = { title -> resources.getString(R.string.camera_send_to, title) },
+            locationPermissionDenied = resources.getString(
+                R.string.chat_attach_location_deny_permission
+            ),
+            locationPicker = ChatLocationPickerTexts(
+                title = resources.getString(R.string.title_activity_maps),
+                editTitle = resources.getString(sharedR.string.chat_location_picker_edit_title),
+                geolocationExplanation = resources.getString(R.string.explanation_send_location),
+                sendCurrentLocation = resources.getString(R.string.current_location_label),
+                sendSelectedLocation = resources.getString(R.string.title_marker_maps),
+                locationDisabledTitle = resources.getString(R.string.gps_disabled),
+                locationDisabledMessage = resources.getString(R.string.open_location_settings),
+            ),
         )
     }
 }

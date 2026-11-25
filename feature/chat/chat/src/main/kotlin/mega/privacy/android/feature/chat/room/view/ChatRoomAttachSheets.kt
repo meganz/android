@@ -43,6 +43,8 @@ import mega.privacy.android.domain.entity.chat.FileGalleryItem
 import mega.privacy.android.feature.chat.components.attach.ChatAttachCell
 import mega.privacy.android.feature.chat.components.attach.ChatAttachCellPlaceholder
 import mega.privacy.android.feature.chat.components.attach.ChatGalleryTile
+import mega.privacy.android.feature.chat.location.view.ChatLocationPickerTexts
+import mega.privacy.android.feature.chat.location.view.previewChatLocationPickerTexts
 import mega.privacy.android.icon.pack.IconPack
 import mega.privacy.android.shared.resources.R as sharedR
 
@@ -66,6 +68,9 @@ import mega.privacy.android.shared.resources.R as sharedR
  * @property allow Label of the snackbar action that opens the app settings after the user denies
  * a permission.
  * @property cameraTitle Title of the in-app camera. It receives the title of the chat room.
+ * @property locationPermissionDenied Message that shows when the user sends a location but the
+ * app cannot read the precise location of the device.
+ * @property locationPicker Texts of the location picker.
  */
 @Immutable
 data class ChatRoomAttachTexts(
@@ -83,6 +88,8 @@ data class ChatRoomAttachTexts(
     val filesNotSent: String,
     val allow: String,
     val cameraTitle: (chatTitle: String) -> String,
+    val locationPermissionDenied: String,
+    val locationPicker: ChatLocationPickerTexts,
 )
 
 /**
@@ -449,6 +456,9 @@ internal fun previewChatRoomAttachTexts() = ChatRoomAttachTexts(
     filesNotSent = "Error. Not correctly sent",
     allow = "Allow",
     cameraTitle = { title -> "Send to $title" },
+    locationPermissionDenied = "You denied MEGA access to your location. If you’d like to " +
+            "share your location, allow MEGA permission to do so.",
+    locationPicker = previewChatLocationPickerTexts(),
 )
 
 private val TILE_SIZE = 88.dp

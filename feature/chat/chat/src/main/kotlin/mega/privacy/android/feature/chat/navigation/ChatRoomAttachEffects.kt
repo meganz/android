@@ -3,7 +3,9 @@ package mega.privacy.android.feature.chat.navigation
 import android.Manifest
 import android.content.Context
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.net.Uri
+import android.os.Build
 import androidx.activity.result.contract.ActivityResultContract
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
@@ -11,23 +13,31 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.saveable.Saver
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import de.palm.composestateevents.EventEffect
 import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.launch
+import kotlinx.serialization.json.Json
 import mega.android.core.ui.components.LocalSnackBarHostState
 import mega.android.core.ui.extensions.showAutoDurationSnackbar
 import mega.privacy.android.core.sharedcomponents.handler.rememberAppSettingsHandler
+import mega.privacy.android.domain.entity.chat.messages.meta.LocationMessage
 import mega.privacy.android.domain.entity.node.NodeId
 import mega.privacy.android.domain.entity.pitag.PitagTrigger
 import mega.privacy.android.domain.entity.uri.UriPath
 import mega.privacy.android.feature.chat.room.attachment.ChatRoomAttachmentViewModel
+import mega.privacy.android.feature.chat.room.model.ChatMessageItem
 import mega.privacy.android.feature.chat.room.view.ChatRoomAttachOption
 import mega.privacy.android.feature.chat.room.view.ChatRoomAttachTexts
 import mega.privacy.android.navigation.camera.CameraArg
@@ -53,6 +63,9 @@ import mega.privacy.android.shared.resources.R as sharedR
  * @param hasAnyContact Whether the user has contacts to send.
  * @param texts Texts that the caller supplies.
  * @param viewModel Sends the attachments to the chat room.
+ * @param pickLocation Opens the location picker to send a new location message.
+ * @param onSendLocation Sends the location that the location picker returns, or changes the
+ * location of the location message that the user edits.
  */
 @Composable
 internal fun ChatRoomAttachEffects(
@@ -63,6 +76,8 @@ internal fun ChatRoomAttachEffects(
     hasAnyContact: Boolean,
     texts: ChatRoomAttachTexts,
     viewModel: ChatRoomAttachmentViewModel,
+    pickLocation: () -> Unit,
+    onSendLocation: (ChatRoomAttachResult.SendLocation) -> Unit,
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val snackbarHostState = LocalSnackBarHostState.current
@@ -72,6 +87,8 @@ internal fun ChatRoomAttachEffects(
     )
     val currentHasAnyContact by rememberUpdatedState(hasAnyContact)
     val noContacts by rememberUpdatedState(texts.noContacts)
+    val currentPickLocation by rememberUpdatedState(pickLocation)
+    val currentOnSendLocation by rememberUpdatedState(onSendLocation)
 
     val galleryLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.PickMultipleVisualMedia()
@@ -129,6 +146,8 @@ internal fun ChatRoomAttachEffects(
 
                     is ChatRoomAttachResult.SendGiphy -> viewModel.onSendGiphy(result.giphy)
 
+                    is ChatRoomAttachResult.SendLocation -> currentOnSendLocation(result)
+
                     is ChatRoomAttachResult.Option -> when (result.option) {
                         ChatRoomAttachOption.Gallery ->
                             galleryLauncher.launch(PickVisualMediaRequest())
@@ -149,11 +168,11 @@ internal fun ChatRoomAttachEffects(
                         ChatRoomAttachOption.Gif ->
                             navigationHandler.navigate(ChatRoomGiphyPickerNavKey(chatId))
 
-                        // The document scanner and the location picker have no destination in
-                        // the single-activity app yet.
-                        ChatRoomAttachOption.Scan,
-                        ChatRoomAttachOption.Location,
-                            -> Unit
+                        ChatRoomAttachOption.Location -> currentPickLocation()
+
+                        // The document scanner has no destination in the single-activity app
+                        // yet.
+                        ChatRoomAttachOption.Scan -> Unit
                     }
 
                     null -> Unit
@@ -194,6 +213,103 @@ internal fun ChatRoomAttachEffects(
 }
 
 /**
+ * Remembers the action that opens the location picker of a chat room.
+ *
+ * The picker needs the precise location of the device. When the app cannot read it, the action
+ * asks for it with the permission dialog if [isPreciseLocationRequestable] is true, and otherwise
+ * shows [permissionDeniedMessage]. From API 37, only a tap on the system location button of the
+ * attach sheet can grant the precise location.
+ *
+ * @param navigationHandler Opens the location picker.
+ * @param permissionDeniedMessage Message that shows when the app cannot read the precise location.
+ * @return The action. It receives the location picker to open.
+ */
+@Composable
+internal fun rememberChatLocationPicker(
+    navigationHandler: NavigationHandler,
+    permissionDeniedMessage: String,
+    isPreciseLocationRequestable: Boolean = Build.VERSION.SDK_INT < LOCATION_BUTTON_MIN_SDK,
+): (ChatRoomLocationPickerNavKey) -> Unit {
+    val context = LocalContext.current
+    val snackbarHostState = LocalSnackBarHostState.current
+    val coroutineScope = rememberCoroutineScope()
+    val currentPermissionDeniedMessage by rememberUpdatedState(permissionDeniedMessage)
+    // The permission dialog can outlive the activity, so the picker to open must be saved.
+    var pendingPicker by rememberSaveable(stateSaver = LocationPickerSaver) {
+        mutableStateOf<ChatRoomLocationPickerNavKey?>(null)
+    }
+    val openPicker = { picker: ChatRoomLocationPickerNavKey -> navigationHandler.navigate(picker) }
+    val showPermissionDenied = {
+        coroutineScope.launch {
+            snackbarHostState?.showAutoDurationSnackbar(currentPermissionDeniedMessage)
+        }
+    }
+    val permissionLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestMultiplePermissions()
+    ) { results ->
+        val picker = pendingPicker
+        if (results[Manifest.permission.ACCESS_FINE_LOCATION] == true && picker != null) {
+            openPicker(picker)
+        } else {
+            showPermissionDenied()
+        }
+        pendingPicker = null
+    }
+    return { picker ->
+        when {
+            isFineLocationGranted(context) -> openPicker(picker)
+            isPreciseLocationRequestable -> {
+                pendingPicker = picker
+                // The system shows the precise location option only when the request also
+                // contains the approximate location.
+                permissionLauncher.launch(
+                    arrayOf(
+                        Manifest.permission.ACCESS_FINE_LOCATION,
+                        Manifest.permission.ACCESS_COARSE_LOCATION,
+                    )
+                )
+            }
+
+            else -> showPermissionDenied()
+        }
+    }
+}
+
+/**
+ * The location picker that changes the location of a location message. The map opens at the
+ * location of the message when the message is loaded.
+ *
+ * @param chatId Id of the chat room.
+ * @param messageId Id of the location message.
+ * @param messages The messages that are loaded.
+ */
+internal fun editLocationPicker(
+    chatId: Long,
+    messageId: Long,
+    messages: List<ChatMessageItem>,
+): ChatRoomLocationPickerNavKey {
+    val location = messages
+        .firstOrNull { it.id == messageId }
+        ?.let { it.message as? LocationMessage }
+        ?.chatGeolocationInfo
+    return ChatRoomLocationPickerNavKey(
+        chatId = chatId,
+        editingMessageId = messageId,
+        initialLatitude = location?.latitude?.toDouble(),
+        initialLongitude = location?.longitude?.toDouble(),
+    )
+}
+
+private val LocationPickerSaver = Saver<ChatRoomLocationPickerNavKey?, String>(
+    save = { picker -> picker?.let { Json.encodeToString(it) } },
+    restore = { json -> Json.decodeFromString<ChatRoomLocationPickerNavKey>(json) },
+)
+
+private fun isFineLocationGranted(context: Context) =
+    ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_FINE_LOCATION) ==
+            PackageManager.PERMISSION_GRANTED
+
+/**
  * The in-app camera of the app. The app supplies the camera through a Hilt entry point, so the
  * contract is read only when the camera opens.
  */
@@ -211,3 +327,5 @@ private class InAppCameraContract(
     override fun parseResult(resultCode: Int, intent: Intent?): Uri? =
         delegate.parseResult(resultCode, intent)
 }
+
+private const val LOCATION_BUTTON_MIN_SDK = 37
