@@ -9,8 +9,10 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.windowInsetsPadding
-import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.text.input.TextFieldLineLimits
+import androidx.compose.foundation.text.input.TextFieldState
+import androidx.compose.foundation.text.input.clearText
 import androidx.compose.material.AppBarDefaults
 import androidx.compose.material.ContentAlpha
 import androidx.compose.material.Icon
@@ -35,6 +37,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.focus.FocusRequester
@@ -48,16 +51,15 @@ import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.res.vectorResource
-import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
-import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
+import kotlinx.coroutines.flow.drop
 import mega.android.core.ui.model.menu.MenuAction
 import mega.privacy.android.legacy.core.ui.model.SearchWidgetState
 import mega.privacy.android.shared.original.core.ui.controls.appbar.MegaAppBarSubTitle
@@ -236,14 +238,15 @@ fun ExpandedSearchAppBar(
     onSearchClicked: (String) -> Unit = {},
     isHideAfterSearch: Boolean = false,
     windowInsets: WindowInsets = WindowInsets.statusBars,
-    overwriteText: Boolean = false,
     transparentBackground: Boolean = false,
     shouldAutoFocus: Boolean = true,
 ) {
-    var textFieldValue by remember(text.takeIf { overwriteText } ?: Unit) {
-        mutableStateOf(
-            TextFieldValue(text, TextRange(text.length))
-        )
+    val textState = remember { TextFieldState(text) }
+    val currentOnSearchTextChange by rememberUpdatedState(onSearchTextChange)
+    LaunchedEffect(textState) {
+        snapshotFlow { textState.text.toString() }
+            .drop(1)
+            .collect { currentOnSearchTextChange(it) }
     }
     Surface(
         modifier = modifier
@@ -258,22 +261,13 @@ fun ExpandedSearchAppBar(
         val focusRequester = remember { FocusRequester() }
         val iconColor = if (MaterialTheme.colors.isLight) Color.Black else Color.White
         val keyboardController = LocalSoftwareKeyboardController.current
-        var isClosingSearch by remember { mutableStateOf(false) }
         TextField(
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(start = 4.dp, end = 4.dp)
                 .focusRequester(focusRequester)
                 .testTag(SEARCH_TOOLBAR_TEXT_VIEW_TEST_TAG),
-            value = textFieldValue,
-            onValueChange = {
-                if (isClosingSearch) {
-                    isClosingSearch = false
-                } else {
-                    textFieldValue = it
-                    onSearchTextChange(it.text)
-                }
-            },
+            state = textState,
             placeholder = {
                 Text(
                     modifier = Modifier.alpha(ContentAlpha.medium),
@@ -285,14 +279,11 @@ fun ExpandedSearchAppBar(
                 fontSize = MaterialTheme.typography.subtitle1.fontSize,
                 color = MaterialTheme.colors.onPrimary
             ),
-            singleLine = true,
+            lineLimits = TextFieldLineLimits.SingleLine,
             leadingIcon = {
                 IconButton(
                     modifier = Modifier.testTag(SEARCH_TOOLBAR_BACK_BUTTON_TEST_TAG),
-                    onClick = {
-                        isClosingSearch = true
-                        onCloseClicked()
-                    }
+                    onClick = onCloseClicked
                 ) {
                     Icon(
                         imageVector = ImageVector.vectorResource(mega.privacy.android.core.R.drawable.ic_back),
@@ -305,10 +296,7 @@ fun ExpandedSearchAppBar(
                 if (text.isNotEmpty()) {
                     IconButton(
                         modifier = Modifier.testTag(SEARCH_TOOLBAR_CLOSE_BUTTON_TEST_TAG),
-                        onClick = {
-                            textFieldValue = TextFieldValue()
-                            onSearchTextChange("")
-                        }
+                        onClick = { textState.clearText() }
                     ) {
                         Icon(
                             imageVector = Icons.Default.Close,
@@ -319,13 +307,13 @@ fun ExpandedSearchAppBar(
                 }
             },
             keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
-            keyboardActions = KeyboardActions(onSearch = {
+            onKeyboardAction = {
                 onSearchTextChange(text)
                 onSearchClicked(text)
                 if (isHideAfterSearch) {
                     keyboardController?.hide()
                 }
-            }),
+            },
             colors = TextFieldDefaults.textFieldColors(
                 backgroundColor = Color.Transparent,
                 cursorColor = MaterialTheme.colors.secondary,
