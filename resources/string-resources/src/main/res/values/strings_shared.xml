@@ -3742,6 +3742,8 @@
     <string name="invite_contacts_share_link_action">Invite via link</string>
     <string name="invite_contacts_my_qr_code_action">My QR code</string>
     <string name="invite_contacts_manual_input_placeholder">Enter email or phone number</string>
+    <!-- Invite contacts screen: accessibility label of the plus button next to the email or phone number field. The button adds the typed email address or phone number to the list of people to invite -->
+    <string name="invite_contacts_add_recipient_action">Add recipient</string>
     <string name="invite_contacts_own_email_error">There’s no need to add your own email address</string>
     <string name="invite_contacts_already_contact_error">This email address is already a contact</string>
     <string name="invite_contacts_pending_error">An invitation has already been sent to this email address</string>

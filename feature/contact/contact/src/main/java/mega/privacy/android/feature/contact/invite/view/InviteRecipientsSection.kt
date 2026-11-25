@@ -83,16 +83,17 @@ internal fun InviteRecipientsSection(
             placeholder = stringResource(sharedR.string.invite_contacts_manual_input_placeholder),
             onValueChanged = { textValue = it },
             trailingView = {
+                val isAddEnabled = textValue.text.isNotBlank()
                 IconButton(
                     modifier = Modifier.testTag(INVITE_RECIPIENTS_ADD_TAG),
                     onClick = ::submit,
-                    enabled = textValue.text.isNotBlank(),
+                    enabled = isAddEnabled,
                 ) {
                     MegaIcon(
                         modifier = Modifier.size(24.dp),
                         painter = rememberVectorPainter(IconPack.Medium.Thin.Outline.Plus),
-                        contentDescription = stringResource(sharedR.string.invite_contacts_share_link_action),
-                        tint = IconColor.Accent,
+                        contentDescription = stringResource(sharedR.string.invite_contacts_add_recipient_action),
+                        tint = if (isAddEnabled) IconColor.Accent else IconColor.Disabled,
                     )
                 }
             },

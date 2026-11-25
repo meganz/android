@@ -4,6 +4,8 @@ import androidx.activity.ComponentActivity
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsEnabled
+import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsNotDisplayed
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasSetTextAction
@@ -23,6 +25,7 @@ import de.palm.composestateevents.consumed
 import de.palm.composestateevents.triggered
 import kotlinx.collections.immutable.persistentListOf
 import mega.android.core.ui.components.contact.state.ContactItemStatus
+import mega.privacy.android.core.ui.test.fromId
 import mega.privacy.android.feature.contact.invite.model.EmailValidationMessage
 import mega.privacy.android.feature.contact.invite.model.InviteContactUiState
 import mega.privacy.android.feature.contact.invite.model.PickedContactData
@@ -31,6 +34,7 @@ import mega.privacy.android.feature.contact.picker.ScannedContactDialog
 import mega.privacy.android.shared.contact.components.SCANNED_CONTACT_INVALID_CODE_DIALOG_TAG
 import mega.privacy.android.shared.contact.model.AvatarData
 import mega.privacy.android.shared.contact.model.ContactItemUiState
+import mega.privacy.android.shared.resources.R as sharedR
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -234,6 +238,35 @@ class InviteContactsScreenTest {
         setScreen(dataState(scannedContactDialog = ScannedContactDialog.InvalidCode))
 
         composeTestRule.onNodeWithTag(SCANNED_CONTACT_INVALID_CODE_DIALOG_TAG).assertIsDisplayed()
+    }
+
+    @Test
+    fun `test that the add recipient button is disabled when the input is empty`() {
+        setScreen(dataState())
+
+        composeTestRule.onNodeWithTag(INVITE_RECIPIENTS_ADD_TAG).assertIsNotEnabled()
+    }
+
+    @Test
+    fun `test that the add recipient button is enabled when the input is not blank`() {
+        setScreen(dataState())
+
+        composeTestRule.onNode(
+            hasSetTextAction() and hasAnyAncestor(hasTestTag(INVITE_RECIPIENTS_SECTION_TAG)),
+            useUnmergedTree = true,
+        ).performTextInput("a")
+
+        composeTestRule.onNodeWithTag(INVITE_RECIPIENTS_ADD_TAG).assertIsEnabled()
+    }
+
+    @Test
+    fun `test that the add recipient button has the add recipient label`() {
+        setScreen(dataState())
+
+        composeTestRule.onNodeWithContentDescription(
+            fromId(sharedR.string.invite_contacts_add_recipient_action),
+            useUnmergedTree = true,
+        ).assertIsDisplayed()
     }
 
     private fun typeRecipientAndAdd(input: String) {

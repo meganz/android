@@ -1,17 +1,24 @@
 package mega.privacy.android.feature.contact.invite.view
 
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.DpOffset
+import androidx.compose.ui.unit.dp
 import com.android.tools.screenshot.PreviewTest
 import kotlinx.collections.immutable.persistentListOf
 import mega.android.core.ui.components.contact.state.ContactItemStatus
 import mega.android.core.ui.preview.CombinedThemePreviews
+import mega.android.core.ui.preview.CombinedThemeScreenshotPreviews
 import mega.android.core.ui.theme.AndroidThemeForPreviews
+import mega.privacy.android.core.test.weblate.WeblateContentDescriptionScreenshot
 import mega.privacy.android.feature.contact.invite.model.InviteContactUiState
 import mega.privacy.android.feature.contact.picker.PhoneContactsSection
 import mega.privacy.android.feature.contact.picker.ScannedContactDialog
 import mega.privacy.android.shared.contact.model.AvatarData
 import mega.privacy.android.shared.contact.model.ContactItemUiState
+import mega.privacy.android.shared.resources.R as sharedR
 
 /**
  * Screenshot tests for the invite-contacts screen.
@@ -47,6 +54,26 @@ class InviteContactsScreenScreenshotTest {
                 onInvite = { _, _ -> },
                 onBack = {},
             )
+        }
+    }
+
+    @PreviewTest
+    @CombinedThemeScreenshotPreviews
+    @Composable
+    fun InviteContactsScreenAddRecipientContentDescription() {
+        AndroidThemeForPreviews {
+            WeblateContentDescriptionScreenshot(
+                description = stringResource(sharedR.string.invite_contacts_add_recipient_action),
+                tooltipAlignment = Alignment.TopEnd,
+                tooltipOffset = DpOffset(x = (-23).dp, y = 116.dp),
+            ) {
+                InviteContactsScreen(
+                    state = inviteDataState(PhoneContactsSection.PickerAvailable(persistentListOf())),
+                    onSearchQueryChange = {},
+                    onInvite = { _, _ -> },
+                    onBack = {},
+                )
+            }
         }
     }
 
