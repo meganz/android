@@ -4,6 +4,7 @@ import androidx.compose.runtime.Composable
 import com.android.tools.screenshot.PreviewTest
 import mega.android.core.ui.preview.CombinedThemePreviews
 import mega.android.core.ui.theme.AndroidThemeForPreviews
+import mega.privacy.android.feature.sync.ui.preview.CombinedThemePhoneLandscapePreviews
 import mega.privacy.android.feature.sync.ui.synclist.folders.StopSyncConfirmDialog
 
 /**
@@ -16,6 +17,20 @@ class StopConfirmationDialogsScreenshotTest {
     @CombinedThemePreviews
     @Composable
     fun StopBackupConfirmation() {
+        AndroidThemeForPreviews {
+            StopBackupConfirmationDialogBody(
+                onConfirm = { _, _ -> },
+                onDismiss = {},
+                folderName = "Camera uploads",
+                onSelectStopBackupDestinationClicked = {},
+            )
+        }
+    }
+
+    @PreviewTest
+    @CombinedThemePhoneLandscapePreviews
+    @Composable
+    fun StopBackupConfirmationLandscape() {
         AndroidThemeForPreviews {
             StopBackupConfirmationDialogBody(
                 onConfirm = { _, _ -> },
