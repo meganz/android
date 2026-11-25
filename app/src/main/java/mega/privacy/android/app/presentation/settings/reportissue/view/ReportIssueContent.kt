@@ -6,6 +6,8 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.text.input.TextFieldLineLimits
+import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -18,6 +20,7 @@ import mega.privacy.android.shared.original.core.ui.controls.dividers.DividerTyp
 import mega.privacy.android.shared.original.core.ui.controls.dividers.MegaDivider
 import mega.privacy.android.shared.original.core.ui.controls.text.MegaText
 import mega.privacy.android.shared.original.core.ui.controls.textfields.GenericTextField
+import mega.privacy.android.shared.original.core.ui.controls.textfields.TextFieldTextChangeEffect
 import mega.android.core.ui.theme.values.TextColor
 
 /**
@@ -42,13 +45,16 @@ fun ReportIssueContent(
 
         MegaDivider(dividerType = DividerType.Centered)
 
+        // The ViewModel saves the description in SavedStateHandle, so the field state is saved
+        // too and both restore the same text.
+        val descriptionState = rememberTextFieldState(uiState.description)
+        TextFieldTextChangeEffect(state = descriptionState, onTextChange = onDescriptionChanged)
         GenericTextField(
             modifier = Modifier.padding(horizontal = 16.dp),
             textFieldModifier = Modifier
                 .defaultMinSize(minHeight = 100.dp),
-            text = uiState.description,
-            singleLine = false,
-            onTextChange = onDescriptionChanged,
+            state = descriptionState,
+            lineLimits = TextFieldLineLimits.Default,
             errorText = uiState.error?.let { stringResource(it) },
             placeholder = stringResource(sharedR.string.report_issue_description_placeholder_message)
         )

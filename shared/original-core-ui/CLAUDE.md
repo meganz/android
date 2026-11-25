@@ -22,7 +22,7 @@ All Kotlin lives under `src/main/java/mega/privacy/android/shared/original/core/
 - **Theme & tokens**: `OriginalTheme` (top-level theme wrapper), `Typography`/`Type.kt`, `Colour.kt`, `LegacyPalette.kt`, shape definitions, and Colour/Typography extension accessors.
 - **Text**: `MegaText`, `MegaSpannedText`, `HighlightedText`, `MarqueeText`, `AutoSizeText`, `MiddleEllipsisText`.
 - **Buttons**: `RaisedMegaButton`, `OutlinedMegaButton`, `TextMegaButton`, `LinkButton`, `MegaButtonWithIcon`, `MegaFloatingActionButton`, `MegaCheckBox`, `ToggleMegaButton`.
-- **Text fields**: `GenericTextField`, `PasswordTextField`, `LabelTextField`, `GenericDescriptionTextField`, plus `TextFieldColors` and input `transformations/`.
+- **Text fields**: `GenericTextField`, `PasswordTextField`, `GenericDescriptionTextField`, plus `TextFieldColors` and input `transformations/`.
 - **Dialogs & sheets**: `MegaAlertDialog`, `ConfirmationDialog` (+ variants), `FullScreenDialog`, `ProgressDialog`; `BottomSheet`, `MegaBottomSheetLayout`, `MegaBottomSheetContainer`.
 - **Lists**: `GenericTwoLineListItem`, `NodeListViewItem`, `NodeGridViewItem`, `MenuActionListTile`, `DragDropListView`, `BulletListView`.
 - **Chips & misc**: `MegaChip`, `HighlightChip`, `ChipBar`, `Badge`; app bars (`MegaAppBar`, `SelectModeAppBar`); plus families for `banners`, `cards`, `tab`, `progressindicator`, `snackbars`, `tooltips`, `menus`, `images`, `pager`, and feature-specific groups (`chat`, `meetings`, `video`, `camera`).

@@ -1,6 +1,11 @@
 package mega.privacy.android.app.presentation.contact.invite
 
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.ComposeContentTestRule
 import androidx.compose.ui.test.junit4.createComposeRule
@@ -171,6 +176,7 @@ class InviteContactScreenTest {
             setScreen(onSearchQueryChange = { updatedQuery = it })
 
             onNodeWithTag("generic_text_field:text_field").performTextInput("email@email.com ")
+            waitForIdle()
 
             assertThat(updatedQuery).isEmpty()
         }
@@ -183,6 +189,7 @@ class InviteContactScreenTest {
             setScreen(onSearchQueryChange = { updatedQuery = it })
 
             onNodeWithTag("generic_text_field:text_field").performTextInput("08123123123 ")
+            waitForIdle()
 
             assertThat(updatedQuery).isEmpty()
         }
@@ -250,6 +257,36 @@ class InviteContactScreenTest {
             onNodeWithTag(CONTACT_LIST_BODY_TAG)
                 .performScrollToNode(hasText(secondContact.displayInfo))
                 .assertIsDisplayed()
+        }
+    }
+
+    @Test
+    fun `test that the query field is cleared when the input query is cleared`() {
+        with(composeRule) {
+            var uiState by mutableStateOf(InviteContactUiState(query = "email"))
+            setContent {
+                InviteContactScreen(
+                    uiState = uiState,
+                    isDarkMode = false,
+                    onBackPressed = {},
+                    onInitializeContacts = {},
+                    onShareContactLink = {},
+                    onOpenPersonalQRCode = {},
+                    onSearchQueryChange = {},
+                    onInviteContactClick = {},
+                    onScanQRCodeClick = {},
+                    onAddContactInfo = { _, _ -> },
+                    onContactListItemClick = {},
+                    onDoneImeActionClick = {},
+                    onContactChipClick = {},
+                )
+            }
+            onNode(hasSetTextAction()).assert(hasText("email"))
+
+            uiState = uiState.copy(query = "")
+            waitForIdle()
+
+            onNode(hasSetTextAction()).assert(hasText(""))
         }
     }
 

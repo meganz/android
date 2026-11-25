@@ -8,17 +8,15 @@ import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.input.KeyboardActionHandler
+import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.material.AlertDialog
 import androidx.compose.material.LocalAbsoluteElevation
 import androidx.compose.material.MaterialTheme
 import androidx.compose.material.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
@@ -27,14 +25,13 @@ import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.testTagsAsResourceId
-import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.input.KeyboardType
-import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.DialogProperties
 import mega.privacy.android.shared.original.core.ui.theme.OriginalTheme
 import mega.privacy.android.shared.original.core.ui.controls.buttons.TextMegaButton
 import mega.privacy.android.shared.original.core.ui.controls.textfields.GenericTextField
+import mega.privacy.android.shared.original.core.ui.controls.textfields.TextFieldTextChangeEffect
 import mega.privacy.android.shared.original.core.ui.preview.CombinedThemeRtlPreviews
 import mega.privacy.android.shared.original.core.ui.theme.extensions.textColorSecondary
 
@@ -48,7 +45,7 @@ import mega.privacy.android.shared.original.core.ui.theme.extensions.textColorSe
  * @param onDismiss to be triggered when dialog is hidden, wither with cancel button, confirm button, back or outside press.
  * @param dismissOnClickOutside if true, the dialog will be dismiss when the user taps outside of the dialog, default to true.
  * @param dismissOnBackPress if true, the dialog will be dismiss when the user does back action, default to true.
- * @param keyboardActions Specifies Keyboard Actions to be performed
+ * @param onKeyboardAction Called when the user presses the IME action key
  * @param keyboardType Specifies the type of keys available for the Keyboard (e.g. Text, Number)
  */
 @OptIn(ExperimentalLayoutApi::class, ExperimentalComposeUiApi::class)
@@ -66,18 +63,12 @@ fun InputDialog(
     error: String? = null,
     dismissOnClickOutside: Boolean = true,
     dismissOnBackPress: Boolean = true,
-    keyboardActions: KeyboardActions = KeyboardActions.Default,
+    onKeyboardAction: KeyboardActionHandler? = null,
     keyboardType: KeyboardType = KeyboardType.Text,
     onInputChange: (String) -> Unit = {},
 ) {
-    var textFieldValue by remember {
-        mutableStateOf(
-            TextFieldValue(
-                text = text,
-                selection = TextRange(text.length)
-            )
-        )
-    }
+    val textState = remember { TextFieldState(text) }
+    TextFieldTextChangeEffect(state = textState, onTextChange = onInputChange)
 
     CompositionLocalProvider(LocalAbsoluteElevation provides 24.dp) {
         val focusRequester = remember { FocusRequester() }
@@ -114,12 +105,8 @@ fun InputDialog(
                                 focusRequester.requestFocus()
                             },
                         placeholder = hint,
-                        onTextChange = {
-                            textFieldValue = it
-                            onInputChange(it.text)
-                        },
-                        textFieldValue = textFieldValue,
-                        keyboardActions = keyboardActions,
+                        state = textState,
+                        onKeyboardAction = onKeyboardAction,
                         keyboardType = keyboardType,
                         errorText = error,
                     )
@@ -143,7 +130,7 @@ fun InputDialog(
                     TextMegaButton(
                         modifier = Modifier.testTag(INPUT_DIALOG_CONFIRM_TAG),
                         text = confirmButtonText,
-                        onClick = { onConfirm(textFieldValue.text) },
+                        onClick = { onConfirm(textState.text.toString()) },
                     )
                 }
             },

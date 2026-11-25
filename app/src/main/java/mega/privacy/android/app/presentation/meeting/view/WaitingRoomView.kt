@@ -16,6 +16,9 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.systemBarsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.input.InputTransformation
+import androidx.compose.foundation.text.input.TextFieldState
+import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.Icon
 import androidx.compose.material.IconButton
@@ -99,8 +102,8 @@ internal fun WaitingRoomView(
     val isLandscape = LocalConfiguration.current.orientation == Configuration.ORIENTATION_LANDSCAPE
     val focusRequester = remember { FocusRequester() }
     var showLeaveDialog by rememberSaveable { mutableStateOf(false) }
-    var firstName by rememberSaveable { mutableStateOf(state.guestFirstName ?: "") }
-    var lastName by rememberSaveable { mutableStateOf(state.guestLastName ?: "") }
+    val firstNameState = rememberTextFieldState(state.guestFirstName.orEmpty())
+    val lastNameState = rememberTextFieldState(state.guestLastName.orEmpty())
 
     Scaffold(
         modifier = Modifier.systemBarsPadding(),
@@ -255,10 +258,8 @@ internal fun WaitingRoomView(
                 )
 
                 GuestNameInputText(
-                    firstName = firstName,
-                    lastName = lastName,
-                    onFirstNameChange = { firstName = it },
-                    onLastNameChange = { lastName = it },
+                    firstNameState = firstNameState,
+                    lastNameState = lastNameState,
                     modifier = Modifier
                         .layoutId("guestInputs")
                         .testTag("waiting_room:guest_name_inputs")
@@ -281,10 +282,13 @@ internal fun WaitingRoomView(
             if (state.guestMode) {
                 RaisedDefaultMegaButton(
                     textId = R.string.action_join,
-                    enabled = firstName.isNotBlank() && lastName.isNotBlank(),
+                    enabled = firstNameState.text.isNotBlank() && lastNameState.text.isNotBlank(),
                     onClick = {
                         Analytics.tracker.trackEvent(ScheduledMeetingJoinGuestButtonEvent)
-                        onGuestNameChange(firstName, lastName)
+                        onGuestNameChange(
+                            firstNameState.text.toString(),
+                            lastNameState.text.toString(),
+                        )
                     },
                     modifier = Modifier
                         .layoutId("joinButton")
@@ -409,26 +413,24 @@ private fun ToggleControlsRow(
 
 @Composable
 private fun GuestNameInputText(
-    firstName: String,
-    lastName: String,
-    onFirstNameChange: (String) -> Unit,
-    onLastNameChange: (String) -> Unit,
+    firstNameState: TextFieldState,
+    lastNameState: TextFieldState,
     modifier: Modifier = Modifier,
 ) {
     Row(modifier = modifier) {
         GenericTextField(
             placeholder = stringResource(sharedR.string.general_first_name),
-            text = firstName,
+            state = firstNameState,
             imeAction = ImeAction.Next,
-            onTextChange = { onFirstNameChange(it.take(15)) },
+            inputTransformation = guestNameTransformation,
             modifier = Modifier
                 .weight(1f)
                 .testTag("waiting_room:text_first_name"),
         )
         GenericTextField(
             placeholder = stringResource(sharedR.string.general_last_name),
-            text = lastName,
-            onTextChange = { onLastNameChange(it.take(15)) },
+            state = lastNameState,
+            inputTransformation = guestNameTransformation,
             modifier = Modifier
                 .weight(1f)
                 .testTag("waiting_room:text_last_name"),
@@ -495,3 +497,15 @@ internal fun PreviewGuestWaitingRoomView() {
         )
     }
 }
+
+/**
+ * Cuts a guest name to [GUEST_NAME_MAX_LENGTH] characters, so that a long paste keeps its first
+ * characters instead of being rejected.
+ */
+private val guestNameTransformation = InputTransformation {
+    if (length > GUEST_NAME_MAX_LENGTH) {
+        replace(GUEST_NAME_MAX_LENGTH, length, "")
+    }
+}
+
+private const val GUEST_NAME_MAX_LENGTH = 15

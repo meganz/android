@@ -32,7 +32,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.input.KeyboardActionHandler
 import androidx.compose.material.Divider
 import androidx.compose.material.MaterialTheme
 import androidx.compose.material.SnackbarHost
@@ -119,6 +119,7 @@ import mega.privacy.android.shared.original.core.ui.controls.progressindicator.M
 import mega.privacy.android.shared.original.core.ui.controls.text.LongTextBehaviour
 import mega.privacy.android.shared.original.core.ui.controls.text.MegaText
 import mega.privacy.android.shared.original.core.ui.controls.textfields.GenericTextField
+import mega.privacy.android.shared.original.core.ui.controls.textfields.rememberSyncedTextFieldState
 import mega.privacy.android.shared.original.core.ui.preview.CombinedTextAndThemePreviews
 import mega.privacy.android.shared.original.core.ui.theme.OriginalTheme
 import mega.privacy.android.shared.original.core.ui.utils.rememberPermissionState
@@ -539,9 +540,12 @@ private fun SelectedContactView(
 ) {
     val scrollState = rememberScrollState()
 
-    // We will process the text whenever it changes.
-    // Therefore, we need this local query state to update the UI immediately.
-    var query by remember(inputQuery) { mutableStateOf(inputQuery) }
+    // The ViewModel clears the query when a contact is added, so the field must also show a
+    // query that the user did not type.
+    val queryState = rememberSyncedTextFieldState(
+        text = inputQuery,
+        onTextChange = onSearchQueryChange,
+    )
 
     Row(
         modifier = modifier.horizontalScroll(scrollState),
@@ -559,16 +563,11 @@ private fun SelectedContactView(
             modifier = Modifier
                 .defaultMinSize(minWidth = 100.dp)
                 .padding(start = 6.dp, end = 18.dp),
-            text = query,
+            state = queryState,
             placeholder = stringResource(id = R.string.type_mail),
-            singleLine = true,
-            onTextChange = {
-                query = it
-                onSearchQueryChange(query)
-            },
             keyboardType = KeyboardType.Email,
             imeAction = ImeAction.Done,
-            keyboardActions = KeyboardActions(onDone = { onDone() }),
+            onKeyboardAction = KeyboardActionHandler { onDone() },
             showIndicatorLine = false,
         )
     }

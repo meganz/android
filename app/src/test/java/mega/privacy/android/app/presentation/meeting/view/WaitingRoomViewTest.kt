@@ -1,14 +1,18 @@
 package mega.privacy.android.app.presentation.meeting.view
 
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.rule.GrantPermissionRule
+import com.google.common.truth.Truth.assertThat
 import kotlinx.coroutines.flow.emptyFlow
 import mega.privacy.android.app.presentation.meeting.model.WaitingRoomState
 import mega.privacy.android.app.presentation.meeting.view.WaitingRoomView
+import mega.privacy.android.analytics.test.AnalyticsTestRule
 import org.junit.Rule
 import org.junit.Test
+import org.junit.rules.RuleChain
 import org.junit.runner.RunWith
 import org.mockito.kotlin.mock
 import org.mockito.kotlin.verify
@@ -17,8 +21,12 @@ import mega.privacy.android.core.ui.test.performClickOnAllNodes
 @RunWith(AndroidJUnit4::class)
 class WaitingRoomViewTest {
 
-    @get:Rule
     val composeTestRule = createComposeRule()
+
+    private val analyticsRule = AnalyticsTestRule()
+
+    @get:Rule
+    val ruleChain: RuleChain = RuleChain.outerRule(analyticsRule).around(composeTestRule)
 
     @get:Rule
     val permissionTestRule: GrantPermissionRule = GrantPermissionRule.grant(
@@ -189,4 +197,32 @@ class WaitingRoomViewTest {
 
         composeTestRule.onNodeWithTag("waiting_room:button_join").assertDoesNotExist()
     }
+
+    @Test
+    fun `test that a guest name is cut to 15 characters when the typed text is longer`() {
+        var names: Pair<String, String>? = null
+        composeTestRule.setContent {
+            WaitingRoomView(
+                state = WaitingRoomState(chatLink = "mega.co.nz", guestMode = true),
+                onInfoClicked = {},
+                onCloseClicked = {},
+                onMicToggleChange = {},
+                onCameraToggleChange = {},
+                onSpeakerToggleChange = {},
+                onGuestNameChange = { firstName, lastName -> names = firstName to lastName },
+                videoStream = emptyFlow()
+            )
+        }
+
+        composeTestRule.onNode(nameField("waiting_room:text_first_name")).performTextInput("John")
+        composeTestRule.onNode(nameField("waiting_room:text_first_name")).performTextInput("123456789012")
+        composeTestRule.onNode(nameField("waiting_room:text_last_name")).performTextInput("Doe")
+        // The toggle controls cover the button in the test window, so a touch does not reach it.
+        composeTestRule.onNodeWithTag("waiting_room:button_join")
+            .performSemanticsAction(SemanticsActions.OnClick)
+
+        assertThat(names).isEqualTo("John12345678901" to "Doe")
+    }
+
+    private fun nameField(tag: String) = hasSetTextAction() and hasAnyAncestor(hasTestTag(tag))
 }

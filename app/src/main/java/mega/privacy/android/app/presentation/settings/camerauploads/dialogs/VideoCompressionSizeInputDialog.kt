@@ -1,7 +1,6 @@
 package mega.privacy.android.app.presentation.settings.camerauploads.dialogs
 
 import androidx.compose.foundation.isSystemInDarkTheme
-import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -35,13 +34,13 @@ internal fun VideoCompressionSizeInputDialog(
     InputDialog(
         modifier = Modifier.testTag(VIDEO_COMPRESSION_SIZE_INPUT_DIALOG),
         title = stringResource(R.string.settings_video_compression_queue_size_popup_title),
-        keyboardActions = KeyboardActions(onDone = {
+        onKeyboardAction = {
             handleVideoCompressionSizeInput(
                 newVideoCompressionSizeInput = input,
                 onErrorMessageVisibilityChanged = { showErrorMessage = it },
                 onVideoCompressionSizeValidated = onNewSizeProvided,
             )
-        }),
+        },
         keyboardType = KeyboardType.Number,
         hint = stringResource(R.string.label_mega_byte),
         confirmButtonText = stringResource(sharedResR.string.general_ok),

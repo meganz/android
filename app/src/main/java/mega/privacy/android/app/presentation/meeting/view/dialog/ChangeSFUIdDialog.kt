@@ -3,19 +3,14 @@ package mega.privacy.android.app.presentation.meeting.view.dialog
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.material.MaterialTheme
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.ImeAction
-import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import mega.android.core.ui.theme.values.TextColor
@@ -51,13 +46,7 @@ internal fun ChangeSFUIdDialog(
     onDismiss: () -> Unit = {},
     onChange: (Int) -> Unit,
 ) {
-    var textFieldValue by remember {
-        mutableStateOf(
-            TextFieldValue(
-                text = "",
-            )
-        )
-    }
+    val sfuIdState = rememberTextFieldState()
     MegaAlertDialog(
         text = {
             Column(
@@ -87,17 +76,15 @@ internal fun ChangeSFUIdDialog(
                         .padding(bottom = 16.dp, start = 24.dp, end = 24.dp)
                         .testTag(SFU_TEXT_FIELD_TAG),
                     placeholder = stringResource(R.string.meetings_change_sfu_dialog_hint),
-                    onTextChange = { textFieldValue = it },
                     imeAction = ImeAction.Default,
-                    keyboardActions = KeyboardActions(),
-                    textFieldValue = textFieldValue,
+                    state = sfuIdState,
                 )
             }
         },
         confirmButtonText = stringResource(R.string.meetings_change_sfu_dialog_action_button),
         cancelButtonText = stringResource(sharedR.string.general_dialog_cancel_button),
         onConfirm = {
-            val value = runCatching { textFieldValue.text.toInt() }.getOrNull()
+            val value = runCatching { sfuIdState.text.toString().toInt() }.getOrNull()
             value?.let(onChange)
             onDismiss()
         },

@@ -137,6 +137,7 @@ class OpenLinkDialogTest {
         }
 
         composeTestRule.onNode(hasSetTextAction()).performTextInput("x")
+        composeTestRule.waitForIdle()
         verify(onLinkChanged).invoke("x")
     }
 

@@ -74,6 +74,7 @@ class ReportIssueViewTest {
 
         composeTestRule.onNodeWithText(fromId(sharedR.string.report_issue_description_placeholder_message))
             .performTextInput(expectedDescription)
+        composeTestRule.waitForIdle()
 
         verify(onDescriptionChanged).invoke(expectedDescription)
     }
