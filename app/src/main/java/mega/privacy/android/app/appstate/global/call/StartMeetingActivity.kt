@@ -1,4 +1,4 @@
-package mega.privacy.android.app.presentation.meeting.chat.view.navigation
+package mega.privacy.android.app.appstate.global.call
 
 import android.content.Context
 import android.content.Intent

@@ -11,7 +11,6 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import mega.android.core.ui.preview.CombinedThemePreviews
 import mega.android.core.ui.theme.AndroidThemeForPreviews
 import mega.privacy.android.app.R
-import mega.privacy.android.app.presentation.meeting.chat.view.navigation.startMeetingActivity
 import mega.privacy.android.domain.entity.ThemeMode
 import mega.privacy.android.domain.entity.call.ChatCall
 import mega.privacy.android.feature.chat.components.ReturnToCallBanner

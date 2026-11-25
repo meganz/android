@@ -15,6 +15,7 @@ import androidx.navigation.navOptions
 import androidx.navigation3.runtime.EntryProviderScope
 import androidx.navigation3.runtime.NavKey
 import mega.privacy.android.analytics.Analytics
+import mega.privacy.android.app.appstate.global.call.startMeetingActivity
 import mega.privacy.android.app.components.ChatManagement
 import mega.privacy.android.app.components.chatsession.ChatSessionContainer
 import mega.privacy.android.app.extensions.launchUrl
@@ -23,7 +24,6 @@ import mega.privacy.android.app.presentation.meeting.chat.view.navigation.compos
 import mega.privacy.android.app.presentation.meeting.chat.view.navigation.compose.navigateToChatViewGraph
 import mega.privacy.android.app.presentation.meeting.chat.view.navigation.openContactInfoActivity
 import mega.privacy.android.app.presentation.meeting.chat.view.navigation.showGroupOrContactInfoActivity
-import mega.privacy.android.app.presentation.meeting.chat.view.navigation.startMeetingActivity
 import mega.privacy.android.app.presentation.meeting.chat.view.navigation.startWaitingRoom
 import mega.privacy.android.app.presentation.meeting.chat.view.showPermissionNotAllowedSnackbar
 import mega.privacy.android.app.utils.Constants
