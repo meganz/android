@@ -19,15 +19,18 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.firstOrNull
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.flow.updateAndGet
 import kotlinx.coroutines.launch
+import mega.privacy.android.analytics.Analytics
 import mega.privacy.android.core.coroutine.asUiStateFlow
 import mega.privacy.android.domain.qualifier.ApplicationScope
 import mega.privacy.android.domain.usecase.call.IsParticipatingInChatCallUseCase
 import mega.privacy.android.domain.usecase.mediaplayer.HttpServerStopUseCase
+import mega.privacy.android.domain.usecase.mediaplayer.videoplayer.MonitorVideoShuffleEnabledUseCase
 import mega.privacy.android.feature.mediaplayer.data.gateway.AudioPlayerInterruptionGateway
 import mega.privacy.android.feature.mediaplayer.data.gateway.VideoMediaControllerGateway
 import mega.privacy.android.feature.mediaplayer.data.model.VideoQueueItem
@@ -38,6 +41,9 @@ import mega.privacy.android.feature.mediaplayer.videoplayer.presentation.model.V
 import mega.privacy.android.feature.mediaplayer.videoplayer.presentation.model.VideoPlayerLaunchSourceType
 import mega.privacy.android.feature.mediaplayer.videoplayer.presentation.model.VideoPlayerUiState
 import mega.privacy.android.feature.mediaplayer.videoplayer.presentation.model.VideoQueueTitle
+import mega.privacy.mobile.analytics.event.VideoPlayerOpenedWithShuffleOnEvent
+import mega.privacy.mobile.analytics.event.VideoPlayerShuffleDisabledEvent
+import mega.privacy.mobile.analytics.event.VideoPlayerShuffleEnabledEvent
 import nz.mega.sdk.MegaApiJava.INVALID_HANDLE
 import timber.log.Timber
 
@@ -57,6 +63,7 @@ internal class VideoPlayerViewModel @AssistedInject constructor(
     private val audioPlayerInterruption: AudioPlayerInterruptionGateway,
     private val httpServerStopUseCase: HttpServerStopUseCase,
     private val isParticipatingInChatCallUseCase: IsParticipatingInChatCallUseCase,
+    private val monitorVideoShuffleEnabledUseCase: MonitorVideoShuffleEnabledUseCase,
     @ApplicationScope private val applicationScope: CoroutineScope,
 ) : ViewModel() {
 
@@ -201,6 +208,14 @@ internal class VideoPlayerViewModel @AssistedInject constructor(
         // second is still playing. Nothing opens a second one today.
         audioPlayerInterruption.pause()
 
+        // The saved setting, not the play order, as in the live player: a short queue still counts.
+        viewModelScope.launch {
+            val opensWithShuffle = monitorVideoShuffleEnabledUseCase()
+                .catch { Timber.e(it, "Failed to read the video shuffle setting") }
+                .firstOrNull() ?: false
+            if (opensWithShuffle) Analytics.tracker.trackEvent(VideoPlayerOpenedWithShuffleOnEvent)
+        }
+
         viewModelScope.launch {
             gateway.playerState
                 .map { it.isPlaying }
@@ -317,7 +332,11 @@ internal class VideoPlayerViewModel @AssistedInject constructor(
     fun onShuffleClick() = withResolvedLaunch {
         val state = uiState.value as? VideoPlayerUiState.Data ?: return@withResolvedLaunch
         if (!state.canShuffle) return@withResolvedLaunch
-        gateway.setShuffleEnabled(!state.isShuffleEnabled)
+        val enable = !state.isShuffleEnabled
+        gateway.setShuffleEnabled(enable)
+        Analytics.tracker.trackEvent(
+            if (enable) VideoPlayerShuffleEnabledEvent else VideoPlayerShuffleDisabledEvent
+        )
         restartAutoHideIfRunning()
     }
 

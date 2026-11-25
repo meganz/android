@@ -9,13 +9,17 @@ import com.google.common.truth.Truth.assertThat
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runTest
+import mega.privacy.android.analytics.test.AnalyticsTestExtension
+import mega.privacy.android.analytics.tracker.AnalyticsTracker
 import mega.privacy.android.core.test.extension.CoroutineMainDispatcherExtension
 import mega.privacy.android.domain.usecase.call.IsParticipatingInChatCallUseCase
 import mega.privacy.android.domain.usecase.mediaplayer.HttpServerStopUseCase
+import mega.privacy.android.domain.usecase.mediaplayer.videoplayer.MonitorVideoShuffleEnabledUseCase
 import mega.privacy.android.feature.mediaplayer.data.gateway.AudioPlayerInterruptionGateway
 import mega.privacy.android.feature.mediaplayer.data.gateway.VideoMediaControllerGateway
 import mega.privacy.android.feature.mediaplayer.data.model.PlayerIndex
@@ -27,11 +31,16 @@ import mega.privacy.android.feature.mediaplayer.videoplayer.presentation.model.V
 import mega.privacy.android.feature.mediaplayer.videoplayer.presentation.model.VideoPlayerLaunchSourceType
 import mega.privacy.android.feature.mediaplayer.videoplayer.presentation.model.VideoPlayerUiState
 import mega.privacy.android.feature.mediaplayer.videoplayer.presentation.model.VideoQueueTitle
+import mega.privacy.mobile.analytics.core.event.identifier.EventIdentifier
+import mega.privacy.mobile.analytics.event.VideoPlayerOpenedWithShuffleOnEvent
+import mega.privacy.mobile.analytics.event.VideoPlayerShuffleDisabledEvent
+import mega.privacy.mobile.analytics.event.VideoPlayerShuffleEnabledEvent
 import nz.mega.sdk.MegaApiJava.INVALID_HANDLE
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.TestInstance
 import org.junit.jupiter.api.extension.ExtendWith
+import org.junit.jupiter.api.extension.RegisterExtension
 import org.junit.jupiter.params.ParameterizedTest
 import org.junit.jupiter.params.provider.CsvSource
 import org.junit.jupiter.params.provider.ValueSource
@@ -57,6 +66,19 @@ internal class VideoPlayerViewModelTest {
     private val isParticipatingInChatCallUseCase = mock<IsParticipatingInChatCallUseCase>()
     private val textureView = mock<TextureView>()
     private val audioPlayerInterruption = mock<AudioPlayerInterruptionGateway>()
+    private val monitorVideoShuffleEnabledUseCase = mock<MonitorVideoShuffleEnabledUseCase>()
+
+    // A list, because the extension's own events are a set and would hide an event tracked twice.
+    private val trackedEvents = mutableListOf<EventIdentifier>()
+
+    @RegisterExtension
+    val analyticsExtension = AnalyticsTestExtension(
+        tracker = object : AnalyticsTracker {
+            override fun trackEvent(eventIdentifier: EventIdentifier) {
+                trackedEvents.add(eventIdentifier)
+            }
+        },
+    )
 
     private lateinit var playerState: MutableStateFlow<VideoControllerState>
     private lateinit var underTest: VideoPlayerViewModel
@@ -71,9 +93,12 @@ internal class VideoPlayerViewModelTest {
             audioPlayerInterruption,
             httpServerStopUseCase,
             isParticipatingInChatCallUseCase,
+            monitorVideoShuffleEnabledUseCase,
         )
         playerState = MutableStateFlow(VideoControllerState())
         whenever(gateway.playerState).thenReturn(playerState)
+        whenever(monitorVideoShuffleEnabledUseCase()).thenReturn(flowOf(false))
+        trackedEvents.clear()
     }
 
     private fun TestScope.initViewModel() {
@@ -85,6 +110,7 @@ internal class VideoPlayerViewModelTest {
             audioPlayerInterruption = audioPlayerInterruption,
             httpServerStopUseCase = httpServerStopUseCase,
             isParticipatingInChatCallUseCase = isParticipatingInChatCallUseCase,
+            monitorVideoShuffleEnabledUseCase = monitorVideoShuffleEnabledUseCase,
             applicationScope = this,
         )
     }
@@ -2072,6 +2098,57 @@ internal class VideoPlayerViewModelTest {
     }
 
     @Test
+    fun `test that onShuffleClick reports shuffle turned on and off`() = runTest {
+        whenever(launchSourceHolder.peek(LAUNCH_ID)).thenReturn(launchSource())
+        initViewModel()
+
+        underTest.uiState.test {
+            playerState.value = threeItemQueue()
+            awaitUntilData { it.canShuffle && !it.isShuffleEnabled }
+            underTest.onShuffleClick()
+            assertThat(trackedEvents).containsExactly(VideoPlayerShuffleEnabledEvent)
+
+            playerState.value = threeItemQueue().copy(isShuffleEnabled = true)
+            awaitUntilData { it.isShuffleEnabled }
+            underTest.onShuffleClick()
+            assertThat(trackedEvents)
+                .containsExactly(VideoPlayerShuffleEnabledEvent, VideoPlayerShuffleDisabledEvent)
+                .inOrder()
+            cancelAndIgnoreRemainingEvents()
+        }
+    }
+
+    @Test
+    fun `test that init reports the player opened with shuffle on when the setting is on`() =
+        runTest {
+            whenever(monitorVideoShuffleEnabledUseCase()).thenReturn(flowOf(true))
+            whenever(launchSourceHolder.peek(LAUNCH_ID)).thenReturn(launchSource())
+            initViewModel()
+            advanceUntilIdle()
+
+            assertThat(trackedEvents).containsExactly(VideoPlayerOpenedWithShuffleOnEvent)
+        }
+
+    @Test
+    fun `test that init reports nothing when the shuffle setting is off`() = runTest {
+        whenever(launchSourceHolder.peek(LAUNCH_ID)).thenReturn(launchSource())
+        initViewModel()
+        advanceUntilIdle()
+
+        assertThat(trackedEvents).isEmpty()
+    }
+
+    @Test
+    fun `test that init reports nothing when the shuffle setting cannot be read`() = runTest {
+        whenever(monitorVideoShuffleEnabledUseCase()).thenReturn(flow { throw RuntimeException() })
+        whenever(launchSourceHolder.peek(LAUNCH_ID)).thenReturn(launchSource())
+        initViewModel()
+        advanceUntilIdle()
+
+        assertThat(trackedEvents).isEmpty()
+    }
+
+    @Test
     fun `test that onShuffleClick does nothing when the queue is too short`() = runTest {
         whenever(launchSourceHolder.peek(LAUNCH_ID)).thenReturn(launchSource())
         initViewModel()
@@ -2087,6 +2164,7 @@ internal class VideoPlayerViewModelTest {
             cancelAndIgnoreRemainingEvents()
         }
         verify(gateway, never()).setShuffleEnabled(any())
+        assertThat(trackedEvents).isEmpty()
     }
 
     @Test
