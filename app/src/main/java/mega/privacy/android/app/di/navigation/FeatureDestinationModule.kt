@@ -35,6 +35,7 @@ import mega.privacy.android.core.nodecomponents.mapper.ViewTypeToNodeSourceTypeM
 import mega.privacy.android.feature.documentscanner.navigation.ContinuousScanDestination
 import mega.privacy.android.feature.mediaplayer.navigation.AudioPlayerFeatureDestination
 import mega.privacy.android.feature.mediaplayer.navigation.AudioPlayerLaunchSourceHolder
+import mega.privacy.android.feature.officeviewer.navigation.OfficeViewerFeatureDestination
 import mega.privacy.android.feature.pdfviewer.navigation.PdfViewerFeatureDestination
 import mega.privacy.android.navigation.contract.FeatureDestination
 import mega.privacy.android.navigation.contract.queue.snackbar.SnackbarEventQueue
@@ -138,6 +139,10 @@ class FeatureDestinationModule {
     @Provides
     @IntoSet
     fun providePdfViewerFeatureDestination(): FeatureDestination = PdfViewerFeatureDestination
+
+    @Provides
+    @IntoSet
+    fun provideOfficeViewerFeatureDestination(): FeatureDestination = OfficeViewerFeatureDestination
 
     @Provides
     @IntoSet

@@ -84,6 +84,7 @@ class NavKeyToStringTest {
             destinations = listOf(DeepLinksDialogNavKey(deepLink = SENSITIVE)),
         ),
         PdfViewerNavKey(localOrExternalUri = SENSITIVE, title = SENSITIVE, publicLinkUrl = SENSITIVE),
+        OfficeViewerNavKey(fileName = SENSITIVE, localPath = SENSITIVE, publicLinkUrl = SENSITIVE),
         LegacyMeetingNavKey(
             chatId = 1L,
             meetingInfo = MeetingNavKeyInfo.JoinAsGuest(meetingName = SENSITIVE, link = SENSITIVE),

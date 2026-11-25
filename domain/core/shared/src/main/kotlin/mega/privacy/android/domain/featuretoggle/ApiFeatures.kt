@@ -605,6 +605,17 @@ enum class ApiFeatures(
         experimentName = "amedi",
         description = "Open the Compose media discovery screen from folder links",
         defaultValue = false,
+    ),
+
+    /**
+     * Opens Word, Excel and PowerPoint files (.docx, .xlsx, .pptx) in the Office viewer. When it
+     * is off, these files open in another app.
+     */
+    OfficeViewer(
+        experimentName = "offvw",
+        description = "Open Word, Excel and PowerPoint files in the Office viewer",
+        defaultValue = false,
+        singleCheckPerRun = true,
     );
 
     companion object : FeatureFlagValueProvider {
