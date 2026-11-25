@@ -52,6 +52,7 @@ import mega.android.core.ui.theme.values.TextColor
 import mega.privacy.android.analytics.Analytics
 import mega.privacy.android.core.formatter.formatFileSize
 import mega.privacy.android.core.formatter.formatModifiedDate
+import mega.privacy.android.domain.entity.mediaplayer.AudioMetadata
 import mega.privacy.android.domain.entity.node.NodeSourceType
 import mega.privacy.android.domain.entity.shares.AccessPermission
 import mega.privacy.android.feature.fileinfo.presentation.model.FileInfoUiState
@@ -418,6 +419,30 @@ private fun FileInfoDetails(
             )
         }
 
+        uiState.audioMetadata?.title?.let { title ->
+            FileInfoDetailRow(
+                label = stringResource(sharedR.string.file_info_audio_title_label),
+                value = title,
+                modifier = Modifier.testTag(FILE_INFO_AUDIO_TITLE_TAG),
+            )
+        }
+
+        uiState.audioMetadata?.artist?.let { artist ->
+            FileInfoDetailRow(
+                label = stringResource(sharedR.string.file_info_audio_artist_label),
+                value = artist,
+                modifier = Modifier.testTag(FILE_INFO_AUDIO_ARTIST_TAG),
+            )
+        }
+
+        uiState.audioMetadata?.album?.let { album ->
+            FileInfoDetailRow(
+                label = stringResource(sharedR.string.file_info_audio_album_label),
+                value = album,
+                modifier = Modifier.testTag(FILE_INFO_AUDIO_ALBUM_TAG),
+            )
+        }
+
         uiState.creationTime?.let { added ->
             FileInfoDetailRow(
                 label = stringResource(sharedR.string.info_added),
@@ -539,6 +564,40 @@ private fun FileInfoScreenFilePreview() {
                 tags = listOf("marketing", "2024", "confidential"),
                 versionCount = 2,
                 accessPermission = AccessPermission.OWNER
+            ),
+            nodeHandle = 0L,
+            onBack = {},
+            onLocationClick = {},
+            onNavigate = {},
+            onDescriptionChange = {},
+            onDisputeTakedown = {},
+        )
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@CombinedThemePreviews
+@Composable
+private fun FileInfoScreenAudioPreview() {
+    AndroidThemeForPreviews {
+        FileInfoScreen(
+            uiState = FileInfoUiState(
+                isLoading = false,
+                title = "12 american wedding.mp3",
+                isFile = true,
+                iconRes = iconPackR.drawable.ic_audio_medium_solid,
+                fileTypeName = LocalizedText.StringRes(sharedR.string.file_type_name_mp3_audio),
+                sizeInBytes = 10L * 1024 * 1024,
+                durationText = "3:24",
+                audioMetadata = AudioMetadata(
+                    title = "American Wedding",
+                    artist = "Frank Ocean",
+                    album = "nostalgia,ULTRA",
+                ),
+                creationTime = 1_749_000_000L,
+                modificationTime = 1_749_500_000L,
+                nodeSourceType = NodeSourceType.CLOUD_DRIVE,
+                accessPermission = AccessPermission.OWNER,
             ),
             nodeHandle = 0L,
             onBack = {},
@@ -716,6 +775,9 @@ internal const val FILE_INFO_DETAILS_TAG = "file_info_screen:details"
 internal const val FILE_INFO_DURATION_BADGE_TAG = "file_info_screen:duration_badge"
 internal const val FILE_INFO_NAME_TAG = "file_info_screen:name"
 internal const val FILE_INFO_SUBTITLE_TAG = "file_info_screen:subtitle"
+internal const val FILE_INFO_AUDIO_TITLE_TAG = "file_info_screen:audio_title"
+internal const val FILE_INFO_AUDIO_ARTIST_TAG = "file_info_screen:audio_artist"
+internal const val FILE_INFO_AUDIO_ALBUM_TAG = "file_info_screen:audio_album"
 internal const val FILE_INFO_ADDED_TAG = "file_info_screen:added"
 internal const val FILE_INFO_LAST_MODIFIED_TAG = "file_info_screen:last_modified"
 internal const val FILE_INFO_LOCATION_TAG = "file_info_screen:location"

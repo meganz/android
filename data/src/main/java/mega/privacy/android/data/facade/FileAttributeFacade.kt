@@ -6,6 +6,7 @@ import android.net.Uri
 import androidx.exifinterface.media.ExifInterface
 import mega.privacy.android.data.gateway.FileAttributeGateway
 import mega.privacy.android.data.mapper.ISO6709LocationMapper
+import mega.privacy.android.domain.entity.mediaplayer.AudioMetadata
 import timber.log.Timber
 import java.io.InputStream
 import javax.inject.Inject
@@ -90,4 +91,27 @@ internal class FileAttributeFacade @Inject constructor(
                 retriever.release()
             }
         }.getOrNull()
+
+    override suspend fun getAudioMetadata(filePath: String): AudioMetadata =
+        readAudioMetadata { it.setDataSource(filePath) }
+
+    override suspend fun getAudioMetadataFromUrl(url: String): AudioMetadata =
+        readAudioMetadata { it.setDataSource(url, emptyMap()) }
+
+    private fun readAudioMetadata(setDataSource: (MediaMetadataRetriever) -> Unit): AudioMetadata {
+        val retriever = MediaMetadataRetriever()
+        try {
+            setDataSource(retriever)
+            return AudioMetadata(
+                title = retriever.extractTag(MediaMetadataRetriever.METADATA_KEY_TITLE),
+                artist = retriever.extractTag(MediaMetadataRetriever.METADATA_KEY_ARTIST),
+                album = retriever.extractTag(MediaMetadataRetriever.METADATA_KEY_ALBUM),
+            )
+        } finally {
+            retriever.release()
+        }
+    }
+
+    private fun MediaMetadataRetriever.extractTag(key: Int): String? =
+        extractMetadata(key)?.trim()?.takeIf { it.isNotEmpty() }
 }

@@ -9,6 +9,7 @@ import androidx.compose.ui.test.assertIsFocused
 import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
+import androidx.compose.ui.test.hasAnyDescendant
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.StateRestorationTester
 import androidx.compose.ui.test.junit4.v2.createComposeRule
@@ -28,6 +29,7 @@ import mega.android.core.ui.theme.AndroidThemeForPreviews
 import mega.android.core.ui.theme.devicetype.DeviceType
 import mega.android.core.ui.theme.devicetype.LocalDeviceType
 import mega.privacy.android.analytics.test.AnalyticsTestRule
+import mega.privacy.android.domain.entity.mediaplayer.AudioMetadata
 import mega.privacy.android.domain.entity.node.NodeSourceType
 import mega.privacy.android.domain.entity.shares.AccessPermission
 import androidx.navigation3.runtime.NavKey
@@ -112,6 +114,41 @@ class FileInfoScreenTest {
 
         composeRule.onNodeWithTag(FILE_INFO_ADDED_TAG).assertExists()
         composeRule.onNodeWithTag(FILE_INFO_LAST_MODIFIED_TAG).assertExists()
+    }
+
+    @Test
+    fun `test that the title, artist and album rows show the audio tags`() {
+        setContent(
+            uiState = fileState.copy(
+                audioMetadata = AudioMetadata(title = "Song", artist = "Singer", album = "Record"),
+            ),
+        )
+
+        composeRule.onNodeWithTag(FILE_INFO_AUDIO_TITLE_TAG).assert(hasAnyDescendant(hasText("Song")))
+        composeRule.onNodeWithTag(FILE_INFO_AUDIO_ARTIST_TAG).assert(hasAnyDescendant(hasText("Singer")))
+        composeRule.onNodeWithTag(FILE_INFO_AUDIO_ALBUM_TAG).assert(hasAnyDescendant(hasText("Record")))
+    }
+
+    @Test
+    fun `test that only the rows of the existing audio tags are displayed`() {
+        setContent(
+            uiState = fileState.copy(
+                audioMetadata = AudioMetadata(title = "Song", artist = null, album = "Record"),
+            ),
+        )
+
+        composeRule.onNodeWithTag(FILE_INFO_AUDIO_TITLE_TAG).assertExists()
+        composeRule.onNodeWithTag(FILE_INFO_AUDIO_ARTIST_TAG).assertDoesNotExist()
+        composeRule.onNodeWithTag(FILE_INFO_AUDIO_ALBUM_TAG).assertExists()
+    }
+
+    @Test
+    fun `test that no audio tag rows are displayed without audio tags`() {
+        setContent(uiState = fileState)
+
+        composeRule.onNodeWithTag(FILE_INFO_AUDIO_TITLE_TAG).assertDoesNotExist()
+        composeRule.onNodeWithTag(FILE_INFO_AUDIO_ARTIST_TAG).assertDoesNotExist()
+        composeRule.onNodeWithTag(FILE_INFO_AUDIO_ALBUM_TAG).assertDoesNotExist()
     }
 
     @Test

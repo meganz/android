@@ -6,6 +6,7 @@ import dagger.assisted.Assisted
 import dagger.assisted.AssistedFactory
 import dagger.assisted.AssistedInject
 import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -19,6 +20,7 @@ import mega.android.core.ui.model.LocalizedText
 import mega.privacy.android.analytics.Analytics
 import mega.privacy.android.core.formatter.mapper.DurationInSecondsTextMapper
 import mega.privacy.android.core.nodecomponents.mapper.NodeDestinationMapper
+import mega.privacy.android.domain.entity.AudioFileTypeInfo
 import mega.privacy.android.domain.entity.ImageFileTypeInfo
 import mega.privacy.android.domain.entity.VideoFileTypeInfo
 import mega.privacy.android.domain.entity.node.NodeId
@@ -38,6 +40,7 @@ import mega.privacy.android.domain.usecase.GetImageNodeByIdUseCase
 import mega.privacy.android.domain.usecase.GetNodeByIdUseCase
 import mega.privacy.android.domain.usecase.GetNodePathByIdUseCase
 import mega.privacy.android.domain.usecase.MonitorNodeUpdatesById
+import mega.privacy.android.domain.usecase.node.GetAudioMetadataUseCase
 import mega.privacy.android.domain.usecase.node.GetNodeLocationByIdUseCase
 import mega.privacy.android.domain.usecase.node.IsNodeInBackupsUseCase
 import mega.privacy.android.domain.usecase.node.IsNodeInRubbishBinUseCase
@@ -76,6 +79,7 @@ internal class FileInfoViewModel @AssistedInject constructor(
     private val getContactItemFromInShareFolder: GetContactItemFromInShareFolder,
     private val getFolderTreeInfo: GetFolderTreeInfo,
     private val getPreviewUseCase: GetPreviewUseCase,
+    private val getAudioMetadataUseCase: GetAudioMetadataUseCase,
     private val durationInSecondsTextMapper: DurationInSecondsTextMapper,
     private val nodeDestinationMapper: NodeDestinationMapper,
     private val snackbarEventQueue: SnackbarEventQueue,
@@ -86,6 +90,8 @@ internal class FileInfoViewModel @AssistedInject constructor(
 
     private val _uiState = MutableStateFlow(FileInfoUiState())
     val uiState: StateFlow<FileInfoUiState> = _uiState.asStateFlow()
+
+    private var audioMetadataJob: Job? = null
 
     init {
         loadNodeInfo()
@@ -187,6 +193,7 @@ internal class FileInfoViewModel @AssistedInject constructor(
 
             loadFolderStats(node)
             loadPreview(node)
+            loadAudioMetadata(node)
         }
     }
 
@@ -209,6 +216,16 @@ internal class FileInfoViewModel @AssistedInject constructor(
                     }
                 }
                 .onFailure { Timber.e(it, "Failed to load preview for $nodeHandle") }
+        }
+    }
+
+    // Read once: loadNodeInfo runs again on every node update, and a cloud file is read over the network.
+    private fun loadAudioMetadata(node: TypedNode) {
+        if ((node as? TypedFileNode)?.type !is AudioFileTypeInfo || audioMetadataJob != null) return
+        audioMetadataJob = viewModelScope.launch {
+            runCatching { getAudioMetadataUseCase(node) }
+                .onSuccess { metadata -> _uiState.update { it.copy(audioMetadata = metadata) } }
+                .onFailure { Timber.e(it, "Failed to load audio metadata for $nodeHandle") }
         }
     }
 

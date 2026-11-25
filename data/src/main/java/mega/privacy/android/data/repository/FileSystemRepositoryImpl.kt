@@ -26,6 +26,7 @@ import mega.privacy.android.data.wrapper.DocumentFileWrapper
 import mega.privacy.android.domain.entity.FileTypeInfo
 import mega.privacy.android.domain.entity.document.DocumentEntity
 import mega.privacy.android.domain.entity.document.DocumentFolder
+import mega.privacy.android.domain.entity.mediaplayer.AudioMetadata
 import mega.privacy.android.domain.entity.node.FileNode
 import mega.privacy.android.domain.entity.texteditor.TextEncoding
 import mega.privacy.android.domain.entity.uri.UriPath
@@ -227,6 +228,12 @@ internal class FileSystemRepositoryImpl @Inject constructor(
                 }
             }
         }
+
+    override suspend fun getAudioMetadata(filePath: String): AudioMetadata =
+        withContext(ioDispatcher) { fileAttributeGateway.getAudioMetadata(filePath) }
+
+    override suspend fun getAudioMetadataFromUrl(url: String): AudioMetadata =
+        withContext(ioDispatcher) { fileAttributeGateway.getAudioMetadataFromUrl(url) }
 
     override suspend fun setLastModified(path: String, timestamp: Long) =
         withContext(ioDispatcher) {

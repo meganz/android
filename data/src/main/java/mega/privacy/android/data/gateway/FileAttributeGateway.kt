@@ -2,6 +2,7 @@ package mega.privacy.android.data.gateway
 
 import android.content.Context
 import android.net.Uri
+import mega.privacy.android.domain.entity.mediaplayer.AudioMetadata
 import java.io.InputStream
 import kotlin.time.Duration
 
@@ -51,4 +52,18 @@ interface FileAttributeGateway {
      * Get the video duration of this file or null if it's not a Video or duration can be known
      */
     suspend fun getVideoDuration(filePathOrUri: String): Duration?
+
+    /**
+     * Get the title, artist and album tags of a local audio file
+     *
+     * @param filePath The local file path
+     */
+    suspend fun getAudioMetadata(filePath: String): AudioMetadata
+
+    /**
+     * Get the title, artist and album tags of an audio file served at an HTTP URL
+     *
+     * @param url The HTTP URL
+     */
+    suspend fun getAudioMetadataFromUrl(url: String): AudioMetadata
 }

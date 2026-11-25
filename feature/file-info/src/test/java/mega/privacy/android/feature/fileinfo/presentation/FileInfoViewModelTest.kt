@@ -17,7 +17,9 @@ import mega.privacy.android.domain.entity.FolderTreeInfo
 import mega.privacy.android.domain.entity.contacts.ContactItem
 import mega.privacy.android.domain.entity.StaticImageFileTypeInfo
 import mega.privacy.android.domain.entity.UnknownFileTypeInfo
+import mega.privacy.android.domain.entity.AudioFileTypeInfo
 import mega.privacy.android.domain.entity.VideoFileTypeInfo
+import mega.privacy.android.domain.entity.mediaplayer.AudioMetadata
 import mega.privacy.android.domain.entity.node.NodeChanges
 import mega.privacy.android.domain.entity.node.NodeId
 import mega.privacy.android.domain.entity.node.NodeLocation
@@ -32,6 +34,7 @@ import mega.privacy.android.domain.usecase.GetImageNodeByIdUseCase
 import mega.privacy.android.domain.usecase.GetNodeByIdUseCase
 import mega.privacy.android.domain.usecase.GetNodePathByIdUseCase
 import mega.privacy.android.domain.usecase.MonitorNodeUpdatesById
+import mega.privacy.android.domain.usecase.node.GetAudioMetadataUseCase
 import mega.privacy.android.domain.usecase.node.GetNodeLocationByIdUseCase
 import mega.privacy.android.domain.usecase.node.IsNodeInBackupsUseCase
 import mega.privacy.android.domain.usecase.node.IsNodeInRubbishBinUseCase
@@ -89,6 +92,7 @@ internal class FileInfoViewModelTest {
     private val getContactItemFromInShareFolder: GetContactItemFromInShareFolder = mock()
     private val getFolderTreeInfo: GetFolderTreeInfo = mock()
     private val getPreviewUseCase: GetPreviewUseCase = mock()
+    private val getAudioMetadataUseCase: GetAudioMetadataUseCase = mock()
     private val durationInSecondsTextMapper: DurationInSecondsTextMapper = mock()
     private val nodeDestinationMapper: NodeDestinationMapper = mock()
     private val snackbarEventQueue: SnackbarEventQueue = mock()
@@ -115,6 +119,7 @@ internal class FileInfoViewModelTest {
             getContactItemFromInShareFolder = getContactItemFromInShareFolder,
             getFolderTreeInfo = getFolderTreeInfo,
             getPreviewUseCase = getPreviewUseCase,
+            getAudioMetadataUseCase = getAudioMetadataUseCase,
             durationInSecondsTextMapper = durationInSecondsTextMapper,
             nodeDestinationMapper = nodeDestinationMapper,
             snackbarEventQueue = snackbarEventQueue,
@@ -141,6 +146,7 @@ internal class FileInfoViewModelTest {
             getContactItemFromInShareFolder,
             getFolderTreeInfo,
             getPreviewUseCase,
+            getAudioMetadataUseCase,
             durationInSecondsTextMapper,
             nodeDestinationMapper,
             snackbarEventQueue,
@@ -856,10 +862,69 @@ internal class FileInfoViewModelTest {
         verifyNoInteractions(getPreviewUseCase)
     }
 
+    @Test
+    fun `test that an audio node loads its tags`() = runTest {
+        val node = mockFileNode(type = AUDIO_TYPE)
+        val metadata = AudioMetadata(title = "Title", artist = "Artist", album = "Album")
+        whenever(getNodeByIdUseCase(NodeId(NODE_HANDLE))).thenReturn(node)
+        whenever(getAudioMetadataUseCase(node)).thenReturn(metadata)
+
+        initViewModel()
+        advanceUntilIdle()
+
+        assertThat(underTest.uiState.value.audioMetadata).isEqualTo(metadata)
+    }
+
+    @Test
+    fun `test that a non-audio node does not load tags`() = runTest {
+        val node = mockFileNode()
+        whenever(getNodeByIdUseCase(NodeId(NODE_HANDLE))).thenReturn(node)
+
+        initViewModel()
+        advanceUntilIdle()
+
+        assertThat(underTest.uiState.value.audioMetadata).isNull()
+        verifyNoInteractions(getAudioMetadataUseCase)
+    }
+
+    @Test
+    fun `test that the tags stay null and the node info loads when reading the tags fails`() =
+        runTest {
+            val node = mockFileNode(name = "song.mp3", type = AUDIO_TYPE)
+            whenever(getNodeByIdUseCase(NodeId(NODE_HANDLE))).thenReturn(node)
+            whenever(getAudioMetadataUseCase(node)).thenThrow(IllegalArgumentException())
+
+            initViewModel()
+            advanceUntilIdle()
+
+            with(underTest.uiState.value) {
+                assertThat(audioMetadata).isNull()
+                assertThat(title).isEqualTo("song.mp3")
+            }
+        }
+
+    @Test
+    fun `test that a node update keeps the tags and does not read them again`() = runTest {
+        val node = mockFileNode(type = AUDIO_TYPE)
+        val metadata = AudioMetadata(title = "Title", artist = "Artist", album = "Album")
+        whenever(getNodeByIdUseCase(NodeId(NODE_HANDLE))).thenReturn(node)
+        whenever(getAudioMetadataUseCase(node)).thenReturn(metadata)
+        whenever(monitorNodeUpdatesById(NodeId(NODE_HANDLE)))
+            .thenReturn(flowOf(listOf(NodeChanges.Name)))
+
+        initViewModel()
+        advanceUntilIdle()
+
+        verify(getNodeByIdUseCase, times(2)).invoke(NodeId(NODE_HANDLE))
+        verify(getAudioMetadataUseCase, times(1)).invoke(node)
+        assertThat(underTest.uiState.value.audioMetadata).isEqualTo(metadata)
+    }
+
     private companion object {
         const val NODE_HANDLE = 99113034474275L
         const val FILE_ICON_RES = 12345
         val FILE_TYPE_NAME = LocalizedText.StringRes(54321)
+        val AUDIO_TYPE = AudioFileTypeInfo(mimeType = "audio/mpeg", extension = "mp3", duration = 204.seconds)
 
         @JvmField
         @RegisterExtension

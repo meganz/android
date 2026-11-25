@@ -5,6 +5,7 @@ import mega.privacy.android.domain.entity.FileTypeInfo
 import mega.privacy.android.domain.entity.document.DocumentEntity
 import mega.privacy.android.domain.entity.document.DocumentFolder
 import mega.privacy.android.domain.entity.file.FileStorageType
+import mega.privacy.android.domain.entity.mediaplayer.AudioMetadata
 import mega.privacy.android.domain.entity.node.FileNode
 import mega.privacy.android.domain.entity.texteditor.TextEncoding
 import mega.privacy.android.domain.entity.uri.UriPath
@@ -267,6 +268,20 @@ interface FileSystemRepository {
      * @return a pair with latitude and longitude coordinates
      */
     suspend fun getPhotoGPSCoordinates(uriPath: UriPath): Pair<Double, Double>?
+
+    /**
+     * Get the title, artist and album tags of a local audio file
+     *
+     * @param filePath The local file path
+     */
+    suspend fun getAudioMetadata(filePath: String): AudioMetadata
+
+    /**
+     * Get the title, artist and album tags of an audio file served at an HTTP URL
+     *
+     * @param url The HTTP URL
+     */
+    suspend fun getAudioMetadataFromUrl(url: String): AudioMetadata
 
     /**
      * Sets the last-modified time of the file or directory named by this abstract pathname

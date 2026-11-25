@@ -3,6 +3,7 @@ package mega.privacy.android.feature.fileinfo.presentation.model
 import androidx.annotation.DrawableRes
 import androidx.navigation3.runtime.NavKey
 import mega.android.core.ui.model.LocalizedText
+import mega.privacy.android.domain.entity.mediaplayer.AudioMetadata
 import mega.privacy.android.domain.entity.node.NodeSourceType
 import mega.privacy.android.domain.entity.node.thumbnail.ThumbnailData
 import mega.privacy.android.domain.entity.shares.AccessPermission
@@ -17,6 +18,8 @@ import mega.privacy.android.domain.entity.shares.AccessPermission
  * @property thumbnailData the header image request for files, upgraded to a full-resolution preview
  * for image/video nodes; null for folders
  * @property durationText the formatted playback duration for audio/video nodes, or null otherwise
+ * @property audioMetadata the title, artist and album tags of an audio file; null for other files,
+ * until the tags are read, or when reading them fails
  * @property fileTypeName the human-readable file-type name for files (e.g. "PNG Image", or a generic
  * "<EXT> File" for unknown types), or null for folders
  * @property sizeInBytes the file size in bytes (0 for folders; folder size arrives with folder stats)
@@ -52,6 +55,7 @@ internal data class FileInfoUiState(
     @DrawableRes val iconRes: Int? = null,
     val thumbnailData: ThumbnailData? = null,
     val durationText: String? = null,
+    val audioMetadata: AudioMetadata? = null,
     val fileTypeName: LocalizedText? = null,
     val sizeInBytes: Long = 0L,
     val creationTime: Long? = null,

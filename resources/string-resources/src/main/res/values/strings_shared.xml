@@ -3306,6 +3306,12 @@
     <string name="file_info_information_current_versions_label">Current versions</string>
     <!-- Label for the file info screen row showing the total size of the previous versions of files in a folder -->
     <string name="file_info_information_previous_versions_label">Previous versions</string>
+    <!-- Label for the file info screen row showing the title tag of an audio file, for example the song name stored in an MP3 file -->
+    <string name="file_info_audio_title_label">Title</string>
+    <!-- Label for the file info screen row showing the artist tag of an audio file -->
+    <string name="file_info_audio_artist_label">Artist</string>
+    <!-- Label for the file info screen row showing the album tag of an audio file -->
+    <string name="file_info_audio_album_label">Album</string>
     <!-- Label for the file info screen row that opens the list of contacts a folder is shared with -->
     <string name="file_info_information_shared_with_label">Shared with</string>
     <!-- Subtitle tag shown in the file info screen for a folder the user shares with others -->
