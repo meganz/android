@@ -240,6 +240,7 @@ interface IconPackInterface {
                 val MoreVertical: ImageVector
                 val MoreHorizontalCircle: ImageVector
                 val Move: ImageVector
+                val Palette: ImageVector
                 val Pause: ImageVector
                 val Pen1: ImageVector
                 val Pen2: ImageVector

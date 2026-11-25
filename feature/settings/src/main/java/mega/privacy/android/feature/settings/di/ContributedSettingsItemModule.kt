@@ -7,6 +7,7 @@ import dagger.hilt.components.SingletonComponent
 import dagger.multibindings.IntoSet
 import mega.privacy.android.feature.settings.presentation.about.AboutSettingsItem
 import mega.privacy.android.feature.settings.presentation.advanced.AdvancedSettingsItem
+import mega.privacy.android.feature.settings.presentation.appearance.AppearanceSettingsItem
 import mega.privacy.android.feature.settings.presentation.filemanagement.FileManagementSettingsItem
 import mega.privacy.android.feature.settings.presentation.filemanagement.SortingAndViewModeSettingsItem
 import mega.privacy.android.feature.settings.presentation.security.CookieSettingsItem
@@ -22,6 +23,11 @@ import mega.privacy.android.navigation.contract.settings.SettingsItem
 @Module
 @InstallIn(SingletonComponent::class)
 object ContributedSettingsItemModule {
+
+    @Provides
+    @IntoSet
+    @RootSettings
+    fun provideAppearanceSettingsItem(): SettingsItem = AppearanceSettingsItem
 
     @Provides
     @IntoSet
