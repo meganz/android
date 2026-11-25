@@ -2168,41 +2168,6 @@ internal class VideoPlayerViewModelTest {
     }
 
     @Test
-    fun `test that shuffle stays on when the queue is empty`() = runTest {
-        whenever(launchSourceHolder.peek(LAUNCH_ID)).thenReturn(launchSource())
-        initViewModel()
-
-        underTest.uiState.test {
-            playerState.value = VideoControllerState(isShuffleEnabled = true)
-            awaitUntilData { it.isShuffleEnabled }
-
-            cancelAndIgnoreRemainingEvents()
-        }
-        verify(gateway, never()).setShuffleEnabled(any())
-    }
-
-    @Test
-    fun `test that shuffle turns off when the queue shrinks below three items`() = runTest {
-        whenever(launchSourceHolder.peek(LAUNCH_ID)).thenReturn(launchSource())
-        initViewModel()
-
-        underTest.uiState.test {
-            playerState.value = threeItemQueue().copy(isShuffleEnabled = true)
-            awaitUntilData { it.isShuffleEnabled }
-            verify(gateway, never()).setShuffleEnabled(any())
-
-            playerState.value = VideoControllerState(
-                queueItems = listOf(queueItem(0, "first.mp4"), queueItem(1, "second.mp4")),
-                isShuffleEnabled = true,
-            )
-            awaitUntilData { it.queueItems.size == 2 }
-
-            cancelAndIgnoreRemainingEvents()
-        }
-        verify(gateway).setShuffleEnabled(false)
-    }
-
-    @Test
     fun `test that onQueueItemMove moves a row that is after the playing one`() = runTest {
         whenever(launchSourceHolder.peek(LAUNCH_ID)).thenReturn(launchSource())
         initViewModel()

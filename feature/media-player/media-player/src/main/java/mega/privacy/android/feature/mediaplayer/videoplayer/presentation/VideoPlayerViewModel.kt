@@ -237,18 +237,6 @@ internal class VideoPlayerViewModel @AssistedInject constructor(
                 .catch { Timber.e(it, "Failed to follow the queue for the selection") }
                 .collect { selectable -> queueSelection.update { it?.intersect(selectable) } }
         }
-        // A queue that shrinks below the size shuffle needs plays in order again, so the greyed
-        // out button and the player agree, as in the live player.
-        viewModelScope.launch {
-            gateway.playerState
-                .map { state ->
-                    state.isShuffleEnabled &&
-                        state.queueItems.size in 1..LARGEST_QUEUE_WITHOUT_PLAYLIST_ROW
-                }
-                .distinctUntilChanged()
-                .catch { Timber.e(it, "Failed to follow the queue for shuffle") }
-                .collect { tooSmall -> if (tooSmall) gateway.setShuffleEnabled(false) }
-        }
     }
 
     /**

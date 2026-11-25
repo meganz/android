@@ -8,6 +8,7 @@ import androidx.lifecycle.lifecycleScope
 import androidx.media3.common.AudioAttributes
 import androidx.media3.common.MediaItem
 import androidx.media3.common.Player
+import androidx.media3.common.Timeline
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.session.MediaSession
@@ -22,9 +23,12 @@ import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.catch
+import kotlinx.coroutines.flow.firstOrNull
 import kotlinx.coroutines.launch
 import mega.privacy.android.domain.qualifier.ApplicationScope
 import mega.privacy.android.domain.usecase.mediaplayer.HttpServerStopUseCase
+import mega.privacy.android.domain.usecase.mediaplayer.videoplayer.MonitorVideoShuffleEnabledUseCase
+import mega.privacy.android.domain.usecase.mediaplayer.videoplayer.SetVideoShuffleEnabledUseCase
 import mega.privacy.android.feature.mediaplayer.videoplayer.data.VideoPlayQueueBuilder
 import mega.privacy.android.feature.mediaplayer.videoplayer.data.model.VideoPlayQueue
 import mega.privacy.android.feature.mediaplayer.videoplayer.navigation.VideoPlayerLaunchSourceHolder
@@ -64,6 +68,12 @@ class VideoPlayerService : MediaSessionService() {
 
     @Inject
     lateinit var httpServerStopUseCase: HttpServerStopUseCase
+
+    @Inject
+    lateinit var monitorVideoShuffleEnabledUseCase: MonitorVideoShuffleEnabledUseCase
+
+    @Inject
+    lateinit var setVideoShuffleEnabledUseCase: SetVideoShuffleEnabledUseCase
 
     /**
      * Stopping the streaming server has to finish after this service is gone, so it cannot run on
@@ -108,6 +118,34 @@ class VideoPlayerService : MediaSessionService() {
      */
     private var ownsStreamingServer = false
 
+    /** The shuffle setting the user last chose; null until it is read or the user changes it. */
+    private var shuffleSetting: Boolean? = null
+
+    /** The latest save of [shuffleSetting]. Each save waits for the one before it. */
+    private var saveShuffleJob: Job? = null
+
+    private val shuffleListener = object : Player.Listener {
+        // A playlist change is a new or shorter queue, which may now need shuffle on or off.
+        override fun onTimelineChanged(timeline: Timeline, reason: Int) {
+            if (reason != Player.TIMELINE_CHANGE_REASON_PLAYLIST_CHANGED) return
+            player?.let { applyShuffleSetting(it, shuffleSetting) }
+        }
+
+        override fun onShuffleModeEnabledChanged(shuffleModeEnabled: Boolean) {
+            val currentPlayer = player ?: return
+            val toSave =
+                shuffleSettingToSave(currentPlayer, shuffleModeEnabled, shuffleSetting) ?: return
+            shuffleSetting = toSave
+            val previousSave = saveShuffleJob
+            // The application scope, so leaving the player right after the tap keeps the save.
+            saveShuffleJob = applicationScope.launch {
+                previousSave?.join()
+                runCatching { setVideoShuffleEnabledUseCase(toSave) }
+                    .onFailure { Timber.e(it, "Failed to save the video shuffle setting") }
+            }
+        }
+    }
+
     override fun onCreate() {
         super.onCreate()
         // Media3 defaults to five seconds back against fifteen forward. The live player sets the
@@ -121,7 +159,16 @@ class VideoPlayerService : MediaSessionService() {
             .setAudioAttributes(AudioAttributes.DEFAULT, /* handleAudioFocus = */ true)
             .setHandleAudioBecomingNoisy(true)
             .build()
+        exoPlayer.addListener(shuffleListener)
         player = exoPlayer
+        lifecycleScope.launch {
+            val savedSetting = monitorVideoShuffleEnabledUseCase()
+                .catch { Timber.e(it, "Failed to read the video shuffle setting") }
+                .firstOrNull() ?: false
+            // A tap made while the read was suspended must win over the value read before it.
+            if (shuffleSetting == null) shuffleSetting = savedSetting
+            player?.let { applyShuffleSetting(it, shuffleSetting) }
+        }
         mediaSession = MediaSession.Builder(this, exoPlayer)
             .setId(SESSION_ID)
             .setCallback(SessionCallback())
@@ -379,3 +426,27 @@ internal fun applyVideoSources(target: Player, mediaItems: List<MediaItem>, star
     target.setMediaItems(mediaItems, index, 0L)
     target.prepare()
 }
+
+/**
+ * Puts the shuffle mode of [target] in line with [setting], as the live player does: on when the
+ * setting is on and the queue has at least [MINIMUM_SHUFFLE_QUEUE_SIZE] items, off otherwise.
+ * Nothing changes before the setting is read or while the player holds no queue.
+ */
+@VisibleForTesting
+internal fun applyShuffleSetting(target: Player, setting: Boolean?) {
+    if (setting == null || target.mediaItemCount == 0) return
+    val shouldShuffle = setting && target.mediaItemCount >= MINIMUM_SHUFFLE_QUEUE_SIZE
+    if (target.shuffleModeEnabled != shouldShuffle) target.shuffleModeEnabled = shouldShuffle
+}
+
+/**
+ * The setting to save now that the shuffle mode of [target] is [enabled], or null when there is
+ * nothing to save. A change on a queue too short to shuffle came from [applyShuffleSetting] rather
+ * than from the user, and must not be saved, so that a longer queue is shuffled again.
+ */
+@VisibleForTesting
+internal fun shuffleSettingToSave(target: Player, enabled: Boolean, setting: Boolean?): Boolean? =
+    enabled.takeIf { target.mediaItemCount >= MINIMUM_SHUFFLE_QUEUE_SIZE && it != setting }
+
+/** The smallest queue the live player shuffles. */
+private const val MINIMUM_SHUFFLE_QUEUE_SIZE = 3
