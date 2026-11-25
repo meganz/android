@@ -1,16 +1,21 @@
 package mega.privacy.android.app.presentation.testpassword
 
+import androidx.compose.runtime.Composable
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotDisplayed
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.hasAnyChild
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.junit4.StateRestorationTester
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performImeAction
+import androidx.compose.ui.test.performTextInput
 import androidx.test.espresso.Espresso.pressBack
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import com.google.common.truth.Truth.assertThat
 import dagger.hilt.android.testing.HiltAndroidTest
 import de.palm.composestateevents.consumed
 import de.palm.composestateevents.triggered
@@ -50,16 +55,21 @@ class TestPasswordComposeViewTest {
     @get:Rule
     val composeTestRule = createComposeRule()
 
-    private fun setComposeContent(uiState: TestPasswordUIState = TestPasswordUIState()) {
-        composeTestRule.setContent {
+    private fun setComposeContent(
+        uiState: TestPasswordUIState = TestPasswordUIState(),
+        onCheckCurrentPassword: (String) -> Unit = {},
+        onResetPasswordVerificationState: () -> Unit = {},
+        restorationTester: StateRestorationTester? = null,
+    ) {
+        val content = @Composable {
             TestPasswordComposeView(
                 uiState = uiState,
                 onResetUserMessage = {},
-                onCheckCurrentPassword = {},
+                onCheckCurrentPassword = onCheckCurrentPassword,
                 onTestPasswordClick = {},
                 onCheckboxValueChanged = {},
                 onDismiss = {},
-                onResetPasswordVerificationState = {},
+                onResetPasswordVerificationState = onResetPasswordVerificationState,
                 onUserLogout = {},
                 onResetUserLogout = {},
                 onFinishedCopyingRecoveryKey = {},
@@ -73,6 +83,11 @@ class TestPasswordComposeViewTest {
                 onPrintRecoveryKeyCompleted = {},
                 onResetTimeoutError = {}
             )
+        }
+        if (restorationTester != null) {
+            restorationTester.setContent(content)
+        } else {
+            composeTestRule.setContent(content)
         }
     }
 
@@ -202,6 +217,67 @@ class TestPasswordComposeViewTest {
 
         composeTestRule.onNodeWithTag(PASSWORD_TEXT_FIELD_TAG).assertIsDisplayed().performClick()
         composeTestRule.onNodeWithTag(SEE_PASSWORD_TEST_TAG).assertIsDisplayed()
+    }
+
+    @Test
+    fun `test that onCheckCurrentPassword is called with the typed password when confirm is clicked`() {
+        var checkedPassword: String? = null
+        setComposeContent(
+            uiState = TestPasswordUIState(isUITestPasswordMode = true),
+            onCheckCurrentPassword = { checkedPassword = it },
+        )
+
+        composeTestRule.onNodeWithTag(PASSWORD_TEXT_FIELD_TAG).performTextInput("Secret123")
+        composeTestRule.onNodeWithTag(CONFIRM_BUTTON_TAG).performClick()
+
+        assertThat(checkedPassword).isEqualTo("Secret123")
+    }
+
+    @Test
+    fun `test that onCheckCurrentPassword is called with the typed password when keyboard done is pressed`() {
+        var checkedPassword: String? = null
+        setComposeContent(
+            uiState = TestPasswordUIState(isUITestPasswordMode = true),
+            onCheckCurrentPassword = { checkedPassword = it },
+        )
+
+        composeTestRule.onNodeWithTag(PASSWORD_TEXT_FIELD_TAG).performTextInput("Secret123")
+        composeTestRule.onNodeWithTag(PASSWORD_TEXT_FIELD_TAG).performImeAction()
+
+        assertThat(checkedPassword).isEqualTo("Secret123")
+    }
+
+    @Test
+    fun `test that onCheckCurrentPassword is called with an empty password when the state is restored`() {
+        var checkedPassword: String? = null
+        val restorationTester = StateRestorationTester(composeTestRule)
+        setComposeContent(
+            uiState = TestPasswordUIState(isUITestPasswordMode = true),
+            onCheckCurrentPassword = { checkedPassword = it },
+            restorationTester = restorationTester,
+        )
+        composeTestRule.onNodeWithTag(PASSWORD_TEXT_FIELD_TAG).performTextInput("Secret123")
+
+        restorationTester.emulateSavedInstanceStateRestore()
+        composeTestRule.onNodeWithTag(CONFIRM_BUTTON_TAG).performClick()
+
+        assertThat(checkedPassword).isEmpty()
+    }
+
+    @Test
+    fun `test that onResetPasswordVerificationState is called when the user types a password`() {
+        var resetCount = 0
+        setComposeContent(
+            uiState = TestPasswordUIState(isUITestPasswordMode = true),
+            onResetPasswordVerificationState = { resetCount++ },
+        )
+        composeTestRule.waitForIdle()
+        assertThat(resetCount).isEqualTo(0)
+
+        composeTestRule.onNodeWithTag(PASSWORD_TEXT_FIELD_TAG).performTextInput("a")
+        composeTestRule.waitForIdle()
+
+        assertThat(resetCount).isEqualTo(1)
     }
 
     @Test

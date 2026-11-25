@@ -19,8 +19,9 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.text.input.TextFieldLineLimits
+import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.Button
 import androidx.compose.material.ButtonDefaults
@@ -34,7 +35,9 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -50,6 +53,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
+import kotlinx.coroutines.flow.drop
 import mega.privacy.android.app.R
 import mega.privacy.android.app.presentation.verification.model.SMSVerificationUIState
 import mega.privacy.android.legacy.core.ui.controls.text.MegaSpannedText
@@ -320,9 +324,20 @@ private fun MobileNumberInputView(
         verticalAlignment = Alignment.CenterVertically,
     ) {
         val focusManager = LocalFocusManager.current
+        // The state is not saveable, because the ViewModel does not save phoneNumber. After a
+        // process restore, a saved text would show a number that the ViewModel does not have.
+        // The ViewModel changes phoneNumber only through onPhoneNumberChange, so the state is
+        // not updated from phoneNumber after it is created.
+        val phoneNumberState = remember { TextFieldState(state.phoneNumber) }
+        val currentOnPhoneNumberChange by rememberUpdatedState(onPhoneNumberChange)
+        LaunchedEffect(phoneNumberState) {
+            snapshotFlow { phoneNumberState.text.toString() }
+                .drop(1)
+                .collect { currentOnPhoneNumberChange(it) }
+        }
         MegaTextField(
-            value = state.phoneNumber,
-            singleLine = true,
+            state = phoneNumberState,
+            lineLimits = TextFieldLineLimits.SingleLine,
             showBorder = false,
             leadingIcon = {
                 Image(
@@ -352,19 +367,14 @@ private fun MobileNumberInputView(
                 .fillMaxWidth()
                 .border(BorderStroke(0.dp, Color.Transparent))
                 .background(color = MaterialTheme.colors.primary),
-            onValueChange = {
-                onPhoneNumberChange(it)
-            },
             keyboardOptions = KeyboardOptions(
                 keyboardType = KeyboardType.Number,
                 imeAction = ImeAction.Done // Set IME action label
             ),
-            keyboardActions = KeyboardActions(
-                onDone = {
-                    focusManager.clearFocus()
-                    onNextClicked()
-                }
-            ),
+            onKeyboardAction = {
+                focusManager.clearFocus()
+                onNextClicked()
+            },
             textStyle = LocalTextStyle.current.copy(color = MaterialTheme.colors.textColorSecondary)
         )
     }

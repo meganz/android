@@ -25,9 +25,9 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.text.KeyboardActionScope
-import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.text.input.TextFieldState
+import androidx.compose.foundation.text.input.TextObfuscationMode
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.Button
 import androidx.compose.material.ButtonDefaults
@@ -52,15 +52,18 @@ import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.rememberModalBottomSheetState
 import androidx.compose.material.rememberScaffoldState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.autofill.AutofillType
+import androidx.compose.ui.autofill.ContentType
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
@@ -72,11 +75,12 @@ import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentType
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
-import androidx.compose.ui.text.input.PasswordVisualTransformation
-import androidx.compose.ui.text.input.VisualTransformation
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -84,6 +88,7 @@ import androidx.constraintlayout.compose.ConstraintLayout
 import androidx.print.PrintHelper
 import de.palm.composestateevents.EventEffect
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.launch
 import mega.android.core.ui.components.MegaText
 import mega.android.core.ui.theme.values.TextColor
@@ -110,12 +115,11 @@ import mega.privacy.android.app.presentation.testpassword.view.Constants.TEST_PA
 import mega.privacy.android.app.presentation.testpassword.view.Constants.TEST_PASSWORD_BUTTON_TAG
 import mega.privacy.android.app.presentation.testpassword.view.Constants.TEST_PASSWORD_LAYOUT_TAG
 import mega.privacy.android.legacy.core.ui.controls.appbar.SimpleTopAppBar
-import mega.privacy.android.legacy.core.ui.controls.textfields.MegaTextField
+import mega.privacy.android.legacy.core.ui.controls.textfields.MegaSecureTextField
 import mega.privacy.android.shared.original.core.ui.controls.dialogs.MegaAlertDialog
 import mega.privacy.android.shared.original.core.ui.controls.progressindicator.MegaCircularProgressIndicator
 import mega.privacy.android.shared.original.core.ui.theme.OriginalTheme
 import mega.privacy.android.shared.original.core.ui.theme.black
-import mega.privacy.android.shared.original.core.ui.theme.extensions.autofill
 import mega.privacy.android.shared.original.core.ui.theme.extensions.green_500_green_400
 import mega.privacy.android.shared.original.core.ui.theme.extensions.grey_alpha_012_white_alpha_038
 import mega.privacy.android.shared.original.core.ui.theme.extensions.red_600_red_300
@@ -600,10 +604,21 @@ private fun TestPasswordModeLayout(
             .verticalScroll(rememberScrollState())
             .alpha(if (uiState.isLoading) 0.3f else 1f)
     ) {
-        var passwordText by remember { mutableStateOf("") }
+        // The state is not saveable, so that the password is not written to the saved
+        // instance state.
+        val passwordTextState = remember { TextFieldState() }
         var isShowPasswordChar by remember { mutableStateOf(false) }
         val errorFooterText = uiState.isCurrentPassword.toAttribute().footerMessage
         val keyboardController = LocalSoftwareKeyboardController.current
+        val currentOnResetPasswordVerificationState by rememberUpdatedState(
+            onResetPasswordVerificationState
+        )
+        LaunchedEffect(passwordTextState) {
+            // drop(1) skips the first text, so that showing the screen does not reset the result.
+            snapshotFlow { passwordTextState.text.toString() }
+                .drop(1)
+                .collect { currentOnResetPasswordVerificationState() }
+        }
 
         PasswordTextField(
             modifier = Modifier.run {
@@ -611,17 +626,14 @@ private fun TestPasswordModeLayout(
                     .padding(top = 24.dp)
                     .testTag(PASSWORD_TEXT_FIELD_TAG)
             },
+            textFieldState = passwordTextState,
             label = stringResource(id = sharedResR.string.password_dialog_hint),
             passwordState = uiState.isCurrentPassword,
             isShowPassword = isShowPasswordChar,
-            onValueChange = { value, _ ->
-                passwordText = value
-                onResetPasswordVerificationState()
-            },
             isError = uiState.isCurrentPassword == PasswordState.False,
             onClickShowPassword = { isShowPasswordChar = !isShowPasswordChar },
             onKeyboardDone = {
-                onCheckCurrentPassword(passwordText)
+                onCheckCurrentPassword(passwordTextState.text.toString())
                 keyboardController?.hide()
             },
             isEnabled = uiState.isLoading.not()
@@ -641,7 +653,7 @@ private fun TestPasswordModeLayout(
                 .padding(top = 15.dp),
             text = stringResource(id = R.string.hint_confirm_password_protection_dialog),
             onClick = {
-                onCheckCurrentPassword(passwordText)
+                onCheckCurrentPassword(passwordTextState.text.toString())
                 keyboardController?.hide()
             },
             isEnabled = uiState.isLoading.not()
@@ -704,31 +716,29 @@ private fun TestPasswordModeLayout(
 /**
  * Password Text Field for Password and Confirm Password
  */
-@OptIn(ExperimentalComposeUiApi::class)
 @Composable
 private fun PasswordTextField(
     modifier: Modifier,
+    textFieldState: TextFieldState,
     label: String,
     passwordState: PasswordState,
     isShowPassword: Boolean = false,
     isError: Boolean = false,
-    onValueChange: (value: String, isAutoFill: Boolean) -> Unit,
     onClickShowPassword: () -> Unit,
-    onKeyboardDone: (KeyboardActionScope) -> Unit,
+    onKeyboardDone: () -> Unit,
     isEnabled: Boolean,
 ) {
-    var passwordText by remember { mutableStateOf("") }
     val interactionSource = remember { MutableInteractionSource() }
     val focusRequester = remember { FocusRequester() }
     var isFocused by remember { mutableStateOf(false) }
     val indicatorColor = when {
         isError -> MaterialTheme.colors.error
         isFocused -> passwordState.toAttribute().focusedColor
-        passwordText.isBlank() -> MaterialTheme.colors.grey_alpha_012_white_alpha_038
+        textFieldState.text.isBlank() -> MaterialTheme.colors.grey_alpha_012_white_alpha_038
         else -> passwordState.toAttribute().focusedColor
     }
 
-    MegaTextField(
+    MegaSecureTextField(
         modifier = modifier
             .focusRequester(focusRequester)
             .onFocusChanged {
@@ -736,21 +746,15 @@ private fun PasswordTextField(
                     isFocused = it.isFocused
                 }
             }
-            .autofill(
-                autofillTypes = listOf(AutofillType.Password, AutofillType.NewPassword),
-                onAutoFilled = {
-                    passwordText = it
-                    onValueChange(it, true)
-                }
-            ),
-        value = passwordText,
-        onValueChange = { text ->
-            passwordText = text
-            onValueChange(text, false)
-        },
+            .semantics { contentType = ContentType.Password },
+        state = textFieldState,
         label = { Text(text = label) },
         textStyle = TextStyle.Default.copy(fontSize = 16.sp),
-        visualTransformation = if (isShowPassword) VisualTransformation.None else PasswordVisualTransformation(),
+        textObfuscationMode = if (isShowPassword) {
+            TextObfuscationMode.Visible
+        } else {
+            TextObfuscationMode.Hidden
+        },
         trailingIcon = {
             if (isFocused) {
                 Icon(
@@ -778,8 +782,12 @@ private fun PasswordTextField(
             unfocusedIndicatorColor = indicatorColor,
         ),
         isError = isError,
-        keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
-        keyboardActions = KeyboardActions(onDone = onKeyboardDone),
+        keyboardOptions = KeyboardOptions(
+            keyboardType = KeyboardType.Password,
+            imeAction = ImeAction.Done,
+            autoCorrectEnabled = false,
+        ),
+        onKeyboardAction = { onKeyboardDone() },
         enabled = isEnabled
     )
 

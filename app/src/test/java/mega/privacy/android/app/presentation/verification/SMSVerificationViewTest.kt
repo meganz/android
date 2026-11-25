@@ -1,12 +1,19 @@
 package mega.privacy.android.app.presentation.verification
 
+import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.hasSetTextAction
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.junit4.StateRestorationTester
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performImeAction
+import androidx.compose.ui.test.performTextInput
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import com.google.common.truth.Truth.assertThat
 import dagger.hilt.android.testing.HiltAndroidTest
 import mega.privacy.android.app.R
 import mega.privacy.android.app.presentation.verification.model.SMSVerificationUIState
@@ -155,6 +162,92 @@ class SMSVerificationViewTest {
         }
         composeTestRule.onNodeWithTag(LOGOUT_BUTTON_TEST_TAG)
             .assertIsDisplayed()
+    }
+
+    @Test
+    fun `test that onPhoneNumberChange is called with the full text when the user types a number`() {
+        val changes = mutableListOf<String>()
+        composeTestRule.setContent {
+            SMSVerificationView(
+                state = getDefaultState(),
+                onRegionSelection = {},
+                onPhoneNumberChange = { changes.add(it) },
+                onNotNowClicked = {},
+                onNextClicked = {},
+                onLogout = {},
+                onSMSCodeSent = {},
+                onConsumeSMSCodeSentFinishedEvent = {},
+            )
+        }
+
+        composeTestRule.onNode(hasSetTextAction()).performTextInput("9")
+        composeTestRule.waitForIdle()
+
+        assertThat(changes).containsExactly("${phoneNumber}9")
+    }
+
+    @Test
+    fun `test that onPhoneNumberChange is not called when the screen is first shown`() {
+        val changes = mutableListOf<String>()
+        composeTestRule.setContent {
+            SMSVerificationView(
+                state = getDefaultState(),
+                onRegionSelection = {},
+                onPhoneNumberChange = { changes.add(it) },
+                onNotNowClicked = {},
+                onNextClicked = {},
+                onLogout = {},
+                onSMSCodeSent = {},
+                onConsumeSMSCodeSentFinishedEvent = {},
+            )
+        }
+
+        composeTestRule.onNode(hasSetTextAction()).assert(hasText(phoneNumber))
+        composeTestRule.waitForIdle()
+        assertThat(changes).isEmpty()
+    }
+
+    @Test
+    fun `test that onNextClicked is called when keyboard done is pressed`() {
+        var nextClickCount = 0
+        composeTestRule.setContent {
+            SMSVerificationView(
+                state = getDefaultState(),
+                onRegionSelection = {},
+                onPhoneNumberChange = {},
+                onNotNowClicked = {},
+                onNextClicked = { nextClickCount++ },
+                onLogout = {},
+                onSMSCodeSent = {},
+                onConsumeSMSCodeSentFinishedEvent = {},
+            )
+        }
+
+        composeTestRule.onNode(hasSetTextAction()).performImeAction()
+
+        assertThat(nextClickCount).isEqualTo(1)
+    }
+
+    @Test
+    fun `test that the phone number field shows the state phone number when the state is restored`() {
+        val restorationTester = StateRestorationTester(composeTestRule)
+        restorationTester.setContent {
+            SMSVerificationView(
+                state = getDefaultState(),
+                onRegionSelection = {},
+                onPhoneNumberChange = {},
+                onNotNowClicked = {},
+                onNextClicked = {},
+                onLogout = {},
+                onSMSCodeSent = {},
+                onConsumeSMSCodeSentFinishedEvent = {},
+            )
+        }
+        composeTestRule.onNode(hasSetTextAction()).performTextInput("9")
+
+        restorationTester.emulateSavedInstanceStateRestore()
+
+        composeTestRule.onNode(hasSetTextAction()).assert(hasText(phoneNumber))
     }
 
     private fun getDefaultState() = SMSVerificationUIState(
