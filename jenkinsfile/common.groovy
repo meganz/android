@@ -786,7 +786,7 @@ def fetchSlackChannelIdsByReleaseVersion(String version) {
 
 
 /**
- * Gradle command prefix for the two module-list queries below.
+ * Gradle command prefix for the module-list queries below.
  *
  * Both run at the very start of a pipeline stage. In the MR pipeline that stage goes on
  * to run more Gradle, so keeping the daemon alive lets the query pay the cold
@@ -1118,6 +1118,70 @@ Map parseAffectedModulesOutput(String raw) {
  */
 Map unavailableAffectedModules(String reason) {
     return [available: false, mode: "", modules: new ArrayList<String>(), reason: reason]
+}
+
+/** Marker of a module the device test pipeline runs, as printDeviceTestModules writes it. */
+DEVICE_TEST_MODULE_MARKER = "DEVICE-TEST-MODULE:"
+
+/** Marker of a module that owns instrumented tests no device can run, as that task writes it. */
+DEVICE_TEST_MODULE_WITHOUT_DEVICE_MARKER = "DEVICE-TEST-MODULE-WITHOUT-DEVICE:"
+
+/** Fields of a DEVICE_TEST_MODULE_MARKER line, in the order the Gradle task writes them. */
+DEVICE_TEST_MODULE_FIELDS = [
+    "name", "task", "a11yTask", "results", "report", "additionalOutput", "progress",
+]
+
+/**
+ * Parses the marker lines printDeviceTestModules writes to stdout. Kept free of any Jenkins step
+ * so the part most likely to break silently — recognising the markers — can be tested directly.
+ *
+ * The device test pipeline derives everything from the result: the tasks it runs, the results it
+ * publishes, the reports it zips and the summary it posts. A line it cannot read is therefore
+ * reported as malformed rather than dropped, because a dropped line is a module whose tests
+ * quietly stop being run, which is the failure the discovery replaced a hand written list to end.
+ *
+ * @return [modules: one map per runnable module, keyed by DEVICE_TEST_MODULE_FIELDS;
+ *          withoutDevice: module paths that own instrumented tests but have no managed device;
+ *          malformed: marker lines whose field count does not match]
+ */
+Map parseDeviceTestModules(String raw) {
+    List<Map> modules = []
+    List<String> withoutDevice = []
+    List<String> malformed = []
+
+    for (String line : (raw ?: "").readLines()) {
+        String trimmed = line.trim()
+        if (trimmed.startsWith(DEVICE_TEST_MODULE_WITHOUT_DEVICE_MARKER)) {
+            String name = trimmed.substring(DEVICE_TEST_MODULE_WITHOUT_DEVICE_MARKER.length()).trim()
+            if (name) {
+                withoutDevice.add(name)
+            } else {
+                malformed.add(trimmed)
+            }
+            continue
+        }
+        if (!trimmed.startsWith(DEVICE_TEST_MODULE_MARKER)) {
+            continue
+        }
+        // -1 keeps the trailing empty fields, so a module without an accessibility check is read
+        // as such instead of shifting every field after it.
+        String[] fields = trimmed
+            .substring(DEVICE_TEST_MODULE_MARKER.length())
+            .trim()
+            .split("\\|", -1)
+        if (fields.length != DEVICE_TEST_MODULE_FIELDS.size() ||
+                !fields[0].trim() || !fields[1].trim()) {
+            malformed.add(trimmed)
+            continue
+        }
+        Map module = [:]
+        for (int i = 0; i < DEVICE_TEST_MODULE_FIELDS.size(); i++) {
+            module[DEVICE_TEST_MODULE_FIELDS[i]] = fields[i].trim()
+        }
+        modules.add(module)
+    }
+
+    return [modules: modules, withoutDevice: withoutDevice, malformed: malformed]
 }
 
 /**

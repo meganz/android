@@ -1,6 +1,11 @@
 /**
  * This script runs the connected device instrumented tests on a Gradle Managed Device.
  *
+ * It runs them for every module that owns `src/androidTest` sources, and the accessibility checks
+ * of every module that has them. The modules are listed by the `printDeviceTestModules` Gradle
+ * task at the start of the run rather than written down here, so a module that gains instrumented
+ * tests is covered without an edit to this file.
+ *
  * Two Jenkins jobs share it: the MR job, triggered by the "device_test" MR command, builds the MR
  * source branch; the nightly job builds develop on a schedule. The schedule lives in the nightly
  * job configuration, not here: a `triggers` directive would be registered on both jobs, and the MR
@@ -17,29 +22,25 @@ BUILD_STEP = ''
 /**
  * Modules whose instrumented tests this pipeline runs, in the order they run.
  *
- * Each entry carries the module's Gradle Managed Device test task and the two variant folders
- * that task writes into: the JUnit XML results and the HTML report, each of which gets a
- * per-device sub folder underneath. The progress folder is where the build logic writes the stall
- * summary and the logcat of the emulator when the run stalls. Everything the pipeline invokes,
- * collects, publishes and reports is derived from this list, so covering another module is one
- * more entry here.
+ * Filled by the List Device Test Modules stage from the `printDeviceTestModules` Gradle task, so
+ * a module that gains `src/androidTest` sources joins the run without an edit here. Each entry
+ * carries the module's Gradle Managed Device test task, its accessibility check task when it has
+ * one, and the folders the run writes into: the JUnit XML results, the HTML report, the
+ * additional test output the accessibility checks write their findings to, and the progress
+ * folder the build logic writes the stall summary and the emulator logcat to. Everything the
+ * pipeline invokes, collects, publishes and reports is derived from this list.
  */
-DEVICE_TEST_MODULES = [
-        [
-                name    : "app",
-                task    : ":app:ciPixelGmsDebugAndroidTest",
-                results : "app/build/outputs/androidTest-results/managedDevice/debug/flavors/gms",
-                report  : "app/build/reports/androidTests/managedDevice/debug/flavors/gms",
-                progress: "app/build/androidTestProgress",
-        ],
-        [
-                name    : "data",
-                task    : ":data:ciPixelDebugAndroidTest",
-                results : "data/build/outputs/androidTest-results/managedDevice/debug",
-                report  : "data/build/reports/androidTests/managedDevice/debug",
-                progress: "data/build/androidTestProgress",
-        ],
-]
+DEVICE_TEST_MODULES = []
+
+/**
+ * Modules that own `src/androidTest` sources but have no managed device to run them on, as
+ * `printDeviceTestModules` reports them.
+ *
+ * Reported in the result message rather than ignored. Such a module's instrumented tests run
+ * nowhere, which is the failure this pipeline exists to make visible; it is fixed by applying the
+ * `mega.android.managed.device` convention plugin to that module.
+ */
+DEVICE_TEST_MODULES_WITHOUT_DEVICE = []
 
 /**
  * System image used by the managed device. Must match the device definition
@@ -93,7 +94,12 @@ pipeline {
         // Stop the build early in case of compile or test failures
         skipStagesAfterUnstable()
         buildDiscarder(logRotator(numToKeepStr: '10', artifactNumToKeepStr: '1'))
-        timeout(time: 2, unit: 'HOURS')
+        // The run covers every module that owns instrumented tests, and each module boots its own
+        // managed device emulator. `:app` alone has taken close to an hour, and the weekly
+        // accessibility job gives `:a11y-test` an hour of its own, so two hours no longer leaves
+        // room for the rest. The timeout aborts rather than fails, which is the one outcome that
+        // reports least, so it is set well above the expected run instead of close to it.
+        timeout(time: 3, unit: 'HOURS')
         gitLabConnection('GitLabConnection')
     }
     environment {
@@ -165,6 +171,38 @@ pipeline {
             }
         }
 
+        stage('List Device Test Modules') {
+            steps {
+                script {
+                    BUILD_STEP = 'List Device Test Modules'
+
+                    String raw = sh(
+                            script: "${common.gradleQueryCmd()} printDeviceTestModules -q",
+                            returnStdout: true
+                    )
+                    Map discovered = common.parseDeviceTestModules(raw)
+
+                    // A marker line this pipeline cannot read is a module it would run nothing
+                    // for, and an empty listing is the whole sweep gone. Both fail the build
+                    // here, where the cause is still on screen, rather than producing a green
+                    // run that tested less than it says.
+                    if (discovered.malformed) {
+                        error("printDeviceTestModules wrote lines this pipeline cannot read: ${discovered.malformed}")
+                    }
+                    if (discovered.modules.isEmpty()) {
+                        error("printDeviceTestModules listed no module with instrumented tests")
+                    }
+
+                    DEVICE_TEST_MODULES = discovered.modules
+                    DEVICE_TEST_MODULES_WITHOUT_DEVICE = discovered.withoutDevice
+                    println("Device test modules: ${deviceTestModuleNames()}")
+                    if (DEVICE_TEST_MODULES_WITHOUT_DEVICE) {
+                        println("[WARNING] Instrumented tests that no device runs, in: ${DEVICE_TEST_MODULES_WITHOUT_DEVICE.join(', ')}")
+                    }
+                }
+            }
+        }
+
         stage('Run Instrumented Tests on Managed Device') {
             steps {
                 script {
@@ -199,10 +237,13 @@ pipeline {
             // collect results even when tests fail, so Jenkins still shows the failure details
             post {
                 always {
-                    junit(testResults: deviceTestPaths("results", "/**/*.xml"), allowEmptyResults: true)
+                    junit(testResults: deviceTestPaths("results", "/**/TEST-*.xml"), allowEmptyResults: true)
                     archiveArtifacts(artifacts: deviceTestPaths("report", "/**"), allowEmptyArchive: true)
                     archiveArtifacts(artifacts: deviceTestPaths("results", "/**/logcat-*.txt"), allowEmptyArchive: true)
                     archiveArtifacts(artifacts: deviceTestPaths("progress", "/stall*.txt"), allowEmptyArchive: true)
+                    // The accessibility checks write their findings as JSON through Test Storage,
+                    // which the managed device pulls into the additional test output folder.
+                    archiveArtifacts(artifacts: deviceTestPaths("additionalOutput", "/**"), allowEmptyArchive: true)
                     script {
                         try {
                             stageDeviceTestReport()
@@ -222,20 +263,44 @@ pipeline {
 
 /**
  * The task arguments of the test run: every module's managed device task, each followed by its
- * own `--rerun` so that Gradle executes it instead of considering a previous run up to date.
+ * own `--rerun` so that Gradle executes it instead of considering a previous run up to date,
+ * then the accessibility check task of every module that has one.
+ *
+ * `accessibilityCheck` is a lifecycle task that depends on the module's managed device task, so
+ * `--rerun` on it would force only the empty lifecycle task and leave the test task up to date.
+ * It is therefore asked for in addition to that task rather than instead of it. It costs no extra
+ * run time, because the test task it depends on is already in the graph.
  */
 private String deviceTestGradleTasks() {
     String tasks = ""
     for (int i = 0; i < DEVICE_TEST_MODULES.size(); i++) {
         tasks += " ${DEVICE_TEST_MODULES[i].task} --rerun"
     }
+    for (int i = 0; i < DEVICE_TEST_MODULES.size(); i++) {
+        String a11yTask = DEVICE_TEST_MODULES[i].a11yTask
+        if (a11yTask) {
+            tasks += " ${a11yTask}"
+        }
+    }
     return tasks.trim()
+}
+
+/**
+ * Names of the modules the run covers, for the console line of the listing stage.
+ */
+private String deviceTestModuleNames() {
+    List<String> names = []
+    for (int i = 0; i < DEVICE_TEST_MODULES.size(); i++) {
+        names.add(DEVICE_TEST_MODULES[i].name)
+    }
+    return names.join(", ")
 }
 
 /**
  * One comma separated Ant pattern per module, for the steps that take a single pattern string.
  *
- * @param folder the module entry key of the folder to build the patterns from ("results", "report" or "progress")
+ * @param folder the module entry key of the folder to build the patterns from ("results",
+ *               "report", "additionalOutput" or "progress")
  * @param suffix appended to each module's folder to form that module's pattern
  */
 private String deviceTestPaths(String folder, String suffix) {
@@ -421,14 +486,22 @@ private String deviceTestReportLine(String lineBreak, boolean slackFormat) {
  * @param lineBreak the line break used between the lines
  */
 private String deviceTestSummaryLines(String lineBreak) {
+    if (DEVICE_TEST_MODULES.isEmpty()) {
+        return "${lineBreak}\t:warning: the run never listed the modules to test"
+    }
     String lines = ""
     for (int i = 0; i < DEVICE_TEST_MODULES.size(); i++) {
         def module = DEVICE_TEST_MODULES[i]
-        lines += "${lineBreak}\t${module.name}:\t${readDeviceTestSummary(module.results)}"
+        String accessibility = module.a11yTask ? " (incl. accessibility checks)" : ""
+        lines += "${lineBreak}\t${module.name}${accessibility}:\t${readDeviceTestSummary(module.results)}"
         String stallFile = "${module.progress}/stall.txt"
         if (fileExists(stallFile)) {
             lines += "${lineBreak}\t\t:warning: Run ${readFile(stallFile).trim()}"
         }
+    }
+    if (DEVICE_TEST_MODULES_WITHOUT_DEVICE) {
+        lines += "${lineBreak}\t:warning: no managed device, so not run:\t" +
+                DEVICE_TEST_MODULES_WITHOUT_DEVICE.join(", ")
     }
     return lines
 }
@@ -436,14 +509,22 @@ private String deviceTestSummaryLines(String lineBreak) {
 /**
  * Read the executed/failed/skipped test counts from one module's managed device JUnit XML results.
  *
+ * The files are searched for rather than globbed at a fixed depth: a module with product flavours
+ * writes one level deeper than a module without, and the pipeline is given the folder both write
+ * below.
+ *
  * @param resultsFolder the module's results folder
  * @return summary line, e.g. "3 tests, 0 failures, 0 skipped", or "no test results found"
  */
 private String readDeviceTestSummary(String resultsFolder) {
     return sh(
             script: """
-                if ls ${resultsFolder}/*/TEST-*.xml > /dev/null 2>&1; then
-                    grep -h '<testsuite ' ${resultsFolder}/*/TEST-*.xml | \\
+                results=""
+                if [ -d "${resultsFolder}" ]; then
+                    results=\$(find "${resultsFolder}" -name 'TEST-*.xml')
+                fi
+                if [ -n "\$results" ]; then
+                    grep -h '<testsuite ' \$results | \\
                         awk -F'"' '{ for (i = 1; i < NF; i++) {
                                 if (\$i ~ /tests=\$/) t += \$(i+1);
                                 if (\$i ~ / failures=\$/) f += \$(i+1);
@@ -467,6 +548,13 @@ private String readDeviceTestSummary(String resultsFolder) {
  * were produced in, which is the same folder name the HTML of that run sits in, so each one ends
  * up beside its own report. A stalled run also leaves the logcat of the whole emulator, because the
  * stall happens between two tests, which no per-test logcat covers.
+ *
+ * The accessibility findings of a module that runs them are staged alongside, as the JSON the
+ * checks wrote into the additional test output folder. jenkinsfile/a11y_report.py renders the
+ * same files into the designer facing report of the weekly accessibility job.
+ *
+ * Module names carry path separators (`feature/chat/chat`), so each one becomes a folder tree
+ * under the staging folder, which keeps the names unambiguous.
  */
 private void stageDeviceTestReport() {
     sh("rm -rf ${WORKSPACE}/${DEVICE_TEST_REPORT_FOLDER} ${WORKSPACE}/${DEVICE_TEST_REPORT_ZIP}")
@@ -480,12 +568,17 @@ private void stageDeviceTestReport() {
             else
                 echo "No device test report for ${module.name}"
             fi
-            for logcat in ${module.results}/*/logcat-*.txt; do
-                [ -f "\$logcat" ] || continue
-                device=\$(basename \$(dirname "\$logcat"))
-                mkdir -p "${staged}/\$device"
-                cp "\$logcat" "${staged}/\$device/"
-            done
+            if [ -d "${module.results}" ]; then
+                find "${module.results}" -name 'logcat-*.txt' | while read -r logcat; do
+                    device=\$(basename \$(dirname "\$logcat"))
+                    mkdir -p "${staged}/\$device"
+                    cp "\$logcat" "${staged}/\$device/"
+                done
+            fi
+            if [ -d "${module.additionalOutput}" ]; then
+                mkdir -p "${staged}/additional-output"
+                cp -R ${module.additionalOutput}/. "${staged}/additional-output/"
+            fi
             if [ -f "${module.progress}/stall-logcat.txt" ]; then
                 mkdir -p "${staged}"
                 cp "${module.progress}/stall-logcat.txt" "${staged}/"

@@ -150,6 +150,11 @@ pipeline {
         }
     }
     stages {
+        // This pipeline runs no instrumented tests, by decision: every one of them boots a
+        // managed device emulator, which no merge request push can afford. The nightly job of
+        // android_device_test.groovy runs every module's instrumented tests and accessibility
+        // checks instead, and the `device_test` merge request comment runs them on demand.
+        // jenkinsfile/device_test_modules_test/parser_test.groovy pins the stage list below.
         stage("Build, Test, Lint and Code Review") {
             when {
                 expression { !shouldSkipBuild() }

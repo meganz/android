@@ -13,7 +13,7 @@ This directory contains Jenkins CI/CD pipeline scripts (Groovy) for the MEGA And
 | `common.groovy` | Shared utility library loaded by all other pipelines via `load('jenkinsfile/common.groovy')` |
 | `android_build_status.groovy` | CI pipeline — runs on every MR push; builds GMS+QA APKs, unit tests with coverage, and lint in parallel. It uses `agent none`: each stage acquires its own agent and the post block acquires one at the end. Every Mac agent has one executor, so a top-level agent held while stages wait for theirs lets builds deadlock — do not add one back |
 | `android_upload.groovy` | CD pipeline — triggered by MR comments (`deliver_qa`, `upload_coverage`) or push to develop |
-| `android_device_test.groovy` | Device test pipeline — runs the instrumented tests on a Gradle Managed Device. Shared by two jobs: the MR job (`device_test` MR comment, builds the MR source branch) and the nightly job (builds develop, its 4am schedule configured in the job, not in the script) |
+| `android_device_test.groovy` | Device test pipeline — runs the instrumented tests and the accessibility checks of **every** module that owns `src/androidTest` sources, on a Gradle Managed Device. The modules are listed by `./gradlew printDeviceTestModules`, not written down in the script. Shared by two jobs: the MR job (`device_test` MR comment, builds the MR source branch) and the nightly job (builds develop, its 4am schedule configured in the job, not in the script). Test: `device_test_modules_test/parser_test.groovy` |
 | `android_device_test_triage.groovy` | AI triage job (Android-Device-Test-Nightly-Triage) — started by a failed or aborted nightly device test run; runs Claude Code headless with the `/mega:triage-nightly-failure` skill and replies in the Slack thread of the failure message. `nightly_triage_slack.py` formats the reply. Test: `python3 jenkinsfile/nightly_triage_slack_test/formatter_test.py` |
 | `android_release.groovy` | CD release pipeline — triggered by MR comments on `release/*` branches (`deliver_appStore`, `upload_symbol`, etc.) |
 | `android_release_internal.groovy` | Scheduled daily CD — builds and uploads to Google Play Internal + Firebase |
@@ -65,6 +65,7 @@ Some pipelines also use `@Library('jenkins-android-shared-lib') _` which provide
 - `./gradlew generateLintReport --lint-results <file> --target-file <file>` — parse lint XML to JSON
 - `./gradlew printSubprojectPaths` — list all module paths
 - `./gradlew printModulesWithUnitTest` — list modules with unit tests
+- `./gradlew printDeviceTestModules` — list the modules with instrumented tests, with the managed device task, the accessibility check task and the output folders of each
 
 ### SDK submodules
 

@@ -256,6 +256,84 @@ tasks.register("runAllAccessibilityChecks") {
     dependsOn(checkTasks)
 }
 
+/**
+ * Name of the shared CI managed device, as `CI_MANAGED_DEVICE_NAME` in
+ * build-logic/convention/src/main/kotlin/mega/privacy/android/gradle/ManagedDevices.kt declares
+ * it. That constant is internal to the convention build, so it is repeated here.
+ */
+val ciManagedDeviceName = "ciPixel"
+
+/**
+ * Name of the managed device test task of this module, or null when the module has no managed
+ * device.
+ *
+ * A module gets the device, and with it the task, by applying `mega.android.managed.device`,
+ * directly or through `mega.android.a11y.test`. A module with product flavours has one task per
+ * flavour, so the lowest name is taken to make the choice deterministic. `:app` has the single
+ * `gms` flavour, and no module has more than one today.
+ *
+ * Read from the task names rather than from the task instances, because the managed device task
+ * type is internal to AGP and deprecated there.
+ */
+fun Project.managedDeviceTestTaskName(): String? =
+    tasks.names
+        .filter { it.startsWith(ciManagedDeviceName) && it.endsWith("DebugAndroidTest") }
+        .minOrNull()
+
+/** True when the module owns at least one file under `src/androidTest`. */
+fun Project.hasInstrumentedTestSources(): Boolean =
+    projectDir.resolve("src/androidTest").walkTopDown().any { it.isFile }
+
+/** [path] under this module's build folder, relative to the repository root, as CI addresses it. */
+fun Project.buildFolder(path: String): String =
+    layout.buildDirectory.dir(path).get().asFile.relativeTo(rootDir).path
+
+/**
+ * Lists the modules whose instrumented tests CI runs on the shared managed device, one marker
+ * line per module, with the tasks to invoke and the folders the run writes into.
+ *
+ * `jenkinsfile/android_device_test.groovy` builds its whole run from these lines - the tasks it
+ * invokes, the results it publishes, the reports it zips and the summary it posts - so a module
+ * that gains instrumented tests joins the nightly run without a Jenkinsfile edit.
+ *
+ * The folders are the roots AGP writes the managed device outputs under. The pipeline searches
+ * below them, so neither it nor this task has to know that a module with product flavours writes
+ * one level deeper (`:app` under `debug/flavors/gms`) than a module without.
+ *
+ * A module that owns `src/androidTest` sources but has no managed device gets a
+ * DEVICE-TEST-MODULE-WITHOUT-DEVICE line instead. Its instrumented tests can run on no device,
+ * so the pipeline must report it; that silence is the failure this listing exists to prevent.
+ *
+ * Fields of a DEVICE-TEST-MODULE line, separated by "|": module path, test task, accessibility
+ * check task (empty when the module has none), results folder, report folder, additional test
+ * output folder, progress folder.
+ */
+tasks.register("printDeviceTestModules") {
+    group = "Verification"
+    description = "Lists the modules whose instrumented tests CI runs on the managed device"
+    doLast {
+        rootProject.subprojects.forEach { sub ->
+            if (!sub.hasInstrumentedTestSources()) return@forEach
+            val modulePath = sub.path.removePrefix(":").replace(":", "/")
+            val testTaskName = sub.managedDeviceTestTaskName()
+            if (testTaskName == null) {
+                println("DEVICE-TEST-MODULE-WITHOUT-DEVICE: $modulePath")
+                return@forEach
+            }
+            val fields = listOf(
+                modulePath,
+                "${sub.path}:$testTaskName",
+                sub.tasks.findByName("accessibilityCheck")?.path.orEmpty(),
+                sub.buildFolder("outputs/androidTest-results/managedDevice"),
+                sub.buildFolder("reports/androidTests/managedDevice"),
+                sub.buildFolder("outputs/managed_device_android_test_additional_output"),
+                sub.buildFolder("androidTestProgress"),
+            )
+            println("DEVICE-TEST-MODULE: ${fields.joinToString("|")}")
+        }
+    }
+}
+
 tasks.register("runAffectedUnitTestsWithCoverage") {
     group = "Verification"
     description = "Runs unit tests for the modules listed in -PaffectedModules, as CI does for a selective build"

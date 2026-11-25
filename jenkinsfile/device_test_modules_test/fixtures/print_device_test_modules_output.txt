@@ -1,0 +1,11 @@
+isServerBuild = true
+mega.privacy.megagradle.plugin.CiCdPlugin applied to project MEGA
+AndroidApplicationJacocoConventionPlugin applied to project app
+use remote pre-built SDK
+Publication name = aar, project = sdk
+DEVICE-TEST-MODULE: a11y-test|:a11y-test:ciPixelDebugAndroidTest|:a11y-test:accessibilityCheck|a11y-test/build/outputs/androidTest-results/managedDevice|a11y-test/build/reports/androidTests/managedDevice|a11y-test/build/outputs/managed_device_android_test_additional_output|a11y-test/build/androidTestProgress
+DEVICE-TEST-MODULE: app|:app:ciPixelGmsDebugAndroidTest||app/build/outputs/androidTest-results/managedDevice|app/build/reports/androidTests/managedDevice|app/build/outputs/managed_device_android_test_additional_output|app/build/androidTestProgress
+DEVICE-TEST-MODULE: data|:data:ciPixelDebugAndroidTest||data/build/outputs/androidTest-results/managedDevice|data/build/reports/androidTests/managedDevice|data/build/outputs/managed_device_android_test_additional_output|data/build/androidTestProgress
+DEVICE-TEST-MODULE-WITHOUT-DEVICE: sdk
+DEVICE-TEST-MODULE: feature/share-link|:feature:share-link:ciPixelDebugAndroidTest|:feature:share-link:accessibilityCheck|feature/share-link/build/outputs/androidTest-results/managedDevice|feature/share-link/build/reports/androidTests/managedDevice|feature/share-link/build/outputs/managed_device_android_test_additional_output|feature/share-link/build/androidTestProgress
+DEVICE-TEST-MODULE: feature/chat/chat|:feature:chat:chat:ciPixelDebugAndroidTest||feature/chat/chat/build/outputs/androidTest-results/managedDevice|feature/chat/chat/build/reports/androidTests/managedDevice|feature/chat/chat/build/outputs/managed_device_android_test_additional_output|feature/chat/chat/build/androidTestProgress
