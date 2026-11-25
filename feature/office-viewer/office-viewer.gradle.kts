@@ -21,4 +21,12 @@ dependencies {
 
     // Navigation3
     implementation(androidx.navigation3.runtime)
+
+    // Testing
+    testImplementation(platform(testlib.junit5.bom))
+    testImplementation(testlib.bundles.unit.test)
+    testImplementation(testlib.bundles.junit5.api)
+    // Android provides the XML pull parser in the platform, so only the JVM tests need kxml2.
+    testImplementation(testlib.kxml2)
+    testRuntimeOnly(testlib.junit.jupiter.engine)
 }
