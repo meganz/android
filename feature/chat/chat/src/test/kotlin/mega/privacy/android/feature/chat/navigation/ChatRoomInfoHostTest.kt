@@ -6,6 +6,7 @@ import androidx.activity.compose.LocalActivityResultRegistryOwner
 import androidx.activity.result.ActivityResultRegistry
 import androidx.activity.result.ActivityResultRegistryOwner
 import androidx.activity.result.contract.ActivityResultContract
+import androidx.compose.material3.SnackbarHostState
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -21,6 +22,7 @@ import de.palm.composestateevents.triggered
 import kotlinx.collections.immutable.persistentListOf
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.getAndUpdate
+import mega.android.core.ui.components.LocalSnackBarHostState
 import mega.android.core.ui.components.menu.TAG_TOP_APP_BAR_ACTIONS_SHOW_MORE
 import mega.android.core.ui.theme.AndroidThemeForPreviews
 import mega.privacy.android.analytics.Analytics
@@ -30,14 +32,17 @@ import mega.privacy.android.domain.entity.call.ChatCallStatus
 import mega.privacy.android.domain.entity.chat.ChatPushNotificationMuteOption
 import mega.privacy.android.feature.chat.room.info.ChatRoomInfoViewModel
 import mega.privacy.android.feature.chat.room.info.model.CallAfterPermission
+import mega.privacy.android.feature.chat.room.info.model.ChatRoomInfoMessage
 import mega.privacy.android.feature.chat.room.info.model.ChatRoomInfoUiState
 import mega.privacy.android.feature.chat.room.info.model.ChatRoomMenuOption
+import mega.privacy.android.feature.chat.room.info.model.InviteContactToChatResult
 import mega.privacy.android.feature.chat.room.view.CHAT_ROOM_ADD_PARTICIPANTS_ACTION_TAG
 import mega.privacy.android.feature.chat.room.view.CHAT_ROOM_AUDIO_CALL_ACTION_TAG
 import mega.privacy.android.feature.chat.room.view.CHAT_ROOM_CLEAR_HISTORY_ACTION_TAG
 import mega.privacy.android.feature.chat.room.view.CHAT_ROOM_END_CALL_FOR_ALL_ACTION_TAG
 import mega.privacy.android.feature.chat.room.view.CHAT_ROOM_MUTE_ACTION_TAG
 import mega.privacy.android.feature.chat.room.view.CHAT_ROOM_VIDEO_CALL_ACTION_TAG
+import mega.privacy.android.feature.chat.room.view.ChatRoomMessageTexts
 import mega.privacy.android.feature.chat.room.view.previewChatRoomAppBarTexts
 import mega.privacy.android.feature.chat.room.view.previewChatRoomCallTexts
 import mega.privacy.android.feature.chat.room.view.previewChatRoomInfoUiState
@@ -60,6 +65,7 @@ import org.mockito.kotlin.mock
 import org.mockito.kotlin.never
 import org.mockito.kotlin.verify
 import org.robolectric.Shadows.shadowOf
+import mega.privacy.android.shared.resources.R as sharedR
 
 @RunWith(AndroidJUnit4::class)
 class ChatRoomInfoHostTest {
@@ -68,6 +74,18 @@ class ChatRoomInfoHostTest {
     val composeRule = createAndroidComposeRule<ComponentActivity>()
 
     private val callTexts = previewChatRoomCallTexts()
+    private val messageTexts = ChatRoomMessageTexts(
+        notificationsUnmuted = "Unmuted",
+        mutedFor = { period -> "Muted for $period" },
+        mutedUntil = { hour, time -> "Muted until $time ($hour)" },
+        mutedUntilTomorrow = { hour, time -> "Muted until tomorrow at $time ($hour)" },
+        contactAdded = "Participant added",
+        contactAlreadyParticipates = "Already a participant",
+        contactNotAdded = "Participant not added",
+        contactsAdded = { count -> "$count participants added" },
+        someContactsNotAdded = { added, notAdded -> "$added added, $notAdded not added" },
+    )
+    private val snackbarHostState = SnackbarHostState()
     private val muteOptions = listOf(
         ChatPushNotificationMuteOption.Mute30Minutes,
         ChatPushNotificationMuteOption.MuteUntilTurnBackOn,
@@ -470,10 +488,200 @@ class ChatRoomInfoHostTest {
         verify(viewModel, never()).onCallRequested(any())
     }
 
+    @Test
+    fun `test that the muted message shows in a snackbar and is consumed when notifications are muted`() {
+        assertMessageShowsSnackbar(
+            message = ChatRoomInfoMessage.MuteResult(ChatPushNotificationMuteOption.Mute),
+            expectedText = getString(sharedR.string.chat_list_notifications_muted_message),
+        )
+    }
+
+    @Test
+    fun `test that the muted message shows in a snackbar and is consumed when notifications are muted until turned back on`() {
+        assertMessageShowsSnackbar(
+            message = ChatRoomInfoMessage.MuteResult(
+                ChatPushNotificationMuteOption.MuteUntilTurnBackOn
+            ),
+            expectedText = getString(sharedR.string.chat_list_notifications_muted_message),
+        )
+    }
+
+    @Test
+    fun `test that the unmuted message shows in a snackbar and is consumed when notifications are enabled`() {
+        assertMessageShowsSnackbar(
+            message = ChatRoomInfoMessage.MuteResult(ChatPushNotificationMuteOption.Unmute),
+            expectedText = "Unmuted",
+        )
+    }
+
+    @Test
+    fun `test that the muted for message shows 30 minutes in a snackbar and is consumed when notifications are muted for 30 minutes`() {
+        assertMessageShowsSnackbar(
+            message = ChatRoomInfoMessage.MuteResult(ChatPushNotificationMuteOption.Mute30Minutes),
+            expectedText = "Muted for 30 minutes",
+        )
+    }
+
+    @Test
+    fun `test that the muted for message shows 1 hour in a snackbar and is consumed when notifications are muted for 1 hour`() {
+        assertMessageShowsSnackbar(
+            message = ChatRoomInfoMessage.MuteResult(ChatPushNotificationMuteOption.Mute1Hour),
+            expectedText = "Muted for 1 hour",
+        )
+    }
+
+    @Test
+    fun `test that the muted for message shows 6 hours in a snackbar and is consumed when notifications are muted for 6 hours`() {
+        assertMessageShowsSnackbar(
+            message = ChatRoomInfoMessage.MuteResult(ChatPushNotificationMuteOption.Mute6Hours),
+            expectedText = "Muted for 6 hours",
+        )
+    }
+
+    @Test
+    fun `test that the muted for message shows 24 hours in a snackbar and is consumed when notifications are muted for 24 hours`() {
+        assertMessageShowsSnackbar(
+            message = ChatRoomInfoMessage.MuteResult(ChatPushNotificationMuteOption.Mute24Hours),
+            expectedText = "Muted for 24 hours",
+        )
+    }
+
+    @Test
+    fun `test that the muted until message shows the morning time in a snackbar and is consumed when notifications are muted until this morning`() {
+        assertMessageShowsSnackbar(
+            message = ChatRoomInfoMessage.MuteResult(
+                ChatPushNotificationMuteOption.MuteUntilThisMorning
+            ),
+            expectedText = "Muted until 08:00 (8)",
+        )
+    }
+
+    @Test
+    fun `test that the muted until tomorrow message shows the morning time in a snackbar and is consumed when notifications are muted until tomorrow morning`() {
+        assertMessageShowsSnackbar(
+            message = ChatRoomInfoMessage.MuteResult(
+                ChatPushNotificationMuteOption.MuteUntilTomorrowMorning
+            ),
+            expectedText = "Muted until tomorrow at 08:00 (8)",
+        )
+    }
+
+    @Test
+    fun `test that the contact added message shows in a snackbar and is consumed when one contact is invited`() {
+        assertMessageShowsSnackbar(
+            message = ChatRoomInfoMessage.InviteResult(
+                InviteContactToChatResult.OnlyOneContactAdded
+            ),
+            expectedText = "Participant added",
+        )
+    }
+
+    @Test
+    fun `test that the contacts added message shows the count in a snackbar and is consumed when several contacts are invited`() {
+        assertMessageShowsSnackbar(
+            message = ChatRoomInfoMessage.InviteResult(
+                InviteContactToChatResult.MultipleContactsAdded(success = 3)
+            ),
+            expectedText = "3 participants added",
+        )
+    }
+
+    @Test
+    fun `test that the already a participant message shows in a snackbar and is consumed when the contact is already in the chat room`() {
+        assertMessageShowsSnackbar(
+            message = ChatRoomInfoMessage.InviteResult(
+                InviteContactToChatResult.AlreadyExistsError
+            ),
+            expectedText = "Already a participant",
+        )
+    }
+
+    @Test
+    fun `test that the contact not added message shows in a snackbar and is consumed when the invitation fails`() {
+        assertMessageShowsSnackbar(
+            message = ChatRoomInfoMessage.InviteResult(InviteContactToChatResult.GeneralError),
+            expectedText = "Participant not added",
+        )
+    }
+
+    @Test
+    fun `test that the some not added message shows the counts in a snackbar and is consumed when some invitations fail`() {
+        assertMessageShowsSnackbar(
+            message = ChatRoomInfoMessage.InviteResult(
+                InviteContactToChatResult.SomeAddedSomeNot(success = 2, error = 1)
+            ),
+            expectedText = "2 added, 1 not added",
+        )
+    }
+
+    @Test
+    fun `test that the history cleared message shows in a snackbar and is consumed when the history is cleared`() {
+        assertMessageShowsSnackbar(
+            message = ChatRoomInfoMessage.HistoryCleared,
+            expectedText = getString(sharedR.string.clear_history_success),
+        )
+    }
+
+    @Test
+    fun `test that the clear history error shows in a snackbar and is consumed when clearing the history fails`() {
+        assertMessageShowsSnackbar(
+            message = ChatRoomInfoMessage.ClearHistoryFailed,
+            expectedText = getString(sharedR.string.clear_history_error),
+        )
+    }
+
+    @Test
+    fun `test that the archive error shows the chat title in a snackbar and is consumed when archiving fails`() {
+        assertMessageShowsSnackbar(
+            message = ChatRoomInfoMessage.ArchiveFailed,
+            expectedText = getString(sharedR.string.error_archive_chat, CHAT_TITLE),
+        )
+    }
+
+    @Test
+    fun `test that the archive error shows the note to self title in a snackbar when archiving the note to self chat fails`() {
+        val state = previewChatRoomInfoUiState()
+        assertMessageShowsSnackbar(
+            message = ChatRoomInfoMessage.ArchiveFailed,
+            expectedText = getString(
+                sharedR.string.error_archive_chat,
+                getString(sharedR.string.chat_note_to_self_chat_title),
+            ),
+            state = state.copy(chatRoom = state.chatRoom.copy(isNoteToSelf = true)),
+        )
+    }
+
+    @Test
+    fun `test that the unarchived message shows the chat title in a snackbar and is consumed when the chat room is unarchived`() {
+        assertMessageShowsSnackbar(
+            message = ChatRoomInfoMessage.Unarchived,
+            expectedText = getString(sharedR.string.success_unarchive_chat, CHAT_TITLE),
+        )
+    }
+
+    @Test
+    fun `test that the unarchive error shows the chat title in a snackbar and is consumed when unarchiving fails`() {
+        assertMessageShowsSnackbar(
+            message = ChatRoomInfoMessage.UnarchiveFailed,
+            expectedText = getString(sharedR.string.error_unarchive_chat, CHAT_TITLE),
+        )
+    }
+
+    @Test
+    fun `test that the too many participants error shows in a snackbar and is consumed when the call is full`() {
+        assertMessageShowsSnackbar(
+            message = ChatRoomInfoMessage.TooManyParticipants,
+            expectedText = getString(sharedR.string.call_error_too_many_participants),
+        )
+    }
+
     private fun setEntry(state: ChatRoomInfoUiState) {
         uiState.value = state
         composeRule.setContent {
-            CompositionLocalProvider(LocalActivityResultRegistryOwner provides registryOwner) {
+            CompositionLocalProvider(
+                LocalActivityResultRegistryOwner provides registryOwner,
+                LocalSnackBarHostState provides snackbarHostState,
+            ) {
                 AndroidThemeForPreviews {
                     val currentState by uiState.collectAsState()
                     ChatRoomInfoHost(
@@ -483,6 +691,7 @@ class ChatRoomInfoHostTest {
                         chatId = CHAT_ID,
                         appBarTexts = previewChatRoomAppBarTexts(),
                         callTexts = callTexts,
+                        messageTexts = messageTexts,
                         onBack = {},
                         onDeleteMessages = { deletedMessageIds.add(it) },
                         onSelectClick = null,
@@ -495,6 +704,21 @@ class ChatRoomInfoHostTest {
         }
         composeRule.waitForIdle()
     }
+
+    private fun assertMessageShowsSnackbar(
+        message: ChatRoomInfoMessage,
+        expectedText: String,
+        state: ChatRoomInfoUiState.Data = previewChatRoomInfoUiState(),
+    ) {
+        setEntry(state.copy(messageEvent = triggered(message)))
+
+        assertThat(snackbarHostState.currentSnackbarData?.visuals?.message)
+            .isEqualTo(expectedText)
+        verify(viewModel).onMessageEventConsumed()
+    }
+
+    private fun getString(id: Int, vararg args: Any) =
+        composeRule.activity.getString(id, *args)
 
     private fun stateWithMenuOptions(vararg options: ChatRoomMenuOption) =
         previewChatRoomInfoUiState().copy(menuOptions = persistentListOf(*options))
@@ -521,5 +745,6 @@ class ChatRoomInfoHostTest {
         const val CHAT_ID = 1L
         const val OTHER_CHAT_ID = 2L
         const val THIRD_CHAT_ID = 3L
+        const val CHAT_TITLE = "Alice Smith"
     }
 }

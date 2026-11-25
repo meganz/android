@@ -27,6 +27,7 @@ import mega.privacy.android.feature.chat.room.view.ChatRoomBottomBarTexts
 import mega.privacy.android.feature.chat.room.view.ChatRoomCallTexts
 import mega.privacy.android.feature.chat.room.view.ChatRoomDialogTexts
 import mega.privacy.android.feature.chat.room.view.ChatRoomMessageSheetTexts
+import mega.privacy.android.feature.chat.room.view.ChatRoomMessageTexts
 import mega.privacy.android.feature.chat.room.view.list.ChatMessageListTexts
 import mega.privacy.android.navigation.contract.NavigationHandler
 import mega.privacy.android.navigation.contract.TransferHandler
@@ -71,6 +72,7 @@ fun EntryProviderScope<NavKey>.chatLegacyDestination(
                     appBarTexts = rememberChatRoomAppBarTexts(),
                     bottomBarTexts = rememberChatRoomBottomBarTexts(),
                     callTexts = rememberChatRoomCallTexts(),
+                    messageTexts = rememberChatRoomMessageTexts(),
                     messageListTexts = rememberChatMessageListTexts(),
                     attachTexts = rememberChatRoomAttachTexts(),
                     messageActionTexts = rememberChatMessageActionTexts(),
@@ -118,6 +120,7 @@ fun EntryProviderScope<NavKey>.showChatMessagesDestination(
                     appBarTexts = rememberChatRoomAppBarTexts(),
                     bottomBarTexts = rememberChatRoomBottomBarTexts(),
                     callTexts = rememberChatRoomCallTexts(),
+                    messageTexts = rememberChatRoomMessageTexts(),
                     messageListTexts = rememberChatMessageListTexts(),
                     attachTexts = rememberChatRoomAttachTexts(),
                     messageActionTexts = rememberChatMessageActionTexts(),
@@ -216,6 +219,48 @@ private fun rememberChatRoomCallTexts(): ChatRoomCallTexts {
             callOnHold = resources.getString(R.string.call_on_hold),
             joinCallAction = resources.getString(R.string.title_join_call),
             answerCallAction = resources.getString(R.string.title_join_one_to_one_call),
+        )
+    }
+}
+
+/**
+ * The chat room snackbar texts that only exist in the app module.
+ */
+@Composable
+private fun rememberChatRoomMessageTexts(): ChatRoomMessageTexts {
+    val resources = LocalResources.current
+    return remember(resources) {
+        ChatRoomMessageTexts(
+            notificationsUnmuted = resources.getString(R.string.success_unmuting_a_chat),
+            mutedFor = { period ->
+                resources.getString(R.string.success_muting_a_chat_for_specific_time, period)
+            },
+            mutedUntil = { hour, time ->
+                resources.getQuantityString(
+                    R.plurals.success_muting_chat_until_specific_time,
+                    hour,
+                    time,
+                )
+            },
+            mutedUntilTomorrow = { hour, time ->
+                resources.getQuantityString(
+                    R.plurals.success_muting_chat_until_specific_date_and_time,
+                    hour,
+                    resources.getString(R.string.label_tomorrow).lowercase(),
+                    time,
+                )
+            },
+            contactAdded = resources.getString(R.string.add_participant_success),
+            contactAlreadyParticipates = resources.getString(
+                R.string.add_participant_error_already_exists
+            ),
+            contactNotAdded = resources.getString(R.string.add_participant_error),
+            contactsAdded = { count ->
+                resources.getString(R.string.number_correctly_add_participant, count)
+            },
+            someContactsNotAdded = { added, notAdded ->
+                resources.getString(R.string.number_no_add_participant_request, added, notAdded)
+            },
         )
     }
 }

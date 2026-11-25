@@ -9,9 +9,12 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.core.content.ContextCompat
@@ -19,6 +22,9 @@ import androidx.navigation3.runtime.NavKey
 import de.palm.composestateevents.EventEffect
 import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.filterNotNull
+import kotlinx.coroutines.launch
+import mega.android.core.ui.components.LocalSnackBarHostState
+import mega.android.core.ui.extensions.showAutoDurationSnackbar
 import mega.privacy.android.analytics.Analytics
 import mega.privacy.android.core.sharedcomponents.handler.rememberAppSettingsHandler
 import mega.privacy.android.domain.entity.chat.ChatPushNotificationMuteOption
@@ -30,7 +36,9 @@ import mega.privacy.android.feature.chat.room.info.model.ChatRoomMenuOption
 import mega.privacy.android.feature.chat.room.view.ChatRoomAppBarTexts
 import mega.privacy.android.feature.chat.room.view.ChatRoomCallAction
 import mega.privacy.android.feature.chat.room.view.ChatRoomCallTexts
+import mega.privacy.android.feature.chat.room.view.ChatRoomMessageTexts
 import mega.privacy.android.feature.chat.room.view.ChatRoomScreen
+import mega.privacy.android.feature.chat.room.view.toSnackbarText
 import mega.privacy.android.navigation.contract.NavigationHandler
 import mega.privacy.android.navigation.destination.AddChatParticipantsNavKey
 import mega.privacy.android.navigation.destination.ChatInfoNavKey
@@ -55,8 +63,9 @@ import mega.privacy.android.shared.resources.R as sharedR
 /**
  * Shows [ChatRoomScreen] for the chat room information in [uiState]. It opens the call, the
  * waiting room, the paywall, the information of the chat room and the chat room close from the
- * events of [uiState]. It opens the dialogs of [chatRoomDialogDestinations] and runs the actions
- * that they return. It requests the call permissions when [uiState] asks for them.
+ * events of [uiState], and shows the outcome of the chat room actions in the snackbar of the
+ * activity. It opens the dialogs of [chatRoomDialogDestinations] and runs the actions that they
+ * return. It requests the call permissions when [uiState] asks for them.
  *
  * The host receives functions instead of view models, so that tests can show it without a Hilt
  * activity.
@@ -67,6 +76,7 @@ import mega.privacy.android.shared.resources.R as sharedR
  * @param chatId Id of the chat room. The host runs only the dialog results of this chat room.
  * @param appBarTexts Texts of the app bar that the app module supplies.
  * @param callTexts Texts of the call buttons and the banner that the app module supplies.
+ * @param messageTexts Texts of the snackbars that the app module supplies.
  * @param onBack Leaves the chat room.
  * @param onDeleteMessages Deletes the messages with these ids, after the user confirms it in the
  * delete messages dialog.
@@ -83,6 +93,7 @@ internal fun ChatRoomInfoHost(
     chatId: Long,
     appBarTexts: ChatRoomAppBarTexts,
     callTexts: ChatRoomCallTexts,
+    messageTexts: ChatRoomMessageTexts,
     onBack: () -> Unit,
     onDeleteMessages: (messageIds: List<Long>) -> Unit,
     onSelectClick: (() -> Unit)?,
@@ -92,6 +103,10 @@ internal fun ChatRoomInfoHost(
 ) {
     val context = LocalContext.current
     val noteToSelfTitle = stringResource(sharedR.string.chat_note_to_self_chat_title)
+    val snackbarHostState = LocalSnackBarHostState.current
+    val resources = LocalResources.current
+    val locale = LocalConfiguration.current.locales[0]
+    val snackbarScope = rememberCoroutineScope()
     val currentOnDeleteMessages by rememberUpdatedState(onDeleteMessages)
     val callPermissionsLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.RequestMultiplePermissions()
@@ -175,6 +190,20 @@ internal fun ChatRoomInfoHost(
                 event = uiState.requestCallPermissionsEvent,
                 onConsumed = actions.onRequestCallPermissionsEventConsumed,
             ) { callPermissionsLauncher.launch(callPermissions()) }
+            // The snackbar runs in its own scope, so that the event is consumed at once and not
+            // only after the snackbar closes.
+            EventEffect(
+                event = uiState.messageEvent,
+                onConsumed = actions.onMessageEventConsumed,
+            ) { message ->
+                val text = message.toSnackbarText(
+                    resources = resources,
+                    texts = messageTexts,
+                    chatTitle = uiState.chatTitle(noteToSelfTitle),
+                    locale = locale,
+                )
+                snackbarScope.launch { snackbarHostState?.showAutoDurationSnackbar(text) }
+            }
         }
 
         ChatRoomInfoUiState.Loading -> Unit
@@ -211,9 +240,7 @@ internal fun ChatRoomInfoHost(
 
                 ChatRoomMenuOption.Info -> navigationHandler.navigate(state.chatInfoNavKey())
 
-                ChatRoomMenuOption.Archive -> actions.onArchive(
-                    if (state.chatRoom.isNoteToSelf) noteToSelfTitle else state.chatRoom.title
-                )
+                ChatRoomMenuOption.Archive -> actions.onArchive(state.chatTitle(noteToSelfTitle))
 
                 ChatRoomMenuOption.Unarchive -> actions.onUnarchive()
                 ChatRoomMenuOption.Unmute -> actions.onUnmute()
@@ -325,6 +352,7 @@ internal fun ChatRoomInfoHost(
  * microphone permission is denied.
  * @property onRequestCallPermissionsEventConsumed Consumes the event that requests the call
  * permissions.
+ * @property onMessageEventConsumed Consumes the event that shows a snackbar.
  */
 internal data class ChatRoomInfoActions(
     val onCallRequested: (CallAfterPermission) -> Unit,
@@ -343,7 +371,11 @@ internal data class ChatRoomInfoActions(
     val onPaywallEventConsumed: () -> Unit,
     val onMicrophonePermissionDeniedEventConsumed: () -> Unit,
     val onRequestCallPermissionsEventConsumed: () -> Unit,
+    val onMessageEventConsumed: () -> Unit,
 )
+
+private fun ChatRoomInfoUiState.Data.chatTitle(noteToSelfTitle: String) =
+    if (chatRoom.isNoteToSelf) noteToSelfTitle else chatRoom.title
 
 /**
  * The destination that opens the information of the chat room: the chat information for a note

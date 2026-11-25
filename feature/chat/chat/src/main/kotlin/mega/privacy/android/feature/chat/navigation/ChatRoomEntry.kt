@@ -53,6 +53,7 @@ import mega.privacy.android.feature.chat.room.view.ChatRoomAttachTexts
 import mega.privacy.android.feature.chat.room.view.ChatRoomBottomBar
 import mega.privacy.android.feature.chat.room.view.ChatRoomBottomBarTexts
 import mega.privacy.android.feature.chat.room.view.ChatRoomCallTexts
+import mega.privacy.android.feature.chat.room.view.ChatRoomMessageTexts
 import mega.privacy.android.feature.chat.room.view.ChatMessageActionTexts
 import mega.privacy.android.feature.chat.room.view.ChatRoomMessageSheetTexts
 import mega.privacy.android.feature.chat.room.view.ChatRoomSelectionAppBar
@@ -103,6 +104,7 @@ import mega.privacy.android.shared.resources.R as sharedR
  * @param appBarTexts Texts of the app bar that the app module supplies.
  * @param bottomBarTexts Texts of the bottom bar that the app module supplies.
  * @param callTexts Texts of the call buttons and the banner that the app module supplies.
+ * @param messageTexts Texts of the snackbars that the app module supplies.
  * @param messageListTexts Texts of the message list that the app module supplies.
  * @param attachTexts Texts of the attach sheets and the attach actions that the app module
  * supplies.
@@ -123,6 +125,7 @@ fun ChatRoomEntry(
     appBarTexts: ChatRoomAppBarTexts,
     bottomBarTexts: ChatRoomBottomBarTexts,
     callTexts: ChatRoomCallTexts,
+    messageTexts: ChatRoomMessageTexts,
     messageListTexts: ChatMessageListTexts,
     attachTexts: ChatRoomAttachTexts,
     messageActionTexts: ChatMessageActionTexts,
@@ -363,6 +366,7 @@ fun ChatRoomEntry(
         chatId = chatId,
         appBarTexts = appBarTexts,
         callTexts = callTexts,
+        messageTexts = messageTexts,
         onBack = onBack,
         onDeleteMessages = { messageIds ->
             actionsViewModel.onDeleteConfirmed(currentLoadedMessageItems.messagesWithIds(messageIds))
@@ -541,6 +545,7 @@ internal fun rememberChatRoomInfoActions(viewModel: ChatRoomInfoViewModel) =
             onMicrophonePermissionDeniedEventConsumed =
                 viewModel::onMicrophonePermissionDeniedEventConsumed,
             onRequestCallPermissionsEventConsumed = viewModel::onRequestCallPermissionsEventConsumed,
+            onMessageEventConsumed = viewModel::onMessageEventConsumed,
         )
     }
 
