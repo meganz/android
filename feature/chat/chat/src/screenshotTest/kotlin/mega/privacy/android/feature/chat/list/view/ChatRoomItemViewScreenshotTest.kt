@@ -1,9 +1,11 @@
 package mega.privacy.android.feature.chat.list.view
 
+import androidx.compose.foundation.layout.Column
 import androidx.compose.runtime.Composable
 import com.android.tools.screenshot.PreviewTest
 import mega.android.core.ui.components.contact.state.ContactItemStatus
 import mega.android.core.ui.preview.CombinedThemePreviews
+import mega.android.core.ui.preview.CombinedThemeScreenshotPreviews
 import mega.android.core.ui.theme.AndroidThemeForPreviews
 import mega.privacy.android.feature.chat.list.model.ChatRoomUiItem
 
@@ -99,6 +101,44 @@ class ChatRoomItemViewScreenshotTest {
             )
         }
     }
+
+    /**
+     * A loaded row above a row whose last message is still loading; both rows must have the same
+     * height.
+     */
+    @PreviewTest
+    @CombinedThemeScreenshotPreviews
+    @Composable
+    fun ChatRoomItemLastMessageLoading() {
+        AndroidThemeForPreviews {
+            Column {
+                ChatRoomItemView(item = peerRow(isLastMessageLoading = false), onItemClick = {})
+                ChatRoomItemView(item = peerRow(isLastMessageLoading = true), onItemClick = {})
+            }
+        }
+    }
+
+    private fun peerRow(isLastMessageLoading: Boolean) = ChatRoomUiItem(
+        chatId = 3L,
+        title = "Mieko Kawakami",
+        lastMessage = "See you tomorrow!",
+        lastTimestampFormatted = "Today 14:25",
+        header = null,
+        pendingMeeting = null,
+        showRecurringIcon = false,
+        unreadCount = 0,
+        isMuted = false,
+        highlight = false,
+        isNoteToSelf = false,
+        avatar = ChatRoomUiItem.ChatRoomUiAvatar.Peer(
+            placeholderText = "M",
+            filePath = null,
+            color = 0xFFFEBC00.toInt(),
+        ),
+        status = ContactItemStatus.Unknown,
+        hasOngoingCall = false,
+        isLastMessageLoading = isLastMessageLoading,
+    )
 
     @Composable
     private fun RowWithStatus(status: ContactItemStatus, hasOngoingCall: Boolean = false) {

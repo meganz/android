@@ -11,7 +11,9 @@ import javax.inject.Inject
 /**
  * Maps a domain [ChatRoomItem] to a [ChatRoomUiItem] for the chat list.
  */
-internal class ChatRoomUiItemMapper @Inject constructor() {
+internal class ChatRoomUiItemMapper @Inject constructor(
+    private val chatRoomTimestampMapper: ChatRoomTimestampMapper,
+) {
 
     /**
      * Map a [ChatRoomItem] to a [ChatRoomUiItem].
@@ -22,7 +24,8 @@ internal class ChatRoomUiItemMapper @Inject constructor() {
         chatId = item.chatId,
         title = item.title,
         lastMessage = item.lastMessage?.takeIf(String::isNotBlank),
-        lastTimestampFormatted = item.lastTimestampFormatted,
+        lastTimestampFormatted = item.lastTimestampFormatted
+            ?: chatRoomTimestampMapper.getLastTimeFormatted(item.lastTimestamp),
         header = item.header?.takeIf(String::isNotBlank),
         pendingMeeting = (item as? ChatRoomItem.MeetingChatRoomItem)
             ?.takeIf { it.isPendingMeeting() }
@@ -47,6 +50,9 @@ internal class ChatRoomUiItemMapper @Inject constructor() {
             ?.userChatStatus
             .toContactItemStatus(),
         hasOngoingCall = item.hasOngoingCall() && item !is ChatRoomItem.NoteToSelfChatRoomItem,
+        // GetChatsUseCase sets lastTimestampFormatted and lastMessage together, so a null
+        // lastTimestampFormatted means that lastMessage is not formatted yet.
+        isLastMessageLoading = item.lastTimestampFormatted == null,
     )
 
     private fun ChatRoomItem.MeetingChatRoomItem.toPendingMeeting(): PendingMeeting {

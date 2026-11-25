@@ -14,6 +14,8 @@ import org.junit.jupiter.api.TestInstance
 import org.junit.jupiter.params.ParameterizedTest
 import org.junit.jupiter.params.provider.Arguments
 import org.junit.jupiter.params.provider.MethodSource
+import org.mockito.kotlin.doReturn
+import org.mockito.kotlin.mock
 import java.util.stream.Stream
 
 @TestInstance(TestInstance.Lifecycle.PER_CLASS)
@@ -21,9 +23,58 @@ class ChatRoomUiItemMapperTest {
 
     private lateinit var underTest: ChatRoomUiItemMapper
 
+    private val chatRoomTimestampMapper = mock<ChatRoomTimestampMapper> {
+        on { getLastTimeFormatted(LAST_TIMESTAMP) } doReturn "Yesterday 09:30"
+    }
+
     @BeforeEach
     fun setUp() {
-        underTest = ChatRoomUiItemMapper()
+        underTest = ChatRoomUiItemMapper(chatRoomTimestampMapper)
+    }
+
+    @Test
+    fun `test that invoke formats the last timestamp when the item has no formatted timestamp yet`() {
+        val item = ChatRoomItem.IndividualChatRoomItem(
+            chatId = 1L,
+            title = "Mieko Kawakami",
+            lastTimestamp = LAST_TIMESTAMP,
+            lastTimestampFormatted = null,
+        )
+
+        val actual = underTest(item)
+
+        assertThat(actual.lastTimestampFormatted).isEqualTo("Yesterday 09:30")
+    }
+
+    @Test
+    fun `test that invoke marks the last message as loading when the item has no formatted timestamp yet`() {
+        val item = ChatRoomItem.GroupChatRoomItem(
+            chatId = 2L,
+            title = "Recipe test #14",
+            lastMessage = "101v6XiljCfTogxGIWcTmUSiQ",
+            lastTimestamp = LAST_TIMESTAMP,
+            lastTimestampFormatted = null,
+        )
+
+        val actual = underTest(item)
+
+        assertThat(actual.isLastMessageLoading).isTrue()
+    }
+
+    @Test
+    fun `test that invoke does not mark the last message as loading when the item has a formatted timestamp`() {
+        val item = ChatRoomItem.GroupChatRoomItem(
+            chatId = 2L,
+            title = "Recipe test #14",
+            lastMessage = "Anna: Seeya all soon!",
+            lastTimestamp = LAST_TIMESTAMP,
+            lastTimestampFormatted = "Today 14:25",
+        )
+
+        val actual = underTest(item)
+
+        assertThat(actual.isLastMessageLoading).isFalse()
+        assertThat(actual.lastTimestampFormatted).isEqualTo("Today 14:25")
     }
 
     @Test
@@ -336,4 +387,8 @@ class ChatRoomUiItemMapperTest {
         Arguments.of(ChatRoomItemStatus.NotJoined, true),
         Arguments.of(ChatRoomItemStatus.Joined, true),
     )
+
+    private companion object {
+        const val LAST_TIMESTAMP = 1_700_000_000L
+    }
 }

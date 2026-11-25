@@ -22,6 +22,9 @@ import mega.android.core.ui.components.contact.state.ContactItemStatus
  * @property avatar Leading avatar to render for the row.
  * @property status Online-status indicator for the peer; [ContactItemStatus.Unknown] hides it.
  * @property hasOngoingCall Whether the chat room currently has a call in progress.
+ * @property isLastMessageLoading Whether [lastMessage] is not formatted yet. The row then shows a
+ * placeholder line in place of [lastMessage], so that the row height does not change when
+ * [lastMessage] arrives.
  */
 @Immutable
 data class ChatRoomUiItem(
@@ -39,6 +42,7 @@ data class ChatRoomUiItem(
     val avatar: ChatRoomUiAvatar,
     val status: ContactItemStatus,
     val hasOngoingCall: Boolean,
+    val isLastMessageLoading: Boolean = false,
 ) {
 
     /**

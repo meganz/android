@@ -4,6 +4,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.material3.IconButton
@@ -27,6 +28,7 @@ import mega.android.core.ui.components.image.MegaIcon
 import mega.android.core.ui.components.list.GenericListItem
 import mega.android.core.ui.components.profile.MediumProfileIcon
 import mega.android.core.ui.components.profile.MediumProfilePicture
+import mega.android.core.ui.modifiers.shimmerEffect
 import mega.android.core.ui.preview.CombinedThemePreviews
 import mega.android.core.ui.theme.AndroidThemeForPreviews
 import mega.android.core.ui.theme.AppTheme
@@ -131,7 +133,18 @@ internal fun ChatRoomItemView(
             if (pendingMeeting != null) {
                 PendingMeetingSubtitle(item = item, pendingMeeting = pendingMeeting)
             } else {
-                item.lastMessage?.let {
+                if (item.isLastMessageLoading) {
+                    MegaText(
+                        text = "",
+                        textColor = TextColor.Secondary,
+                        style = AppTheme.typography.bodyMedium,
+                        maxLines = 1,
+                        modifier = Modifier
+                            .fillMaxWidth(0.6f)
+                            .shimmerEffect()
+                            .testTag(CHAT_ROOM_ITEM_MESSAGE_SKELETON_TAG),
+                    )
+                } else item.lastMessage?.let {
                     MegaText(
                         text = it,
                         textColor = if (item.highlight) TextColor.Accent else TextColor.Secondary,
@@ -346,6 +359,7 @@ internal const val CHAT_ROOM_ITEM_MUTE_TAG = "chat_room_item:mute_icon"
 internal const val CHAT_ROOM_ITEM_RECURRING_TAG = "chat_room_item:recurring_icon"
 internal const val CHAT_ROOM_ITEM_CALL_TAG = "chat_room_item:call_indicator"
 internal const val CHAT_ROOM_ITEM_MESSAGE_TAG = "chat_room_item:last_message"
+internal const val CHAT_ROOM_ITEM_MESSAGE_SKELETON_TAG = "chat_room_item:last_message_skeleton"
 internal const val CHAT_ROOM_ITEM_TIMESTAMP_TAG = "chat_room_item:timestamp"
 internal const val CHAT_ROOM_ITEM_UNREAD_TAG = "chat_room_item:unread_badge"
 internal const val CHAT_ROOM_ITEM_CHECKBOX_TAG = "chat_room_item:selection_checkbox"
@@ -452,6 +466,27 @@ private class ChatRoomUiItemPreviewProvider : PreviewParameterProvider<ChatRoomU
             avatar = ChatRoomUiItem.ChatRoomUiAvatar.NoteToSelf,
             status = ContactItemStatus.Unknown,
             hasOngoingCall = false,
+        ),
+        ChatRoomUiItem(
+            chatId = 5L,
+            title = "Mieko Kawakami",
+            lastMessage = null,
+            lastTimestampFormatted = "Today 14:25",
+            header = null,
+            pendingMeeting = null,
+            showRecurringIcon = false,
+            unreadCount = 0,
+            isMuted = false,
+            highlight = false,
+            isNoteToSelf = false,
+            avatar = ChatRoomUiItem.ChatRoomUiAvatar.Peer(
+                placeholderText = "M",
+                filePath = null,
+                color = 0xFFFEBC00.toInt(),
+            ),
+            status = ContactItemStatus.Unknown,
+            hasOngoingCall = false,
+            isLastMessageLoading = true,
         ),
     )
 }
