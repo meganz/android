@@ -45,6 +45,7 @@ import mega.privacy.android.domain.entity.node.UnTypedNode
  * @property retentionTime                              The retention time.
  * @property leaveFolderNodeIds                         The list of node ids to be left
  * @property navigateToChatOnAttachSuccess              True when a successful attach should navigate to the chat.
+ * @property unansweredOutgoingCallIds                  The call ids of the outgoing calls that wait for an answer.
  */
 data class LegacyContactInfoUiState(
     val error: Int? = null,
@@ -79,6 +80,7 @@ data class LegacyContactInfoUiState(
     val retentionTime: Long? = null,
     val leaveFolderNodeIds: List<Long>? = null,
     val navigateToChatOnAttachSuccess: Boolean = false,
+    val unansweredOutgoingCallIds: Set<Long> = emptySet(),
 ) {
 
     /**

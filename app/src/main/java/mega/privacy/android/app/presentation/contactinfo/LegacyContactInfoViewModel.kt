@@ -8,9 +8,12 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.conflate
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.filter
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import mega.privacy.android.app.R
@@ -42,6 +45,7 @@ import mega.privacy.android.domain.usecase.MonitorContactUpdates
 import mega.privacy.android.domain.usecase.account.MonitorStorageStateEventUseCase
 import mega.privacy.android.domain.usecase.account.SetCopyLatestTargetPathUseCase
 import mega.privacy.android.domain.usecase.call.IsChatConnectedToInitiateCallUseCase
+import mega.privacy.android.domain.usecase.call.MonitorUnansweredOutgoingCallsUseCase
 import mega.privacy.android.domain.usecase.call.OpenOrStartCallUseCase
 import mega.privacy.android.domain.usecase.call.SetChatVideoInDeviceUseCase
 import mega.privacy.android.domain.usecase.chat.CreateChatRoomUseCase
@@ -127,6 +131,7 @@ class LegacyContactInfoViewModel @Inject constructor(
     private val monitorChatRetentionTimeUpdateUseCase: MonitorChatRetentionTimeUpdateUseCase,
     private val getFeatureFlagValueUseCase: GetFeatureFlagValueUseCase,
     private val setCopyLatestTargetPathUseCase: SetCopyLatestTargetPathUseCase,
+    private val monitorUnansweredOutgoingCallsUseCase: MonitorUnansweredOutgoingCallsUseCase,
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(LegacyContactInfoUiState())
@@ -190,6 +195,7 @@ class LegacyContactInfoViewModel @Inject constructor(
         monitorChatOnlineStatusUpdates()
         monitorChatPresenceGreenUpdates()
         monitorChatConnectionStateUpdates()
+        monitorUnansweredOutgoingCalls()
     }
 
     /**
@@ -293,6 +299,21 @@ class LegacyContactInfoViewModel @Inject constructor(
                     if (contains(Status)) observeCallStatus(call)
                     if (shouldShowForceUpdateDialog(call)) showForceUpdateDialog()
                     if (contains(OnHold)) _uiState.update { it.copy(callStatusChanged = true) }
+                }
+            }
+    }
+
+    private fun monitorUnansweredOutgoingCalls() = viewModelScope.launch {
+        monitorUnansweredOutgoingCallsUseCase()
+            .map { calls -> calls.mapTo(mutableSetOf()) { it.callId } }
+            .distinctUntilChanged()
+            .catch { Timber.e(it) }
+            .collect { callIds ->
+                _uiState.update { state ->
+                    state.copy(
+                        unansweredOutgoingCallIds = callIds,
+                        callStatusChanged = true,
+                    )
                 }
             }
     }

@@ -366,6 +366,7 @@ object CallUtil {
         callInProgressLayout: RelativeLayout,
         callInProgressChrono: Chronometer?,
         callInProgressText: TextView,
+        unansweredOutgoingCallIds: Set<Long>,
     ) {
         val megaChatApi = megaChatApi()
 
@@ -376,7 +377,7 @@ object CallUtil {
             ColorUtils.getThemeColor(context, com.google.android.material.R.attr.colorSecondary)
         )
 
-        if (chatManagement().isRequestSent(call.callId)) {
+        if (call.callId in unansweredOutgoingCallIds) {
             activateChrono(false, callInProgressChrono, null)
         } else {
             activateChrono(true, callInProgressChrono, call)
@@ -396,6 +397,8 @@ object CallUtil {
      * @param callInProgressLayout RelativeLayout to be shown or hidden
      * @param callInProgressChrono Chronometer of the banner to be updated.
      * @param callInProgressText   Text of the banner to be updated
+     * @param unansweredOutgoingCallIds The call ids of the outgoing calls that wait for an answer.
+     * The banner shows no duration for these calls.
      */
     @JvmStatic
     fun showCallLayout(
@@ -403,6 +406,7 @@ object CallUtil {
         callInProgressLayout: RelativeLayout?,
         callInProgressChrono: Chronometer?,
         callInProgressText: TextView,
+        unansweredOutgoingCallIds: Set<Long>,
     ) {
         if (callInProgressLayout == null) {
             return
@@ -422,6 +426,7 @@ object CallUtil {
                 callInProgressLayout,
                 callInProgressChrono,
                 callInProgressText,
+                unansweredOutgoingCallIds,
             )
             return
         }
@@ -437,6 +442,7 @@ object CallUtil {
                         callInProgressLayout,
                         callInProgressChrono,
                         callInProgressText,
+                        unansweredOutgoingCallIds,
                     )
                     break
                 }

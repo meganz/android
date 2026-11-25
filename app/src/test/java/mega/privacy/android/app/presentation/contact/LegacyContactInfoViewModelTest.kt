@@ -4,6 +4,7 @@ import app.cash.turbine.test
 import com.google.common.truth.Truth.assertThat
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.emptyFlow
@@ -19,6 +20,8 @@ import mega.privacy.android.app.presentation.contactinfo.LegacyContactInfoViewMo
 import mega.privacy.android.core.test.extension.CoroutineMainDispatcherExtension
 import mega.privacy.android.domain.entity.StorageState
 import mega.privacy.android.domain.entity.StorageStateEvent
+import mega.privacy.android.domain.entity.call.ChatCallStatus
+import mega.privacy.android.domain.entity.call.UnansweredOutgoingCall
 import mega.privacy.android.domain.entity.chat.ChatRoom
 import mega.privacy.android.domain.entity.contacts.ContactData
 import mega.privacy.android.domain.entity.contacts.ContactItem
@@ -35,6 +38,7 @@ import mega.privacy.android.domain.usecase.GetChatRoomUseCase
 import mega.privacy.android.domain.usecase.MonitorContactUpdates
 import mega.privacy.android.domain.usecase.account.MonitorStorageStateEventUseCase
 import mega.privacy.android.domain.usecase.call.IsChatConnectedToInitiateCallUseCase
+import mega.privacy.android.domain.usecase.call.MonitorUnansweredOutgoingCallsUseCase
 import mega.privacy.android.domain.usecase.call.OpenOrStartCallUseCase
 import mega.privacy.android.domain.usecase.call.SetChatVideoInDeviceUseCase
 import mega.privacy.android.domain.usecase.chat.CreateChatRoomUseCase
@@ -99,6 +103,9 @@ class LegacyContactInfoViewModelTest {
     private var getInSharesUseCase: GetInSharesUseCase = mock()
     private var monitorChatCallUpdatesUseCase: MonitorChatCallUpdatesUseCase = mock()
     private var monitorChatSessionUpdatesUseCase: MonitorChatSessionUpdatesUseCase = mock()
+    private val monitorUnansweredOutgoingCallsUseCase =
+        mock<MonitorUnansweredOutgoingCallsUseCase>()
+    private var unansweredOutgoingCalls: Flow<Set<UnansweredOutgoingCall>> = emptyFlow()
     private var monitorUpdatePushNotificationSettingsUseCase: MonitorUpdatePushNotificationSettingsUseCase =
         mock()
     private var startConversationUseCase: StartConversationUseCase = mock()
@@ -179,7 +186,9 @@ class LegacyContactInfoViewModelTest {
             copyNodesUseCase,
             openOrStartCallUseCase,
             getFeatureFlagValueUseCase,
+            monitorUnansweredOutgoingCallsUseCase,
         )
+        unansweredOutgoingCalls = emptyFlow()
     }
 
     private suspend fun initViewModel() {
@@ -219,6 +228,7 @@ class LegacyContactInfoViewModelTest {
             monitorChatRetentionTimeUpdateUseCase = monitorChatRetentionTimeUpdateUseCase,
             getFeatureFlagValueUseCase = getFeatureFlagValueUseCase,
             setCopyLatestTargetPathUseCase = mock(),
+            monitorUnansweredOutgoingCallsUseCase = monitorUnansweredOutgoingCallsUseCase,
         )
     }
 
@@ -226,6 +236,9 @@ class LegacyContactInfoViewModelTest {
         monitorContactUpdates.stub { on { invoke() }.thenReturn(emptyFlow()) }
         monitorChatCallUpdatesUseCase.stub { on { invoke() }.thenReturn(emptyFlow()) }
         monitorChatSessionUpdatesUseCase.stub { on { invoke() }.thenReturn(emptyFlow()) }
+        monitorUnansweredOutgoingCallsUseCase.stub {
+            on { invoke() }.thenReturn(unansweredOutgoingCalls)
+        }
         monitorUpdatePushNotificationSettingsUseCase.stub {
             on { invoke() }.thenReturn(emptyFlow())
         }
@@ -245,6 +258,48 @@ class LegacyContactInfoViewModelTest {
         whenever(isConnectedToInternetUseCase()).thenReturn(true)
         whenever(monitorChatRetentionTimeUpdateUseCase(any())) doReturn emptyFlow()
     }
+
+    @Test
+    fun `test that unansweredOutgoingCallIds contains the call ids of the unanswered outgoing calls`() =
+        runTest {
+            val unansweredCall = UnansweredOutgoingCall(
+                chatId = 1L,
+                callId = 2L,
+                status = ChatCallStatus.InProgress,
+                isOneToOne = true,
+            )
+            unansweredOutgoingCalls = flowOf(setOf(unansweredCall))
+            initViewModel()
+
+            underTest.uiState.test {
+                val actual = awaitItem()
+                assertThat(actual.unansweredOutgoingCallIds).containsExactly(2L)
+                assertThat(actual.callStatusChanged).isTrue()
+            }
+        }
+
+    @Test
+    fun `test that callStatusChanged is not raised again when only the status of the unanswered outgoing call changes`() =
+        runTest {
+            val unansweredCall = UnansweredOutgoingCall(
+                chatId = 1L,
+                callId = 2L,
+                status = ChatCallStatus.Joining,
+                isOneToOne = true,
+            )
+            val updates = MutableStateFlow(setOf(unansweredCall))
+            unansweredOutgoingCalls = updates
+            initViewModel()
+            underTest.onConsumeChatCallStatusChangeEvent()
+
+            updates.value = setOf(unansweredCall.copy(status = ChatCallStatus.InProgress))
+
+            underTest.uiState.test {
+                val actual = awaitItem()
+                assertThat(actual.unansweredOutgoingCallIds).containsExactly(2L)
+                assertThat(actual.callStatusChanged).isFalse()
+            }
+        }
 
     @Test
     fun `test that get user status and request last green does not trigger last green when user status is online`() =

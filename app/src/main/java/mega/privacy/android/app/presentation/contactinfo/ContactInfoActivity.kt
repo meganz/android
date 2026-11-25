@@ -1501,7 +1501,8 @@ class ContactInfoActivity : BaseActivity(), ActionNodeCallback, MegaRequestListe
                 this@ContactInfoActivity,
                 callInProgressLayout,
                 callInProgressChrono,
-                callInProgressText
+                callInProgressText,
+                viewModel.uiState.value.unansweredOutgoingCallIds,
             )
         }
     }
