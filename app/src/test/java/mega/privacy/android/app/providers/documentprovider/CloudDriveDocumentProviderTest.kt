@@ -14,6 +14,9 @@ import com.google.common.truth.Truth.assertThat
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.WhileSubscribed
+import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestCoroutineScheduler
 import kotlinx.coroutines.test.TestScope
@@ -49,6 +52,8 @@ import org.robolectric.annotation.Config
 import java.io.File
 import java.io.FileNotFoundException
 import java.lang.reflect.Field
+import kotlin.time.Duration
+import kotlin.time.Duration.Companion.seconds
 
 /**
  * Robolectric-based tests for [CloudDriveDocumentProvider].
@@ -133,6 +138,21 @@ class CloudDriveDocumentProviderTest {
         field.isAccessible = true
         field.set(provider, context)
     }
+
+    private fun notifiedUris() =
+        shadowOf(ApplicationProvider.getApplicationContext<Context>().contentResolver)
+            .notifiedUris.map { it.uri }
+
+    private fun documentUri(documentId: String) = DocumentsContract.buildDocumentUri(
+        BuildConfig.CLOUD_DRIVE_DOCUMENT_PROVIDER_AUTHORITY,
+        documentId,
+    )
+
+    private fun childDocumentsUri(parentDocumentId: String) =
+        DocumentsContract.buildChildDocumentsUri(
+            BuildConfig.CLOUD_DRIVE_DOCUMENT_PROVIDER_AUTHORITY,
+            parentDocumentId,
+        )
 
     private fun setReadySession(accountName: String = "test@mega.co.nz") {
         sessionState.value = CloudDriveSessionState.Ready(
@@ -945,6 +965,190 @@ class CloudDriveDocumentProviderTest {
         assertThat(result).isEqualTo(documentId)
         verifyBlocking(mockDataProvider) { renameDocument(documentId, "renamed.txt") }
     }
+
+    @Test
+    fun `test that openDocument throws FileNotFoundException when the session is still Initialising after the wait`() =
+        runTest {
+            createProvider()
+
+            assertThrows<FileNotFoundException> {
+                underTest.openDocument("$CLOUD_DRIVE_ROOT_ID:123", "r", null)
+            }
+            verifyBlocking(mockDataProvider, never()) { openDocumentFile(any()) }
+        }
+
+    @Test
+    fun `test that openDocument does not prepare a scratch file when the session is still Initialising after the wait`() =
+        runTest {
+            val pendingId = "mega_cloud_drive_pending:abc"
+            whenever(mockDataProvider.isPendingDocumentId(pendingId)).thenReturn(true)
+            createProvider()
+
+            assertThrows<FileNotFoundException> {
+                underTest.openDocument(pendingId, "w", null)
+            }
+            verifyBlocking(mockDataProvider, never()) { prepareWriteScratchFile(any()) }
+        }
+
+    @Test
+    fun `test that queryDocument returns a loading cursor without the cached row when the session is Initialising`() =
+        runTest {
+            val requestedId = "$CLOUD_DRIVE_ROOT_ID:42"
+            val row = CloudDriveDocumentRow(
+                documentId = requestedId,
+                displayName = "cached.txt",
+                mimeType = "text/plain",
+                size = 42L,
+                lastModified = 5000L,
+                flags = 0,
+            )
+            whenever(mockDataProvider.findCachedChildRow(requestedId)).thenReturn(row)
+            documentState.value = DocumentSlot.Loaded(documentId = requestedId, row = row)
+            createProvider()
+
+            val cursor: Cursor = underTest.queryDocument(requestedId, null)
+
+            assertThat(cursor.count).isEqualTo(0)
+            assertThat(cursor.extras?.getBoolean(DocumentsContract.EXTRA_LOADING)).isTrue()
+            verify(mockDataProvider).loadDocumentInBackground(requestedId)
+        }
+
+    @Test
+    fun `test that queryDocument notifies the document uri when the Initialising session resolves to PasscodeLockEnabled`() =
+        runTest {
+            val requestedId = "$CLOUD_DRIVE_ROOT_ID:42"
+            createProvider()
+            val context = ApplicationProvider.getApplicationContext<Context>()
+            val documentUri = DocumentsContract.buildDocumentUri(
+                BuildConfig.CLOUD_DRIVE_DOCUMENT_PROVIDER_AUTHORITY,
+                requestedId,
+            )
+
+            underTest.queryDocument(requestedId, null)
+            sessionState.value = CloudDriveSessionState.PasscodeLockEnabled("test@mega.co.nz")
+            testScheduler.advanceUntilIdle()
+
+            assertThat(shadowOf(context.contentResolver).notifiedUris.map { it.uri })
+                .contains(documentUri)
+        }
+
+    @Test
+    fun `test that queryDocument and queryChildDocuments both notify their uris when the Initialising session resolves to PasscodeLockEnabled`() =
+        runTest {
+            val documentId = "$CLOUD_DRIVE_ROOT_ID:42"
+            val otherDocumentId = "$CLOUD_DRIVE_ROOT_ID:43"
+            val folderId = "$CLOUD_DRIVE_ROOT_ID:60"
+            createProvider()
+
+            underTest.queryDocument(documentId, null)
+            underTest.queryDocument(otherDocumentId, null)
+            underTest.queryChildDocuments(parentDocumentId = folderId, null, null)
+            sessionState.value = CloudDriveSessionState.PasscodeLockEnabled("test@mega.co.nz")
+            testScheduler.advanceUntilIdle()
+
+            assertThat(notifiedUris()).containsAtLeast(
+                documentUri(documentId),
+                documentUri(otherDocumentId),
+                childDocumentsUri(folderId),
+            )
+        }
+
+    @Test
+    fun `test that queryChildDocuments notifies the children uri and stops collecting the session state when the session does not resolve before the timeout`() =
+        runTest {
+            val folderId = "$CLOUD_DRIVE_ROOT_ID:60"
+            createProvider()
+
+            underTest.queryChildDocuments(parentDocumentId = folderId, null, null)
+            testScheduler.advanceTimeBy(1.seconds)
+            testScheduler.runCurrent()
+            assertThat(sessionState.subscriptionCount.value).isGreaterThan(0)
+            assertThat(notifiedUris()).doesNotContain(childDocumentsUri(folderId))
+
+            testScheduler.advanceUntilIdle()
+
+            assertThat(notifiedUris()).contains(childDocumentsUri(folderId))
+            assertThat(sessionState.subscriptionCount.value).isEqualTo(0)
+        }
+
+    @Test
+    fun `test that queryChildDocuments returns rows on the query after a load that ends after the session stop timeout`() =
+        runTest {
+            val folderId = "$CLOUD_DRIVE_ROOT_ID:60"
+            val childRow = CloudDriveDocumentRow(
+                documentId = "$CLOUD_DRIVE_ROOT_ID:61",
+                displayName = "child.txt",
+                mimeType = "text/plain",
+                size = 1L,
+                lastModified = 0L,
+                flags = 0,
+            )
+            // Same sharing as CloudDriveDocumentDataProvider.sessionState: the value goes back to
+            // Initialising 5 s after the last collector stops.
+            val upstream = MutableStateFlow<CloudDriveSessionState>(
+                CloudDriveSessionState.Ready(
+                    accountName = "test@mega.co.nz",
+                    rootNodeDocumentId = ROOT_NODE_DOCUMENT_ID,
+                )
+            )
+            val stoppingSessionState = upstream.stateIn(
+                scope = testScope,
+                started = SharingStarted.WhileSubscribed(
+                    stopTimeout = 5.seconds,
+                    replayExpiration = Duration.ZERO,
+                ),
+                initialValue = CloudDriveSessionState.Initialising,
+            )
+            whenever(mockDataProvider.sessionState).thenReturn(stoppingSessionState)
+            createProvider()
+
+            val first = underTest.queryChildDocuments(parentDocumentId = folderId, null, null)
+            assertThat(first.extras?.getBoolean(DocumentsContract.EXTRA_LOADING)).isTrue()
+            childrenState.value = ChildrenSlot.Loading(folderId)
+            testScheduler.advanceTimeBy(8.seconds)
+            testScheduler.runCurrent()
+            childrenState.value = ChildrenSlot.Loaded(
+                parentDocumentId = folderId,
+                children = listOf(childRow),
+                hasMore = false,
+            )
+            testScheduler.advanceTimeBy(1.seconds)
+            testScheduler.runCurrent()
+            assertThat(notifiedUris()).contains(childDocumentsUri(folderId))
+
+            val requery = underTest.queryChildDocuments(parentDocumentId = folderId, null, null)
+
+            assertThat(requery.count).isEqualTo(1)
+            assertThat(requery.extras?.getBoolean(DocumentsContract.EXTRA_LOADING)).isFalse()
+        }
+
+    @Test
+    fun `test that queryChildDocuments returns a loading cursor without rows when the session is Initialising`() =
+        runTest {
+            val folderId = "$CLOUD_DRIVE_ROOT_ID:60"
+            val childRow = CloudDriveDocumentRow(
+                documentId = "$CLOUD_DRIVE_ROOT_ID:61",
+                displayName = "child.txt",
+                mimeType = "text/plain",
+                size = 1L,
+                lastModified = 0L,
+                flags = 0,
+            )
+            whenever(mockDataProvider.findCachedChildRow(folderId)).thenReturn(childRow)
+            childrenState.value = ChildrenSlot.Loaded(
+                parentDocumentId = folderId,
+                children = listOf(childRow),
+                hasMore = false,
+            )
+            createProvider()
+
+            val cursor: Cursor =
+                underTest.queryChildDocuments(parentDocumentId = folderId, null, null)
+
+            assertThat(cursor.count).isEqualTo(0)
+            assertThat(cursor.extras?.getBoolean(DocumentsContract.EXTRA_LOADING)).isTrue()
+            verify(mockDataProvider).loadChildrenInBackground(folderId)
+        }
 
     @Test
     fun `test that queryDocument returns synthesized row for pending placeholder id`() = runTest {

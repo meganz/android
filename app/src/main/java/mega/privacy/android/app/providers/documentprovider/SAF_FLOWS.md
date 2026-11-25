@@ -33,7 +33,7 @@ monitorSessionState
 
 UI states the provider reads:
 
-- `Initialising` — initial value of `asUiStateFlow`.
+- `Initialising` — initial value of `sessionState`, and its value again when the upstream stops (`replayExpirationMillis = 0`). The passcode lock state is not known, so every gate refuses access: `openDocument` and the write calls fail, and the query cursors return a loading cursor without cached rows. For each loading cursor, the provider starts one job per notification URI (`notifyWhenSessionResolved`). The job collects `sessionState` and notifies the URI when the state refuses access, when the load for a `Ready` state is done, or after 20 s. Because the job collects `sessionState` until the notification is sent, the next query reads the current state and not `Initialising` again.
 - `RootNodeNotLoaded` — `Ready` but root not yet available.
 - `LoadingDocument` / `LoadingChildren` — flow is in the middle of a fetch.
 - `DocumentData` / `ChildData` — the data the cursor will surface.

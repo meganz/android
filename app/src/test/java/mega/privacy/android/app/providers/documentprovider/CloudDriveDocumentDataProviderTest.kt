@@ -12,11 +12,13 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.async
 import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestCoroutineScheduler
 import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runCurrent
@@ -80,6 +82,7 @@ import java.io.File
 import java.io.FileNotFoundException
 import java.io.IOException
 import java.util.regex.Pattern
+import kotlin.time.Duration.Companion.seconds
 
 /**
  * Unit tests for [CloudDriveDocumentDataProvider].
@@ -124,6 +127,9 @@ class CloudDriveDocumentDataProviderTest {
         private const val DOCUMENT_ID_PREFIX = "mega_cloud_drive_root"
         private val ROOT_NODE_ID = NodeId(1L)
 
+        // Longer than the 5 s stop timeout of CloudDriveDocumentDataProvider.sessionState.
+        private val AFTER_SESSION_STOP_TIMEOUT = 10.seconds
+
         // Mirrors RegexRepositoryImpl.INVALID_NAME_REGEX.
         private const val INVALID_NAME_REGEX = "[*|\\?:\"<>\\\\\\\\/\\x00-\\x1F\\x7F]"
     }
@@ -162,6 +168,7 @@ class CloudDriveDocumentDataProviderTest {
         whenever(monitorShowHiddenItemsUseCase()).thenReturn(flowOf(false))
         whenever(mockedCredentials.email).thenReturn("test@mega.co.nz")
         whenever(monitorUserCredentialsUseCase()).thenReturn(flowOf(mockedCredentials))
+        wheneverBlocking { getAccountCredentialsUseCase() }.thenReturn(mockedCredentials)
         whenever(documentIdToNodeIdMapper.invoke(any(), any())).thenAnswer { invocation ->
             val docId = invocation.getArgument<String>(0)
             val prefix = invocation.getArgument<String>(1)
@@ -486,6 +493,44 @@ class CloudDriveDocumentDataProviderTest {
             assertThat(underTest.awaitResolvedSessionState())
                 .isEqualTo(CloudDriveSessionState.NotLoggedIn)
             verifyNoInteractions(backgroundFastLoginUseCase)
+        }
+
+    @Test
+    fun `test that awaitResolvedSessionState returns PasscodeLockEnabled without a fast login when the passcode lock is enabled at cold start`() =
+        runTest {
+            whenever(monitorPasscodeLockPreferenceUseCase()).thenReturn(flowOf(true))
+
+            assertThat(underTest.awaitResolvedSessionState())
+                .isEqualTo(CloudDriveSessionState.PasscodeLockEnabled("test@mega.co.nz"))
+            verifyNoInteractions(backgroundFastLoginUseCase)
+        }
+
+    @Test
+    fun `test that awaitResolvedSessionState returns Initialising when the session does not resolve before the timeout`() =
+        runTest {
+            whenever(monitorPasscodeLockPreferenceUseCase()).thenReturn(MutableSharedFlow())
+
+            assertThat(underTest.awaitResolvedSessionState())
+                .isEqualTo(CloudDriveSessionState.Initialising)
+        }
+
+    @Test
+    fun `test that awaitResolvedSessionState returns PasscodeLockEnabled when the passcode lock is enabled after an earlier read`() =
+        runTest {
+            val passcodeLockEnabled = MutableStateFlow(false)
+            whenever(monitorPasscodeLockPreferenceUseCase()).thenReturn(passcodeLockEnabled)
+            whenever(getRootNodeIdUseCase()).thenReturn(ROOT_NODE_ID)
+            assertThat(underTest.awaitResolvedSessionState())
+                .isInstanceOf(CloudDriveSessionState.Ready::class.java)
+            advanceTimeBy(AFTER_SESSION_STOP_TIMEOUT)
+            runCurrent()
+
+            passcodeLockEnabled.value = true
+
+            assertThat(underTest.sessionState.value)
+                .isEqualTo(CloudDriveSessionState.Initialising)
+            assertThat(underTest.awaitResolvedSessionState())
+                .isEqualTo(CloudDriveSessionState.PasscodeLockEnabled("test@mega.co.nz"))
         }
 
     // endregion awaitResolvedSessionState
@@ -1288,6 +1333,36 @@ class CloudDriveDocumentDataProviderTest {
         ).isNull()
     }
 
+    @Test
+    fun `test that registerPendingFile throws FileNotFoundException when the session does not resolve before the timeout`() =
+        runTest {
+            whenever(monitorPasscodeLockPreferenceUseCase()).thenReturn(MutableSharedFlow())
+
+            assertThrows<FileNotFoundException> {
+                underTest.registerPendingFile(
+                    CloudDriveDocumentDataProvider.CLOUD_DRIVE_ROOT_ID,
+                    "note.txt",
+                    "text/plain",
+                )
+            }
+            verifyNoInteractions(getChildNodeUseCase)
+        }
+
+    @Test
+    fun `test that registerPendingFolder throws FileNotFoundException when the passcode lock is enabled`() =
+        runTest {
+            whenever(monitorPasscodeLockPreferenceUseCase()).thenReturn(flowOf(true))
+
+            val e = assertThrows<FileNotFoundException> {
+                underTest.registerPendingFolder(
+                    CloudDriveDocumentDataProvider.CLOUD_DRIVE_ROOT_ID,
+                    "NewFolder",
+                )
+            }
+            assertThat(e).hasMessageThat().contains("Passcode lock enabled")
+            verifyNoInteractions(getChildNodeUseCase)
+        }
+
     // endregion pending folder / file
 
     // region scratch file / upload
@@ -1479,6 +1554,36 @@ class CloudDriveDocumentDataProviderTest {
         }
         verifyNoInteractions(renameNodeUseCase)
     }
+
+    @Test
+    fun `test that renameDocument throws FileNotFoundException when the session does not resolve before the timeout`() =
+        runTest {
+            whenever(monitorPasscodeLockPreferenceUseCase()).thenReturn(MutableSharedFlow())
+
+            assertThrows<FileNotFoundException> {
+                underTest.renameDocument("$DOCUMENT_ID_PREFIX:9999", "new.txt")
+            }
+            verifyNoInteractions(renameNodeUseCase)
+        }
+
+    @Test
+    fun `test that renameDocument throws FileNotFoundException when the passcode lock is enabled after an earlier read`() =
+        runTest {
+            val passcodeLockEnabled = MutableStateFlow(false)
+            whenever(monitorPasscodeLockPreferenceUseCase()).thenReturn(passcodeLockEnabled)
+            whenever(getRootNodeIdUseCase()).thenReturn(ROOT_NODE_ID)
+            underTest.awaitResolvedSessionState()
+            advanceTimeBy(AFTER_SESSION_STOP_TIMEOUT)
+            runCurrent()
+
+            passcodeLockEnabled.value = true
+
+            val e = assertThrows<FileNotFoundException> {
+                underTest.renameDocument("$DOCUMENT_ID_PREFIX:9999", "new.txt")
+            }
+            assertThat(e).hasMessageThat().contains("Passcode lock enabled")
+            verifyNoInteractions(renameNodeUseCase)
+        }
 
     // endregion renameDocument
 

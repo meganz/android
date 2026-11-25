@@ -5,6 +5,7 @@ import android.app.PendingIntent
 import android.content.Intent
 import android.database.Cursor
 import android.database.MatrixCursor
+import android.net.Uri
 import android.os.Bundle
 import android.os.CancellationSignal
 import android.os.Handler
@@ -22,12 +23,15 @@ import dagger.hilt.components.SingletonComponent
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.asCoroutineDispatcher
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeoutOrNull
 import mega.privacy.android.analytics.Analytics
 import mega.privacy.android.app.BuildConfig
 import mega.privacy.android.app.R
@@ -45,7 +49,9 @@ import mega.privacy.mobile.analytics.event.CloudDriveDocumentProviderFolderOpene
 import timber.log.Timber
 import java.io.File
 import java.io.FileNotFoundException
+import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.Executors
+import kotlin.time.Duration.Companion.seconds
 
 /**
  * Document provider that exposes the user's MEGA Cloud Drive via the Storage Access Framework.
@@ -76,6 +82,12 @@ class CloudDriveDocumentProvider : DocumentsProvider() {
         )
 
         private const val LOGIN_PENDING_INTENT_REQUEST_CODE = 1001
+
+        /**
+         * Maximum wait for the session state and the load in [notifyWhenSessionResolved], so that
+         * a session that does not resolve does not keep the job and the session upstream active.
+         */
+        private val SESSION_NOTIFY_TIMEOUT = 20.seconds
 
         /** Delay before notifying SAF so it has time to register its ContentObserver on the cursor's notification URI. */
         private const val NOTIFY_DELAY_MS = 200L
@@ -121,6 +133,7 @@ class CloudDriveDocumentProvider : DocumentsProvider() {
     private var rootNotifyJob: Job? = null
     private var documentNotifyJob: Job? = null
     private var childDocumentsNotifyJob: Job? = null
+    private val sessionNotifyJobs = ConcurrentHashMap<Uri, Job>()
 
     private var lastFolderOpenParent: String? = null
     private var lastFileOpenDocumentId: String? = null
@@ -239,9 +252,18 @@ class CloudDriveDocumentProvider : DocumentsProvider() {
                 return loadDocumentAsync(documentId, projection)
             }
 
-            CloudDriveSessionState.Initialising,
-            is CloudDriveSessionState.Ready,
-                -> Unit
+            // The passcode lock state is not known yet, so cached rows must not be served.
+            CloudDriveSessionState.Initialising -> {
+                notifyWhenSessionResolved(DocumentsContract.buildDocumentUri(authority, documentId)) {
+                    dataProvider.documentState.first { slot ->
+                        slot is DocumentSlot.Loaded && slot.documentId == documentId ||
+                                slot is DocumentSlot.NotFound && slot.documentId == documentId
+                    }
+                }
+                return loadDocumentAsync(documentId, projection)
+            }
+
+            is CloudDriveSessionState.Ready -> Unit
         }
 
         return when (val slot = dataProvider.documentState.value) {
@@ -291,6 +313,38 @@ class CloudDriveDocumentProvider : DocumentsProvider() {
         }
     }
 
+    /**
+     * Notifies [uri] after a query returned a loading cursor for a
+     * [CloudDriveSessionState.Initialising] session, so that SAF queries again. The notification
+     * is sent when the session resolves to a state that refuses access, when [awaitLoaded] returns
+     * for a [CloudDriveSessionState.Ready] session, or after [SESSION_NOTIFY_TIMEOUT].
+     *
+     * Each [uri] has its own job, because SAF can query several documents and folders at the same
+     * time and each loading cursor needs its notification. The job collects
+     * [CloudDriveDocumentDataProvider.sessionState] until the notification is sent. The session
+     * state goes back to [CloudDriveSessionState.Initialising] when nothing collects it, so
+     * without this the query that follows a slow load can get a loading cursor again.
+     */
+    private fun notifyWhenSessionResolved(uri: Uri, awaitLoaded: suspend () -> Unit) {
+        val job = applicationScope.launch(start = CoroutineStart.LAZY) {
+            coroutineScope {
+                val sessionSubscription = launch { dataProvider.sessionState.collect {} }
+                withTimeoutOrNull(SESSION_NOTIFY_TIMEOUT) {
+                    val resolved = dataProvider.sessionState.first {
+                        it !is CloudDriveSessionState.Initialising
+                    }
+                    if (resolved is CloudDriveSessionState.Ready) awaitLoaded()
+                }
+                delay(NOTIFY_DELAY_MS)
+                context?.contentResolver?.notifyChange(uri, null)
+                sessionSubscription.cancel()
+            }
+        }
+        sessionNotifyJobs.put(uri, job)?.cancel()
+        job.invokeOnCompletion { sessionNotifyJobs.remove(uri, job) }
+        job.start()
+    }
+
     private fun documentCursorForRootDocument(projection: Array<String>?): MatrixCursor {
         val row = CloudDriveDocumentRow(
             documentId = CLOUD_DRIVE_ROOT_ID,
@@ -337,7 +391,10 @@ class CloudDriveDocumentProvider : DocumentsProvider() {
             is CloudDriveSessionState.RootNodeNotLoaded ->
                 dataProvider.refreshRootNode()
 
-            else -> Unit
+            CloudDriveSessionState.Initialising ->
+                throw FileNotFoundException("Session state not known")
+
+            is CloudDriveSessionState.Ready -> Unit
         }
 
         if (isWrite) {
@@ -547,9 +604,20 @@ class CloudDriveDocumentProvider : DocumentsProvider() {
                 return loadChildrenAsync(parentDocumentId, projection)
             }
 
-            CloudDriveSessionState.Initialising,
-            is CloudDriveSessionState.Ready,
-                -> Unit
+            // The passcode lock state is not known yet, so cached rows must not be served.
+            CloudDriveSessionState.Initialising -> {
+                notifyWhenSessionResolved(
+                    DocumentsContract.buildChildDocumentsUri(authority, parentDocumentId)
+                ) {
+                    dataProvider.childrenState.first { slot ->
+                        slot is ChildrenSlot.Loaded && slot.parentDocumentId == parentDocumentId ||
+                                slot is ChildrenSlot.NotFound && slot.parentDocumentId == parentDocumentId
+                    }
+                }
+                return loadChildrenAsync(parentDocumentId, projection)
+            }
+
+            is CloudDriveSessionState.Ready -> Unit
         }
 
         // Fast path for the folder Info screen: serve a non-loading empty cursor so

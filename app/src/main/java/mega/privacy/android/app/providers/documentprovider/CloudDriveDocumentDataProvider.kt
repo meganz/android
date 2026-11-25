@@ -19,7 +19,9 @@ import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.channels.awaitClose
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.WhileSubscribed
 import kotlinx.coroutines.flow.callbackFlow
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.combine
@@ -36,6 +38,7 @@ import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.runningFold
+import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
 import mega.privacy.android.app.providers.documentprovider.model.ChildrenSlot
@@ -79,6 +82,8 @@ import java.util.concurrent.ConcurrentHashMap
 import javax.inject.Inject
 import javax.inject.Singleton
 import kotlin.coroutines.cancellation.CancellationException
+import kotlin.time.Duration
+import kotlin.time.Duration.Companion.seconds
 
 @OptIn(ExperimentalCoroutinesApi::class)
 @Singleton
@@ -200,16 +205,23 @@ class CloudDriveDocumentDataProvider @Inject constructor(
     /**
      * Session-level state: credentials, passcode lock, connectivity, root node availability.
      * Independent of any specific document or children request.
+     *
+     * The value goes back to [CloudDriveSessionState.Initialising] when the upstream stops, because
+     * the passcode lock or the account can change while nothing collects this flow. A kept value
+     * would then let a gate allow access with an old [CloudDriveSessionState.Ready].
      */
-    @OptIn(FlowPreview::class)
     val sessionState: StateFlow<CloudDriveSessionState> by lazy {
         monitorSessionState()
             .catch { e ->
                 Timber.e(e, "CloudDriveDocumentDataProvider sessionState")
                 emit(CloudDriveSessionState.NotLoggedIn)
             }
-            .asUiStateFlow(
+            .stateIn(
                 scope = applicationScope,
+                started = SharingStarted.WhileSubscribed(
+                    stopTimeout = SESSION_STOP_TIMEOUT,
+                    replayExpiration = Duration.ZERO,
+                ),
                 initialValue = CloudDriveSessionState.Initialising,
             )
     }
@@ -524,16 +536,22 @@ class CloudDriveDocumentDataProvider @Inject constructor(
     /**
      * Returns the value of [sessionState] when it is no longer [CloudDriveSessionState.Initialising]
      * or [CloudDriveSessionState.RootNodeNotLoaded]. Collecting [sessionState] here starts the fast
-     * login when the root node is not loaded. Returns the current [sessionState] value when the wait
-     * takes longer than [SESSION_RESOLVE_TIMEOUT_MS].
+     * login when the root node is not loaded. When the wait takes longer than
+     * [SESSION_RESOLVE_TIMEOUT_MS], returns [CloudDriveSessionState.RootNodeNotLoaded] if the session
+     * got to that state, otherwise [CloudDriveSessionState.Initialising]. The caller must refuse
+     * access for [CloudDriveSessionState.Initialising], because the passcode lock state is not known.
      */
-    suspend fun awaitResolvedSessionState(): CloudDriveSessionState =
-        withTimeoutOrNull(SESSION_RESOLVE_TIMEOUT_MS) {
-            sessionState.first {
-                it !is CloudDriveSessionState.Initialising &&
-                        it !is CloudDriveSessionState.RootNodeNotLoaded
-            }
-        } ?: sessionState.value
+    suspend fun awaitResolvedSessionState(): CloudDriveSessionState {
+        var lastState: CloudDriveSessionState = CloudDriveSessionState.Initialising
+        return withTimeoutOrNull(SESSION_RESOLVE_TIMEOUT_MS) {
+            sessionState
+                .onEach { lastState = it }
+                .first {
+                    it !is CloudDriveSessionState.Initialising &&
+                            it !is CloudDriveSessionState.RootNodeNotLoaded
+                }
+        } ?: lastState
+    }
 
     fun refreshRootNode() {
         applicationScope.launch {
@@ -663,7 +681,7 @@ class CloudDriveDocumentDataProvider @Inject constructor(
     }
 
     /** Cache file the SAF caller writes to; bytes are uploaded once the PFD closes. */
-    fun prepareWriteScratchFile(documentId: String): File {
+    suspend fun prepareWriteScratchFile(documentId: String): File {
         assertSessionReadyForWrite()
         val pending = pendingCreates[documentId]
             ?: throw FileNotFoundException("Unknown pending document: $documentId")
@@ -814,15 +832,24 @@ class CloudDriveDocumentDataProvider @Inject constructor(
         }
     }
 
-    private fun assertSessionReadyForWrite() {
-        when (sessionState.value) {
+    private suspend fun assertSessionReadyForWrite() {
+        val state = withTimeoutOrNull(SESSION_RESOLVE_TIMEOUT_MS) {
+            sessionState.first { it !is CloudDriveSessionState.Initialising }
+        }
+        when (state) {
+            null, CloudDriveSessionState.Initialising ->
+                throw FileNotFoundException("Session state not known")
+
             CloudDriveSessionState.NotLoggedIn ->
                 throw FileNotFoundException("Not logged in")
 
             is CloudDriveSessionState.PasscodeLockEnabled ->
                 throw FileNotFoundException("Passcode lock enabled")
 
-            else -> Unit
+            is CloudDriveSessionState.Offline,
+            is CloudDriveSessionState.RootNodeNotLoaded,
+            is CloudDriveSessionState.Ready,
+                -> Unit
         }
     }
 
@@ -850,5 +877,8 @@ class CloudDriveDocumentDataProvider @Inject constructor(
         // Cap how long openDocument blocks for the fast login after a cold start (20 s), so that
         // the caller gets an error instead of a hang when the login cannot complete.
         private const val SESSION_RESOLVE_TIMEOUT_MS = 20_000L
+
+        // Keep the session upstream active between SAF calls that follow each other.
+        private val SESSION_STOP_TIMEOUT = 5.seconds
     }
 }
