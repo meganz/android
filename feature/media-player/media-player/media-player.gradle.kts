@@ -59,6 +59,7 @@ dependencies {
     implementation(androidx.navigation3.ui)
 
     testImplementation(project(":core-test"))
+    testImplementation(project(":core:analytics:analytics-test"))
     testImplementation(project(":core-ui-test"))
     testImplementation(testlib.bundles.ui.test)
     testImplementation(testlib.coil3.test)

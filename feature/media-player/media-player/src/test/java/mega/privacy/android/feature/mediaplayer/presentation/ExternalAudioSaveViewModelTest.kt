@@ -5,16 +5,21 @@ import de.palm.composestateevents.StateEventWithContentTriggered
 import de.palm.composestateevents.consumed
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runTest
+import mega.privacy.android.analytics.test.AnalyticsTestExtension
 import mega.privacy.android.core.test.extension.CoroutineMainDispatcherExtension
 import mega.privacy.android.domain.usecase.file.GetFileUriUseCase
 import mega.privacy.android.domain.usecase.login.IsUserLoggedInUseCase
+import mega.privacy.android.feature.mediaplayer.presentation.mapper.ExternalAudioFileTypeMapper
 import mega.privacy.android.feature.mediaplayer.presentation.model.ExternalAudioSaveRequest
 import mega.privacy.android.navigation.contract.queue.snackbar.SnackbarEventQueue
 import mega.privacy.android.shared.resources.R as sharedR
+import mega.privacy.mobile.analytics.core.event.identifier.GeneralEventIdentifier
+import mega.privacy.mobile.analytics.event.ExternalAudioSaveToCloudDriveTappedEvent
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.TestInstance
 import org.junit.jupiter.api.extension.ExtendWith
+import org.junit.jupiter.api.extension.RegisterExtension
 import org.junit.jupiter.api.io.TempDir
 import org.mockito.kotlin.any
 import org.mockito.kotlin.mock
@@ -31,6 +36,7 @@ internal class ExternalAudioSaveViewModelTest {
     private val getFileUriUseCase = mock<GetFileUriUseCase>()
     private val isUserLoggedInUseCase = mock<IsUserLoggedInUseCase>()
     private val snackbarEventQueue = mock<SnackbarEventQueue>()
+    private val externalAudioUploadStartedTracker = mock<ExternalAudioUploadStartedTracker>()
 
     @TempDir
     lateinit var tempDir: File
@@ -39,11 +45,18 @@ internal class ExternalAudioSaveViewModelTest {
 
     @BeforeEach
     fun setUp() {
-        reset(getFileUriUseCase, isUserLoggedInUseCase, snackbarEventQueue)
+        reset(
+            getFileUriUseCase,
+            isUserLoggedInUseCase,
+            snackbarEventQueue,
+            externalAudioUploadStartedTracker,
+        )
         underTest = ExternalAudioSaveViewModel(
             getFileUriUseCase = getFileUriUseCase,
             isUserLoggedInUseCase = isUserLoggedInUseCase,
             snackbarEventQueue = snackbarEventQueue,
+            externalAudioUploadStartedTracker = externalAudioUploadStartedTracker,
+            externalAudioFileTypeMapper = ExternalAudioFileTypeMapper(),
         )
     }
 
@@ -114,8 +127,67 @@ internal class ExternalAudioSaveViewModelTest {
         assertThat(underTest.saveEvent.value).isEqualTo(consumed())
     }
 
-    private companion object {
-        const val AUTHORITY = "mega.privacy.android.app.providers.fileprovider"
-        const val COPY_URI = "content://mega.privacy.android.app.providers.fileprovider/song.mp3"
+    @Test
+    fun `test that onSaveToMegaClick tracks the tapped event with the current logged in state`() =
+        runTest {
+            val copy = createCopy()
+            whenever(getFileUriUseCase(copy, AUTHORITY)).thenReturn(COPY_URI)
+            whenever(isUserLoggedInUseCase()).thenReturn(false)
+
+            underTest.onSaveToMegaClick(copy.absolutePath, AUTHORITY)
+            advanceUntilIdle()
+
+            assertThat(trackedInfo<ExternalAudioSaveToCloudDriveTappedEvent>())
+                .containsExactly(mapOf("fileType" to "mp3", "isLoggedIn" to false))
+        }
+
+    @Test
+    fun `test that onSaveToMegaClick uses one logged in state for the tapped event and the save request`() =
+        runTest {
+            val copy = createCopy()
+            whenever(getFileUriUseCase(copy, AUTHORITY)).thenReturn(COPY_URI)
+            whenever(isUserLoggedInUseCase()).thenReturn(false, true)
+
+            underTest.onSaveToMegaClick(copy.absolutePath, AUTHORITY)
+            advanceUntilIdle()
+
+            val event = underTest.saveEvent.value as StateEventWithContentTriggered
+            assertThat(event.content.isLoggedIn).isFalse()
+            assertThat(trackedInfo<ExternalAudioSaveToCloudDriveTappedEvent>().single()["isLoggedIn"])
+                .isEqualTo(false)
+        }
+
+    @Test
+    fun `test that onSaveToMegaClick starts the upload started tracking of the copy`() =
+        runTest {
+            val copy = createCopy()
+            whenever(getFileUriUseCase(copy, AUTHORITY)).thenReturn(COPY_URI)
+            whenever(isUserLoggedInUseCase()).thenReturn(false)
+
+            underTest.onSaveToMegaClick(copy.absolutePath, AUTHORITY)
+            advanceUntilIdle()
+
+            verify(externalAudioUploadStartedTracker).track(copy.absolutePath, COPY_URI, "mp3")
+        }
+
+    @Test
+    fun `test that onSaveToMegaClick does not start the upload started tracking when the copy is missing`() =
+        runTest {
+            underTest.onSaveToMegaClick(File(tempDir, "missing.mp3").absolutePath, AUTHORITY)
+            advanceUntilIdle()
+
+            verifyNoInteractions(externalAudioUploadStartedTracker)
+        }
+
+    private inline fun <reified T : GeneralEventIdentifier> trackedInfo() =
+        analyticsExtension.events.filterIsInstance<T>().map { it.info }
+
+    companion object {
+        @JvmField
+        @RegisterExtension
+        val analyticsExtension = AnalyticsTestExtension()
+
+        private const val AUTHORITY = "mega.privacy.android.app.providers.fileprovider"
+        private const val COPY_URI = "content://mega.privacy.android.app.providers.fileprovider/song.mp3"
     }
 }

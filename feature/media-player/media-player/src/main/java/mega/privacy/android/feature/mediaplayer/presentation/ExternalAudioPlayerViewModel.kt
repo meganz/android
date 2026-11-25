@@ -4,6 +4,7 @@ import android.content.Intent
 import android.net.Uri
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
 import dagger.assisted.Assisted
 import dagger.assisted.AssistedFactory
 import dagger.assisted.AssistedInject
@@ -11,10 +12,15 @@ import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.launch
+import mega.privacy.android.analytics.Analytics
+import mega.privacy.android.domain.usecase.login.IsUserLoggedInUseCase
 import mega.privacy.android.feature.mediaplayer.navigation.AudioPlayerLaunchSourceHolder
+import mega.privacy.android.feature.mediaplayer.presentation.mapper.ExternalAudioFileTypeMapper
 import mega.privacy.android.feature.mediaplayer.presentation.model.ExternalAudioPlayerUiState
 import mega.privacy.android.navigation.destination.ExternalAudioPlayerNavKey
 import mega.privacy.android.shared.nodes.model.NodeSourceTypeInt.EXTERNAL_FILE_ADAPTER
+import mega.privacy.mobile.analytics.event.ExternalAudioOpenedEvent
 import java.io.File
 import java.util.UUID
 
@@ -34,6 +40,8 @@ import java.util.UUID
 internal class ExternalAudioPlayerViewModel @AssistedInject constructor(
     private val savedStateHandle: SavedStateHandle,
     private val launchSourceHolder: AudioPlayerLaunchSourceHolder,
+    private val isUserLoggedInUseCase: IsUserLoggedInUseCase,
+    externalAudioFileTypeMapper: ExternalAudioFileTypeMapper,
     @Assisted private val key: ExternalAudioPlayerNavKey,
 ) : ViewModel() {
 
@@ -43,6 +51,18 @@ internal class ExternalAudioPlayerViewModel @AssistedInject constructor(
      * UI state
      */
     val uiState: StateFlow<ExternalAudioPlayerUiState> = _uiState.asStateFlow()
+
+    init {
+        // `KEY_OPEN_TRACKED` is saved, so that the ViewModel that is recreated after process death
+        // does not send `ExternalAudioOpenedEvent` again when the user opens the file only once.
+        if (savedStateHandle.get<Boolean>(KEY_OPEN_TRACKED) != true) {
+            savedStateHandle[KEY_OPEN_TRACKED] = true
+            val fileType = externalAudioFileTypeMapper(File(key.localFilePath).name)
+            viewModelScope.launch {
+                Analytics.tracker.trackEvent(ExternalAudioOpenedEvent(fileType, isLoggedIn()))
+            }
+        }
+    }
 
     /**
      * Stores the launch of the copy for the player, and returns its id.
@@ -65,6 +85,9 @@ internal class ExternalAudioPlayerViewModel @AssistedInject constructor(
         putExtra(URL_LOCAL_FILE_PATH, key.localFilePath)
     }
 
+    private suspend fun isLoggedIn(): Boolean =
+        runCatching { isUserLoggedInUseCase() }.getOrDefault(false)
+
     /**
      * Factory for [ExternalAudioPlayerViewModel]
      */
@@ -78,6 +101,7 @@ internal class ExternalAudioPlayerViewModel @AssistedInject constructor(
 
     private companion object {
         const val KEY_LAUNCH_ID = "external_audio_launch_id"
+        const val KEY_OPEN_TRACKED = "external_audio_open_tracked"
 
         // Intent extra keys. They must match the values in :app Constants, because the audio
         // player service in :app reads them.

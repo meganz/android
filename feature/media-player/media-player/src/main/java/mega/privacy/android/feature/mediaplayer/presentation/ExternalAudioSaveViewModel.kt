@@ -12,11 +12,14 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
+import mega.privacy.android.analytics.Analytics
 import mega.privacy.android.domain.usecase.file.GetFileUriUseCase
 import mega.privacy.android.domain.usecase.login.IsUserLoggedInUseCase
+import mega.privacy.android.feature.mediaplayer.presentation.mapper.ExternalAudioFileTypeMapper
 import mega.privacy.android.feature.mediaplayer.presentation.model.ExternalAudioSaveRequest
 import mega.privacy.android.navigation.contract.queue.snackbar.SnackbarEventQueue
 import mega.privacy.android.shared.resources.R as sharedR
+import mega.privacy.mobile.analytics.event.ExternalAudioSaveToCloudDriveTappedEvent
 import timber.log.Timber
 import java.io.File
 import javax.inject.Inject
@@ -33,6 +36,8 @@ internal class ExternalAudioSaveViewModel @Inject constructor(
     private val getFileUriUseCase: GetFileUriUseCase,
     private val isUserLoggedInUseCase: IsUserLoggedInUseCase,
     private val snackbarEventQueue: SnackbarEventQueue,
+    private val externalAudioUploadStartedTracker: ExternalAudioUploadStartedTracker,
+    private val externalAudioFileTypeMapper: ExternalAudioFileTypeMapper,
 ) : ViewModel() {
 
     private val _saveEvent =
@@ -49,19 +54,29 @@ internal class ExternalAudioSaveViewModel @Inject constructor(
     /**
      * Requests the upload of the copy at [copyPath].
      *
+     * The upload starts later, when the user selects the destination folder. Because of this,
+     * [ExternalAudioUploadStartedTracker] sends the upload started event when the first upload of
+     * the copy starts.
+     *
      * @param copyPath the path of the copy that the player plays
      * @param fileProviderAuthority the authority of the app FileProvider
      */
     fun onSaveToMegaClick(copyPath: String, fileProviderAuthority: String) {
         if (saveJob?.isActive == true) return
+        val fileType = externalAudioFileTypeMapper(File(copyPath).name)
         saveJob = viewModelScope.launch {
+            val isLoggedIn = isLoggedIn()
+            Analytics.tracker.trackEvent(
+                ExternalAudioSaveToCloudDriveTappedEvent(fileType, isLoggedIn)
+            )
             runCatching {
                 val copy = File(copyPath).takeIf { it.exists() }
                     ?: throw IllegalStateException("The copy of the external audio file is missing")
                 getFileUriUseCase(copy, fileProviderAuthority)
             }.onSuccess { copyUri ->
+                externalAudioUploadStartedTracker.track(copyPath, copyUri, fileType)
                 _saveEvent.value = triggered(
-                    ExternalAudioSaveRequest(copyUri = copyUri, isLoggedIn = isLoggedIn())
+                    ExternalAudioSaveRequest(copyUri = copyUri, isLoggedIn = isLoggedIn)
                 )
             }.onFailure {
                 if (it is CancellationException) throw it
