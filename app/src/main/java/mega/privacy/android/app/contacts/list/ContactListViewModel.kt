@@ -285,9 +285,6 @@ internal class ContactListViewModel @Inject constructor(
             }.onSuccess { call ->
                 call?.apply {
                     CallUtil.addChecksForACall(chatId, hasLocalVideo)
-                    if (isOutgoing) {
-                        chatManagement.setRequestSentCall(call.callId, isRequestSent = true)
-                    }
 
                     CallUtil.openMeetingWithAudioOrVideo(
                         context,

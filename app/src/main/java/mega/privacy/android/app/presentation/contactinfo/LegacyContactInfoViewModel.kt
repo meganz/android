@@ -434,7 +434,6 @@ class LegacyContactInfoViewModel @Inject constructor(
      */
     private fun openCurrentCall(call: ChatCall) {
         chatManagement.setSpeakerStatus(call.chatId, call.hasLocalVideo)
-        chatManagement.setRequestSentCall(call.callId, call.isOutgoing)
         callServiceStarter(call.chatId)
         _uiState.update {
             it.copy(

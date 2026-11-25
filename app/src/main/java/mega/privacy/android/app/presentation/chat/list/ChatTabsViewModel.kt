@@ -422,7 +422,6 @@ class ChatTabsViewModel @Inject constructor(
      */
     private fun openCurrentCall(call: ChatCall, enablePasscode: () -> Unit) {
         chatManagement.setSpeakerStatus(call.chatId, false)
-        chatManagement.setRequestSentCall(call.callId, call.isOutgoing)
         enablePasscode()
         callServiceStarter(call.chatId)
         getChatCallUpdates(call.chatId)

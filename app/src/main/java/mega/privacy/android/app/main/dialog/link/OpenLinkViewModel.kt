@@ -263,7 +263,6 @@ internal class OpenLinkViewModel @AssistedInject constructor(
      */
     private fun openCall(call: ChatCall) {
         chatManagement.setSpeakerStatus(call.chatId, call.hasLocalVideo)
-        chatManagement.setRequestSentCall(call.callId, call.isOutgoing)
         CallUtil.openMeetingInProgress(
             applicationContext,
             call.chatId,

@@ -791,9 +791,6 @@ class ChatInfoViewModel @Inject constructor(
                     call?.let {
                         Timber.d("Call started")
                         CallUtil.addChecksForACall(call.chatId, false)
-                        if (call.isOutgoing) {
-                            chatManagement.setRequestSentCall(call.callId, true)
-                        }
                         callServiceStarter(chatCallId)
                         openChatCall(call.chatId)
                     }

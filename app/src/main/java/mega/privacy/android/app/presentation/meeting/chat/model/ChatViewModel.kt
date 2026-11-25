@@ -1057,7 +1057,6 @@ class ChatViewModel @Inject constructor(
     private fun setCallReady(call: ChatCall?) {
         call?.let {
             chatManagement.setSpeakerStatus(call.chatId, call.hasLocalVideo)
-            chatManagement.setRequestSentCall(call.callId, call.isOutgoing)
             _state.update { state ->
                 state.copy(callInThisChat = call, isStartingCall = true)
             }

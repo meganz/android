@@ -1933,7 +1933,6 @@ internal class ChatViewModelTest {
 
         if (success) {
             verify(chatManagement).setSpeakerStatus(chatId, video)
-            verify(chatManagement).setRequestSentCall(callId, true)
             verifyNoMoreInteractions(chatManagement)
             underTest.state.test {
                 val actual = awaitItem()
@@ -2034,7 +2033,6 @@ internal class ChatViewModelTest {
             assertThat(awaitItem().isStartingCall).isTrue()
         }
         verify(chatManagement).setSpeakerStatus(chatId, call.hasLocalVideo)
-        verify(chatManagement).setRequestSentCall(callId, true)
         verifyNoMoreInteractions(chatManagement)
     }
 
@@ -2114,7 +2112,6 @@ internal class ChatViewModelTest {
             assertThat(awaitItem().isStartingCall).isTrue()
         }
         verify(chatManagement).setSpeakerStatus(chatId, call.hasLocalVideo)
-        verify(chatManagement).setRequestSentCall(callId, true)
         verifyNoMoreInteractions(chatManagement)
     }
 

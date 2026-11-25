@@ -391,9 +391,6 @@ class GroupChatInfoViewModel @Inject constructor(
             }.onSuccess { call ->
                 call?.apply {
                     CallUtil.addChecksForACall(chatId, hasLocalVideo)
-                    if (isOutgoing) {
-                        chatManagement.setRequestSentCall(callId, isRequestSent = true)
-                    }
 
                     openMeetingWithAudioOrVideo(
                         applicationContext,
