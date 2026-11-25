@@ -238,13 +238,18 @@ fun CreateNewAlbumDialog(
             }
         },
         confirmButton = {
+            // An empty name is accepted because the caller uses the suggested name.
+            // A name with only whitespace is not accepted, the same as on iOS and the web client.
+            val isPositiveButtonEnabled = textState.isEmpty() || textState.isNotBlank()
             Button(
                 onClick = {
 
                     onDialogPositiveButtonClicked(textState)
                 },
+                enabled = isPositiveButtonEnabled,
                 colors = ButtonDefaults.buttonColors(
                     backgroundColor = Color.Transparent,
+                    disabledBackgroundColor = Color.Transparent,
                 ),
                 modifier = Modifier.padding(all = 0.dp),
                 elevation = ButtonDefaults.elevation(
@@ -257,7 +262,7 @@ fun CreateNewAlbumDialog(
             ) {
                 MegaText(
                     text = stringResource(id = positiveButtonTextResID),
-                    textColor = TextColor.Primary
+                    textColor = if (isPositiveButtonEnabled) TextColor.Primary else TextColor.Disabled
                 )
             }
         },

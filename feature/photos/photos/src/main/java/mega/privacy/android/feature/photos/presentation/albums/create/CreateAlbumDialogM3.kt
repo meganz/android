@@ -15,6 +15,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import de.palm.composestateevents.EventEffect
 import de.palm.composestateevents.StateEventWithContentTriggered
 import mega.android.core.ui.components.dialogs.BasicInputDialog
+import mega.android.core.ui.components.dialogs.MegaDialogProperties
 import mega.android.core.ui.preview.CombinedThemePreviews
 import mega.android.core.ui.theme.AndroidThemeForPreviews
 import mega.privacy.android.navigation.destination.CreateAlbumDialogNavKey
@@ -57,7 +58,7 @@ fun CreateAlbumDialogM3(
 }
 
 @Composable
-private fun CreateAlbumDialogBody(
+internal fun CreateAlbumDialogBody(
     placeholder: String,
     errorText: String?,
     onConfirm: (String) -> Unit,
@@ -95,6 +96,12 @@ private fun CreateAlbumDialogBody(
             errorText = errorText,
             placeholder = placeholder,
             capitalization = KeyboardCapitalization.Sentences,
+            // An empty name is accepted because `CreateAlbumDialogViewModel.createAlbum` replaces it
+            // with the next default album name. A name with only whitespace is not accepted, the same
+            // as on iOS and the web client.
+            dialogProperties = MegaDialogProperties.default.copy(
+                isPositiveButtonEnabled = albumName.text.isEmpty() || albumName.text.isNotBlank(),
+            ),
         )
     }
 }
