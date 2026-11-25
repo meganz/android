@@ -342,9 +342,6 @@ class CallChangesObserver @Inject constructor(
                     (room.isGroup || room.isMeeting || session.peerId != getMyUserHandleUseCase())
                 ) {
                     Timber.d("Session is in progress")
-                    callAndSession.call?.let {
-                        chatManagement.setRequestSentCall(it.callId, false)
-                    }
                     rtcAudioManagerGateway.stopIncomingCallAlert(chatId)
                     rtcAudioManagerGateway.updateRTCAudioMangerTypeStatus(Constants.AUDIO_MANAGER_CALL_IN_PROGRESS)
                 }
@@ -543,8 +540,6 @@ class CallChangesObserver @Inject constructor(
         chatManagement.setOpeningMeetingLink(chatId, false)
         wakeLock?.takeIf { it.isHeld }?.release()
         chatManagement.removeNotificationShown(chatId)
-
-        chatManagement.setRequestSentCall(callId, false)
 
         try {
             if (endCallReason == EndCallReason.NoAnswer && !isIgnored && !isOutgoing) {

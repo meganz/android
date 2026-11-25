@@ -1530,9 +1530,6 @@ class MeetingActivityViewModel @Inject constructor(
             }.onSuccess { chatCall ->
                 chatCall?.apply {
                     chatManagement.setSpeakerStatus(chatId, hasLocalVideo)
-                    if (isOutgoing) {
-                        chatManagement.setRequestSentCall(callId, isRequestSent = true)
-                    }
                     _state.update {
                         it.copy(
                             startedMeetingChatId = chatId
@@ -1927,7 +1924,6 @@ class MeetingActivityViewModel @Inject constructor(
                             finishMeetingActivity()
                         } else {
                             chatManagement.setSpeakerStatus(chatCall.chatId, speakerAudio)
-                            chatManagement.setRequestSentCall(chatCall.callId, false)
                             CallUtil.clearIncomingCallNotification(chatCall.callId)
 
                             val actionString = if (enableVideo) {

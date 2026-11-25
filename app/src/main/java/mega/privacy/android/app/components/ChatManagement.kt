@@ -98,9 +98,6 @@ class ChatManagement @Inject constructor(
     // List of chats with speaker activated in the call
     private val hashMapSpeaker = HashMap<Long, Boolean>()
 
-    // List of outgoing calls
-    private val hashMapOutgoingCall = HashMap<Long, Boolean>()
-
     // List of chats in which a meeting is being opened via a link
     private val hashOpeningMeetingLink = HashMap<Long, Boolean>()
 
@@ -313,30 +310,6 @@ class ChatManagement @Inject constructor(
                 removeChatOpeningWithLinkUseCase(chatId)
             }
         }
-    }
-
-    /**
-     * Check if a call request has been sent
-     *
-     * @param callId ID of the call to check
-     * @return True if the call request has been sent or false otherwise
-     */
-    fun isRequestSent(callId: Long) =
-        if (hashMapOutgoingCall.containsKey(callId) && hashMapOutgoingCall[callId] != null) {
-            hashMapOutgoingCall[callId]!!
-        } else {
-            false
-        }
-
-    /**
-     * Set if a call request has been sent
-     *
-     * @param callId The call ID
-     * @param isRequestSent True if the call request has been sent or false otherwise
-     */
-    fun setRequestSentCall(callId: Long, isRequestSent: Boolean) {
-        if (isRequestSent(callId) == isRequestSent) return
-        hashMapOutgoingCall[callId] = isRequestSent
     }
 
     /**

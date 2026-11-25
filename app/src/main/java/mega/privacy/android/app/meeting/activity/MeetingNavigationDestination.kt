@@ -134,10 +134,6 @@ fun EntryProviderScope<NavKey>.legacyMeetingScreen(
                             CallUtil.clearIncomingCallNotification(meetingInfo.callId)
                         }
                         chatMgmt.setSpeakerStatus(key.chatId, meetingInfo.hasLocalVideo)
-                        chatMgmt.setRequestSentCall(
-                            meetingInfo.callId,
-                            meetingInfo.isOutgoing
-                        )
                         callServiceStarter(key.chatId)
 
                         setAction(MeetingActivity.MEETING_ACTION_IN)
@@ -148,7 +144,6 @@ fun EntryProviderScope<NavKey>.legacyMeetingScreen(
                     is MeetingNavKeyInfo.StartOutgoingCall -> {
                         val chatMgmt = chatManagement.get()
                         chatMgmt.setSpeakerStatus(key.chatId, meetingInfo.isVideoEnable)
-                        meetingInfo.callId?.let { chatMgmt.setRequestSentCall(it, true) }
                         callServiceStarter(key.chatId)
 
                         setAction(MeetingActivity.MEETING_ACTION_IN)
