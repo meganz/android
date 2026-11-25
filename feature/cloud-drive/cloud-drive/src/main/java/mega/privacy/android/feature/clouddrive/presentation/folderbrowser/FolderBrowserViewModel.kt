@@ -58,6 +58,7 @@ import mega.privacy.android.domain.usecase.folderpreference.SetFolderViewTypeUse
 import mega.privacy.android.domain.usecase.login.MonitorFetchNodesFinishUseCase
 import mega.privacy.android.domain.usecase.network.MonitorOfflineModeEnabledUseCase
 import mega.privacy.android.domain.usecase.node.GetFolderChildInfoUseCase
+import mega.privacy.android.domain.usecase.node.backup.GetDeviceFolderNameUseCase
 import mega.privacy.android.domain.usecase.node.GetNodeListPageUseCase
 import mega.privacy.android.domain.usecase.node.GetNodeSourceParentIdUseCase
 import mega.privacy.android.domain.usecase.node.HandleToBase64UseCase
@@ -128,6 +129,7 @@ class FolderBrowserViewModel @AssistedInject constructor(
     private val getFeatureFlagValueUseCase: GetFeatureFlagValueUseCase,
     nodeSourceUiPolicyRegistry: NodeSourceUiPolicyRegistry,
     nodeSourcePolicyRegistry: NodeSourcePolicyRegistry,
+    private val getDeviceFolderNameUseCase: GetDeviceFolderNameUseCase,
     @Assisted private val args: Args,
 ) : ViewModel() {
 
@@ -433,11 +435,15 @@ class FolderBrowserViewModel @AssistedInject constructor(
         getNodeInfoByIdUseCase(folderId)
     }.logAndSwallowExceptions().getOrNull()?.let { nodeInfo ->
         if (nodeInfo.isNodeKeyDecrypted) {
-            LocalizedText.Literal(nodeInfo.name)
+            LocalizedText.Literal(getDeviceFolderName(folderId) ?: nodeInfo.name)
         } else {
             LocalizedText.StringRes(resId = sharedR.string.shared_items_verify_credentials_undecrypted_folder)
         }
     } ?: uiState.value.title
+
+    private suspend fun getDeviceFolderName(folderId: NodeId): String? = runCatching {
+        getDeviceFolderNameUseCase(folderId)
+    }.logAndSwallowExceptions().getOrNull()
 
     private suspend fun shouldShowContactNotVerifiedBanner(
         folderId: NodeId,

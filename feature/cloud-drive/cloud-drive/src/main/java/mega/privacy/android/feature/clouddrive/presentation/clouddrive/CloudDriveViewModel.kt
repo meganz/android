@@ -57,6 +57,7 @@ import mega.privacy.android.domain.entity.preference.ViewType
 import mega.privacy.android.domain.entity.shares.AccessPermission
 import mega.privacy.android.domain.featuretoggle.ApiFeatures
 import mega.privacy.android.domain.usecase.GetNodeInfoByIdUseCase
+import mega.privacy.android.domain.usecase.node.backup.GetDeviceFolderNameUseCase
 import mega.privacy.android.domain.usecase.GetRootNodeIdUseCase
 import mega.privacy.android.domain.usecase.RootNodeExistsUseCase
 import mega.privacy.android.domain.usecase.featureflag.GetFeatureFlagValueUseCase
@@ -160,6 +161,7 @@ class CloudDriveViewModel @AssistedInject constructor(
     private val nodeSourceUiPolicyRegistry: NodeSourceUiPolicyRegistry,
     private val monitorOfflineModeEnabledUseCase: MonitorOfflineModeEnabledUseCase,
     private val getFeatureFlagValueUseCase: GetFeatureFlagValueUseCase,
+    private val getDeviceFolderNameUseCase: GetDeviceFolderNameUseCase,
     @Assisted private val args: Args,
 ) : ViewModel() {
 
@@ -419,13 +421,19 @@ class CloudDriveViewModel @AssistedInject constructor(
         if (nodeInfo?.isNodeKeyDecrypted == false) {
             LocalizedText.StringRes(resId = sharedR.string.shared_items_verify_credentials_undecrypted_folder)
         } else {
-            LocalizedText.Literal(nodeInfo?.name ?: "")
+            LocalizedText.Literal(getDeviceFolderName() ?: nodeInfo?.name ?: "")
         }
     }.onFailure {
         Timber.e(it, "Failed to get node name for title update")
     }.getOrDefault(
         LocalizedText.Literal("")
     )
+
+    private suspend fun getDeviceFolderName(): String? = runCatching {
+        getDeviceFolderNameUseCase(args.currentFolderId)
+    }.onFailure {
+        Timber.e(it, "Failed to get the device name for the title")
+    }.getOrNull()
 
     private fun getHiddenNodesSettingsFlow(): Flow<Pair<Boolean, Boolean>> = combine(
         monitorHiddenNodesEnabledUseCase()

@@ -38,6 +38,7 @@ import mega.privacy.android.domain.entity.preference.ViewType
 import mega.privacy.android.domain.entity.shares.AccessPermission
 import mega.privacy.android.domain.featuretoggle.ApiFeatures
 import mega.privacy.android.domain.usecase.GetNodeInfoByIdUseCase
+import mega.privacy.android.domain.usecase.node.backup.GetDeviceFolderNameUseCase
 import mega.privacy.android.domain.usecase.featureflag.GetFeatureFlagValueUseCase
 import mega.privacy.android.domain.usecase.network.MonitorOfflineModeEnabledUseCase
 import mega.privacy.android.domain.usecase.GetRootNodeIdUseCase
@@ -142,6 +143,7 @@ class CloudDriveViewModelTest {
         NodeSourceUiPolicyRegistryImpl(BuiltInNodeSourceUiPolicies.policies)
     private val monitorOfflineModeEnabledUseCase = mock<MonitorOfflineModeEnabledUseCase>()
     private val getFeatureFlagValueUseCase = mock<GetFeatureFlagValueUseCase>()
+    private val getDeviceFolderNameUseCase = mock<GetDeviceFolderNameUseCase>()
     private val offlineMode = MutableStateFlow(false)
     private lateinit var testScheduler: TestCoroutineScheduler
 
@@ -203,6 +205,7 @@ class CloudDriveViewModelTest {
             setFolderSortOrderUseCase,
             monitorOfflineModeEnabledUseCase,
             getFeatureFlagValueUseCase,
+            getDeviceFolderNameUseCase,
         )
         Analytics.initialise(null)
     }
@@ -252,6 +255,7 @@ class CloudDriveViewModelTest {
             nodeSourceUiPolicyRegistry = nodeSourceUiPolicyRegistry,
             monitorOfflineModeEnabledUseCase = monitorOfflineModeEnabledUseCase,
             getFeatureFlagValueUseCase = getFeatureFlagValueUseCase,
+            getDeviceFolderNameUseCase = getDeviceFolderNameUseCase,
             args = args,
         )
     }
@@ -443,6 +447,17 @@ class CloudDriveViewModelTest {
         underTest.uiState.test {
             val updatedState = awaitDataState()
             assertThat(updatedState.title).isEqualTo(LocalizedText.Literal(nodeName))
+        }
+    }
+
+    @Test
+    fun `test that title is the device name when the folder is a device folder`() = runTest {
+        setupTestData(emptyList())
+        whenever(getDeviceFolderNameUseCase(folderNodeId)).thenReturn("OnePlus")
+        val underTest = createViewModel()
+        advanceUntilIdle()
+        underTest.uiState.test {
+            assertThat(awaitDataState().title).isEqualTo(LocalizedText.Literal("OnePlus"))
         }
     }
 

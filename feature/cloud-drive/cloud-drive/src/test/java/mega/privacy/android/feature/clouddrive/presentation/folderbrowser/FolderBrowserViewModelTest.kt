@@ -35,6 +35,7 @@ import mega.privacy.android.domain.featuretoggle.ApiFeatures
 import mega.privacy.android.domain.node.BuiltInNodeSourcePolicies
 import mega.privacy.android.domain.node.NodeSourcePolicyRegistryImpl
 import mega.privacy.android.domain.usecase.GetNodeInfoByIdUseCase
+import mega.privacy.android.domain.usecase.node.backup.GetDeviceFolderNameUseCase
 import mega.privacy.android.domain.usecase.featureflag.GetFeatureFlagValueUseCase
 import mega.privacy.android.domain.usecase.network.MonitorOfflineModeEnabledUseCase
 import mega.privacy.android.domain.usecase.RootNodeExistsUseCase
@@ -138,6 +139,7 @@ class FolderBrowserViewModelTest {
     private val setFolderSortOrderUseCase = mock<SetFolderSortOrderUseCase>()
     private val monitorOfflineModeEnabledUseCase = mock<MonitorOfflineModeEnabledUseCase>()
     private val getFeatureFlagValueUseCase = mock<GetFeatureFlagValueUseCase>()
+    private val getDeviceFolderNameUseCase = mock<GetDeviceFolderNameUseCase>()
     private val nodeSourceUiPolicyRegistry =
         NodeSourceUiPolicyRegistryImpl(BuiltInNodeSourceUiPolicies.policies)
     private val nodeSourcePolicyRegistry =
@@ -171,6 +173,7 @@ class FolderBrowserViewModelTest {
             monitorSortCloudOrderUseCase, handleToBase64UseCase,
             monitorFolderViewTypeUseCase, monitorFolderSortOrderUseCase, setFolderViewTypeUseCase,
             setFolderSortOrderUseCase, monitorOfflineModeEnabledUseCase, getFeatureFlagValueUseCase,
+            getDeviceFolderNameUseCase,
         )
         pageRequests.clear()
         failNextPage = false
@@ -202,6 +205,7 @@ class FolderBrowserViewModelTest {
         wheneverBlocking { getNodeSourceParentIdUseCase(any(), any()) }.thenReturn(rootId)
         val folderInfo = nodeInfo("Test folder", decrypted = true)
         wheneverBlocking { getNodeInfoByIdUseCase(any()) }.thenReturn(folderInfo)
+        wheneverBlocking { getDeviceFolderNameUseCase(any()) }.thenReturn(null)
         wheneverBlocking { getNodeAccessPermission(any()) }.thenReturn(AccessPermission.OWNER)
         wheneverBlocking { isNodeInBackupsUseCase(any()) }.thenReturn(false)
         whenever(monitorNodeUpdatesByIdUseCase(any(), any(), any())).thenReturn(nodeUpdates)
@@ -313,6 +317,7 @@ class FolderBrowserViewModelTest {
         getFeatureFlagValueUseCase = getFeatureFlagValueUseCase,
         nodeSourceUiPolicyRegistry = nodeSourceUiPolicyRegistry,
         nodeSourcePolicyRegistry = nodeSourcePolicyRegistry,
+        getDeviceFolderNameUseCase = getDeviceFolderNameUseCase,
         args = FolderBrowserViewModel.Args(
             currentFolderId = currentFolderId,
             title = LocalizedText.Literal("Initial"),
@@ -872,6 +877,19 @@ class FolderBrowserViewModelTest {
                 includeMediaCount = eq(true),
             )
         }
+
+    @Test
+    fun `test that the title is the device name when the folder is a device folder`() = runTest {
+        val deviceFolderInfo = nodeInfo("WpLfcjlbW0yT1EyV", decrypted = true)
+        wheneverBlocking { getNodeInfoByIdUseCase(any()) }.thenReturn(deviceFolderInfo)
+        wheneverBlocking { getDeviceFolderNameUseCase(folderId) }.thenReturn("OnePlus")
+
+        val underTest = createViewModel()
+        observe(underTest)
+        advanceUntilIdle()
+
+        assertThat(underTest.uiState.value.title).isEqualTo(LocalizedText.Literal("OnePlus"))
+    }
 
     @Test
     fun `test that an Attributes update refreshes the title and write permission`() = runTest {
