@@ -15,10 +15,12 @@ import javax.inject.Inject
 /**
  * Extract the gps coordinates from the file and assign `latitude` and `longitude`
  * to the [CameraUploadsRecord]
- * This operation is only needed if the records does not exists yet in the cloud
+ * This operation is only needed if the records does not exists yet in the cloud.
+ * The coordinates of photos are not extracted when the location tags are disabled.
  */
 class ExtractGpsCoordinatesUseCase @Inject constructor(
     private val getGPSCoordinatesUseCase: GetGPSCoordinatesUseCase,
+    private val areLocationTagsEnabledUseCase: AreLocationTagsEnabledUseCase,
 ) {
     /**
      * Extract the gps coordinates from the file corresponding to the [CameraUploadsRecord]
@@ -31,11 +33,14 @@ class ExtractGpsCoordinatesUseCase @Inject constructor(
         recordList: List<CameraUploadsRecord>,
     ): List<CameraUploadsRecord> = coroutineScope {
         val semaphore = Semaphore(4)
+        val locationTagsDisabled = !areLocationTagsEnabledUseCase()
         return@coroutineScope recordList.map { record ->
             async {
                 semaphore.withPermit {
                     yield()
-                    if (record.existingNodeId == null) {
+                    val skipPhotoCoordinates =
+                        record.type == CameraUploadsRecordType.TYPE_PHOTO && locationTagsDisabled
+                    if (record.existingNodeId == null && !skipPhotoCoordinates) {
                         runCatching {
                             getGPSCoordinatesUseCase(
                                 UriPath(record.filePath),

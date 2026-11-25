@@ -2,6 +2,7 @@ package mega.privacy.android.domain.usecase.camerauploads
 
 import com.google.common.truth.Truth.assertThat
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.runTest
 import mega.privacy.android.domain.entity.CameraUploadsRecordType
 import mega.privacy.android.domain.entity.camerauploads.CameraUploadFolderType
@@ -27,6 +28,7 @@ class ExtractGpsCoordinatesUseCaseTest {
     private lateinit var underTest: ExtractGpsCoordinatesUseCase
 
     private val getGPSCoordinatesUseCase = mock<GetGPSCoordinatesUseCase>()
+    private val areLocationTagsEnabledUseCase = mock<AreLocationTagsEnabledUseCase>()
 
     private val record = CameraUploadsRecord(
         mediaId = 1L,
@@ -45,15 +47,58 @@ class ExtractGpsCoordinatesUseCaseTest {
     fun setUp() {
         underTest = ExtractGpsCoordinatesUseCase(
             getGPSCoordinatesUseCase = getGPSCoordinatesUseCase,
+            areLocationTagsEnabledUseCase = areLocationTagsEnabledUseCase,
         )
     }
 
     @BeforeEach
-    fun resetMocks() {
+    fun resetMocks(): Unit = runBlocking {
         reset(
             getGPSCoordinatesUseCase,
+            areLocationTagsEnabledUseCase,
         )
+        whenever(areLocationTagsEnabledUseCase()).thenReturn(true)
     }
+
+    @Test
+    fun `test that invoke does not extract the gps coordinates of a photo when location tags are disabled`() =
+        runTest {
+            whenever(areLocationTagsEnabledUseCase()).thenReturn(false)
+            val photo = record.copy(type = CameraUploadsRecordType.TYPE_PHOTO, existingNodeId = null)
+
+            val actual = underTest(listOf(photo))
+
+            assertThat(actual[0].latitude).isNull()
+            assertThat(actual[0].longitude).isNull()
+            verifyNoInteractions(getGPSCoordinatesUseCase)
+        }
+
+    @Test
+    fun `test that invoke extracts the gps coordinates of a photo when location tags are enabled`() =
+        runTest {
+            val photo = record.copy(type = CameraUploadsRecordType.TYPE_PHOTO, existingNodeId = null)
+            whenever(getGPSCoordinatesUseCase(UriPath(photo.filePath), false))
+                .thenReturn(Pair(1.0, 2.0))
+
+            val actual = underTest(listOf(photo))
+
+            assertThat(actual[0].latitude).isEqualTo(1.0)
+            assertThat(actual[0].longitude).isEqualTo(2.0)
+        }
+
+    @Test
+    fun `test that invoke extracts the gps coordinates of a video when location tags are disabled`() =
+        runTest {
+            whenever(areLocationTagsEnabledUseCase()).thenReturn(false)
+            val video = record.copy(type = CameraUploadsRecordType.TYPE_VIDEO, existingNodeId = null)
+            whenever(getGPSCoordinatesUseCase(UriPath(video.filePath), true))
+                .thenReturn(Pair(1.0, 2.0))
+
+            val actual = underTest(listOf(video))
+
+            assertThat(actual[0].latitude).isEqualTo(1.0)
+            assertThat(actual[0].longitude).isEqualTo(2.0)
+        }
 
     @ParameterizedTest(name = "when existence of a Node is {0}")
     @ValueSource(booleans = [true, false])

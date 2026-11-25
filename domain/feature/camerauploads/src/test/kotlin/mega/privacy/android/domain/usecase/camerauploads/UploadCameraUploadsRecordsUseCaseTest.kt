@@ -276,9 +276,13 @@ internal class UploadCameraUploadsRecordsUseCaseTest {
 
         private val newNodeId = mock<NodeId>()
 
-        private fun setInput(cameraUploadFolderType: CameraUploadFolderType) {
+        private fun setInput(
+            cameraUploadFolderType: CameraUploadFolderType,
+            type: CameraUploadsRecordType = CameraUploadsRecordType.TYPE_PHOTO,
+        ) {
             record = record1.copy(
                 folderType = cameraUploadFolderType,
+                type = type,
                 existsInTargetNode = false,
                 existingNodeId = existingNodeId,
                 originalFingerprint = "originalFingerprint",
@@ -394,6 +398,48 @@ internal class UploadCameraUploadsRecordsUseCaseTest {
             }
         }
 
+        @ParameterizedTest(name = "when folder type is {0}")
+        @MethodSource("provideParameters")
+        fun `test that copyNode does not set the coordinates to the new node when the record is a photo and location tags are disabled`(
+            cameraUploadFolderType: CameraUploadFolderType,
+        ) = runTest {
+            setInput(cameraUploadFolderType)
+            whenever(areLocationTagsEnabledUseCase()).thenReturn(false)
+            whenever(getNodeGPSCoordinatesUseCase(existingNodeId)).thenReturn(Pair(1.0, 2.0))
+            whenever(copyNodeUseCase(existingNodeId, uploadNodeId, record.generatedFileName))
+                .thenReturn(newNodeId)
+
+            executeUnderTest().collect()
+
+            verify(copyNodeUseCase).invoke(
+                nodeToCopy = existingNodeId,
+                newNodeParent = uploadNodeId,
+                newNodeName = record.generatedFileName,
+            )
+            verifyNoInteractions(getNodeGPSCoordinatesUseCase)
+            verifyNoInteractions(setCoordinatesUseCase)
+        }
+
+        @ParameterizedTest(name = "when folder type is {0}")
+        @MethodSource("provideParameters")
+        fun `test that copyNode sets the coordinates to the new node when the record is a video and location tags are disabled`(
+            cameraUploadFolderType: CameraUploadFolderType,
+        ) = runTest {
+            setInput(cameraUploadFolderType, CameraUploadsRecordType.TYPE_VIDEO)
+            whenever(areLocationTagsEnabledUseCase()).thenReturn(false)
+            whenever(getNodeGPSCoordinatesUseCase(existingNodeId)).thenReturn(Pair(1.0, 2.0))
+            whenever(copyNodeUseCase(existingNodeId, uploadNodeId, record.generatedFileName))
+                .thenReturn(newNodeId)
+
+            executeUnderTest().collect()
+
+            verify(setCoordinatesUseCase).invoke(
+                nodeId = newNodeId,
+                latitude = 1.0,
+                longitude = 2.0,
+            )
+        }
+
         private fun provideParameters() = Stream.of(
             Arguments.of(CameraUploadFolderType.Primary),
             Arguments.of(CameraUploadFolderType.Secondary),
@@ -413,11 +459,19 @@ internal class UploadCameraUploadsRecordsUseCaseTest {
         }
         private var uploadEvents = flowOf(transferStartEvent, transferFinishedEvent)
 
-        private fun setInput(cameraUploadFolderType: CameraUploadFolderType) {
+        private fun setInput(
+            cameraUploadFolderType: CameraUploadFolderType,
+            type: CameraUploadsRecordType = CameraUploadsRecordType.TYPE_PHOTO,
+            latitude: Double? = 0.0,
+            longitude: Double? = 0.0,
+        ) {
             record = record1.copy(
                 folderType = cameraUploadFolderType,
+                type = type,
                 existsInTargetNode = false,
                 existingNodeId = null,
+                latitude = latitude,
+                longitude = longitude,
             )
             cameraUploadsRecords = listOf(record)
             uploadNodeId = getUploadNodeId(cameraUploadFolderType)
@@ -723,6 +777,92 @@ internal class UploadCameraUploadsRecordsUseCaseTest {
                 latitude = 0.0F.toDouble(),
                 longitude = 0.0F.toDouble(),
             )
+        }
+
+        @ParameterizedTest(name = "when folder type is {0}")
+        @MethodSource("provideParameters")
+        fun `test that the gps coordinates are not set when the uploaded record is a photo and location tags are disabled`(
+            cameraUploadFolderType: CameraUploadFolderType,
+        ) = runTest {
+            setInput(cameraUploadFolderType, latitude = 1.0, longitude = 2.0)
+            whenever(areLocationTagsEnabledUseCase()).thenReturn(false)
+            whenever(
+                createTempFileAndRemoveCoordinatesUseCase(
+                    tempRoot,
+                    record.filePath,
+                    record.tempFilePath,
+                    record.timestamp
+                )
+            ).thenReturn(record.tempFilePath)
+            whenever(fileSystemRepository.doesFileExist(record.tempFilePath)).thenReturn(true)
+            whenever(fileSystemRepository.doesFileExist(record.filePath)).thenReturn(true)
+            mockStartUploadUseCase(record.tempFilePath)
+            whenever(deleteThumbnailUseCase(transferFinished.nodeHandle)).thenReturn(true)
+            whenever(deletePreviewUseCase(transferFinished.nodeHandle)).thenReturn(true)
+            whenever(getNodeByIdUseCase(NodeId(transferFinished.nodeHandle)))
+                .thenReturn(transferFinishedNode)
+
+            executeUnderTest().collect()
+
+            verify(setOriginalFingerprintUseCase).invoke(
+                nodeId = NodeId(transferFinished.nodeHandle),
+                originalFingerprint = record.originalFingerprint,
+            )
+            verifyNoInteractions(setCoordinatesUseCase)
+        }
+
+        @ParameterizedTest(name = "when folder type is {0}")
+        @MethodSource("provideParameters")
+        fun `test that the gps coordinates are set when the uploaded record is a video and location tags are disabled`(
+            cameraUploadFolderType: CameraUploadFolderType,
+        ) = runTest {
+            setInput(
+                cameraUploadFolderType = cameraUploadFolderType,
+                type = CameraUploadsRecordType.TYPE_VIDEO,
+                latitude = 1.0,
+                longitude = 2.0,
+            )
+            whenever(areLocationTagsEnabledUseCase()).thenReturn(false)
+            whenever(getUploadVideoQualityUseCase()).thenReturn(VideoQuality.ORIGINAL)
+            whenever(fileSystemRepository.doesFileExist(record.tempFilePath)).thenReturn(false)
+            whenever(fileSystemRepository.doesFileExist(record.filePath)).thenReturn(true)
+            mockStartUploadUseCase()
+            whenever(deleteThumbnailUseCase(transferFinished.nodeHandle)).thenReturn(true)
+            whenever(deletePreviewUseCase(transferFinished.nodeHandle)).thenReturn(true)
+            whenever(getNodeByIdUseCase(NodeId(transferFinished.nodeHandle)))
+                .thenReturn(transferFinishedNode)
+
+            executeUnderTest().collect()
+
+            verify(setCoordinatesUseCase).invoke(
+                nodeId = NodeId(transferFinished.nodeHandle),
+                latitude = 1.0,
+                longitude = 2.0,
+            )
+        }
+
+        @ParameterizedTest(name = "when folder type is {0}")
+        @MethodSource("provideParameters")
+        fun `test that the gps coordinates are not set when the uploaded record has no gps coordinates`(
+            cameraUploadFolderType: CameraUploadFolderType,
+        ) = runTest {
+            setInput(cameraUploadFolderType, latitude = null, longitude = null)
+            whenever(areLocationTagsEnabledUseCase()).thenReturn(true)
+            whenever(fileSystemRepository.doesFileExist(record.tempFilePath)).thenReturn(false)
+            whenever(fileSystemRepository.doesFileExist(record.filePath)).thenReturn(true)
+            mockStartUploadUseCase()
+            whenever(deleteThumbnailUseCase(transferFinished.nodeHandle)).thenReturn(true)
+            whenever(deletePreviewUseCase(transferFinished.nodeHandle)).thenReturn(true)
+            whenever(getNodeByIdUseCase(NodeId(transferFinished.nodeHandle)))
+                .thenReturn(transferFinishedNode)
+
+            executeUnderTest().collect()
+
+            verify(setOriginalFingerprintUseCase).invoke(
+                nodeId = NodeId(transferFinished.nodeHandle),
+                originalFingerprint = record.originalFingerprint,
+            )
+            verifyNoInteractions(setCoordinatesUseCase)
         }
 
         @ParameterizedTest(name = "when folder type is {0}")

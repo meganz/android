@@ -347,7 +347,11 @@ class UploadCameraUploadsRecordsUseCase @Inject constructor(
 
                                 is TransferEvent.TransferFinishEvent -> {
                                     yield()
-                                    processTransferFinishEvent(record, transferEvent)
+                                    processTransferFinishEvent(
+                                        record = record,
+                                        transferEvent = transferEvent,
+                                        shouldRemoveLocationTags = shouldRemoveLocationTags,
+                                    )
                                         .collect {
                                             trySend(CameraUploadsTransferProgress.Error(record, it))
                                         }
@@ -408,6 +412,8 @@ class UploadCameraUploadsRecordsUseCase @Inject constructor(
                             record = record,
                             existingNodeId = existingNodeId,
                             parentNodeId = parentNodeId,
+                            shouldRemoveLocationTags = record.type == CameraUploadsRecordType.TYPE_PHOTO &&
+                                locationTagsDisabled,
                         ).onFailure {
                             trySend(CameraUploadsTransferProgress.Error(record, it))
                         }
@@ -559,12 +565,14 @@ class UploadCameraUploadsRecordsUseCase @Inject constructor(
      *
      * @param record
      * @param transferEvent
+     * @param shouldRemoveLocationTags true if the gps coordinates must not be set to the node
      *
      * @return a [Flow] of [Throwable] to inform about the failure of one of the operations
      */
     private suspend fun processTransferFinishEvent(
         record: CameraUploadsRecord,
         transferEvent: TransferEvent.TransferFinishEvent,
+        shouldRemoveLocationTags: Boolean,
     ) = channelFlow {
         val nodeId = NodeId(transferEvent.transfer.nodeHandle)
             .takeIf { getNodeByIdUseCase(it) != null }
@@ -581,6 +589,7 @@ class UploadCameraUploadsRecordsUseCase @Inject constructor(
                 ).onFailure { trySend(it) }
             },
             launch {
+                if (shouldRemoveLocationTags) return@launch
                 runCatching {
                     setGpsCoordinatesFromRecord(
                         record = record,
@@ -610,21 +619,25 @@ class UploadCameraUploadsRecordsUseCase @Inject constructor(
      * @param record
      * @param existingNodeId
      * @param parentNodeId
+     * @param shouldRemoveLocationTags true if the gps coordinates must not be set to the new node
      */
     private suspend fun copyNode(
         record: CameraUploadsRecord,
         existingNodeId: NodeId,
         parentNodeId: NodeId,
+        shouldRemoveLocationTags: Boolean,
     ) = runCatching {
         copyNodeUseCase(
             nodeToCopy = existingNodeId,
             newNodeParent = parentNodeId,
             newNodeName = record.generatedFileName,
         ).let { newNodeId ->
-            setGpsCoordinatesFromNode(
-                existingNodeId = existingNodeId,
-                newNodeId = newNodeId,
-            )
+            if (!shouldRemoveLocationTags) {
+                setGpsCoordinatesFromNode(
+                    existingNodeId = existingNodeId,
+                    newNodeId = newNodeId,
+                )
+            }
             setOriginalFingerprint(
                 originalFingerprint = record.originalFingerprint,
                 nodeId = newNodeId,
