@@ -1309,10 +1309,12 @@ private String formatBuildStatsTimestamp(long ms) {
  */
 String checkoutProcessSkill(String skillName) {
     String dir = "${WORKSPACE}/.process-skills"
+    // The empty credential.helper turns off the macOS keychain helper, which cannot open the
+    // locked keychain of the Jenkins user. The token comes from GIT_ASKPASS.
     withCredentials([gitUsernamePassword(credentialsId: 'Gitlab-Access-Token', gitToolName: 'Default')]) {
         sh """
             rm -rf ${dir}
-            git clone --depth 1 --branch main ${env.GITLAB_BASE_URL}/mobile/android/android-process-skills.git ${dir}
+            git -c credential.helper= clone --depth 1 --branch main ${env.GITLAB_BASE_URL}/mobile/android/android-process-skills.git ${dir}
         """
     }
     String skillFile = "${dir}/plugins/mega/skills/${skillName}/SKILL.md"

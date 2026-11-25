@@ -73,7 +73,8 @@ Rules for this run:
 - Run the triage script only as: python3 {script} <subcommand> ... Do not define the nt function, because only this exact command is allowed.
 - origin/develop is already fetched. Do not run git fetch.
 - Slack, Jira and GitLab tools are not available. Skip the search for open merge requests and Jira tickets, and say so in the report.
-- Write build/nightly-triage/{build}/triage.json exactly as Step 8 of the skill says. It is the only file that you write.
+- Run each Bash command on its own, with paths relative to the workspace. Do not use cd, ";", "&&", redirection or heredocs, because the permission rules deny them.
+- Write build/nightly-triage/{build}/triage.json with the Write tool, exactly as Step 8 of the skill says. It is the only file that you write.
 - End with the short report of Step 8.'''
 
 def common
@@ -122,12 +123,15 @@ pipeline {
                     currentBuild.description = "Nightly #${params.NIGHTLY_BUILD}"
                     common = load('jenkinsfile/common.groovy')
 
+                    // The empty credential.helper turns off the macOS keychain helper of the
+                    // agent. It cannot open the locked keychain of the Jenkins user and prints
+                    // "failed to get: -25308". The token comes from GIT_ASKPASS.
                     withCredentials([gitUsernamePassword(credentialsId: 'Gitlab-Access-Token', gitToolName: 'Default')]) {
                         sh """
                             if [ "\$(git rev-parse --is-shallow-repository)" = "true" ]; then
-                                git fetch -q --unshallow origin
+                                git -c credential.helper= fetch -q --unshallow origin
                             fi
-                            git fetch -q origin +refs/heads/develop:refs/remotes/origin/develop
+                            git -c credential.helper= fetch -q origin +refs/heads/develop:refs/remotes/origin/develop
                         """
                     }
                     common.checkoutProcessSkill('triage-nightly-failure')
@@ -150,7 +154,7 @@ pipeline {
                         }
                     }
 
-                    def result = new groovy.json.JsonSlurperClassic().parseText(readFile(CLAUDE_OUTPUT_FILE))
+                    Map result = parseJson(readFile(CLAUDE_OUTPUT_FILE))
                     writeFile(file: TRIAGE_REPORT_FILE, text: (result.result ?: '') as String)
                     println("Claude Code: ${result.num_turns} turns, ${result.total_cost_usd} USD, subtype ${result.subtype}")
                     if (result.is_error) {
@@ -230,6 +234,20 @@ private String quoteAll(List<String> values) {
         quoted.add("'${values[i]}'")
     }
     return quoted.join(' ')
+}
+
+/**
+ * Parse a JSON object.
+ *
+ * The method is `@NonCPS` because Jenkins saves the pipeline state at each step, and
+ * JsonSlurperClassic is not serializable. If the parser exists while a step such as `readFile`
+ * runs, the build fails with NotSerializableException. The returned HashMap is serializable.
+ *
+ * @param text JSON text of an object
+ */
+@NonCPS
+private Map parseJson(String text) {
+    return new groovy.json.JsonSlurperClassic().parseText(text) as Map
 }
 
 /**
