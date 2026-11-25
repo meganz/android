@@ -157,6 +157,7 @@ internal fun AudioBrowserScreen(
                     )
                 )
             },
+            waitsForResultOffline = true,
             emptyContent = { modifier ->
                 EmptyStateView(
                     modifier = modifier.testTag(AUDIO_BROWSER_EMPTY_VIEW_TAG),

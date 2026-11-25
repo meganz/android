@@ -81,6 +81,9 @@ data class FolderBrowserUiState(
     val isLoading: Boolean
         get() = paged.loadState == PagedLoadState.FirstPage && !isOfflineMode
 
+    val isFirstPageLoading: Boolean
+        get() = paged.loadState == PagedLoadState.FirstPage
+
     /**
      * True while a further page is being appended, for the shimmer below the list
      */

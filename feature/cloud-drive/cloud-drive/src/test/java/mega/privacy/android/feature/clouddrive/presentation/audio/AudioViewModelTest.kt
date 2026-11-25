@@ -25,6 +25,8 @@ import mega.privacy.android.domain.entity.search.SearchCategory
 import mega.privacy.android.domain.entity.search.SearchParameters
 import mega.privacy.android.domain.entity.search.SearchTarget
 import mega.privacy.android.domain.usecase.SetCloudSortOrder
+import mega.privacy.android.domain.usecase.login.MonitorFetchNodesFinishUseCase
+import mega.privacy.android.domain.usecase.node.MonitorRootNodeLoadedUseCase
 import mega.privacy.android.domain.usecase.node.MonitorNodeUpdatesUseCase
 import mega.privacy.android.domain.usecase.node.hiddennode.MonitorHiddenNodesEnabledUseCase
 import mega.privacy.android.domain.usecase.node.sort.MonitorSortCloudOrderUseCase
@@ -73,6 +75,10 @@ class AudioViewModelTest {
     private val monitorShowHiddenItemsUseCase: MonitorShowHiddenItemsUseCase = mock()
     private val monitorNodeUpdatesUseCase: MonitorNodeUpdatesUseCase = mock()
     private val monitorOfflineNodeUpdatesUseCase: MonitorOfflineNodeUpdatesUseCase = mock()
+    private val monitorFetchNodesFinishUseCase: MonitorFetchNodesFinishUseCase = mock()
+    private val monitorRootNodeLoadedUseCase: MonitorRootNodeLoadedUseCase = mock()
+    private val fetchNodesFinishFlow = MutableSharedFlow<Boolean>()
+    private val rootNodeLoadedFlow = MutableStateFlow(true)
     private val nodeSourceUiPolicyRegistry =
         NodeSourceUiPolicyRegistryImpl(BuiltInNodeSourceUiPolicies.policies)
 
@@ -93,6 +99,8 @@ class AudioViewModelTest {
             monitorNodeUpdatesUseCase = monitorNodeUpdatesUseCase,
             monitorOfflineNodeUpdatesUseCase = monitorOfflineNodeUpdatesUseCase,
             nodeSourceUiPolicyRegistry = nodeSourceUiPolicyRegistry,
+            monitorFetchNodesFinishUseCase = monitorFetchNodesFinishUseCase,
+            monitorRootNodeLoadedUseCase = monitorRootNodeLoadedUseCase,
         )
     }
 
@@ -110,6 +118,8 @@ class AudioViewModelTest {
             monitorShowHiddenItemsUseCase,
             monitorNodeUpdatesUseCase,
             monitorOfflineNodeUpdatesUseCase,
+            monitorFetchNodesFinishUseCase,
+            monitorRootNodeLoadedUseCase,
         )
     }
 
@@ -120,7 +130,11 @@ class AudioViewModelTest {
         },
         hiddenNodesEnabled: Boolean = false,
         showHiddenItems: Boolean = false,
+        isRootNodeLoaded: Boolean = true,
     ) {
+        rootNodeLoadedFlow.value = isRootNodeLoaded
+        whenever(monitorRootNodeLoadedUseCase()).thenReturn(rootNodeLoadedFlow)
+        whenever(monitorFetchNodesFinishUseCase()).thenReturn(fetchNodesFinishFlow)
         whenever(monitorNodeUpdatesUseCase()).thenReturn(
             flow {
                 emit(NodeUpdate(emptyMap()))
@@ -182,6 +196,47 @@ class AudioViewModelTest {
                     assertThat(data.items).isEmpty()
                     assertThat(data.currentViewType).isEqualTo(ViewType.LIST)
                     assertThat(data.selectedSortOrder).isEqualTo(SortOrder.ORDER_MODIFICATION_DESC)
+                }
+        }
+
+    @Test
+    fun `test that uiState stays loading when the search is empty before the root node is loaded`() =
+        runTest {
+            setupStubs(isRootNodeLoaded = false)
+
+            underTest.uiState.test {
+                assertThat(awaitItem()).isEqualTo(AudioUiState.Loading)
+                expectNoEvents()
+            }
+        }
+
+    @Test
+    fun `test that uiState shows an empty result after the root node is loaded`() =
+        runTest {
+            setupStubs(isRootNodeLoaded = false)
+
+            underTest.uiState.test {
+                assertThat(awaitItem()).isEqualTo(AudioUiState.Loading)
+                expectNoEvents()
+
+                rootNodeLoadedFlow.value = true
+
+                val data = expectMostRecentItem()
+                assertThat(data).isInstanceOf(AudioUiState.Data::class.java)
+                assertThat(data.items).isEmpty()
+            }
+        }
+
+    @Test
+    fun `test that uiState shows the items before the root node is reported as loaded`() =
+        runTest {
+            val node = mock<TypedFileNode> { on { id } doReturn NodeId(1L) }
+            setupStubs(domainNodes = listOf(node), isRootNodeLoaded = false)
+
+            underTest.uiState
+                .filterIsInstance<AudioUiState.Data>()
+                .test {
+                    assertThat(awaitItem().items).hasSize(1)
                 }
         }
 

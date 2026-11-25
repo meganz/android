@@ -115,6 +115,7 @@ internal fun FolderBrowserContent(
     gridState: LazyGridState = rememberLazyGridState(),
     onPrepareScanDocument: () -> Unit = {},
     emptyContent: (@Composable (Modifier) -> Unit)? = null,
+    waitsForResultOffline: Boolean = false,
     overQuotaStatusViewModel: OverQuotaStatusViewModel = hiltViewModel(),
 ) {
     val overQuotaUiState by overQuotaStatusViewModel.uiState.collectAsStateWithLifecycle()
@@ -179,7 +180,8 @@ internal fun FolderBrowserContent(
             .fillMaxSize()
             .verticalScroll(rememberScrollState())
             .padding(bottom = 56.dp)
-        if (uiState.isOfflineMode && folderId == null) {
+        val isLoading = if (waitsForResultOffline) uiState.isFirstPageLoading else uiState.isLoading
+        if (uiState.isOfflineMode && folderId == null && !waitsForResultOffline) {
             // The root cannot be resolved without a connection, so the folder settles on its empty
             // layout instead of a skeleton that never resolves.
             if (emptyContent != null) {
@@ -192,7 +194,7 @@ internal fun FolderBrowserContent(
                     showAddItems = false,
                 )
             }
-        } else if (uiState.isLoading || folderId == null) {
+        } else if (isLoading || folderId == null) {
             NodesViewSkeleton(
                 isListView = isListView,
                 spanCount = spanCount,

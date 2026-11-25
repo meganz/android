@@ -20,6 +20,8 @@ import mega.privacy.android.domain.entity.search.SearchCategory
 import mega.privacy.android.domain.entity.search.SearchParameters
 import mega.privacy.android.domain.entity.search.SearchTarget
 import mega.privacy.android.domain.usecase.SetCloudSortOrder
+import mega.privacy.android.domain.usecase.login.MonitorFetchNodesFinishUseCase
+import mega.privacy.android.domain.usecase.node.MonitorRootNodeLoadedUseCase
 import mega.privacy.android.domain.usecase.node.MonitorNodeUpdatesUseCase
 import mega.privacy.android.domain.usecase.node.hiddennode.MonitorHiddenNodesEnabledUseCase
 import mega.privacy.android.domain.usecase.node.sort.MonitorSortCloudOrderUseCase
@@ -51,6 +53,8 @@ class AudioViewModel @Inject constructor(
     private val monitorNodeUpdatesUseCase: MonitorNodeUpdatesUseCase,
     private val monitorOfflineNodeUpdatesUseCase: MonitorOfflineNodeUpdatesUseCase,
     private val nodeSourceUiPolicyRegistry: NodeSourceUiPolicyRegistry,
+    private val monitorFetchNodesFinishUseCase: MonitorFetchNodesFinishUseCase,
+    private val monitorRootNodeLoadedUseCase: MonitorRootNodeLoadedUseCase,
 ) : ViewModel() {
 
     private val sortOptions = nodeSourceUiPolicyRegistry[NodeSourceType.AUDIO].sortOptions
@@ -73,6 +77,7 @@ class AudioViewModel @Inject constructor(
     private fun nodeUpdatesTriggerFlow() = merge(
         monitorNodeUpdatesUseCase().map { }.catch { Timber.e(it) },
         monitorOfflineNodeUpdatesUseCase().map { }.catch { Timber.e(it) },
+        monitorFetchNodesFinishUseCase().map { }.catch { Timber.e(it) },
     ).onStart { emit(Unit) }
 
     private fun audioItemsFlow() = combine(
@@ -113,7 +118,9 @@ class AudioViewModel @Inject constructor(
             monitorViewTypeUseCase().catch { Timber.e(it); emit(ViewType.LIST) },
             audioItemsFlow(),
             openedFileNode,
-        ) { viewType, (items, sortOrder), opened ->
+            monitorRootNodeLoadedUseCase().catch { Timber.e(it); emit(false) },
+        ) { viewType, (items, sortOrder), opened, isRootNodeLoaded ->
+            if (items.isEmpty() && !isRootNodeLoaded) return@combine AudioUiState.Loading
             AudioUiState.Data(
                 items = items,
                 currentViewType = viewType,
