@@ -17,7 +17,8 @@ fun TopCallButton(
     uiState: ChatUiState,
     onStartOrJoinMeeting: () -> Unit = {},
 ) = with(uiState) {
-    if (schedIsPending && isActive && !isArchived) {
+    // Starting or joining a meeting needs the server, so the button is hidden in Offline Mode.
+    if (!isOfflineMode && schedIsPending && isActive && !isArchived) {
         val modifier = Modifier
             .padding(top = 16.dp)
 

@@ -1,5 +1,6 @@
 package mega.privacy.android.feature.chat.room.view
 
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -10,6 +11,7 @@ import androidx.compose.foundation.layout.calculateStartPadding
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.getValue
@@ -34,6 +36,7 @@ import mega.android.core.ui.components.MegaScaffold
 import mega.android.core.ui.components.contact.component.ContactStatusDot
 import mega.android.core.ui.components.contact.state.ContactItemStatus
 import mega.android.core.ui.components.image.MegaIcon
+import mega.android.core.ui.components.prompt.ErrorPrompt
 import mega.android.core.ui.components.toolbar.AppBarNavigationType
 import mega.android.core.ui.components.toolbar.MegaTopAppBar
 import mega.android.core.ui.model.menu.MenuAction
@@ -80,7 +83,8 @@ data class ChatRoomAppBarTexts(
  * the message list and the bottom bar.
  *
  * While [ChatRoomInfoUiState.Data.isOfflineMode] is true, the menu options stay visible but the
- * user cannot select them, because they need the server. Back stays available.
+ * user cannot select them, because they need the server. Back stays available. A no connection
+ * prompt shows above the app bar, and the subtitle does not say that the chat is reconnecting.
  *
  * The return-to-call banner shows below the app bar, the scheduled meeting button at the top of
  * [content], and the call button of a call on hold or a call to join at the bottom of [content].
@@ -117,28 +121,39 @@ fun ChatRoomScreen(
     MegaScaffold(
         modifier = modifier.fillMaxSize(),
         topBar = {
-            when {
-                selectionTopBar != null -> selectionTopBar()
-                uiState is ChatRoomInfoUiState.Data -> Column {
-                    ChatRoomAppBar(
-                        uiState = uiState,
-                        texts = appBarTexts,
-                        onBack = onBack,
-                        onMenuOptionClick = onMenuOptionClick,
-                        onSelectClick = onSelectClick,
-                    )
-                    ChatRoomReturnToCallBanner(
-                        uiState = uiState,
-                        texts = callTexts,
-                        onCallAction = onCallAction,
+            val isOfflineMode = (uiState as? ChatRoomInfoUiState.Data)?.isOfflineMode == true
+            Column(
+                modifier = if (isOfflineMode) Modifier.statusBarsPadding() else Modifier,
+            ) {
+                AnimatedVisibility(visible = isOfflineMode) {
+                    ErrorPrompt(
+                        message = stringResource(sharedR.string.sync_no_network_state),
+                        modifier = Modifier.testTag(CHAT_ROOM_NO_CONNECTION_PROMPT_TAG),
                     )
                 }
+                when {
+                    selectionTopBar != null -> selectionTopBar()
+                    uiState is ChatRoomInfoUiState.Data -> {
+                        ChatRoomAppBar(
+                            uiState = uiState,
+                            texts = appBarTexts,
+                            onBack = onBack,
+                            onMenuOptionClick = onMenuOptionClick,
+                            onSelectClick = onSelectClick,
+                        )
+                        ChatRoomReturnToCallBanner(
+                            uiState = uiState,
+                            texts = callTexts,
+                            onCallAction = onCallAction,
+                        )
+                    }
 
-                else -> MegaTopAppBar(
-                    modifier = Modifier.testTag(CHAT_ROOM_APP_BAR_TAG),
-                    title = "",
-                    navigationType = AppBarNavigationType.Back(onBack),
-                )
+                    else -> MegaTopAppBar(
+                        modifier = Modifier.testTag(CHAT_ROOM_APP_BAR_TAG),
+                        title = "",
+                        navigationType = AppBarNavigationType.Back(onBack),
+                    )
+                }
             }
         },
         bottomBar = bottomBar,
@@ -296,7 +311,7 @@ private fun chatRoomSubtitle(
 ): String = with(uiState) {
     val isPreview = chatRoom.isPreview
     when {
-        !isConnected -> stringResource(sharedR.string.invalid_connection_state)
+        !isConnected && !isOfflineMode -> stringResource(sharedR.string.invalid_connection_state)
         chatRoom.isArchived -> texts.archivedSubtitle
         chatRoom.ownPrivilege == ChatRoomPermission.ReadOnly && !isPreview -> texts.readOnlySubtitle
         chatRoom.ownPrivilege == ChatRoomPermission.Removed && !isPreview -> texts.inactiveSubtitle
@@ -591,6 +606,7 @@ private const val MAX_CUSTOM_SUBTITLE_NAMES = 3
  * Test tag of the [ChatRoomScreen] app bar.
  */
 const val CHAT_ROOM_APP_BAR_TAG = "chat_room_screen:app_bar"
+internal const val CHAT_ROOM_NO_CONNECTION_PROMPT_TAG = "chat_room_screen:no_connection_prompt"
 
 internal const val CHAT_ROOM_STATUS_ICON_TAG = "chat_room_screen:status_icon"
 internal const val CHAT_ROOM_PRIVATE_ICON_TAG = "chat_room_screen:private_icon"

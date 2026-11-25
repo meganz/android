@@ -263,7 +263,7 @@ private fun checkStorageState(
 @Composable
 private fun getSubtitle(uiState: ChatUiState) = with(uiState) {
     when {
-        !isConnected -> {
+        !isConnected && !isOfflineMode -> {
             stringResource(id = R.string.invalid_connection_state)
         }
 

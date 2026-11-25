@@ -25,6 +25,9 @@ import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
@@ -35,7 +38,9 @@ import androidx.paging.compose.LazyPagingItems
 import androidx.paging.compose.collectAsLazyPagingItems
 import androidx.paging.compose.itemContentType
 import androidx.paging.compose.itemKey
+import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.delay
+import mega.android.core.ui.components.state.EmptyStateView
 import mega.privacy.android.app.presentation.extensions.paging.printLoadStates
 import mega.privacy.android.app.presentation.meeting.chat.model.ChatUiState
 import mega.privacy.android.app.presentation.meeting.chat.model.MessageListViewModel
@@ -48,9 +53,11 @@ import mega.privacy.android.app.presentation.meeting.chat.view.message.FirstMess
 import mega.privacy.android.domain.entity.chat.ChatMessageStatus
 import mega.privacy.android.domain.entity.chat.messages.PendingAttachmentMessage
 import mega.privacy.android.domain.entity.chat.messages.TypedMessage
+import mega.privacy.android.icon.pack.R as IconPackR
 import mega.privacy.android.shared.original.core.ui.controls.chat.messages.LoadingMessagesHeader
 import mega.privacy.android.shared.original.core.ui.controls.chat.messages.reaction.computeReactionsViewApproximateHeight
 import mega.privacy.android.shared.original.core.ui.controls.chat.messages.reaction.model.UIReaction
+import mega.privacy.android.shared.resources.R as sharedR
 import timber.log.Timber
 
 @Composable
@@ -181,7 +188,28 @@ internal fun MessageListView(
         isDataLoaded = true
     }
 
-    if (!isDataLoaded) {
+    // A cached history also has no rows for a short time before it loads, so the empty state waits
+    // OFFLINE_EMPTY_STATE_DELAY (2 s). Otherwise the empty state flashes before the cached
+    // messages show.
+    var hasOfflineWaitEnded by remember { mutableStateOf(false) }
+    LaunchedEffect(uiState.isOfflineMode) {
+        hasOfflineWaitEnded = false
+        if (uiState.isOfflineMode) {
+            delay(OFFLINE_EMPTY_STATE_DELAY)
+            hasOfflineWaitEnded = true
+        }
+    }
+
+    if (!isDataLoaded && uiState.isOfflineMode && hasOfflineWaitEnded) {
+        EmptyStateView(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(top = topContentPadding, bottom = bottomContentPadding)
+                .testTag(MESSAGE_LIST_OFFLINE_EMPTY_TAG),
+            imagePainter = painterResource(id = IconPackR.drawable.ic_no_cloud),
+            title = stringResource(sharedR.string.sync_no_network_state),
+        )
+    } else if (!isDataLoaded) {
         LoadingMessagesHeader()
     } else {
         // Fixed avatar to simulate it's scrolling with the list
@@ -335,3 +363,7 @@ private fun computeLastItemAvatarPosition(
 
 private fun LazyPagingItems<UiChatMessage>.peekOrNull(index: Int) =
     index.takeIf { it in 0..<this.itemCount }?.let { this.peek(it) }
+
+private val OFFLINE_EMPTY_STATE_DELAY = 2.seconds
+
+internal const val MESSAGE_LIST_OFFLINE_EMPTY_TAG = "message_list_view:offline_empty"

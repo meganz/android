@@ -21,6 +21,7 @@ import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.isImeVisible
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material.SnackbarHostState
@@ -41,6 +42,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.testTagsAsResourceId
@@ -54,14 +56,13 @@ import dagger.hilt.android.EntryPointAccessors
 import de.palm.composestateevents.EventEffect
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
+import mega.android.core.ui.components.prompt.ErrorPrompt
 import mega.privacy.android.analytics.Analytics
 import mega.privacy.android.app.R
 import mega.privacy.android.app.extensions.navigateToAppSettings
 import mega.privacy.android.app.meeting.CallServiceStarterEntryPoint
 import mega.privacy.android.app.presentation.meeting.chat.extension.getInfo
 import mega.privacy.android.app.presentation.meeting.chat.extension.getOpenChatId
-import mega.privacy.android.feature.chat.meeting.call.isJoined
-import mega.privacy.android.feature.chat.meeting.call.isStarted
 import mega.privacy.android.app.presentation.meeting.chat.model.ActionToManage
 import mega.privacy.android.app.presentation.meeting.chat.model.ChatRoomMenuAction
 import mega.privacy.android.app.presentation.meeting.chat.model.ChatUiState
@@ -82,6 +83,8 @@ import mega.privacy.android.app.utils.permission.PermissionUtils
 import mega.privacy.android.domain.entity.chat.messages.TypedMessage
 import mega.privacy.android.domain.entity.contacts.UserChatStatus
 import mega.privacy.android.domain.entity.meeting.UsersCallLimitReminders
+import mega.privacy.android.feature.chat.meeting.call.isJoined
+import mega.privacy.android.feature.chat.meeting.call.isStarted
 import mega.privacy.android.shared.original.core.ui.controls.appbar.SelectModeAppBar
 import mega.privacy.android.shared.original.core.ui.controls.chat.ChatObserverIndicator
 import mega.privacy.android.shared.original.core.ui.controls.chat.ScrollToBottomFab
@@ -91,6 +94,7 @@ import mega.privacy.android.shared.original.core.ui.controls.layouts.MegaScaffol
 import mega.privacy.android.shared.original.core.ui.controls.sheets.MegaBottomSheetLayout
 import mega.privacy.android.shared.original.core.ui.theme.OriginalTheme
 import mega.privacy.android.shared.original.core.ui.utils.showAutoDurationSnackbar
+import mega.privacy.android.shared.resources.R as sharedR
 import mega.privacy.mobile.analytics.event.ChatConversationAddAttachmentButtonPressedEvent
 import mega.privacy.mobile.analytics.event.ChatMessageLongPressedEvent
 
@@ -360,64 +364,74 @@ internal fun ChatView(
                     .imePadding(),
                 scaffoldState = scaffoldState,
                 topBar = {
-                    if (isSelectMode) {
-                        val selectModeActions = getApplicableActions().mapNotNull { action ->
-                            action.toolbarMenuItemWithClick(
-                                messages = uiState.selectedMessages,
-                                exitSelectMode = { setSelectMode(false) },
-                                setAction = setPendingAction
+                    Column(
+                        modifier = if (uiState.isOfflineMode) Modifier.statusBarsPadding() else Modifier,
+                    ) {
+                        AnimatedVisibility(visible = uiState.isOfflineMode) {
+                            ErrorPrompt(
+                                message = stringResource(sharedR.string.sync_no_network_state),
+                                modifier = Modifier.testTag(CHAT_NO_CONNECTION_PROMPT_TAG),
                             )
                         }
-                        SelectModeAppBar(
-                            title = if (uiState.selectedMessages.isEmpty()) stringResource(id = R.string.select_message_title) else uiState.selectedMessages.size.toString(),
-                            actions = selectModeActions,
-                            onNavigationPressed = { setSelectMode(false) },
-                        )
-                    } else {
-                        Column {
-                            ChatAppBar(
-                                uiState = uiState,
-                                snackBarHostState = scaffoldState.snackbarHostState,
-                                onBackPressed = onBackPressed,
-                                showParticipatingInACallDialog = {
-                                    val callChatId =
-                                        uiState.callsInOtherChats.find { it.status?.isJoined == true }?.chatId
-                                            ?: -1L
-                                    showParticipatingInACallDialog(callChatId)
-                                },
-                                showNoContactToAddDialog = showNoContactToAddDialog,
-                                showAllContactsParticipateInChat = showAllContactsParticipateInChat,
-                                showGroupOrContactInfoActivity = {
-                                    showGroupOrContactInfoActivity(uiState)
-                                },
-                                onMenuActionPressed = onMenuActionPressed,
-                                onStartCall = { isVideoCall ->
-                                    startCall(isVideoCall)
-                                },
-                                onAddParticipants = onNavigateToAddParticipants,
-                                showClearChatConfirmationDialog = {
-                                    showClearChatConfirmationDialog(
-                                        isMeeting
-                                    )
-                                },
-                                showMutePushNotificationDialog = {
-                                    showMutePushNotificationDialog(
-                                        isMeeting
-                                    )
-                                },
-                                archiveChat = archiveChat,
-                                unarchiveChat = unarchiveChat,
-                                showEndCallForAllDialog = showEndCallForAllDialog,
-                                enableSelectMode = {
-                                    setSelectMode(true)
-                                },
-                                canSelect = canSelect,
+                        if (isSelectMode) {
+                            val selectModeActions = getApplicableActions().mapNotNull { action ->
+                                action.toolbarMenuItemWithClick(
+                                    messages = uiState.selectedMessages,
+                                    exitSelectMode = { setSelectMode(false) },
+                                    setAction = setPendingAction
+                                )
+                            }
+                            SelectModeAppBar(
+                                title = if (uiState.selectedMessages.isEmpty()) stringResource(id = R.string.select_message_title) else uiState.selectedMessages.size.toString(),
+                                actions = selectModeActions,
+                                onNavigationPressed = { setSelectMode(false) },
                             )
-                            ReturnToCallBanner(
-                                uiState = uiState,
-                                isAudioPermissionGranted = audioPermissionState.status.isGranted,
-                                onAnswerCall = onAnswerCall
-                            )
+                        } else {
+                            Column {
+                                ChatAppBar(
+                                    uiState = uiState,
+                                    snackBarHostState = scaffoldState.snackbarHostState,
+                                    onBackPressed = onBackPressed,
+                                    showParticipatingInACallDialog = {
+                                        val callChatId =
+                                            uiState.callsInOtherChats.find { it.status?.isJoined == true }?.chatId
+                                                ?: -1L
+                                        showParticipatingInACallDialog(callChatId)
+                                    },
+                                    showNoContactToAddDialog = showNoContactToAddDialog,
+                                    showAllContactsParticipateInChat = showAllContactsParticipateInChat,
+                                    showGroupOrContactInfoActivity = {
+                                        showGroupOrContactInfoActivity(uiState)
+                                    },
+                                    onMenuActionPressed = onMenuActionPressed,
+                                    onStartCall = { isVideoCall ->
+                                        startCall(isVideoCall)
+                                    },
+                                    onAddParticipants = onNavigateToAddParticipants,
+                                    showClearChatConfirmationDialog = {
+                                        showClearChatConfirmationDialog(
+                                            isMeeting
+                                        )
+                                    },
+                                    showMutePushNotificationDialog = {
+                                        showMutePushNotificationDialog(
+                                            isMeeting
+                                        )
+                                    },
+                                    archiveChat = archiveChat,
+                                    unarchiveChat = unarchiveChat,
+                                    showEndCallForAllDialog = showEndCallForAllDialog,
+                                    enableSelectMode = {
+                                        setSelectMode(true)
+                                    },
+                                    canSelect = canSelect,
+                                )
+                                ReturnToCallBanner(
+                                    uiState = uiState,
+                                    isAudioPermissionGranted = audioPermissionState.status.isGranted,
+                                    onAnswerCall = onAnswerCall
+                                )
+                            }
                         }
                     }
                 },
@@ -675,3 +689,5 @@ private fun ChatViewPreview() {
         )
     }
 }
+
+internal const val CHAT_NO_CONNECTION_PROMPT_TAG = "chat_view:no_connection_prompt"

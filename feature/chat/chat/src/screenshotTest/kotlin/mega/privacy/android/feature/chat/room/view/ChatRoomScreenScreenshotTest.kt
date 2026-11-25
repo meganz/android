@@ -73,6 +73,23 @@ class ChatRoomScreenScreenshotTest {
         )
     }
 
+    /**
+     * A meeting while offline with Offline Mode on: the no connection prompt above the app bar,
+     * the participants subtitle instead of the reconnecting subtitle, and no start meeting button.
+     */
+    @PreviewTest
+    @CombinedThemePreviews
+    @Composable
+    fun ChatRoomScreenOfflineMeeting() {
+        val state = previewChatRoomInfoUiState(isGroup = true, isOfflineMode = true)
+        ChatRoomScreenForTest(
+            state.copy(
+                chatRoom = state.chatRoom.copy(isMeeting = true),
+                isScheduledMeetingPending = true,
+            )
+        )
+    }
+
     @Composable
     private fun ChatRoomScreenForTest(uiState: ChatRoomInfoUiState) {
         AndroidThemeForPreviews {

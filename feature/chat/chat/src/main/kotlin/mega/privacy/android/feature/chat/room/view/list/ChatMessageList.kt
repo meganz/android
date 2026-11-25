@@ -25,6 +25,8 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
@@ -35,12 +37,15 @@ import androidx.paging.compose.LazyPagingItems
 import androidx.paging.compose.collectAsLazyPagingItems
 import androidx.paging.compose.itemContentType
 import androidx.paging.compose.itemKey
+import kotlin.time.Duration.Companion.seconds
 import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.persistentListOf
 import kotlinx.collections.immutable.persistentSetOf
-import kotlinx.coroutines.flow.filter
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.launch
+import mega.android.core.ui.components.state.EmptyStateView
 import mega.android.core.ui.preview.CombinedThemePreviews
 import mega.android.core.ui.theme.AndroidThemeForPreviews
 import mega.privacy.android.domain.entity.chat.ChatMessageStatus
@@ -59,6 +64,8 @@ import mega.privacy.android.feature.chat.room.model.ChatSenderAvatar
 import mega.privacy.android.feature.chat.room.view.row.ChatMessageRowCallbacks
 import mega.privacy.android.feature.chat.room.view.row.LoadingMessagesHeaderRow
 import mega.privacy.android.feature.chat.room.voiceclip.model.VoiceClipUiState
+import mega.privacy.android.icon.pack.R as IconPackR
+import mega.privacy.android.shared.resources.R as sharedR
 
 /**
  * The message list of the chat room, newest message at the bottom.
@@ -90,6 +97,10 @@ import mega.privacy.android.feature.chat.room.voiceclip.model.VoiceClipUiState
  * @param modifier [Modifier]
  * @param contentPadding Padding around the rows, for example for the app bar and the composer.
  * @param listState State of the list.
+ * @param isOfflineMode True while the chat room is offline with Offline Mode enabled. If no
+ * message has loaded after [OFFLINE_EMPTY_STATE_DELAY], the list shows a no connection empty state
+ * instead of the loading rows, because the history of the chat is then not cached and cannot load
+ * until the connection comes back.
  */
 @Composable
 fun ChatMessageList(
@@ -108,15 +119,38 @@ fun ChatMessageList(
     modifier: Modifier = Modifier,
     contentPadding: PaddingValues = PaddingValues(),
     listState: LazyListState = rememberLazyListState(),
+    isOfflineMode: Boolean = false,
 ) {
+    // A cached history also has no rows for a short time before it loads, so the empty state waits
+    // OFFLINE_EMPTY_STATE_DELAY (2 s). Otherwise the empty state flashes before the cached
+    // messages show.
+    var hasOfflineWaitEnded by remember { mutableStateOf(false) }
+    LaunchedEffect(isOfflineMode) {
+        hasOfflineWaitEnded = false
+        if (isOfflineMode) {
+            delay(OFFLINE_EMPTY_STATE_DELAY)
+            hasOfflineWaitEnded = true
+        }
+    }
     Box(modifier = modifier.fillMaxSize()) {
         val data = uiState as? ChatMessageListUiState.Data
         if (data == null || (items.itemCount == 0 && items.loadState.refresh is LoadState.Loading)) {
-            LoadingMessagesHeaderRow(
-                modifier = Modifier
-                    .align(Alignment.BottomCenter)
-                    .padding(contentPadding),
-            )
+            if (isOfflineMode && hasOfflineWaitEnded) {
+                EmptyStateView(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .padding(contentPadding)
+                        .testTag(CHAT_MESSAGE_LIST_OFFLINE_EMPTY_TAG),
+                    imagePainter = painterResource(id = IconPackR.drawable.ic_no_cloud),
+                    title = stringResource(sharedR.string.sync_no_network_state),
+                )
+            } else {
+                LoadingMessagesHeaderRow(
+                    modifier = Modifier
+                        .align(Alignment.BottomCenter)
+                        .padding(contentPadding),
+                )
+            }
             return@Box
         }
 
@@ -485,8 +519,10 @@ private const val PREVIEW_TIME = 1_705_312_800L
 private const val PREVIEW_MY_USER = 1L
 private const val PREVIEW_OTHER_USER = 2L
 private const val LOADING_OLDER_MESSAGES_KEY = "loading_older_messages"
+internal val OFFLINE_EMPTY_STATE_DELAY = 2.seconds
 
 /**
  * Test tag of the [ChatMessageList].
  */
 const val CHAT_MESSAGE_LIST_TAG = "chat_message_list"
+internal const val CHAT_MESSAGE_LIST_OFFLINE_EMPTY_TAG = "chat_message_list:offline_empty"

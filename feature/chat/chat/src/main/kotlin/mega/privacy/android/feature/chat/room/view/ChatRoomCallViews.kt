@@ -162,7 +162,8 @@ private fun ChatCall.returnToCallBanner(texts: ChatRoomCallTexts) = BannerModel(
 
 /**
  * The button at the top of the message list that starts or joins the scheduled meeting of the
- * chat room.
+ * chat room. It is hidden while [ChatRoomInfoUiState.Data.isOfflineMode] is true, because starting
+ * or joining a meeting needs the server.
  */
 @Composable
 internal fun ChatRoomTopCallButton(
@@ -170,7 +171,9 @@ internal fun ChatRoomTopCallButton(
     onCallAction: (ChatRoomCallAction) -> Unit,
     modifier: Modifier = Modifier,
 ) = with(uiState) {
-    if (!isScheduledMeetingPending || !chatRoom.isActive || chatRoom.isArchived) return@with
+    if (isOfflineMode || !isScheduledMeetingPending || !chatRoom.isActive || chatRoom.isArchived) {
+        return@with
+    }
     val call = callInThisChat
     val textId = when {
         call?.status?.isStarted != true && chatRoom.ownPrivilege != ChatRoomPermission.ReadOnly ->

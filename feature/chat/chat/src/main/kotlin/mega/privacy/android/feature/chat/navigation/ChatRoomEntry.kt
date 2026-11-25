@@ -408,6 +408,7 @@ fun ChatRoomEntry(
         ChatMessageList(
             items = messages,
             uiState = messageListUiState,
+            isOfflineMode = infoState?.isOfflineMode == true,
             chat = ChatMessageListChat(
                 title = infoState?.chatRoom?.title,
                 firstMessageSubtitle = null,

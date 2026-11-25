@@ -109,6 +109,28 @@ class TopCallButtonTest {
         ).assertDoesNotExist()
     }
 
+    @Test
+    fun `test that start meeting view does not show when the chat is in offline mode`() {
+        initComposeRuleContent(
+            ChatUiState(
+                chat = mock<ChatRoom> { on { isActive } doReturn true },
+                schedIsPending = true,
+                callInThisChat = ChatCall(
+                    chatId = 1L,
+                    callId = 1L,
+                    status = ChatCallStatus.Unknown
+                ),
+                isConnected = false,
+                isOfflineModeEnabled = true,
+            )
+        )
+        composeRule.onNodeWithText(
+            composeRule.activity.getString(
+                R.string.meetings_chat_room_start_scheduled_meeting_option
+            )
+        ).assertDoesNotExist()
+    }
+
     private fun initComposeRuleContent(uiState: ChatUiState) {
         composeRule.setContent {
             TopCallButton(

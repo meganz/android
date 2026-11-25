@@ -466,6 +466,18 @@ class ChatAppBarTest {
     }
 
     @Test
+    fun `test that the subtitle shows reconnecting when chat is not connected and Offline Mode is off`() {
+        initComposeRuleContent(ChatUiState(isConnected = false, isOfflineModeEnabled = false))
+        composeTestRule.onNodeWithText(R.string.invalid_connection_state).assertIsDisplayed()
+    }
+
+    @Test
+    fun `test that the subtitle does not show reconnecting when chat is in offline mode`() {
+        initComposeRuleContent(ChatUiState(isConnected = false, isOfflineModeEnabled = true))
+        composeTestRule.onNodeWithText(R.string.invalid_connection_state).assertDoesNotExist()
+    }
+
+    @Test
     fun `test that Info menu action is not available when 1on1 chat is read only`() {
         initComposeRuleContent(
             ChatUiState(chat = mock<ChatRoom> {

@@ -50,6 +50,7 @@ class ChatMessageListTest {
         items: List<ChatListItem> = previewChatListItems(),
         uiState: ChatMessageListUiState = data(),
         lifecycleOwner: LifecycleOwner? = null,
+        isOfflineMode: Boolean = false,
     ) {
         composeRule.setContent {
             val list = @Composable {
@@ -66,6 +67,7 @@ class ChatMessageListTest {
                     onLatestMessageShown = onLatestMessageShown,
                     onScrolledToLatestMessage = onScrolledToLatestMessage,
                     onScrolledToUnreadHeader = onScrolledToUnreadHeader,
+                    isOfflineMode = isOfflineMode,
                 )
             }
             if (lifecycleOwner == null) {
@@ -82,6 +84,36 @@ class ChatMessageListTest {
 
         composeRule.onNodeWithTag(LOADING_MESSAGES_HEADER_ROW_TAG).assertIsDisplayed()
         composeRule.onNodeWithTag(CHAT_MESSAGE_LIST_TAG).assertDoesNotExist()
+    }
+
+    @Test
+    fun `test that the list shows the offline empty state when no message loads in offline mode`() {
+        composeRule.mainClock.autoAdvance = false
+        setList(uiState = ChatMessageListUiState.Loading, isOfflineMode = true)
+
+        composeRule.mainClock.advanceTimeBy(OFFLINE_EMPTY_STATE_DELAY.inWholeMilliseconds + 100)
+
+        composeRule.onNodeWithTag(CHAT_MESSAGE_LIST_OFFLINE_EMPTY_TAG).assertIsDisplayed()
+        composeRule.onNodeWithTag(LOADING_MESSAGES_HEADER_ROW_TAG).assertDoesNotExist()
+    }
+
+    @Test
+    fun `test that the list keeps the loading row before the offline wait ends`() {
+        composeRule.mainClock.autoAdvance = false
+        setList(uiState = ChatMessageListUiState.Loading, isOfflineMode = true)
+
+        composeRule.mainClock.advanceTimeBy(OFFLINE_EMPTY_STATE_DELAY.inWholeMilliseconds / 2)
+
+        composeRule.onNodeWithTag(LOADING_MESSAGES_HEADER_ROW_TAG).assertIsDisplayed()
+        composeRule.onNodeWithTag(CHAT_MESSAGE_LIST_OFFLINE_EMPTY_TAG).assertDoesNotExist()
+    }
+
+    @Test
+    fun `test that the list shows the cached rows in offline mode`() {
+        setList(isOfflineMode = true)
+
+        composeRule.onNodeWithTag(CHAT_MESSAGE_LIST_TAG).assertIsDisplayed()
+        composeRule.onNodeWithTag(CHAT_MESSAGE_LIST_OFFLINE_EMPTY_TAG).assertDoesNotExist()
     }
 
     @Test

@@ -102,11 +102,38 @@ class ChatRoomScreenTest {
     }
 
     @Test
-    fun `test that the app bar shows the reconnecting subtitle when the chat room is not connected`() {
-        setScreen(previewChatRoomInfoUiState(isOfflineMode = true))
+    fun `test that the app bar shows the reconnecting subtitle when the chat room is not connected and Offline Mode is off`() {
+        setScreen(previewChatRoomInfoUiState().copy(isConnected = false))
 
         composeRule.onNodeWithText(string(sharedR.string.invalid_connection_state))
             .assertIsDisplayed()
+        composeRule.onNodeWithTag(CHAT_ROOM_NO_CONNECTION_PROMPT_TAG).assertDoesNotExist()
+    }
+
+    @Test
+    fun `test that the app bar does not show the reconnecting subtitle when the chat room is in offline mode`() {
+        setScreen(previewChatRoomInfoUiState(isOfflineMode = true))
+
+        composeRule.onNodeWithText(string(sharedR.string.invalid_connection_state))
+            .assertDoesNotExist()
+    }
+
+    @Test
+    fun `test that the no connection prompt is shown when the chat room is in offline mode`() {
+        setScreen(previewChatRoomInfoUiState(isOfflineMode = true))
+
+        composeRule.onNodeWithTag(CHAT_ROOM_NO_CONNECTION_PROMPT_TAG).assertIsDisplayed()
+        composeRule.onNodeWithText(string(sharedR.string.sync_no_network_state)).assertIsDisplayed()
+    }
+
+    @Test
+    fun `test that the top call button is hidden when the chat room is in offline mode`() {
+        setScreen(
+            previewChatRoomInfoUiState(isGroup = true, isOfflineMode = true)
+                .copy(isScheduledMeetingPending = true)
+        )
+
+        composeRule.onNodeWithTag(CHAT_ROOM_TOP_CALL_BUTTON_TAG).assertDoesNotExist()
     }
 
     @Test
