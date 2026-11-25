@@ -332,6 +332,7 @@ class ChatRoomInfoViewModel @AssistedInject constructor(
                 Timber.e(it, "Failed to monitor the joining state")
                 emit(false)
             }
+            .startWithNotInProgress()
             .distinctUntilChanged()
         emitAll(
             combine(joining, monitorChatRoom(joining)) { isJoining, chatRoom ->
@@ -399,7 +400,8 @@ class ChatRoomInfoViewModel @AssistedInject constructor(
                 .catch {
                     Timber.e(it, "Failed to monitor the leaving state")
                     emit(false)
-                },
+                }
+                .startWithNotInProgress(),
             isAnonymousMode(),
             monitorIsConnected(),
             monitorNotificationMute(),
@@ -423,6 +425,13 @@ class ChatRoomInfoViewModel @AssistedInject constructor(
             allContactsParticipateInChat = allContactsParticipateInChat,
         )
     }
+
+    /**
+     * The joining and leaving states emit only when a join or a leave starts or ends, and never
+     * when they are collected. Each state must start with false, because the chat room must
+     * load when no join or leave occurs, as in the legacy chat room.
+     */
+    private fun Flow<Boolean>.startWithNotInProgress(): Flow<Boolean> = onStart { emit(false) }
 
     private fun isAnonymousMode(): Flow<Boolean> = flow {
         emit(

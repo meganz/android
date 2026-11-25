@@ -161,8 +161,8 @@ class ChatRoomInfoViewModelTest {
     @BeforeEach
     fun setUp() {
         monitorChatRoomUpdatesUseCase.stub { on { invoke(CHAT_ID) } doReturn chatRoomUpdates }
-        monitorJoiningChatUseCase.stub { on { invoke(CHAT_ID) } doReturn MutableStateFlow(false) }
-        monitorLeavingChatUseCase.stub { on { invoke(CHAT_ID) } doReturn MutableStateFlow(false) }
+        monitorJoiningChatUseCase.stub { on { invoke(CHAT_ID) } doReturn MutableSharedFlow() }
+        monitorLeavingChatUseCase.stub { on { invoke(CHAT_ID) } doReturn MutableSharedFlow() }
         monitorChatRoomConnectedUseCase.stub { on { invoke(CHAT_ID) } doReturn MutableStateFlow(true) }
         monitorUpdatePushNotificationSettingsUseCase.stub { on { invoke() } doReturn neverEnding() }
         monitorUserChatStatusByHandleUseCase.stub { on { invoke(any()) } doReturn neverEnding() }
@@ -315,6 +315,35 @@ class ChatRoomInfoViewModelTest {
             cancelAndIgnoreRemainingEvents()
         }
         verifyNoInteractions(getChatRoomUseCase)
+    }
+
+    @ParameterizedTest(name = "when the chat room is {0}")
+    @EnumSource(ChatRoomType::class)
+    fun `test that uiState emits the chat room when the joining and leaving states do not emit`(
+        type: ChatRoomType,
+    ) = runTest {
+        val chatRoom = when (type) {
+            ChatRoomType.NoteToSelf -> chatRoom(
+                isGroup = false,
+                isNoteToSelf = true,
+                peerCount = 0,
+                peerHandles = emptyList(),
+            )
+
+            ChatRoomType.OneToOne -> chatRoom(isGroup = false)
+            ChatRoomType.Group -> chatRoom(isGroup = true)
+        }
+        monitorJoiningChatUseCase.stub { on { invoke(CHAT_ID) } doReturn MutableSharedFlow() }
+        monitorLeavingChatUseCase.stub { on { invoke(CHAT_ID) } doReturn MutableSharedFlow() }
+        stubChatRoom(chatRoom)
+
+        createViewModel().uiState.test {
+            val actual = awaitData()
+            assertThat(actual.chatRoom).isEqualTo(chatRoom)
+            assertThat(actual.isJoining).isFalse()
+            assertThat(actual.isLeaving).isFalse()
+            cancelAndIgnoreRemainingEvents()
+        }
     }
 
     @Test
@@ -1886,6 +1915,8 @@ class ChatRoomInfoViewModelTest {
         isSpeakRequest = false,
         isNoteToSelf = isNoteToSelf,
     )
+
+    enum class ChatRoomType { NoteToSelf, OneToOne, Group }
 
     companion object {
         private const val CHAT_ID = 123L
