@@ -1,11 +1,6 @@
 package mega.privacy.android.app.mediaplayer.playlist
 
-import android.content.Context
-import mega.privacy.android.app.R
-import mega.privacy.android.app.mediaplayer.MediaPlayerActivity.Companion.TYPE_PREVIOUS
-import mega.privacy.android.core.formatter.mapper.DurationInSecondsTextMapper
 import kotlin.time.Duration
-import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.seconds
 
 /**
@@ -40,45 +35,3 @@ fun PlaylistItem.finalizeItem(
  * @return the new instance
  */
 fun PlaylistItem.updateNodeName(newName: String) = copy(nodeName = newName)
-
-/**
- * Format current position and duration
- *
- * @param currentPosition the current position of playing item
- * @return strings of time
- */
-fun PlaylistItem.formatCurrentPositionAndDuration(
-    currentPosition: Long,
-    durationInSecondsTextMapper: DurationInSecondsTextMapper,
-) = "${durationInSecondsTextMapper(currentPosition.milliseconds)} / ${
-    durationInSecondsTextMapper(duration)
-}"
-
-/**
- * Get name of item header
- * @param isAudio check if the item is audio
- * @param paused media whether is paused
- * @return the name of header
- */
-fun PlaylistItem.getHeaderName(
-    isAudio: Boolean,
-    paused: Boolean = false,
-    context: Context,
-): String =
-    context.getString(
-        when (type) {
-            TYPE_PREVIOUS -> if (isAudio) {
-                R.string.media_player_audio_playlist_previous
-            } else {
-                R.string.media_player_video_playlist_previous
-            }
-
-            else -> {
-                if (paused) {
-                    R.string.audio_player_now_playing_paused
-                } else {
-                    R.string.audio_player_now_playing
-                }
-            }
-        }
-    )
