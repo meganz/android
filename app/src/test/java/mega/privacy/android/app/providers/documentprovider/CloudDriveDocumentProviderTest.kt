@@ -161,10 +161,6 @@ class CloudDriveDocumentProviderTest {
         )
     }
 
-    private fun notifiedUris() =
-        shadowOf(ApplicationProvider.getApplicationContext<Context>().contentResolver)
-            .notifiedUris.map { it.uri }
-
     private fun rootChildDocumentsUri() = DocumentsContract.buildChildDocumentsUri(
         BuildConfig.CLOUD_DRIVE_DOCUMENT_PROVIDER_AUTHORITY,
         CLOUD_DRIVE_ROOT_ID,
@@ -1062,13 +1058,15 @@ class CloudDriveDocumentProviderTest {
             underTest.queryChildDocuments(parentDocumentId = folderId, null, null)
             testScheduler.advanceTimeBy(1.seconds)
             testScheduler.runCurrent()
-            assertThat(sessionState.subscriptionCount.value).isGreaterThan(0)
+            assertThat(sessionState.subscriptionCount.value).isGreaterThan(1)
             assertThat(notifiedUris()).doesNotContain(childDocumentsUri(folderId))
 
             testScheduler.advanceUntilIdle()
 
             assertThat(notifiedUris()).contains(childDocumentsUri(folderId))
-            assertThat(sessionState.subscriptionCount.value).isEqualTo(0)
+            // 1 subscription stays, because listenForChildDocumentChanges keeps collecting the
+            // session state until the session changes from the state at query time.
+            assertThat(sessionState.subscriptionCount.value).isEqualTo(1)
         }
 
     @Test
