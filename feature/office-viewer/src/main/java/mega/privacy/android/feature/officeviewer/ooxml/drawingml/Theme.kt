@@ -4,8 +4,13 @@ import mega.privacy.android.feature.officeviewer.ooxml.XmlNode
 import kotlin.math.pow
 import kotlin.math.roundToInt
 
-/** Theme colours, fonts and the style matrix of a DrawingML theme part. */
-internal class Theme(root: XmlNode?) {
+/**
+ * Theme colours, fonts and the style matrix of a DrawingML theme part.
+ *
+ * @param part The name of the theme part. The relationship ids of the pictures in the style matrix
+ * resolve against it. Null when the file has no theme.
+ */
+internal class Theme(root: XmlNode?, val part: String? = null) {
     val colors: Map<String, Int>
     val majorFont: String
     val minorFont: String
