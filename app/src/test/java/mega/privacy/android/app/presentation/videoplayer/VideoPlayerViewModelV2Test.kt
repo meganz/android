@@ -5773,6 +5773,28 @@ class VideoPlayerViewModelV2Test {
     }
 
     @Test
+    fun `test that pauseForBackground adds the current item to Continue Where Left Off`() =
+        runTest {
+            val handle = 12345L
+            val mediaItem = MediaItem.Builder().setMediaId(handle.toString()).build()
+            whenever(mediaPlayerGateway.getCurrentMediaItem()).thenReturn(mediaItem)
+            whenever(mediaPlayerGateway.getCurrentItemDuration()).thenReturn(60_000L)
+            whenever(mediaPlayerGateway.getCurrentPlayingPosition()).thenReturn(20_000L)
+            initViewModel()
+
+            underTest.pauseForBackground()
+            advanceUntilIdle()
+
+            verify(saveRecentlyUsedMediaItemIfQualifiesUseCase).invoke(
+                nodeHandle = handle,
+                type = RecentlyUsedType.Video,
+                fileName = underTest.uiState.value.metadata.nodeName,
+                durationMs = 60_000L,
+                positionMs = 20_000L,
+            )
+        }
+
+    @Test
     fun `test that a pause at the start of an item never played past the threshold does not save`() =
         runTest {
             stubPlaybackSnapshot(currentPosition = 0L)

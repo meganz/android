@@ -1870,6 +1870,7 @@ class VideoPlayerViewModelV2 @AssistedInject constructor(
             )
         }
         forceSaveVideoPlaybackInfo()
+        saveRecentlyUsedItemIfQualifies()
     }
 
     /**
