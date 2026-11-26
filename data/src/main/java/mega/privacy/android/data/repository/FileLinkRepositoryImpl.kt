@@ -101,7 +101,15 @@ internal class FileLinkRepositoryImpl @Inject constructor(
                 onRequestFinish = { request: MegaRequest, error: MegaError ->
                     when (error.errorCode) {
                         MegaError.API_OK -> {
-                            continuation.resumeWith(Result.success(request.publicMegaNode))
+                            // With a wrong key the SDK still finishes with API_OK, sets the flag
+                            // and returns a node named CRYPTO_ERROR that can never be decrypted.
+                            if (request.flag) {
+                                continuation.resumeWith(
+                                    Result.failure(PublicNodeException.InvalidDecryptionKey())
+                                )
+                            } else {
+                                continuation.resumeWith(Result.success(request.publicMegaNode))
+                            }
                         }
 
                         MegaError.API_EBLOCKED -> {

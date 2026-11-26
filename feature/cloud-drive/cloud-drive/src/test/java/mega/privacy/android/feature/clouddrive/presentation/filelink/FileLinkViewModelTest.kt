@@ -1,5 +1,9 @@
 package mega.privacy.android.feature.clouddrive.presentation.filelink
 
+import java.util.stream.Stream
+import org.junit.jupiter.params.provider.Arguments
+import org.junit.jupiter.params.provider.MethodSource
+import org.junit.jupiter.params.ParameterizedTest
 import app.cash.turbine.test
 import com.google.common.truth.Truth.assertThat
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -287,20 +291,47 @@ internal class FileLinkViewModelTest {
             }
         }
 
-    @Test
-    fun `test that init emits Unavailable when InvalidDecryptionKey exception is thrown without prior decryption`() =
-        runTest {
-            val url = "https://mega.nz/file/abc"
-            whenever(hasCredentialsUseCase()).thenReturn(false)
-            whenever(getPublicNodeUseCase(url))
-                .thenThrow(PublicNodeException.InvalidDecryptionKey())
-            initViewModel(uriString = url)
-            advanceUntilIdle()
+    @ParameterizedTest(name = "link {0} asks for the key of {1}")
+    @MethodSource("linksWithWrongKey")
+    fun `test that init asks for the key again when the key in the link is wrong`(
+        url: String,
+        expectedUrl: String,
+    ) = runTest {
+        whenever(hasCredentialsUseCase()).thenReturn(false)
+        whenever(getPublicNodeUseCase(url))
+            .thenThrow(PublicNodeException.InvalidDecryptionKey())
+        initViewModel(uriString = url)
+        advanceUntilIdle()
 
-            underTest.uiState.test {
-                assertThat(awaitItem().contentState).isEqualTo(FileLinkContentState.Unavailable)
-            }
+        underTest.uiState.test {
+            assertThat(awaitItem().contentState).isEqualTo(
+                FileLinkContentState.DecryptionKeyRequired(url = expectedUrl, isKeyIncorrect = true)
+            )
         }
+    }
+
+    private fun linksWithWrongKey() = Stream.of(
+        Arguments.of("https://mega.nz/file/abc#wrongKey", "https://mega.nz/file/abc"),
+        Arguments.of("https://mega.nz/#!abc!wrongKey", "https://mega.nz/#!abc"),
+    )
+
+    @Test
+    fun `test that a key typed after a wrong key in the link replaces the wrong key`() = runTest {
+        val url = "https://mega.nz/file/abc#wrongKey"
+        val fixedUrl = "https://mega.nz/file/abc#rightKey"
+        whenever(hasCredentialsUseCase()).thenReturn(false)
+        whenever(getPublicNodeUseCase(url))
+            .thenThrow(PublicNodeException.InvalidDecryptionKey())
+        whenever(getPublicNodeUseCase(fixedUrl))
+            .thenThrow(PublicNodeException.InvalidDecryptionKey())
+        initViewModel(uriString = url)
+        advanceUntilIdle()
+
+        underTest.processAction(FileLinkAction.DecryptionKeyEntered("rightKey"))
+        advanceUntilIdle()
+
+        verify(getPublicNodeUseCase).invoke(fixedUrl)
+    }
 
     @Test
     fun `test that init emits Expired when Expired exception is thrown`() = runTest {
@@ -439,6 +470,7 @@ internal class FileLinkViewModelTest {
                 )
                 val keyState = state.contentState as FileLinkContentState.DecryptionKeyRequired
                 assertThat(keyState.isKeyIncorrect).isTrue()
+                assertThat(keyState.url).isEqualTo(url)
             }
         }
 

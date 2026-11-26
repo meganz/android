@@ -76,7 +76,7 @@ internal class FileLinkViewModel @AssistedInject constructor(
         _uiState.update { it.copy(hasCredentials = hasCredentials) }
     }
 
-    private fun fetchPublicNode(url: String, decryptionIntroduced: Boolean = false) {
+    private fun fetchPublicNode(url: String) {
         viewModelScope.launch {
             _uiState.update { it.copy(contentState = FileLinkContentState.Loading) }
             runCatching { getPublicNodeUseCase(url) }
@@ -112,7 +112,7 @@ internal class FileLinkViewModel @AssistedInject constructor(
                     queryAds(node.id.longValue)
                 }
                 .onFailure { error ->
-                    handleFetchError(error, url, decryptionIntroduced)
+                    handleFetchError(error, url)
                 }
         }
     }
@@ -131,22 +131,17 @@ internal class FileLinkViewModel @AssistedInject constructor(
         }
     }
 
-    private fun handleFetchError(
-        error: Throwable,
-        url: String,
-        decryptionIntroduced: Boolean,
-    ) {
+    private fun handleFetchError(error: Throwable, url: String) {
         Timber.d("getPublicNode failed: $error")
         val nextState = when (error) {
             is PublicNodeException.DecryptionKeyRequired ->
                 FileLinkContentState.DecryptionKeyRequired(url = url)
 
             is PublicNodeException.InvalidDecryptionKey ->
-                if (decryptionIntroduced) {
-                    FileLinkContentState.DecryptionKeyRequired(url = url, isKeyIncorrect = true)
-                } else {
-                    FileLinkContentState.Unavailable
-                }
+                FileLinkContentState.DecryptionKeyRequired(
+                    url = urlWithoutKey(url),
+                    isKeyIncorrect = true,
+                )
 
             is PublicNodeException.Expired -> FileLinkContentState.Expired
             is PublicNodeException -> FileLinkContentState.Unavailable
@@ -154,6 +149,18 @@ internal class FileLinkViewModel @AssistedInject constructor(
         }
         _uiState.update { it.copy(contentState = nextState) }
         removeViewedFileLinkEntry(url)
+    }
+
+    /**
+     * The key that the user types is appended to the URL in [FileLinkContentState.DecryptionKeyRequired],
+     * so a wrong key that came with the link, or that the user typed before, must be removed first.
+     * Supports the "/file/<handle>#<key>" and the legacy "#!<handle>!<key>" formats.
+     */
+    private fun urlWithoutKey(url: String): String = when {
+        url.contains("#!") ->
+            url.substringBefore("#!") + "#!" + url.substringAfter("#!").substringBefore("!")
+
+        else -> url.substringBefore("#")
     }
 
     private fun removeViewedFileLinkEntry(url: String) {
@@ -176,7 +183,7 @@ internal class FileLinkViewModel @AssistedInject constructor(
             else ->
                 if (trimmedKey.startsWith("#")) "$url$trimmedKey" else "$url#$trimmedKey"
         }
-        fetchPublicNode(urlWithKey, decryptionIntroduced = true)
+        fetchPublicNode(urlWithKey)
     }
 
     private fun onDecryptionKeyDialogDismissed() {

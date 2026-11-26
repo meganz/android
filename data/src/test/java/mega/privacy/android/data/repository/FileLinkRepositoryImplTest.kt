@@ -127,6 +127,27 @@ class FileLinkRepositoryImplTest {
     }
 
     @Test
+    fun `test that getPublicNode throws InvalidDecryptionKey when the SDK flags the key of the link as invalid`() =
+        runTest {
+            val url = "https://mega.co.nz/abc"
+            val megaRequest = mock<MegaRequest> {
+                on { publicMegaNode }.thenReturn(mock())
+                on { flag }.thenReturn(true)
+            }
+            val megaError = mock<MegaError> { on { errorCode }.thenReturn(MegaError.API_OK) }
+
+            whenever(megaApiGateway.getPublicNode(any(), any())).thenAnswer {
+                ((it.arguments[1]) as OptionalMegaRequestListenerInterface).onRequestFinish(
+                    mock(),
+                    megaRequest,
+                    megaError
+                )
+            }
+
+            assertThrows<PublicNodeException.InvalidDecryptionKey> { underTest.getPublicNode(url) }
+        }
+
+    @Test
     fun `test that on getting API_EBLOCKED error code LinkRemoved exception is thrown`() = runTest {
         val url = "https://mega.co.nz/abc"
         val megaError = mock<MegaError> { on { errorCode }.thenReturn(MegaError.API_EBLOCKED) }
