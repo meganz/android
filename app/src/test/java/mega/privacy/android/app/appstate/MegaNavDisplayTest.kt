@@ -1,8 +1,19 @@
 package mega.privacy.android.app.appstate
 
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.height
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.unit.dp
 import androidx.lifecycle.ViewModelStore
 import androidx.lifecycle.ViewModelStoreOwner
 import androidx.lifecycle.viewmodel.compose.LocalViewModelStoreOwner
@@ -26,12 +37,20 @@ import mega.privacy.android.app.presentation.login.LoginViewModel
 import mega.privacy.android.navigation.contract.FeatureDestination
 import mega.privacy.android.navigation.contract.NavigationHandler
 import mega.privacy.android.navigation.contract.TransferHandler
+import mega.privacy.android.navigation.contract.bottomsheet.withBottomSheet
+import mega.privacy.android.navigation.contract.featureflag.FeatureFlagResolver
+import mega.privacy.android.navigation.contract.featureflag.LocalFeatureFlagResolver
+import mega.privacy.android.navigation.contract.metadata.buildMetadata
+import mega.privacy.android.navigation.contract.metadata.withMiniAudioPlayer
 import mega.privacy.android.navigation.contract.navkey.Suppressable
 import mega.privacy.android.navigation.contract.queue.NavigationQueueEvent
 import mega.privacy.android.navigation.contract.queue.QueueEvent
 import mega.privacy.android.navigation.contract.queue.dialog.AppDialogEvent
+import mega.privacy.android.navigation.contract.state.ReportSelectionMode
 import mega.privacy.android.navigation.contract.suppression.OverlaySuppressionMetadata
 import mega.privacy.android.navigation.contract.suppression.SuppressionType
+import mega.privacy.android.navigation.contract.transparent.transparentMetadata
+import mega.privacy.android.navigation.contract.transparent.withOverContent
 import org.junit.After
 import org.junit.Before
 import org.junit.Rule
@@ -73,6 +92,30 @@ class MegaNavDisplayTest {
     @Serializable
     private data object SecondDialogKey : NavKey
 
+    @Serializable
+    private data object MiniPlayerNavKey : NavKey
+
+    @Serializable
+    private data object TransparentNavKey : NavKey
+
+    @Serializable
+    private data object OverContentNavKey : NavKey
+
+    @Serializable
+    private data object BottomSheetNavKey : NavKey
+
+    @Serializable
+    private data object SecondMiniPlayerNavKey : NavKey
+
+    @Serializable
+    private data object NotSelectingNavKey : NavKey
+
+    private var isInSelectionMode by mutableStateOf(false)
+
+    private var miniPlayerCompositions = 0
+
+    private var miniPlayerDestinationDisposals = 0
+
     private val emittedEvents = mutableListOf<QueueEvent>()
     private lateinit var eventChannel: Channel<suspend () -> QueueEvent?>
     private lateinit var receiver: NavigationEventQueueReceiver
@@ -92,6 +135,29 @@ class MegaNavDisplayTest {
                 ) { Box {} }
                 entry<FirstDialogKey>(metadata = DialogSceneStrategy.dialog()) { Box {} }
                 entry<SecondDialogKey>(metadata = DialogSceneStrategy.dialog()) { Box {} }
+                entry<TransparentNavKey>(metadata = transparentMetadata()) { Box {} }
+                entry<BottomSheetNavKey>(
+                    metadata = buildMetadata { withBottomSheet() },
+                ) { Box {} }
+                entry<OverContentNavKey>(
+                    metadata = buildMetadata { withOverContent() },
+                ) { Box {} }
+                entry<MiniPlayerNavKey>(
+                    metadata = buildMetadata { withMiniAudioPlayer() },
+                ) {
+                    ReportSelectionMode(isInSelectionMode = isInSelectionMode)
+                    DisposableEffect(Unit) {
+                        onDispose { miniPlayerDestinationDisposals++ }
+                    }
+                    Box {}
+                }
+                entry<NotSelectingNavKey> {
+                    ReportSelectionMode(isInSelectionMode = false)
+                    Box {}
+                }
+                entry<SecondMiniPlayerNavKey>(
+                    metadata = buildMetadata { withMiniAudioPlayer() },
+                ) { Box {} }
             }
     }
 
@@ -267,13 +333,199 @@ class MegaNavDisplayTest {
         assertThat(emittedEvents.filter { it == event }).hasSize(1)
     }
 
+    @Test
+    fun `test that the mini audio player is displayed when the destination has the mini player metadata`() {
+        setContent(PendingBackStack(NavBackStack(MiniPlayerNavKey)))
+
+        composeRule.onNodeWithTag(MINI_PLAYER_TAG).assertIsDisplayed()
+    }
+
+    @Test
+    fun `test that the mini audio player is not displayed when the feature flag is disabled`() {
+        setContent(
+            backStack = PendingBackStack(NavBackStack(MiniPlayerNavKey)),
+            isMiniPlayerFlagEnabled = false,
+        )
+
+        composeRule.onNodeWithTag(MINI_PLAYER_TAG).assertDoesNotExist()
+    }
+
+    @Test
+    fun `test that the mini audio player is not displayed when the destination has no mini player metadata`() {
+        setContent(PendingBackStack(NavBackStack(PlainNavKey)))
+
+        composeRule.onNodeWithTag(MINI_PLAYER_TAG).assertDoesNotExist()
+    }
+
+    @Test
+    fun `test that the mini audio player stays displayed when a dialog opens over the destination`() {
+        setContent(PendingBackStack(NavBackStack(MiniPlayerNavKey, FirstDialogKey)))
+
+        composeRule.onNodeWithTag(MINI_PLAYER_TAG).assertExists()
+    }
+
+    @Test
+    fun `test that the mini audio player stays displayed when a bottom sheet opens over the destination`() {
+        setContent(PendingBackStack(NavBackStack(MiniPlayerNavKey, BottomSheetNavKey)))
+
+        composeRule.onNodeWithTag(MINI_PLAYER_TAG).assertExists()
+    }
+
+    @Test
+    fun `test that the mini audio player stays displayed when a transparent destination opens over the destination`() {
+        setContent(PendingBackStack(NavBackStack(MiniPlayerNavKey, TransparentNavKey)))
+
+        composeRule.onNodeWithTag(MINI_PLAYER_TAG).assertIsDisplayed()
+    }
+
+    @Test
+    fun `test that the mini audio player is not displayed when the destination is in selection mode`() {
+        setContent(PendingBackStack(NavBackStack(MiniPlayerNavKey)))
+        composeRule.onNodeWithTag(MINI_PLAYER_TAG).assertIsDisplayed()
+
+        isInSelectionMode = true
+
+        composeRule.onNodeWithTag(MINI_PLAYER_TAG).assertDoesNotExist()
+    }
+
+    @Test
+    fun `test that the mini audio player is displayed again when the destination leaves selection mode`() {
+        isInSelectionMode = true
+        setContent(PendingBackStack(NavBackStack(MiniPlayerNavKey)))
+        composeRule.onNodeWithTag(MINI_PLAYER_TAG).assertDoesNotExist()
+
+        isInSelectionMode = false
+
+        composeRule.onNodeWithTag(MINI_PLAYER_TAG).assertIsDisplayed()
+    }
+
+    @Test
+    fun `test that the mini audio player is removed when a destination without the metadata is pushed`() {
+        val backStack = PendingBackStack<NavKey>(NavBackStack(MiniPlayerNavKey))
+        setContent(backStack)
+        composeRule.onNodeWithTag(MINI_PLAYER_TAG).assertIsDisplayed()
+
+        composeRule.runOnUiThread { backStack.add(PlainNavKey) }
+
+        composeRule.onNodeWithTag(MINI_PLAYER_TAG).assertDoesNotExist()
+    }
+
+    @Test
+    fun `test that the mini audio player is displayed again when the back stack returns to the destination`() {
+        val backStack = PendingBackStack<NavKey>(NavBackStack(MiniPlayerNavKey, PlainNavKey))
+        setContent(backStack)
+        composeRule.onNodeWithTag(MINI_PLAYER_TAG).assertDoesNotExist()
+
+        composeRule.runOnUiThread { backStack.removeAt(backStack.lastIndex) }
+
+        composeRule.onNodeWithTag(MINI_PLAYER_TAG).assertIsDisplayed()
+    }
+
+    @Test
+    fun `test that the mini audio player stays displayed when a dialog opens over a transparent destination`() {
+        setContent(
+            PendingBackStack(NavBackStack(MiniPlayerNavKey, TransparentNavKey, FirstDialogKey))
+        )
+
+        composeRule.onNodeWithTag(MINI_PLAYER_TAG).assertExists()
+    }
+
+    @Test
+    fun `test that the mini audio player is displayed when another mini player destination covers a destination in selection mode`() {
+        val backStack = PendingBackStack<NavKey>(NavBackStack(MiniPlayerNavKey))
+        setContent(backStack)
+        isInSelectionMode = true
+        composeRule.onNodeWithTag(MINI_PLAYER_TAG).assertDoesNotExist()
+
+        composeRule.runOnUiThread { backStack.add(SecondMiniPlayerNavKey) }
+        composeRule.onNodeWithTag(MINI_PLAYER_TAG).assertIsDisplayed()
+
+        composeRule.runOnUiThread { backStack.removeAt(backStack.lastIndex) }
+        composeRule.onNodeWithTag(MINI_PLAYER_TAG).assertDoesNotExist()
+    }
+
+    @Test
+    fun `test that the mini audio player is displayed when a destination leaves selection mode while another destination covers it`() {
+        val backStack = PendingBackStack<NavKey>(NavBackStack(MiniPlayerNavKey))
+        setContent(backStack)
+        isInSelectionMode = true
+        composeRule.waitForIdle()
+        composeRule.runOnUiThread { backStack.add(NotSelectingNavKey) }
+        composeRule.waitForIdle()
+
+        isInSelectionMode = false
+        composeRule.runOnUiThread { backStack.removeAt(backStack.lastIndex) }
+
+        composeRule.onNodeWithTag(MINI_PLAYER_TAG).assertIsDisplayed()
+    }
+
+    @Test
+    fun `test that the mini audio player is displayed when a destination is removed in selection mode and added again`() {
+        val backStack = PendingBackStack<NavKey>(NavBackStack(PlainNavKey, MiniPlayerNavKey))
+        setContent(backStack)
+        isInSelectionMode = true
+        composeRule.waitForIdle()
+        composeRule.runOnUiThread { backStack.removeAt(backStack.lastIndex) }
+        composeRule.waitForIdle()
+
+        isInSelectionMode = false
+        composeRule.runOnUiThread { backStack.add(MiniPlayerNavKey) }
+
+        composeRule.onNodeWithTag(MINI_PLAYER_TAG).assertIsDisplayed()
+    }
+
+    @Test
+    fun `test that the mini audio player stays hidden when another destination covers a destination in selection mode and is then removed`() {
+        val backStack = PendingBackStack<NavKey>(NavBackStack(MiniPlayerNavKey))
+        setContent(backStack)
+        isInSelectionMode = true
+        composeRule.onNodeWithTag(MINI_PLAYER_TAG).assertDoesNotExist()
+
+        composeRule.runOnUiThread { backStack.add(NotSelectingNavKey) }
+        composeRule.waitForIdle()
+        assertThat(miniPlayerDestinationDisposals).isEqualTo(1)
+        miniPlayerCompositions = 0
+        composeRule.runOnUiThread { backStack.removeAt(backStack.lastIndex) }
+        composeRule.waitForIdle()
+
+        assertThat(miniPlayerCompositions).isEqualTo(0)
+        composeRule.onNodeWithTag(MINI_PLAYER_TAG).assertDoesNotExist()
+    }
+
+    @Test
+    fun `test that the mini audio player is displayed when a destination leaves selection mode after another destination covered it`() {
+        val backStack = PendingBackStack<NavKey>(NavBackStack(MiniPlayerNavKey))
+        setContent(backStack)
+        isInSelectionMode = true
+        composeRule.waitForIdle()
+        composeRule.runOnUiThread { backStack.add(NotSelectingNavKey) }
+        composeRule.waitForIdle()
+        composeRule.runOnUiThread { backStack.removeAt(backStack.lastIndex) }
+        composeRule.waitForIdle()
+
+        isInSelectionMode = false
+
+        composeRule.onNodeWithTag(MINI_PLAYER_TAG).assertIsDisplayed()
+    }
+
+    @Test
+    fun `test that the mini audio player is not displayed when a destination drawn over content is on top`() {
+        setContent(PendingBackStack(NavBackStack(MiniPlayerNavKey, OverContentNavKey)))
+
+        composeRule.onNodeWithTag(MINI_PLAYER_TAG).assertDoesNotExist()
+    }
+
     private fun eventHandledCount() = mockingDetails(queueEventViewModel).invocations
         .count { it.method.name == "eventHandled" }
 
-    private fun setContent(backStack: PendingBackStack<NavKey>) {
+    private fun setContent(
+        backStack: PendingBackStack<NavKey>,
+        isMiniPlayerFlagEnabled: Boolean = true,
+    ) {
         composeRule.setContent {
             CompositionLocalProvider(
                 LocalViewModelStoreOwner provides viewModelStoreOwner,
+                LocalFeatureFlagResolver provides FeatureFlagResolver { isMiniPlayerFlagEnabled },
             ) {
                 MegaNavDisplay(
                     backStack = backStack,
@@ -286,7 +538,12 @@ class MegaNavDisplayTest {
                     loginViewModel = loginViewModel,
                     emitNavigationEvent = { emittedEvents.add(it) },
                     onFinish = {},
-                    entryDecorators = emptyList()
+                    entryDecorators = emptyList(),
+                    miniAudioPlayer = { modifier, onVisibilityChanged ->
+                        LaunchedEffect(Unit) { onVisibilityChanged(true) }
+                        SideEffect { miniPlayerCompositions++ }
+                        Box(modifier.height(48.dp).testTag(MINI_PLAYER_TAG))
+                    },
                 )
             }
         }
@@ -294,4 +551,8 @@ class MegaNavDisplayTest {
 
     private fun <T> viewModelKeyFor(clazz: Class<T>): String =
         "androidx.lifecycle.ViewModelProvider.DefaultKey:${clazz.canonicalName}"
+
+    private companion object {
+        const val MINI_PLAYER_TAG = "mega_nav_display_test:mini_player"
+    }
 }

@@ -9,6 +9,8 @@ import androidx.navigation3.runtime.NavKey
 import mega.privacy.android.navigation.extensions.rememberMegaNavigator
 import mega.privacy.android.navigation.contract.NavigationHandler
 import mega.privacy.android.navigation.contract.TransferHandler
+import mega.privacy.android.navigation.contract.metadata.buildMetadata
+import mega.privacy.android.navigation.contract.metadata.withMiniAudioPlayer
 import mega.privacy.android.navigation.contract.navOptions
 import mega.privacy.android.navigation.destination.FileInfoNavKey
 
@@ -16,7 +18,9 @@ fun EntryProviderScope<NavKey>.fileInfoScreen(
     navigationHandler: NavigationHandler,
     transferHandler: TransferHandler,
 ) {
-    entry<FileInfoNavKey> { key ->
+    entry<FileInfoNavKey>(
+        metadata = buildMetadata { withMiniAudioPlayer() }
+    ) { key ->
         val viewModel = hiltViewModel<FileInfoViewModel, FileInfoViewModel.Factory> { factory ->
             factory.create(key.nodeHandle)
         }

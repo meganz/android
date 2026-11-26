@@ -13,6 +13,8 @@ import mega.privacy.android.domain.featuretoggle.ApiFeatures
 import mega.privacy.android.feature.clouddrive.presentation.folderbrowser.FolderBrowserViewModel
 import mega.privacy.android.navigation.contract.NavigationHandler
 import mega.privacy.android.navigation.contract.featureflag.FeatureFlagGate
+import mega.privacy.android.navigation.contract.metadata.buildMetadata
+import mega.privacy.android.navigation.contract.metadata.withMiniAudioPlayer
 import mega.privacy.android.navigation.destination.AudioNavKey
 
 /**
@@ -22,7 +24,9 @@ fun EntryProviderScope<NavKey>.audioScreen(
     navigationHandler: NavigationHandler,
     onTransfer: (TransferTriggerEvent) -> Unit,
 ) {
-    entry<AudioNavKey> {
+    entry<AudioNavKey>(
+        metadata = buildMetadata { withMiniAudioPlayer() }
+    ) {
         FeatureFlagGate(
             feature = ApiFeatures.CategoryBrowsePagination,
             disabled = {

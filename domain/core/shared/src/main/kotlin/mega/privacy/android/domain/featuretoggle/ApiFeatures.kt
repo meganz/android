@@ -616,6 +616,16 @@ enum class ApiFeatures(
         description = "Open Word, Excel and PowerPoint files in the Office viewer",
         defaultValue = false,
         singleCheckPerRun = true,
+    ),
+
+    /**
+     * Shows the mini audio player on the screens that are outside the home tabs and that have
+     * the `withMiniAudioPlayer` metadata.
+     */
+    MiniAudioPlayerOnAllScreens(
+        experimentName = "ampas",
+        description = "Show the audio mini player on the screens that do not show it yet",
+        defaultValue = false,
     );
 
     companion object : FeatureFlagValueProvider {
