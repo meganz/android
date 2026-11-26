@@ -42,6 +42,7 @@ import mega.privacy.android.app.presentation.imagepreview.fetcher.TimelineImageP
 import mega.privacy.android.app.presentation.imagepreview.menu.ImagePreviewMenu
 import mega.privacy.android.app.presentation.imagepreview.model.ImagePreviewFetcherSource
 import mega.privacy.android.app.presentation.imagepreview.model.ImagePreviewMenuSource
+import mega.privacy.android.app.presentation.imagepreview.model.PhotoEditorRequest
 import mega.privacy.android.app.triggeredContent
 import mega.privacy.android.shared.nodes.mapper.message.NodeMoveRequestMessageMapper
 import mega.privacy.android.core.test.extension.CoroutineMainDispatcherExtension
@@ -1134,6 +1135,38 @@ class ImagePreviewViewModelTest {
                 monitorImageResultUseCase,
             )
         }
+
+    @ParameterizedTest(name = "node name {0} gives output file {1}")
+    @MethodSource("photoEditorOutputFileNameCases")
+    fun `test that launchPhotoEditor writes the editor output to one plain file name`(
+        nodeName: String,
+        expectedFileName: String,
+    ) = runTest {
+        val imageNode = mock<ImageNode> {
+            on { serializedData } doReturn "someSerializedData"
+            on { id } doReturn NodeId(123L)
+            on { name } doReturn nodeName
+        }
+        val imageUri = "file:///cache/full.jpg"
+        whenever(monitorImageResultUseCase(any(), any())).thenReturn(
+            flowOf(ImageResult(fullSizeUri = imageUri, isFullyLoaded = true))
+        )
+        initViewModel()
+
+        underTest.launchPhotoEditor(imageNode)
+
+        underTest.state.test {
+            assertThat(expectMostRecentItem().openPhotoEditorEvent.triggeredContent())
+                .isEqualTo(PhotoEditorRequest(imageUri = imageUri, outputFileName = expectedFileName))
+        }
+    }
+
+    private fun photoEditorOutputFileNameCases() = Stream.of(
+        Arguments.of("photo.jpg", "photo.jpg"),
+        Arguments.of("../../shared_prefs/prefs.xml", "prefs.xml"),
+        Arguments.of("dir/photo.jpg", "photo.jpg"),
+        Arguments.of("..", "123.jpg"),
+    )
 
     @Test
     internal fun `test that monitorImageResult loads a cloud node through monitorImageResultUseCase`() =

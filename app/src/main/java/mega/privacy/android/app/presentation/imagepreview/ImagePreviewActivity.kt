@@ -362,8 +362,8 @@ class ImagePreviewActivity : BaseActivity() {
         EventEffect(
             event = uiState.openPhotoEditorEvent,
             onConsumed = { viewModel.onOpenPhotoEditorEventConsumed() },
-        ) { (imageNode, imagePath) ->
-            openPhotoEditor(imagePath.toUri(), imageNode.name)
+        ) { request ->
+            openPhotoEditor(request.imageUri.toUri(), request.outputFileName)
         }
     }
 

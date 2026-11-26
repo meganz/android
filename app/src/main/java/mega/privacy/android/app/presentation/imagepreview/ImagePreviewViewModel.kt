@@ -39,6 +39,7 @@ import mega.privacy.android.app.presentation.imagepreview.menu.ImagePreviewMenu
 import mega.privacy.android.app.presentation.imagepreview.model.ImagePreviewFetcherSource
 import mega.privacy.android.app.presentation.imagepreview.model.ImagePreviewMenuSource
 import mega.privacy.android.app.presentation.imagepreview.model.ImagePreviewState
+import mega.privacy.android.app.presentation.imagepreview.model.PhotoEditorRequest
 import mega.privacy.android.shared.nodes.mapper.message.NodeMoveRequestMessageMapper
 import mega.privacy.android.domain.entity.AccountType
 import mega.privacy.android.domain.entity.ImageFileTypeInfo
@@ -1304,9 +1305,9 @@ class ImagePreviewViewModel @Inject constructor(
                         _state.update { state ->
                             state.copy(
                                 openPhotoEditorEvent = triggered(
-                                    Pair(
-                                        imageNode,
-                                        highestResolutionUri
+                                    PhotoEditorRequest(
+                                        imageUri = highestResolutionUri,
+                                        outputFileName = photoEditorOutputFileName(imageNode),
                                     )
                                 )
                             )
@@ -1316,6 +1317,14 @@ class ImagePreviewViewModel @Inject constructor(
             }
         }
     }
+
+    /**
+     * The node name comes from the cloud and can contain path separators or "..", so only its
+     * last path segment is used as the name of the editor output file in the cache folder.
+     */
+    private fun photoEditorOutputFileName(imageNode: ImageNode): String =
+        File(imageNode.name).name.takeUnless { it.isEmpty() || it == "." || it == ".." }
+            ?: "${imageNode.id.longValue}.jpg"
 
     fun onOpenPhotoEditorEventConsumed() {
         _state.update { it.copy(openPhotoEditorEvent = consumed()) }

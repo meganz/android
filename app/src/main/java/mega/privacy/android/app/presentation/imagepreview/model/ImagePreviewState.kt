@@ -24,7 +24,7 @@ internal data class ImagePreviewState(
     val isHiddenNodesOnboarded: Boolean? = null,
     val isBusinessAccountExpired: Boolean = false,
     val isOnline: Boolean = false,
-    val openPhotoEditorEvent: StateEventWithContent<Pair<ImageNode, String>> = consumed(),
+    val openPhotoEditorEvent: StateEventWithContent<PhotoEditorRequest> = consumed(),
     val isFromLink: Boolean = false,
     val isLoggedIn: Boolean = false,
     val isFromOffline: Boolean = false,
