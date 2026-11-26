@@ -15,4 +15,40 @@ class AboutSettingsRowScreenshotTest {
             AboutSettingsRow(onClick = {})
         }
     }
+
+    @PreviewTest
+    @CombinedThemePreviews
+    @Composable
+    fun PrivacyPolicySettingsRowDefault() {
+        AndroidThemeForPreviews {
+            PrivacyPolicySettingsRow(onClick = {})
+        }
+    }
+
+    @PreviewTest
+    @CombinedThemePreviews
+    @Composable
+    fun CookiePolicySettingsRowDefault() {
+        AndroidThemeForPreviews {
+            CookiePolicySettingsRow(onClick = {})
+        }
+    }
+
+    @PreviewTest
+    @CombinedThemePreviews
+    @Composable
+    fun TermsOfServiceSettingsRowDefault() {
+        AndroidThemeForPreviews {
+            TermsOfServiceSettingsRow(onClick = {})
+        }
+    }
+
+    @PreviewTest
+    @CombinedThemePreviews
+    @Composable
+    fun SourceCodeSettingsRowDefault() {
+        AndroidThemeForPreviews {
+            SourceCodeSettingsRow(onClick = {})
+        }
+    }
 }

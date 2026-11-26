@@ -22,20 +22,15 @@ object AboutSettingsOrdinal {
     /**
      * Position of the Terms of service item.
      */
-    const val TERMS_OF_SERVICE = 40
+    const val TERMS_OF_SERVICE = 30
 
     /**
      * Position of the item that opens the source code of the app.
      */
-    const val SOURCE_CODE = 50
+    const val SOURCE_CODE = 40
 
     /**
      * Position of the item that shows the versions of the app and of its libraries.
      */
     const val VERSIONS = 60
-
-    /**
-     * Position of the Delete account item.
-     */
-    const val DELETE_ACCOUNT = 70
 }

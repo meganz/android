@@ -6,6 +6,10 @@ import dagger.hilt.InstallIn
 import dagger.hilt.components.SingletonComponent
 import dagger.multibindings.IntoSet
 import mega.privacy.android.feature.settings.presentation.about.AboutSettingsItem
+import mega.privacy.android.feature.settings.presentation.about.CookiePolicySettingsItem
+import mega.privacy.android.feature.settings.presentation.about.PrivacyPolicySettingsItem
+import mega.privacy.android.feature.settings.presentation.about.SourceCodeSettingsItem
+import mega.privacy.android.feature.settings.presentation.about.TermsOfServiceSettingsItem
 import mega.privacy.android.feature.settings.presentation.advanced.AdvancedSettingsItem
 import mega.privacy.android.feature.settings.presentation.appearance.AppearanceSettingsItem
 import mega.privacy.android.feature.settings.presentation.filemanagement.FileManagementSettingsItem
@@ -15,6 +19,7 @@ import mega.privacy.android.feature.settings.presentation.helpandfeedback.HelpCe
 import mega.privacy.android.feature.settings.presentation.helpandfeedback.RateUsSettingsItem
 import mega.privacy.android.feature.settings.presentation.security.CookieSettingsItem
 import mega.privacy.android.feature.settings.presentation.security.SecuritySettingsItem
+import mega.privacy.android.navigation.contract.settings.AboutSettings
 import mega.privacy.android.navigation.contract.settings.FileManagementSettings
 import mega.privacy.android.navigation.contract.settings.HelpAndFeedbackSettings
 import mega.privacy.android.navigation.contract.settings.RootSettings
@@ -77,4 +82,24 @@ object ContributedSettingsItemModule {
     @IntoSet
     @HelpAndFeedbackSettings
     fun provideRateUsSettingsItem(): SettingsItem = RateUsSettingsItem
+
+    @Provides
+    @IntoSet
+    @AboutSettings
+    fun providePrivacyPolicySettingsItem(): SettingsItem = PrivacyPolicySettingsItem
+
+    @Provides
+    @IntoSet
+    @AboutSettings
+    fun provideCookiePolicySettingsItem(): SettingsItem = CookiePolicySettingsItem
+
+    @Provides
+    @IntoSet
+    @AboutSettings
+    fun provideTermsOfServiceSettingsItem(): SettingsItem = TermsOfServiceSettingsItem
+
+    @Provides
+    @IntoSet
+    @AboutSettings
+    fun provideSourceCodeSettingsItem(): SettingsItem = SourceCodeSettingsItem
 }

@@ -5375,6 +5375,14 @@
     <string name="settings_appearance">Appearance</string>
     <!-- Title of the Help and feedback settings screen, and of the row on the Settings screen that opens it. The screen has the links to get help with the app and to give feedback, for example the Help Centre and Rate us -->
     <string name="settings_help_and_feedback_title">Help and feedback</string>
+    <!-- Title of the row in the Legal section of the About settings screen that opens the MEGA Privacy Policy web page -->
+    <string name="settings_about_privacy_policy">Privacy Policy</string>
+    <!-- Title of the row in the Legal section of the About settings screen that opens the MEGA Cookie Policy web page -->
+    <string name="settings_about_cookie_policy">Cookie Policy</string>
+    <!-- Title of the row in the Legal section of the About settings screen that opens the MEGA Terms of Service web page -->
+    <string name="settings_about_terms_of_service">Terms of Service</string>
+    <!-- Title of the row in the Legal section of the About settings screen that opens the public source code of the app on GitHub -->
+    <string name="settings_about_code_link_title">View source code</string>
     <!-- Title of the top bar of the chat location picker when the user changes the location of a location message that was already sent. The picker shows a map where the user selects the new location. -->
     <string name="chat_location_picker_edit_title">Edit location</string>
     <!-- The name of the Device Center Bottom Sheet item for this device. It opens the list of the folders of this device: synced folders, backed up folders, and backup folders that are not backed up any more -->
