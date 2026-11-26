@@ -10,6 +10,11 @@ package mega.privacy.android.navigation.contract.settings
  */
 object AdvancedSettingsOrdinal {
     /**
+     * Position of the Storage on this device item.
+     */
+    const val STORAGE = 10
+
+    /**
      * Position of the Transfers item.
      */
     const val TRANSFERS = 20

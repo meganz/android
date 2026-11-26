@@ -82,6 +82,15 @@ data object SecuritySettingsNavKey : SettingsNavKey, NoNodeNavKey
 @Parcelize
 data object AdvancedSettingsNavKey : SettingsNavKey, NoNodeNavKey
 
+/**
+ * Storage page, which shows what MEGA stores on the device and lets the user clear it item by item.
+ * The feature of the Storage page registers its destination; the Data and storage settings only
+ * navigate to it, so that the two feature modules do not depend on each other.
+ */
+@Serializable
+@Parcelize
+data object DeviceStorageNavKey : SettingsNavKey, NoNodeNavKey
+
 @Serializable
 @Parcelize
 data object HelpAndFeedbackSettingsNavKey : SettingsNavKey, NoNodeNavKey

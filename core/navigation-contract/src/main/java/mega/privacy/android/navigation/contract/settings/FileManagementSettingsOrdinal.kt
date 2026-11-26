@@ -21,16 +21,6 @@ object FileManagementSettingsOrdinal {
     const val FILE_VERSIONING = 20
 
     /**
-     * Position of the item that clears the offline files.
-     */
-    const val CLEAR_OFFLINE_FILES = 30
-
-    /**
-     * Position of the item that clears the cache.
-     */
-    const val CLEAR_CACHE = 40
-
-    /**
      * Position of the Sorting and view mode item.
      */
     const val SORTING_AND_VIEW_MODE = 50
@@ -39,9 +29,4 @@ object FileManagementSettingsOrdinal {
      * Position of the Show hidden items item.
      */
     const val SHOW_HIDDEN_ITEMS = 60
-
-    /**
-     * Position of the Download location item.
-     */
-    const val DOWNLOAD_LOCATION = 70
 }
