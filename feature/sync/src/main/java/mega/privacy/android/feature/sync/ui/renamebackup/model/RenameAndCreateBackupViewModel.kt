@@ -12,13 +12,16 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import mega.privacy.android.domain.entity.node.NodeId
+import mega.privacy.android.domain.entity.sync.SyncError
 import mega.privacy.android.domain.entity.sync.SyncType
+import mega.privacy.android.domain.exception.MegaSyncException
 import mega.privacy.android.domain.usecase.node.CheckForValidNameUseCase.Companion.isInvalidDotName
 import mega.privacy.android.domain.usecase.node.CheckForValidNameUseCase.Companion.isInvalidDoubleDotName
 import mega.privacy.android.feature.sync.domain.entity.RemoteFolder
 import mega.privacy.android.feature.sync.domain.exception.BackupAlreadyExistsException
 import mega.privacy.android.feature.sync.domain.usecase.sync.SyncFolderPairUseCase
 import mega.privacy.android.shared.resources.R as sharedR
+import mega.privacy.android.shared.sync.DeviceFolderUINodeErrorMessageMapper
 import timber.log.Timber
 import javax.inject.Inject
 
@@ -28,6 +31,7 @@ import javax.inject.Inject
 @HiltViewModel
 internal class RenameAndCreateBackupViewModel @Inject constructor(
     private val syncFolderPairUseCase: SyncFolderPairUseCase,
+    private val deviceFolderUINodeErrorMessageMapper: DeviceFolderUINodeErrorMessageMapper,
 ) : ViewModel() {
 
     private val _state = MutableStateFlow(RenameAndCreateBackupState())
@@ -96,6 +100,11 @@ internal class RenameAndCreateBackupViewModel @Inject constructor(
                     }
                 } else {
                     Timber.e(exception)
+                    val syncError = (exception as? MegaSyncException)?.syncError
+                    val messageRes = deviceFolderUINodeErrorMessageMapper(syncError)
+                        ?: deviceFolderUINodeErrorMessageMapper(SyncError.UNKNOWN_ERROR)
+                        ?: sharedR.string.general_text_error
+                    _state.update { it.copy(errorMessage = messageRes) }
                 }
             }
         }

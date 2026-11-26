@@ -1,6 +1,15 @@
 package mega.privacy.android.feature.sync.ui
 
 import androidx.activity.ComponentActivity
+import mega.privacy.android.feature.sync.ui.newfolderpair.SyncNewFolderScreenScaffold
+import mega.android.core.ui.model.LocalizedText
+import de.palm.composestateevents.triggered
+import de.palm.composestateevents.consumed
+import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.assertIsEnabled
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
@@ -453,6 +462,50 @@ internal class SyncNewFolderScreenRouteTest {
 
         composeTestRule.onNodeWithText(composeTestRule.activity.getString(sharedResR.string.sync_error_storage_over_quota_banner_title))
             .assertIsDisplayed()
+    }
+
+    @Test
+    fun `test that the sync button can be used again after the sync is refused with a snackbar`() {
+        whenever(syncPermissionsManager.isManageExternalStoragePermissionGranted()).thenReturn(true)
+        var screenState by mutableStateOf(
+            SyncNewFolderState(
+                syncType = SyncType.TYPE_TWOWAY,
+                deviceName = "Device Name",
+            )
+        )
+        composeTestRule.setContent {
+            SyncNewFolderScreenScaffold(
+                state = screenState,
+                selectedLocalFolder = "Photos",
+                selectedLocalFolderUri = "content://photos",
+                selectedMegaFolder = RemoteFolder(id = NodeId(1L), name = "mega_folder"),
+                onSelectFolder = {},
+                selectMegaFolderClicked = {},
+                syncClicked = {},
+                syncPermissionsManager = syncPermissionsManager,
+                onBackClicked = {},
+                showStorageOverQuota = false,
+                onDismissStorageOverQuota = {},
+                onDismissRenameAndCreateBackupDialog = {},
+                onRenameAndCreateBackupSucceeded = {},
+                onOpenUpgradeAccount = {},
+                onShowSnackbarConsumed = {
+                    screenState = screenState.copy(showSnackbar = consumed())
+                },
+                showExclusionsRow = false,
+                onManageExclusionsClicked = {},
+            )
+        }
+        val syncLabel = composeTestRule.activity.getString(R.string.sync_button_label)
+        val syncingLabel = composeTestRule.activity.getString(R.string.sync_list_sync_state_syncing)
+
+        composeTestRule.onNodeWithText(syncLabel).performScrollTo().performClick()
+        composeTestRule.onNodeWithText(syncingLabel).assertIsNotEnabled()
+
+        screenState = screenState.copy(showSnackbar = triggered(LocalizedText.Literal("Refused")))
+        composeTestRule.waitForIdle()
+
+        composeTestRule.onNodeWithText(syncLabel).assertIsEnabled()
     }
 }
 

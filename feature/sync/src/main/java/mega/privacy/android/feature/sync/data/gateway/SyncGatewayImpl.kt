@@ -11,7 +11,10 @@ import kotlinx.coroutines.flow.shareIn
 import kotlinx.coroutines.suspendCancellableCoroutine
 import mega.privacy.android.data.listener.OptionalMegaListenerInterface
 import mega.privacy.android.data.listener.OptionalMegaRequestListenerInterface
+import mega.privacy.android.data.mapper.backup.SyncErrorMapper
 import mega.privacy.android.data.qualifier.MegaApi
+import mega.privacy.android.domain.entity.sync.SyncError
+import mega.privacy.android.domain.exception.MegaSyncException
 import mega.privacy.android.domain.qualifier.ApplicationScope
 import mega.privacy.android.feature.sync.data.model.MegaSyncListenerEvent
 import mega.privacy.android.feature.sync.domain.exception.BackupAlreadyExistsException
@@ -35,6 +38,7 @@ import kotlin.coroutines.resume
 internal class SyncGatewayImpl @Inject constructor(
     @MegaApi private val megaApiLazy: dagger.Lazy<MegaApiAndroid>,
     @ApplicationScope private val appScope: CoroutineScope,
+    private val syncErrorMapper: SyncErrorMapper,
 ) : SyncGateway {
 
     private val megaApi: MegaApiAndroid
@@ -70,18 +74,25 @@ internal class SyncGatewayImpl @Inject constructor(
         suspendCancellableCoroutine { continuation ->
             val requestListener = OptionalMegaRequestListenerInterface(
                 onRequestFinish = { request: MegaRequest, error: MegaError ->
-                    when (error.errorCode) {
-                        MegaError.API_OK -> {
-                            continuation.resumeWith(Result.success(request.parentHandle))
+                    if (error.errorCode == MegaError.API_OK) {
+                        continuation.resumeWith(Result.success(request.parentHandle))
+                    } else {
+                        val syncError = syncErrorMapper(error.syncError)
+                        // The SDK also returns API_EACCESS for other reasons, such as a cloud folder
+                        // in the Rubbish bin, and only those come with a sync error.
+                        val isBackupNameTaken = syncType == SyncType.TYPE_BACKUP
+                                && error.errorCode == MegaError.API_EACCESS
+                                && syncError == SyncError.NO_SYNC_ERROR
+                        val exception = if (isBackupNameTaken) {
+                            BackupAlreadyExistsException()
+                        } else {
+                            MegaSyncException(
+                                errorCode = error.errorCode,
+                                errorString = error.errorString,
+                                syncError = syncError,
+                            )
                         }
-
-                        MegaError.API_EACCESS -> {
-                            continuation.resumeWith(Result.failure(BackupAlreadyExistsException()))
-                        }
-
-                        else -> {
-                            continuation.resumeWith(Result.success(null))
-                        }
+                        continuation.resumeWith(Result.failure(exception))
                     }
                 }
             )

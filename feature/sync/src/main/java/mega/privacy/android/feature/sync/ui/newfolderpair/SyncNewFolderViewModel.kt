@@ -18,8 +18,10 @@ import kotlinx.coroutines.launch
 import mega.android.core.ui.model.LocalizedText
 import mega.privacy.android.analytics.Analytics
 import mega.privacy.android.domain.entity.node.NodeId
+import mega.privacy.android.domain.entity.sync.SyncError
 import mega.privacy.android.domain.entity.sync.SyncType
 import mega.privacy.android.domain.entity.uri.UriPath
+import mega.privacy.android.domain.exception.MegaSyncException
 import mega.privacy.android.domain.featuretoggle.ApiFeatures
 import mega.privacy.android.domain.repository.BackupRepository.Companion.BACKUPS_FOLDER_DEFAULT_NAME
 import mega.privacy.android.domain.usecase.account.IsStorageOverQuotaUseCase
@@ -41,6 +43,7 @@ import mega.privacy.android.feature.sync.ui.mapper.sync.SyncRemoteFolderValidity
 import mega.privacy.android.feature.sync.ui.mapper.sync.SyncUriValidityMapper
 import mega.privacy.android.feature.sync.ui.mapper.sync.SyncValidityResult
 import mega.privacy.android.shared.resources.R as sharedR
+import mega.privacy.android.shared.sync.DeviceFolderUINodeErrorMessageMapper
 import timber.log.Timber
 
 @HiltViewModel(assistedFactory = SyncNewFolderViewModel.SyncNewFolderViewModelFactory::class)
@@ -61,6 +64,7 @@ internal class SyncNewFolderViewModel @AssistedInject constructor(
     private val syncRemoteFolderValidityMapper: SyncRemoteFolderValidityMapper,
     private val preSeedSyncExclusionsUseCase: PreSeedSyncExclusionsUseCase,
     private val getFeatureFlagValueUseCase: GetFeatureFlagValueUseCase,
+    private val deviceFolderUINodeErrorMessageMapper: DeviceFolderUINodeErrorMessageMapper,
 ) : ViewModel() {
 
     @AssistedFactory
@@ -350,12 +354,17 @@ internal class SyncNewFolderViewModel @AssistedInject constructor(
                                                     if (preSeedStagedExclusions(localRoot).not()) {
                                                         return@launch
                                                     }
-                                                    val created = syncFolderPairUseCase(
-                                                        syncType = state.value.syncType,
-                                                        name = remoteFolder.name,
-                                                        localPath = localRoot,
-                                                        remotePath = remoteFolder,
-                                                    )
+                                                    val created = runCatching {
+                                                        syncFolderPairUseCase(
+                                                            syncType = state.value.syncType,
+                                                            name = remoteFolder.name,
+                                                            localPath = localRoot,
+                                                            remotePath = remoteFolder,
+                                                        )
+                                                    }.getOrElse { exception ->
+                                                        showSyncFolderPairError(exception)
+                                                        return@launch
+                                                    }
                                                     if (created) trackExclusionsSetupConfigured()
                                                 }
                                             }
@@ -409,10 +418,24 @@ internal class SyncNewFolderViewModel @AssistedInject constructor(
                     )
                 }
             } else {
-                Timber.e(exception)
+                showSyncFolderPairError(exception)
             }
         }
         return false
+    }
+
+    private fun showSyncFolderPairError(exception: Throwable) {
+        Timber.e(exception)
+        val syncError = (exception as? MegaSyncException)?.syncError
+        val messageRes = deviceFolderUINodeErrorMessageMapper(syncError)
+            ?: deviceFolderUINodeErrorMessageMapper(SyncError.UNKNOWN_ERROR)
+            ?: sharedR.string.general_text_error
+        _state.update { state ->
+            state.copy(
+                showSnackbar = triggered(LocalizedText.StringRes(messageRes)),
+                isLoading = false,
+            )
+        }
     }
 
     /**

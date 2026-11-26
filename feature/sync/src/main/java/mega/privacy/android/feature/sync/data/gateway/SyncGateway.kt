@@ -27,7 +27,9 @@ internal interface SyncGateway {
      * @param name Name of the folder pair
      * @param localPath Local path on the device
      * @param remoteFolderId MEGA folder handle
-     * @return The backup ID in case of folder pair was set up successfully or null otherwise
+     * @return The backup ID of the new folder pair
+     * @throws mega.privacy.android.feature.sync.domain.exception.BackupAlreadyExistsException if a backup with the same name already exists
+     * @throws mega.privacy.android.domain.exception.MegaSyncException with the reason if the SDK refuses the folder pair
      */
     suspend fun syncFolderPair(
         syncType: SyncType,

@@ -11,12 +11,15 @@ import kotlinx.coroutines.test.runTest
 import mega.privacy.android.analytics.test.AnalyticsTestExtension
 import mega.privacy.android.core.test.extension.CoroutineMainDispatcherExtension
 import mega.privacy.android.domain.entity.node.NodeId
+import mega.privacy.android.domain.entity.sync.SyncError
 import mega.privacy.android.domain.entity.sync.SyncType
+import mega.privacy.android.domain.exception.MegaSyncException
 import mega.privacy.android.feature.sync.domain.entity.RemoteFolder
 import mega.privacy.android.feature.sync.domain.exception.BackupAlreadyExistsException
 import mega.privacy.android.feature.sync.domain.usecase.sync.SyncFolderPairUseCase
 import mega.privacy.android.feature.sync.ui.renamebackup.model.RenameAndCreateBackupViewModel
 import mega.privacy.android.shared.resources.R as sharedR
+import mega.privacy.android.shared.sync.DeviceFolderUINodeErrorMessageMapper
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.TestInstance
@@ -46,7 +49,10 @@ internal class RenameAndCreateBackupViewModelTest {
     @BeforeEach
     fun setUp() {
         reset(syncFolderPairUseCase)
-        underTest = RenameAndCreateBackupViewModel(syncFolderPairUseCase)
+        underTest = RenameAndCreateBackupViewModel(
+            syncFolderPairUseCase = syncFolderPairUseCase,
+            deviceFolderUINodeErrorMessageMapper = DeviceFolderUINodeErrorMessageMapper(),
+        )
     }
 
     @Test
@@ -144,6 +150,34 @@ internal class RenameAndCreateBackupViewModelTest {
             underTest.state.test {
                 val state = awaitItem()
                 assertThat(state.errorMessage).isEqualTo(sharedR.string.sync_rename_and_create_backup_dialog_error_message_name_already_exists)
+                assertThat(state.successEvent).isEqualTo(consumed())
+            }
+        }
+
+    @Test
+    fun `test that rename and create the backup shows the sync error when the SDK refuses the backup`() =
+        runTest {
+            whenever(
+                syncFolderPairUseCase(
+                    syncType = SyncType.TYPE_BACKUP,
+                    name = "Backup name",
+                    localPath = "Local Path",
+                    remotePath = RemoteFolder(NodeId(-1L), ""),
+                )
+            ).thenAnswer {
+                throw MegaSyncException(
+                    errorCode = -11,
+                    errorString = "Access denied",
+                    syncError = SyncError.LOCAL_PATH_SYNC_COLLISION,
+                )
+            }
+            underTest.renameAndCreateBackup(
+                newBackupName = "Backup name",
+                localPath = "Local Path",
+            )
+            underTest.state.test {
+                val state = awaitItem()
+                assertThat(state.errorMessage).isEqualTo(sharedR.string.general_sync_message_folder_backup_issue_due_to_being_inside_another_backed_up_folder)
                 assertThat(state.successEvent).isEqualTo(consumed())
             }
         }

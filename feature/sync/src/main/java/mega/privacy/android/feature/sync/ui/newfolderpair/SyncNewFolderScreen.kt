@@ -140,6 +140,7 @@ internal fun SyncNewFolderScreenScaffold(
 ) {
     val syncType = state.syncType
     var isWarningBannerDisplayed by rememberSaveable { mutableStateOf(false) }
+    var proceedButtonClicked by remember { mutableStateOf(false) }
     val snackBarHostState = LocalSnackBarHostState.current
 
     MegaScaffold(
@@ -188,6 +189,8 @@ internal fun SyncNewFolderScreenScaffold(
                     isStorageOverQuota = state.isStorageOverQuota,
                     showExclusionsRow = showExclusionsRow,
                     onManageExclusionsClicked = onManageExclusionsClicked,
+                    proceedButtonClicked = proceedButtonClicked,
+                    onProceedButtonClickedChange = { proceedButtonClicked = it },
                 )
 
                 val context = LocalContext.current
@@ -195,6 +198,9 @@ internal fun SyncNewFolderScreenScaffold(
                     event = state.showSnackbar,
                     onConsumed = { onShowSnackbarConsumed() },
                 ) { message ->
+                    // The view model shows a snackbar when it refuses or fails the sync, so the
+                    // button must be usable again for a new attempt.
+                    proceedButtonClicked = false
                     message?.let {
                         snackBarHostState?.showAutoDurationSnackbar(it.get(context))
                     }
@@ -226,6 +232,8 @@ internal fun SyncNewFolderScreenContent(
     snackBarHostState: SnackbarHostState?,
     showExclusionsRow: Boolean,
     onManageExclusionsClicked: () -> Unit,
+    proceedButtonClicked: Boolean,
+    onProceedButtonClickedChange: (Boolean) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val resources = LocalResources.current
@@ -237,7 +245,6 @@ internal fun SyncNewFolderScreenContent(
     }
     val scrollState = rememberScrollState()
     val coroutineScope = rememberCoroutineScope()
-    var proceedButtonClicked by remember { mutableStateOf(false) }
 
     Column(
         modifier
@@ -340,7 +347,7 @@ internal fun SyncNewFolderScreenContent(
                     onRenameAndCreateBackupSucceeded(created)
                 },
                 onCancel = {
-                    proceedButtonClicked = false
+                    onProceedButtonClickedChange(false)
                     onDismissRenameAndCreateBackupDialog()
                 },
             )
@@ -464,7 +471,7 @@ internal fun SyncNewFolderScreenContent(
                         }
                     ),
                     onClick = {
-                        proceedButtonClicked = true
+                        onProceedButtonClickedChange(true)
                         syncClicked()
                     },
                     enabled = buttonEnabled && proceedButtonClicked.not() && isStorageOverQuota.not()
@@ -538,6 +545,8 @@ private fun SyncNewFolderScreenContentPreview(
             isStorageOverQuota = true,
             showExclusionsRow = false,
             onManageExclusionsClicked = {},
+            proceedButtonClicked = false,
+            onProceedButtonClickedChange = {},
         )
     }
 }

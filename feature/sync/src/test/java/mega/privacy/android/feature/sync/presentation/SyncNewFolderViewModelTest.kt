@@ -19,8 +19,10 @@ import mega.privacy.android.analytics.test.AnalyticsTestExtension
 import mega.privacy.android.core.test.extension.CoroutineMainDispatcherExtension
 import mega.privacy.android.domain.entity.account.AccountDetail
 import mega.privacy.android.domain.entity.node.NodeId
+import mega.privacy.android.domain.entity.sync.SyncError
 import mega.privacy.android.domain.entity.sync.SyncType
 import mega.privacy.android.domain.entity.uri.UriPath
+import mega.privacy.android.domain.exception.MegaSyncException
 import mega.privacy.android.domain.featuretoggle.ApiFeatures
 import mega.privacy.android.domain.usecase.account.IsStorageOverQuotaUseCase
 import mega.privacy.android.domain.usecase.account.MonitorAccountDetailUseCase
@@ -47,6 +49,7 @@ import mega.privacy.android.feature.sync.ui.newfolderpair.SyncNewFolderAction
 import mega.privacy.android.feature.sync.ui.newfolderpair.SyncNewFolderState
 import mega.privacy.android.feature.sync.ui.newfolderpair.SyncNewFolderViewModel
 import mega.privacy.android.shared.resources.R as sharedR
+import mega.privacy.android.shared.sync.DeviceFolderUINodeErrorMessageMapper
 import mega.privacy.mobile.analytics.event.AndroidSyncExclusionsSetupConfiguredEvent
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.Test
@@ -959,6 +962,33 @@ internal class SyncNewFolderViewModelTest {
         assertThat(analyticsExtension.events).isEmpty()
     }
 
+    @ParameterizedTest(name = "Sync type: {0}")
+    @MethodSource("syncTypeParameters")
+    fun `test that next click shows the sync error and stays when the SDK refuses the folder pair`(
+        syncType: SyncType,
+    ) = runTest {
+        stubFolderPairCreation(syncType)
+        whenever(syncFolderPairUseCase(any(), anyOrNull(), any(), any())).thenAnswer {
+            throw MegaSyncException(
+                errorCode = -2,
+                errorString = "Invalid argument",
+                syncError = SyncError.LOCAL_PATH_SYNC_COLLISION,
+            )
+        }
+        initViewModel(syncType = syncType)
+
+        underTest.handleAction(SyncNewFolderAction.NextClicked)
+        advanceUntilIdle()
+
+        val state = underTest.state.value
+        assertThat((state.showSnackbar as StateEventWithContentTriggered).content).isEqualTo(
+            LocalizedText.StringRes(sharedR.string.general_sync_message_folder_backup_issue_due_to_being_inside_another_backed_up_folder)
+        )
+        assertThat(state.openSyncListScreen).isEqualTo(consumed)
+        assertThat(state.showRenameAndCreateBackupDialog).isNull()
+        assertThat(state.isLoading).isFalse()
+    }
+
     @Test
     fun `test that next click does not report the exclusions configured when the backup already exists`() =
         runTest {
@@ -1167,6 +1197,7 @@ internal class SyncNewFolderViewModelTest {
             syncRemoteFolderValidityMapper = syncRemoteFolderValidityMapper,
             preSeedSyncExclusionsUseCase = preSeedSyncExclusionsUseCase,
             getFeatureFlagValueUseCase = getFeatureFlagValueUseCase,
+            deviceFolderUINodeErrorMessageMapper = DeviceFolderUINodeErrorMessageMapper(),
         )
     }
 

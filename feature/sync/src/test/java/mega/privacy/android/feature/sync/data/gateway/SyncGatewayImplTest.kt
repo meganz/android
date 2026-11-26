@@ -6,6 +6,11 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.runTest
+import mega.privacy.android.data.listener.OptionalMegaRequestListenerInterface
+import mega.privacy.android.data.mapper.backup.SyncErrorMapper
+import mega.privacy.android.domain.entity.sync.SyncError
+import mega.privacy.android.domain.exception.MegaSyncException
+import mega.privacy.android.feature.sync.domain.exception.BackupAlreadyExistsException
 import nz.mega.sdk.MegaApiAndroid
 import nz.mega.sdk.MegaApiJava
 import nz.mega.sdk.MegaError
@@ -21,7 +26,13 @@ import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.TestInstance
 import org.junit.jupiter.params.ParameterizedTest
+import org.junit.jupiter.params.provider.Arguments
+import org.junit.jupiter.params.provider.MethodSource
 import org.junit.jupiter.params.provider.ValueSource
+import org.junit.jupiter.api.assertThrows
+import org.mockito.kotlin.any
+import org.mockito.kotlin.anyOrNull
+import org.mockito.kotlin.eq
 import org.mockito.kotlin.argumentCaptor
 import org.mockito.kotlin.mock
 import org.mockito.kotlin.reset
@@ -38,7 +49,7 @@ internal class SyncGatewayImplTest {
 
     @BeforeEach
     fun setUp() {
-        underTest = SyncGatewayImpl({ megaApi }, appScope)
+        underTest = SyncGatewayImpl({ megaApi }, appScope, SyncErrorMapper())
     }
 
     @AfterEach
@@ -198,5 +209,131 @@ internal class SyncGatewayImplTest {
         whenever(megaApi.isSyncStalled).thenReturn(value)
 
         assertThat(underTest.isSyncStalled()).isEqualTo(value)
+    }
+
+    @ParameterizedTest(name = "type {0}, error {1}, sync error {2}")
+    @MethodSource("syncFolderRefusedParameters")
+    fun `test that syncFolderPair throws MegaSyncException with the sync error when the SDK refuses the folder pair`(
+        syncType: MegaSync.SyncType,
+        errorCode: Int,
+        sdkSyncError: MegaSync.Error,
+        expectedSyncError: SyncError,
+    ) = runTest {
+        stubSyncFolder(syncType, errorCode, sdkSyncError)
+
+        val exception = assertThrows<MegaSyncException> {
+            underTest.syncFolderPair(syncType, "name", LOCAL_PATH, REMOTE_FOLDER_ID)
+        }
+
+        assertThat(exception.errorCode).isEqualTo(errorCode)
+        assertThat(exception.syncError).isEqualTo(expectedSyncError)
+    }
+
+    @Test
+    fun `test that syncFolderPair throws BackupAlreadyExistsException when a backup is refused with access denied and no sync error`() =
+        runTest {
+            stubSyncFolder(
+                MegaSync.SyncType.TYPE_BACKUP,
+                MegaError.API_EACCESS,
+                MegaSync.Error.NO_SYNC_ERROR,
+            )
+
+            assertThrows<BackupAlreadyExistsException> {
+                underTest.syncFolderPair(
+                    MegaSync.SyncType.TYPE_BACKUP,
+                    "name",
+                    LOCAL_PATH,
+                    REMOTE_FOLDER_ID,
+                )
+            }
+        }
+
+    @Test
+    fun `test that syncFolderPair returns the backup id when the SDK adds the folder pair`() =
+        runTest {
+            val backupId = 456L
+            val request = mock<MegaRequest> { on { parentHandle }.thenReturn(backupId) }
+            stubSyncFolder(
+                MegaSync.SyncType.TYPE_TWOWAY,
+                MegaError.API_OK,
+                MegaSync.Error.NO_SYNC_ERROR,
+                request,
+            )
+
+            val actual = underTest.syncFolderPair(
+                MegaSync.SyncType.TYPE_TWOWAY,
+                "name",
+                LOCAL_PATH,
+                REMOTE_FOLDER_ID,
+            )
+
+            assertThat(actual).isEqualTo(backupId)
+        }
+
+    private fun stubSyncFolder(
+        syncType: MegaSync.SyncType,
+        errorCode: Int,
+        sdkSyncError: MegaSync.Error,
+        request: MegaRequest = mock(),
+    ) {
+        val megaError = mock<MegaError> {
+            on { this.errorCode }.thenReturn(errorCode)
+            on { syncError }.thenReturn(sdkSyncError.swigValue())
+        }
+        whenever(
+            megaApi.syncFolder(
+                eq(syncType),
+                eq(LOCAL_PATH),
+                anyOrNull(),
+                eq(REMOTE_FOLDER_ID),
+                anyOrNull(),
+                any(),
+            )
+        ).thenAnswer {
+            (it.arguments[5] as OptionalMegaRequestListenerInterface).onRequestFinish(
+                mock(),
+                request,
+                megaError,
+            )
+            null
+        }
+    }
+
+    private fun syncFolderRefusedParameters() = listOf(
+        Arguments.of(
+            MegaSync.SyncType.TYPE_TWOWAY,
+            MegaError.API_EARGS,
+            MegaSync.Error.LOCAL_PATH_SYNC_COLLISION,
+            SyncError.LOCAL_PATH_SYNC_COLLISION,
+        ),
+        Arguments.of(
+            MegaSync.SyncType.TYPE_TWOWAY,
+            MegaError.API_ENOENT,
+            MegaSync.Error.LOCAL_PATH_UNAVAILABLE,
+            SyncError.LOCAL_PATH_UNAVAILABLE,
+        ),
+        Arguments.of(
+            MegaSync.SyncType.TYPE_TWOWAY,
+            MegaError.API_EACCESS,
+            MegaSync.Error.REMOTE_NODE_INSIDE_RUBBISH,
+            SyncError.REMOTE_NODE_INSIDE_RUBBISH,
+        ),
+        Arguments.of(
+            MegaSync.SyncType.TYPE_BACKUP,
+            MegaError.API_EACCESS,
+            MegaSync.Error.REMOTE_NODE_INSIDE_RUBBISH,
+            SyncError.REMOTE_NODE_INSIDE_RUBBISH,
+        ),
+        Arguments.of(
+            MegaSync.SyncType.TYPE_TWOWAY,
+            MegaError.API_EACCESS,
+            MegaSync.Error.NO_SYNC_ERROR,
+            SyncError.NO_SYNC_ERROR,
+        ),
+    )
+
+    private companion object {
+        const val LOCAL_PATH = "content://com.android.externalstorage.documents/tree/primary%3APodcasts"
+        const val REMOTE_FOLDER_ID = 123L
     }
 }
