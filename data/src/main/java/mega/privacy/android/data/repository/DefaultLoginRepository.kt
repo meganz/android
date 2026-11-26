@@ -23,6 +23,7 @@ import mega.privacy.android.data.gateway.api.MegaApiFolderGateway
 import mega.privacy.android.data.gateway.api.MegaApiGateway
 import mega.privacy.android.data.gateway.api.MegaChatApiGateway
 import mega.privacy.android.data.gateway.preferences.CredentialsPreferencesGateway
+import mega.privacy.android.data.gateway.preferences.LogoutCleanupPreferencesGateway
 import mega.privacy.android.data.listener.OptionalMegaRequestListenerInterface
 import mega.privacy.android.data.listener.SessionTransferURLListenerInterface
 import mega.privacy.android.data.mapper.login.FetchNodesUpdateMapper
@@ -75,6 +76,7 @@ internal class DefaultLoginRepository @Inject constructor(
     @ApplicationScope private val applicationScope: CoroutineScope,
     private val setLogoutFlagWrapper: SetLogoutFlagWrapper,
     private val credentialsPreferencesGateway: Lazy<CredentialsPreferencesGateway>,
+    private val logoutCleanupPreferencesGateway: LogoutCleanupPreferencesGateway,
 ) : LoginRepository {
 
     override suspend fun initMegaChat(session: String) =
@@ -163,6 +165,11 @@ internal class DefaultLoginRepository @Inject constructor(
     }
 
     override suspend fun logout() = withContext(ioDispatcher) {
+        // The pending clean-up is recorded before the SDK logout, because the clean-up of a
+        // successful logout can start from the SDK callback before this function continues.
+        // It is not removed when the SDK logout fails: an API_ESID failure also starts the
+        // clean-up, and the start-up recovery ignores the record while credentials are stored.
+        logoutCleanupPreferencesGateway.setLogoutCleanupPending(true)
         suspendCancellableCoroutine { continuation ->
             val listener = continuation.getRequestListener("logout") { }
 
@@ -171,6 +178,12 @@ internal class DefaultLoginRepository @Inject constructor(
         }
         credentialsPreferencesGateway.get().clear()
     }
+
+    override suspend fun setLogoutCleanupPending(pending: Boolean) =
+        logoutCleanupPreferencesGateway.setLogoutCleanupPending(pending)
+
+    override suspend fun isLogoutCleanupPending() =
+        logoutCleanupPreferencesGateway.isLogoutCleanupPending()
 
     override suspend fun chatLogout() = withContext(ioDispatcher) {
         suspendCancellableCoroutine { continuation ->

@@ -24,6 +24,7 @@ import mega.privacy.android.app.appstate.global.initialisation.appcreate.MiscFla
 import mega.privacy.android.app.appstate.global.initialisation.appcreate.NetworkStateInitialiser
 import mega.privacy.android.app.appstate.global.initialisation.appcreate.NotificationChannelsInitialiser
 import mega.privacy.android.app.appstate.global.initialisation.appcreate.PasscodeInitialiser
+import mega.privacy.android.app.appstate.global.initialisation.appcreate.PendingLogoutCleanupInitialiser
 import mega.privacy.android.app.appstate.global.initialisation.appcreate.RemoteConfigInitialiser
 import mega.privacy.android.app.appstate.global.initialisation.appcreate.SdkBootInitialiser
 import mega.privacy.android.app.appstate.global.initialisation.appcreate.SdkSetupInitialiser
@@ -64,6 +65,7 @@ internal class AppCreateInitialisersModule {
         systemCallIntegrationInitialiser: SystemCallIntegrationInitialiser,
         callAudioInitialiser: CallAudioInitialiser,
         chatApiInitialiser: ChatApiInitialiser,
+        pendingLogoutCleanupInitialiser: PendingLogoutCleanupInitialiser,
     ): List<@JvmSuppressWildcards CriticalAsyncAppCreateInitialiser> = listOf(
         sdkBootInitialiser,
         sdkSetupInitialiser,
@@ -72,6 +74,7 @@ internal class AppCreateInitialisersModule {
         systemCallIntegrationInitialiser,
         callAudioInitialiser,
         chatApiInitialiser,
+        pendingLogoutCleanupInitialiser,
     )
 
     @Provides

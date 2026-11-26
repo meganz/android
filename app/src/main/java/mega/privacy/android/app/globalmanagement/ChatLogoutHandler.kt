@@ -39,7 +39,8 @@ class ChatLogoutHandler @Inject constructor(
                     Timber.d("Already in Login Activity, not necessary to launch it again")
                     return@withContext
                 }
-                localLogoutUseCase(disableChatApi = true)
+                runCatching { localLogoutUseCase(disableChatApi = true) }
+                    .onFailure { Timber.e(it, "Local logout failed") }
                 activityLifecycleHandler.getCurrentActivity()?.let { activity ->
                     if (activity !is MegaActivity) {
                         activity.startActivity(Intent(context, MegaActivity::class.java).apply {

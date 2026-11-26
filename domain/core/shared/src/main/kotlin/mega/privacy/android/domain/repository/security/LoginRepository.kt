@@ -52,6 +52,22 @@ interface LoginRepository {
     suspend fun logout()
 
     /**
+     * Records whether the local data of a logged out account must still be cleared. The record
+     * is kept on the device and is not cleared by the logout clean-up, so that a clean-up that
+     * did not finish can run again at the next start.
+     *
+     * @param pending True when the clean-up must still run.
+     */
+    suspend fun setLogoutCleanupPending(pending: Boolean)
+
+    /**
+     * Checks whether the local data of a logged out account must still be cleared.
+     *
+     * @return True when a logout clean-up did not finish.
+     */
+    suspend fun isLogoutCleanupPending(): Boolean
+
+    /**
      * Chat log out.
      */
     suspend fun chatLogout()

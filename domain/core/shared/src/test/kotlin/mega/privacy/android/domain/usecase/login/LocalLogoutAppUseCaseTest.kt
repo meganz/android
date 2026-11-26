@@ -3,14 +3,18 @@ package mega.privacy.android.domain.usecase.login
 import com.google.common.truth.Truth.assertThat
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.runTest
 import mega.privacy.android.domain.entity.camerauploads.CameraUploadFolderType
+import mega.privacy.android.domain.exception.MegaException
 import mega.privacy.android.domain.exception.login.RestoreCredentialException
 import mega.privacy.android.domain.repository.AccountRepository
 import mega.privacy.android.domain.repository.AlbumRepository
 import mega.privacy.android.domain.repository.BannerRepository
 import mega.privacy.android.domain.repository.BillingRepository
 import mega.privacy.android.domain.repository.CameraUploadsRepository
+import mega.privacy.android.domain.repository.FileSystemRepository
+import mega.privacy.android.domain.repository.NodeRepository
 import mega.privacy.android.domain.repository.PhotosRepository
 import mega.privacy.android.domain.repository.PushesRepository
 import mega.privacy.android.domain.repository.SettingsRepository
@@ -26,10 +30,12 @@ import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.TestInstance
 import org.mockito.kotlin.inOrder
+import org.mockito.kotlin.never
 import org.mockito.kotlin.mock
 import org.mockito.kotlin.reset
 import org.mockito.kotlin.verify
 import org.mockito.kotlin.whenever
+import java.io.File
 
 @ExperimentalCoroutinesApi
 @TestInstance(TestInstance.Lifecycle.PER_CLASS)
@@ -53,6 +59,10 @@ class LocalLogoutAppUseCaseTest {
     private val bannerRepository = mock<BannerRepository>()
     private val pdfRepository = mock<PdfRepository>()
     private val clearRestoreDataAndOptInUseCase = mock<ClearRestoreDataAndOptInUseCase>()
+    private val nodeRepository = mock<NodeRepository>()
+    private val fileSystemRepository = mock<FileSystemRepository>()
+
+    private val offlineFolder = File("MEGA Offline")
 
     @BeforeAll
     fun setUp() {
@@ -73,6 +83,8 @@ class LocalLogoutAppUseCaseTest {
             bannerRepository = bannerRepository,
             pdfRepository = pdfRepository,
             clearRestoreDataAndOptInUseCase = clearRestoreDataAndOptInUseCase,
+            nodeRepository = nodeRepository,
+            fileSystemRepository = fileSystemRepository,
         )
     }
 
@@ -92,7 +104,17 @@ class LocalLogoutAppUseCaseTest {
             bannerRepository,
             pdfRepository,
             clearRestoreDataAndOptInUseCase,
+            settingsRepository,
+            albumRepository,
+            photosRepository,
+            nodeRepository,
+            fileSystemRepository,
         )
+        runBlocking { stubOfflineFolder() }
+    }
+
+    private suspend fun stubOfflineFolder() {
+        whenever(fileSystemRepository.getOfflineFolder()).thenReturn(offlineFolder)
     }
 
     @Test
@@ -170,5 +192,128 @@ class LocalLogoutAppUseCaseTest {
             val result = runCatching { underTest.invoke() }
 
             assertThat(result.exceptionOrNull()).isSameInstanceAs(cancellation)
+        }
+
+    @Test
+    fun `test that invoke clears the offline files and rows before the other steps`() = runTest {
+        underTest.invoke()
+
+        inOrder(fileSystemRepository, nodeRepository, transferRepository, accountRepository) {
+            verify(fileSystemRepository).deleteFolderAndItsFiles(offlineFolder.path)
+            verify(nodeRepository).clearOffline()
+            verify(transferRepository).cancelTransfers()
+            verify(accountRepository).clearAppDataAndCache()
+        }
+    }
+
+    @Test
+    fun `test that invoke runs the remaining steps and rethrows the failure when a step fails`() =
+        runTest {
+            val failure = IllegalStateException("Cancel failed")
+            whenever(transferRepository.cancelTransfers()).thenThrow(failure)
+
+            val result = runCatching { underTest.invoke() }
+
+            assertThat(result.exceptionOrNull()).isSameInstanceAs(failure)
+            verify(accountRepository).clearAppDataAndCache()
+            verify(accountRepository).clearAccountPreferences()
+            verify(loginRepository).broadcastLogout()
+            verify(setSecurityUpgradeInAppUseCase).invoke(false)
+        }
+
+    @Test
+    fun `test that invoke runs the remaining steps when a step fails with an SDK error`() =
+        runTest {
+            val failure = MegaException(errorCode = -11, errorString = "Access denied")
+            whenever(nodeRepository.clearOffline()).thenAnswer { throw failure }
+
+            val result = runCatching { underTest.invoke() }
+
+            assertThat(result.exceptionOrNull()).isSameInstanceAs(failure)
+            verify(accountRepository).clearAppDataAndCache()
+            verify(accountRepository).clearAccountPreferences()
+        }
+
+    @Test
+    fun `test that invoke clears the other data when clearing the offline files fails`() =
+        runTest {
+            whenever(fileSystemRepository.deleteFolderAndItsFiles(offlineFolder.path))
+                .thenThrow(IllegalStateException("Delete failed"))
+
+            runCatching { underTest.invoke() }
+
+            verify(nodeRepository).clearOffline()
+            verify(accountRepository).clearAppDataAndCache()
+            verify(accountRepository).clearAccountPreferences()
+        }
+
+    @Test
+    fun `test that invoke adds the later failures to the first failure`() = runTest {
+        val first = IllegalStateException("First")
+        val second = IllegalStateException("Second")
+        whenever(nodeRepository.clearOffline()).thenThrow(first)
+        whenever(accountRepository.resetAccountAuth()).thenThrow(second)
+
+        val result = runCatching { underTest.invoke() }
+
+        assertThat(result.exceptionOrNull()).isSameInstanceAs(first)
+        assertThat(first.suppressed.toList()).containsExactly(second)
+    }
+
+    @Test
+    fun `test that invoke rethrows the cancellation without running the other steps when a step is cancelled`() =
+        runTest {
+            val cancellation = CancellationException("Cancelled")
+            whenever(nodeRepository.clearOffline()).thenThrow(cancellation)
+
+            val result = runCatching { underTest.invoke() }
+
+            assertThat(result.exceptionOrNull()).isSameInstanceAs(cancellation)
+            verify(transferRepository, never()).cancelTransfers()
+        }
+
+    @Test
+    fun `test that invoke sets the logout cleanup pending marker first and clears it when all steps succeed`() =
+        runTest {
+            underTest.invoke()
+
+            inOrder(loginRepository, fileSystemRepository) {
+                verify(loginRepository).setLogoutCleanupPending(true)
+                verify(fileSystemRepository).deleteFolderAndItsFiles(offlineFolder.path)
+                verify(loginRepository).setLogoutCleanupPending(false)
+            }
+        }
+
+    @Test
+    fun `test that invoke clears the offline files when recording the pending marker fails`() =
+        runTest {
+            whenever(loginRepository.setLogoutCleanupPending(true))
+                .thenThrow(IllegalStateException("Write failed"))
+
+            runCatching { underTest.invoke() }
+
+            verify(fileSystemRepository).deleteFolderAndItsFiles(offlineFolder.path)
+            verify(nodeRepository).clearOffline()
+            verify(accountRepository).clearAccountPreferences()
+        }
+
+    @Test
+    fun `test that invoke keeps the logout cleanup pending marker when a step fails`() = runTest {
+        whenever(accountRepository.clearAccountPreferences())
+            .thenThrow(IllegalStateException("Clear failed"))
+
+        runCatching { underTest.invoke() }
+
+        verify(loginRepository).setLogoutCleanupPending(true)
+        verify(loginRepository, never()).setLogoutCleanupPending(false)
+    }
+
+    @Test
+    fun `test that invoke does not change the logout cleanup pending marker for an account switch`() =
+        runTest {
+            underTest.invoke(isAccountSwitch = true)
+
+            verify(loginRepository, never()).setLogoutCleanupPending(true)
+            verify(loginRepository, never()).setLogoutCleanupPending(false)
         }
 }

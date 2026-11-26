@@ -16,6 +16,7 @@ import mega.privacy.android.data.gateway.api.MegaApiFolderGateway
 import mega.privacy.android.data.gateway.api.MegaApiGateway
 import mega.privacy.android.data.gateway.api.MegaChatApiGateway
 import mega.privacy.android.data.gateway.preferences.CredentialsPreferencesGateway
+import mega.privacy.android.data.gateway.preferences.LogoutCleanupPreferencesGateway
 import mega.privacy.android.data.listener.OptionalMegaRequestListenerInterface
 import mega.privacy.android.data.mapper.login.FetchNodesUpdateMapper
 import mega.privacy.android.data.mapper.login.TemporaryWaitingErrorMapper
@@ -56,6 +57,8 @@ import org.junit.jupiter.params.provider.MethodSource
 import org.mockito.kotlin.any
 import org.mockito.kotlin.argumentCaptor
 import org.mockito.kotlin.eq
+import org.mockito.kotlin.inOrder
+import org.mockito.kotlin.never
 import org.mockito.kotlin.mock
 import org.mockito.kotlin.verify
 import org.mockito.kotlin.whenever
@@ -73,6 +76,7 @@ class DefaultLoginRepositoryTest {
     private val temporaryWaitingErrorMapper = mock<TemporaryWaitingErrorMapper>()
     private val setLogoutFlagWrapper = mock<SetLogoutFlagWrapper>()
     private val credentialsPreferencesGateway = mock<CredentialsPreferencesGateway>()
+    private val logoutCleanupPreferencesGateway = mock<LogoutCleanupPreferencesGateway>()
     private val testScope = CoroutineScope(UnconfinedTestDispatcher())
 
     private val email = "test@email.com"
@@ -94,6 +98,7 @@ class DefaultLoginRepositoryTest {
             applicationScope = testScope,
             setLogoutFlagWrapper = setLogoutFlagWrapper,
             credentialsPreferencesGateway = { credentialsPreferencesGateway },
+            logoutCleanupPreferencesGateway = logoutCleanupPreferencesGateway,
         )
     }
 
@@ -869,6 +874,50 @@ class DefaultLoginRepositoryTest {
         underTest.logout()
         verify(credentialsPreferencesGateway).clear()
     }
+
+    @Test
+    fun `test that logout records the pending clean-up before the SDK logout and the credentials are cleared`() =
+        runTest {
+            val error = mock<MegaError> {
+                on { errorCode }.thenReturn(MegaError.API_OK)
+            }
+            whenever(megaApiGateway.logout(any())).thenAnswer {
+                (it.arguments[0] as OptionalMegaRequestListenerInterface).onRequestFinish(
+                    mock(),
+                    mock(),
+                    error
+                )
+            }
+
+            underTest.logout()
+
+            inOrder(logoutCleanupPreferencesGateway, megaApiGateway, credentialsPreferencesGateway) {
+                verify(logoutCleanupPreferencesGateway).setLogoutCleanupPending(true)
+                verify(megaApiGateway).logout(any())
+                verify(credentialsPreferencesGateway).clear()
+            }
+            verify(logoutCleanupPreferencesGateway, never()).setLogoutCleanupPending(false)
+        }
+
+    @Test
+    fun `test that logout keeps the pending clean-up and the credentials when the SDK logout fails`() =
+        runTest {
+            val error = mock<MegaError> {
+                on { errorCode }.thenReturn(MegaError.API_EACCESS)
+            }
+            whenever(megaApiGateway.logout(any())).thenAnswer {
+                (it.arguments[0] as OptionalMegaRequestListenerInterface).onRequestFinish(
+                    mock(),
+                    mock(),
+                    error
+                )
+            }
+
+            runCatching { underTest.logout() }
+
+            verify(logoutCleanupPreferencesGateway, never()).setLogoutCleanupPending(false)
+            verify(credentialsPreferencesGateway, never()).clear()
+        }
 
     @Test
     fun `test that localLogout invokes megaApiGateway localLogout`() = runTest {

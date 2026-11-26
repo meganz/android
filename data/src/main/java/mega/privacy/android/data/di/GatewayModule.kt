@@ -103,6 +103,7 @@ import mega.privacy.android.data.gateway.preferences.CredentialsPreferencesGatew
 import mega.privacy.android.data.gateway.preferences.EphemeralCredentialsGateway
 import mega.privacy.android.data.gateway.preferences.FileManagementPreferencesGateway
 import mega.privacy.android.data.gateway.preferences.InAppUpdatePreferencesGateway
+import mega.privacy.android.data.gateway.preferences.LogoutCleanupPreferencesGateway
 import mega.privacy.android.data.gateway.preferences.MediaPlayerPreferencesGateway
 import mega.privacy.android.data.gateway.preferences.MediaTimelinePreferencesGateway
 import mega.privacy.android.data.gateway.preferences.PaymentPreferencesGateway
@@ -127,6 +128,7 @@ import mega.privacy.android.data.preferences.ChatSettingsPreferenceDataStore
 import mega.privacy.android.data.preferences.CredentialsPreferencesDataStore
 import mega.privacy.android.data.preferences.EphemeralCredentialsDataStore
 import mega.privacy.android.data.preferences.InAppUpdatePreferencesDatastore
+import mega.privacy.android.data.preferences.LogoutCleanupPreferencesDataStore
 import mega.privacy.android.data.preferences.MediaPlayerPreferencesDatastore
 import mega.privacy.android.data.preferences.MediaTimelinePreferencesDataStore
 import mega.privacy.android.data.preferences.PaymentDatastore
@@ -359,6 +361,10 @@ internal abstract class GatewayModule {
     @Binds
     @Singleton
     abstract fun bindInAppUpdatePreferencesGateway(implementation: InAppUpdatePreferencesDatastore): InAppUpdatePreferencesGateway
+
+    @Binds
+    @Singleton
+    abstract fun bindLogoutCleanupPreferencesGateway(implementation: LogoutCleanupPreferencesDataStore): LogoutCleanupPreferencesGateway
 
     @Binds
     @Singleton

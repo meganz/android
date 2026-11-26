@@ -8,6 +8,8 @@ import mega.privacy.android.domain.repository.AlbumRepository
 import mega.privacy.android.domain.repository.BannerRepository
 import mega.privacy.android.domain.repository.BillingRepository
 import mega.privacy.android.domain.repository.CameraUploadsRepository
+import mega.privacy.android.domain.repository.FileSystemRepository
+import mega.privacy.android.domain.repository.NodeRepository
 import mega.privacy.android.domain.repository.PhotosRepository
 import mega.privacy.android.domain.repository.PushesRepository
 import mega.privacy.android.domain.repository.SettingsRepository
@@ -40,48 +42,91 @@ class LocalLogoutAppUseCase @Inject constructor(
     private val bannerRepository: BannerRepository,
     private val pdfRepository: PdfRepository,
     private val clearRestoreDataAndOptInUseCase: ClearRestoreDataAndOptInUseCase,
+    private val nodeRepository: NodeRepository,
+    private val fileSystemRepository: FileSystemRepository,
 ) {
 
     /**
      * Invoke.
+     *
+     * Every step runs, also when an earlier step fails, so that one failure does not leave the
+     * data of the account on the device. After all steps, the first failure is thrown, with the
+     * other failures added as suppressed exceptions.
+     *
+     * For a logout, a pending clean-up is recorded before the first step and removed only when
+     * all steps succeed, so that the next start can finish a clean-up that failed or was stopped.
      *
      * @param isAccountSwitch True for an account switch, which keeps the stored credentials until
      * the next account signs in. It also keeps the SDK cache, because the SDK has one cache for
      * each session.
      */
     suspend operator fun invoke(isAccountSwitch: Boolean = false) {
+        val failures = mutableListOf<Throwable>()
+        suspend fun step(action: suspend () -> Unit) {
+            try {
+                action()
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Throwable) {
+                // Throwable, because the SDK errors (MegaException) are not Exceptions.
+                Log.e("A logout clean-up step failed", e)
+                failures.add(e)
+            }
+        }
+
+        if (!isAccountSwitch) step { loginRepository.setLogoutCleanupPending(true) }
+        // The offline files are plaintext copies of the account's files, so they are deleted
+        // first. If the process stops during the clean-up, these files are then already gone.
+        // clearAppDataAndCache and clearAccountPreferences delete them again later.
+        step {
+            fileSystemRepository.deleteFolderAndItsFiles(fileSystemRepository.getOfflineFolder().path)
+        }
+        step { nodeRepository.clearOffline() }
         clearRestoreData()
-        pdfRepository.deleteAllLastPageViewedInPdf()
-        bannerRepository.clearCache()
+        step { pdfRepository.deleteAllLastPageViewedInPdf() }
+        step { bannerRepository.clearCache() }
         // Do not use `StopCameraUploadsUseCase` here. With
         // `CameraUploadsRestartMode.StopAndDisable`, it updates the remote backup state, and that
         // update fails because the SDK is already logged out.
-        cameraUploadsRepository.stopCameraUploadsAndBackupHeartbeat()
-        with(transferRepository) {
-            cancelTransfers()
-            deleteAllActiveTransfers()
-            resetPauseTransfers()
+        step { cameraUploadsRepository.stopCameraUploadsAndBackupHeartbeat() }
+        step { transferRepository.cancelTransfers() }
+        step { transferRepository.deleteAllActiveTransfers() }
+        step { transferRepository.resetPauseTransfers() }
+        step { accountRepository.resetAccountAuth() }
+        step { accountRepository.cancelAllNotifications() }
+        step { accountRepository.clearAppDataAndCache(clearSdkCache = !isAccountSwitch) }
+        step { accountRepository.clearAccountPreferences(clearCredentials = !isAccountSwitch) }
+        step { accountRepository.clearSharedPreferences() }
+        step { accountRepository.resetAccountInfo() }
+        step { pushesRepository.clearPushToken() }
+        step { billingRepository.clearCache() }
+        step { albumRepository.clearCache() }
+        step { photosRepository.clearCache() }
+        step { settingsRepository.resetSetting() }
+        step { loginRepository.broadcastLogout() }
+        step {
+            clearCameraUploadsRecordUseCase(
+                listOf(CameraUploadFolderType.Primary, CameraUploadFolderType.Secondary)
+            )
         }
-        with(accountRepository) {
-            resetAccountAuth()
-            cancelAllNotifications()
-            clearAppDataAndCache(clearSdkCache = !isAccountSwitch)
-            clearAccountPreferences(clearCredentials = !isAccountSwitch)
-            clearSharedPreferences()
-            resetAccountInfo()
+        step { stopAudioService() }
+        step { clearPsaUseCase() }
+        step { setSecurityUpgradeInAppUseCase(false) }
+
+        val firstFailure = failures.firstOrNull()
+        if (firstFailure != null) {
+            failures.drop(1).forEach { firstFailure.addSuppressed(it) }
+            throw firstFailure
         }
-        pushesRepository.clearPushToken()
-        billingRepository.clearCache()
-        albumRepository.clearCache()
-        photosRepository.clearCache()
-        settingsRepository.resetSetting()
-        loginRepository.broadcastLogout()
-        clearCameraUploadsRecordUseCase(
-            listOf(CameraUploadFolderType.Primary, CameraUploadFolderType.Secondary)
-        )
-        stopAudioService()
-        clearPsaUseCase()
-        setSecurityUpgradeInAppUseCase(false)
+        if (!isAccountSwitch) {
+            try {
+                loginRepository.setLogoutCleanupPending(false)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Throwable) {
+                Log.e("Failed to remove the pending logout clean-up", e)
+            }
+        }
     }
 
     /**
