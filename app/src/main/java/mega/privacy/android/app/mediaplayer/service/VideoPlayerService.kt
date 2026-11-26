@@ -20,19 +20,25 @@ import com.google.common.util.concurrent.ListenableFuture
 import dagger.hilt.android.AndroidEntryPoint
 import javax.inject.Inject
 import kotlin.time.Duration.Companion.seconds
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.firstOrNull
 import kotlinx.coroutines.launch
+import mega.privacy.android.domain.entity.mediaplayer.MediaPlaybackInfo
+import mega.privacy.android.domain.featuretoggle.ApiFeatures
 import mega.privacy.android.domain.qualifier.ApplicationScope
+import mega.privacy.android.domain.usecase.featureflag.GetFeatureFlagValueUseCase
 import mega.privacy.android.domain.usecase.mediaplayer.HttpServerStopUseCase
+import mega.privacy.android.domain.usecase.mediaplayer.videoplayer.GetVideoResumePositionUseCase
 import mega.privacy.android.domain.usecase.mediaplayer.videoplayer.MonitorVideoShuffleEnabledUseCase
 import mega.privacy.android.domain.usecase.mediaplayer.videoplayer.SetVideoShuffleEnabledUseCase
 import mega.privacy.android.feature.mediaplayer.videoplayer.data.VideoPlayQueueBuilder
 import mega.privacy.android.feature.mediaplayer.videoplayer.data.model.VideoPlayQueue
 import mega.privacy.android.feature.mediaplayer.videoplayer.navigation.VideoPlayerLaunchSourceHolder
 import mega.privacy.android.feature.mediaplayer.videoplayer.presentation.model.VideoPlayerLaunchSource
+import mega.privacy.android.feature.mediaplayer.videoplayer.presentation.model.VideoPlayerLaunchSourceType
 import timber.log.Timber
 
 /**
@@ -74,6 +80,12 @@ class VideoPlayerService : MediaSessionService() {
 
     @Inject
     lateinit var setVideoShuffleEnabledUseCase: SetVideoShuffleEnabledUseCase
+
+    @Inject
+    lateinit var getVideoResumePositionUseCase: GetVideoResumePositionUseCase
+
+    @Inject
+    lateinit var getFeatureFlagValueUseCase: GetFeatureFlagValueUseCase
 
     /**
      * Stopping the streaming server has to finish after this service is gone, so it cannot run on
@@ -124,6 +136,68 @@ class VideoPlayerService : MediaSessionService() {
     /** The latest save of [shuffleSetting]. Each save waits for the one before it. */
     private var saveShuffleJob: Job? = null
 
+    /**
+     * Whether saved positions are read from the database. Resolved once in `onCreate`, as the live
+     * player does; until it resolves, the DataStore record, which is always written, is read.
+     */
+    private var readPositionsFromDatabase = false
+
+    /**
+     * Saved positions in milliseconds by media id, read ahead so that `onMediaItemTransition` seeks
+     * inside the callback, before the item plays from 0.
+     */
+    private var savedPositions: Map<String, Long> = emptyMap()
+
+    /** The read of [savedPositions] for the queue the player holds. */
+    private var positionsJob: Job? = null
+
+    /** The read for an item that [savedPositions] does not hold yet. */
+    private var resumeJob: Job? = null
+
+    private val resumeListener = object : Player.Listener {
+        override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
+            resumeJob?.cancel()
+            if (mediaItem == null || !resumesOnTransition(reason)) return
+            val currentPlayer = player ?: return
+            if (seekToSavedPosition(currentPlayer, mediaItem.mediaId, savedPositions)) return
+            resumeJob = lifecycleScope.launch {
+                val position = resumePositionMs(mediaItem.mediaId)
+                savedPositions = savedPositions + (mediaItem.mediaId to position)
+                if (position > 0 && currentPlayer.currentMediaItem?.mediaId == mediaItem.mediaId) {
+                    currentPlayer.seekTo(position)
+                }
+            }
+        }
+    }
+
+    /**
+     * Reads ahead the saved positions of [mediaItems] that [savedPositions] does not hold yet,
+     * nearest to [currentIndex] first, so that the next and the previous item are ready soonest.
+     */
+    private fun readSavedPositionsAhead(mediaItems: List<MediaItem>, currentIndex: Int) {
+        positionsJob?.cancel()
+        positionsJob = lifecycleScope.launch {
+            readOrderAround(currentIndex, mediaItems.size)
+                .map { mediaItems[it].mediaId }
+                .filter { it !in savedPositions }
+                .chunked(READ_AHEAD_CHUNK_SIZE)
+                .forEach { mediaIds ->
+                    val positions = savedPositionsOf(mediaIds.mapNotNull(::videoHandleOf))
+                    savedPositions = savedPositions + mediaIds.associateWith { mediaId ->
+                        videoHandleOf(mediaId)?.let { positions[it] } ?: 0L
+                    }
+                }
+        }
+    }
+
+    private fun clearSavedPositions() {
+        positionsJob?.cancel()
+        positionsJob = null
+        resumeJob?.cancel()
+        resumeJob = null
+        savedPositions = emptyMap()
+    }
+
     private val shuffleListener = object : Player.Listener {
         // A playlist change is a new or shorter queue, which may now need shuffle on or off.
         override fun onTimelineChanged(timeline: Timeline, reason: Int) {
@@ -160,6 +234,7 @@ class VideoPlayerService : MediaSessionService() {
             .setHandleAudioBecomingNoisy(true)
             .build()
         exoPlayer.addListener(shuffleListener)
+        exoPlayer.addListener(resumeListener)
         player = exoPlayer
         lifecycleScope.launch {
             val savedSetting = monitorVideoShuffleEnabledUseCase()
@@ -168,6 +243,12 @@ class VideoPlayerService : MediaSessionService() {
             // A tap made while the read was suspended must win over the value read before it.
             if (shuffleSetting == null) shuffleSetting = savedSetting
             player?.let { applyShuffleSetting(it, shuffleSetting) }
+        }
+        lifecycleScope.launch {
+            readPositionsFromDatabase =
+                runCatching { getFeatureFlagValueUseCase(ApiFeatures.VideoPlaybackFromDatabase) }
+                    .onFailure { Timber.e(it, "Failed to read the video playback source flag") }
+                    .getOrDefault(false)
         }
         mediaSession = MediaSession.Builder(this, exoPlayer)
             .setId(SESSION_ID)
@@ -188,6 +269,7 @@ class VideoPlayerService : MediaSessionService() {
     override fun onDestroy() {
         queueJob?.cancel()
         queueJob = null
+        clearSavedPositions()
         preparingController = null
         // Released separately so a failure to release one cannot leave the other held.
         runCatching { mediaSession?.release() }
@@ -220,18 +302,29 @@ class VideoPlayerService : MediaSessionService() {
         }
         preparedLaunchId = launchId
         if (source.needStopHttpServer) ownsStreamingServer = true
+        clearSavedPositions()
 
         queueJob?.cancel()
         var hasPlayed = false
         var hasApplied = false
         queueJob = lifecycleScope.launch {
+            // Read before `playQueueBuilder` starts, because it can start the streaming server:
+            // if the player closes while the collector waits, the emission that reports
+            // `startedStreamingServer` is dropped.
+            val firstMediaId = firstMediaIdOf(source)
+            val firstPositionMs = resumePositionMs(firstMediaId)
+            firstMediaId?.let { savedPositions = savedPositions + (it to firstPositionMs) }
             playQueueBuilder(source)
                 .catch { Timber.e(it, "Failed to build the video play queue") }
                 .collect { queue ->
                     // Playback is requested on the first queue the player actually takes, so a
                     // failure on the first emission leaves the next one still asking for it.
                     val startPlayback = !hasPlayed
-                    if (applyQueue(queue, startPlayback)) {
+                    val startsOnFirstItem =
+                        queue.mediaItems.getOrNull(queue.currentIndex)?.mediaId == firstMediaId
+                    val startPositionMs = if (startsOnFirstItem) firstPositionMs else 0L
+                    if (applyQueue(queue, startPlayback, startPositionMs)) {
+                        readSavedPositionsAhead(queue.mediaItems, queue.currentIndex)
                         hasApplied = true
                         if (startPlayback) hasPlayed = true
                     }
@@ -256,15 +349,43 @@ class VideoPlayerService : MediaSessionService() {
         return launchSourceHolder.consume(launchId)?.also { takenLaunch = launchId to it }
     }
 
+    /** The saved position of the item with [mediaId], or 0 when it has none or cannot be read. */
+    private suspend fun resumePositionMs(mediaId: String?): Long {
+        val handle = videoHandleOf(mediaId) ?: return 0L
+        return savedPositionsOf(listOf(handle))[handle] ?: 0L
+    }
+
+    /** The saved positions in milliseconds of [handles], or an empty map if they cannot be read. */
+    private suspend fun savedPositionsOf(handles: List<Long>): Map<Long, Long> {
+        if (handles.isEmpty()) return emptyMap()
+        return try {
+            getVideoResumePositionUseCase(handles, readPositionsFromDatabase)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            Timber.e(e, "Failed to read the saved video positions")
+            emptyMap()
+        }
+    }
+
+    /** The media id the queue builder gives the video that was tapped. */
+    private fun firstMediaIdOf(source: VideoPlayerLaunchSource): String? =
+        source.handle.toString()
+            .takeUnless { source.sourceType == VideoPlayerLaunchSourceType.External }
+
     /** @return whether the player took the queue. */
     @MainThread
-    private fun applyQueue(queue: VideoPlayQueue, startPlayback: Boolean): Boolean {
+    private fun applyQueue(
+        queue: VideoPlayQueue,
+        startPlayback: Boolean,
+        startPositionMs: Long,
+    ): Boolean {
         // Recorded before anything else can fail: the server is already running by this point, and
         // losing the fact that this player started it leaves it up for the rest of the process.
         if (queue.startedStreamingServer) ownsStreamingServer = true
         val currentPlayer = player ?: return false
         return runCatching {
-            applyVideoSources(currentPlayer, queue.mediaItems, queue.currentIndex)
+            applyVideoSources(currentPlayer, queue.mediaItems, queue.currentIndex, startPositionMs)
             if (startPlayback) currentPlayer.play()
         }
             .onFailure { Timber.e(it, "Failed to hand the play queue to the player") }
@@ -288,6 +409,7 @@ class VideoPlayerService : MediaSessionService() {
         preparingController = null
         queueJob?.cancel()
         queueJob = null
+        clearSavedPositions()
         // Cleared so a controller that connects later rebuilds from the launch still held in
         // takenLaunch rather than finding this one latched and showing black.
         preparedLaunchId = null
@@ -403,7 +525,12 @@ class VideoPlayerService : MediaSessionService() {
  * arguments. [VideoPlayerService] calls it on the main thread.
  */
 @VisibleForTesting
-internal fun applyVideoSources(target: Player, mediaItems: List<MediaItem>, startIndex: Int) {
+internal fun applyVideoSources(
+    target: Player,
+    mediaItems: List<MediaItem>,
+    startIndex: Int,
+    startPositionMs: Long = 0L,
+) {
     if (mediaItems.isEmpty()) return
     val index = startIndex.coerceIn(0, mediaItems.lastIndex)
     // Clamping keeps the player alive, but an index this far off is a caller bug — a stale one
@@ -423,7 +550,8 @@ internal fun applyVideoSources(target: Player, mediaItems: List<MediaItem>, star
         }
         return
     }
-    target.setMediaItems(mediaItems, index, 0L)
+    // A clamped index lands on another item, which the position does not belong to.
+    target.setMediaItems(mediaItems, index, if (index == startIndex) startPositionMs else 0L)
     target.prepare()
 }
 
@@ -450,3 +578,59 @@ internal fun shuffleSettingToSave(target: Player, enabled: Boolean, setting: Boo
 
 /** The smallest queue the live player shuffles. */
 private const val MINIMUM_SHUFFLE_QUEUE_SIZE = 3
+
+/**
+ * The node handle that a queue item is saved under, or null for an item that has none, such as a
+ * video from another app, whose media id is not a number.
+ */
+@VisibleForTesting
+internal fun videoHandleOf(mediaId: String?): Long? =
+    mediaId?.toLongOrNull()?.takeIf { it != MediaPlaybackInfo.INVALID_MEDIA_HANDLE }
+
+/** Indices of a queue of [size] from [index] outward: index, index + 1, index - 1, … */
+@VisibleForTesting
+internal fun readOrderAround(index: Int, size: Int): List<Int> {
+    if (size <= 0) return emptyList()
+    val start = index.coerceIn(0, size - 1)
+    return buildList {
+        add(start)
+        var step = 1
+        while (start + step < size || start - step >= 0) {
+            if (start + step < size) add(start + step)
+            if (start - step >= 0) add(start - step)
+            step++
+        }
+    }
+}
+
+/**
+ * Seeks [target] to the position [savedPositions] holds for [mediaId], when it holds one.
+ *
+ * @return whether [savedPositions] held the item, so that no read is needed
+ */
+@VisibleForTesting
+internal fun seekToSavedPosition(
+    target: Player,
+    mediaId: String,
+    savedPositions: Map<String, Long>,
+): Boolean {
+    val position = savedPositions[mediaId] ?: return false
+    if (position > 0) target.seekTo(position)
+    return true
+}
+
+/**
+ * Whether moving to an item for [reason] resumes it from its saved position, as the live player
+ * does. The first item takes its position from `setMediaItems`, and a repeat restarts the same
+ * item from 0.
+ */
+@VisibleForTesting
+internal fun resumesOnTransition(reason: Int): Boolean =
+    reason == Player.MEDIA_ITEM_TRANSITION_REASON_AUTO ||
+        reason == Player.MEDIA_ITEM_TRANSITION_REASON_SEEK
+
+/**
+ * How many saved positions one read-ahead step reads, so that `savedPositions` gets the nearest
+ * items without waiting for the whole queue.
+ */
+private const val READ_AHEAD_CHUNK_SIZE = 20

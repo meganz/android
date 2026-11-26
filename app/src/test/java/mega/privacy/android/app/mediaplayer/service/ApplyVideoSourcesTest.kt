@@ -46,6 +46,24 @@ internal class ApplyVideoSourcesTest {
     }
 
     @Test
+    fun `test that applyVideoSources starts the item at the given position`() {
+        val items = listOf(mediaItem("1"), mediaItem("2"))
+
+        applyVideoSources(player, items, 1, START_POSITION_MS)
+
+        verify(player).setMediaItems(items, 1, START_POSITION_MS)
+    }
+
+    @Test
+    fun `test that applyVideoSources starts from the beginning when the start index is clamped`() {
+        val items = listOf(mediaItem("1"), mediaItem("2"))
+
+        applyVideoSources(player, items, 7, START_POSITION_MS)
+
+        verify(player).setMediaItems(items, 1, 0L)
+    }
+
+    @Test
     fun `test that applyVideoSources ignores an empty queue`() {
         applyVideoSources(player, emptyList(), 0)
 
@@ -114,5 +132,9 @@ internal class ApplyVideoSourcesTest {
 
         // Growing an idle timeline leaves the player idle: nothing would ever prepare it.
         verify(player).setMediaItems(items, 0, 0L)
+    }
+
+    private companion object {
+        const val START_POSITION_MS = 90_000L
     }
 }
