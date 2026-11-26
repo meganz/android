@@ -116,3 +116,5 @@ firebase-debug.log
 /weblate_screenshots/
 /.idea/icon.svg
 *.tmp
+# Python bytecode from the Jenkins helper scripts and their tests
+__pycache__/

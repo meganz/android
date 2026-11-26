@@ -30,6 +30,8 @@
  *   4. The Slack plugin must use a bot user token. With a webhook token, `slackSend` returns no
  *      `threadId`, and the reply goes to the dev team channel as a new message instead of a
  *      thread reply.
+ *   5. Optional: give the Slack bot the `users:read.email` scope, so that the reply mentions the
+ *      authors of the suspect commits. Without it, the reply shows their names.
  */
 
 /**
@@ -260,30 +262,85 @@ private String triageJsonPath() {
 /**
  * Format the triage result and reply with it. If the result cannot be formatted, reply with the
  * "could not run" message instead, so that the thread always gets a reply.
+ *
+ * The reply uses section blocks, because Slack cuts the text of a legacy attachment (the
+ * `color` message) at about 1000 characters. If Slack does not accept the blocks, the reply is
+ * posted again as plain text.
  */
 private void replyWithTriage() {
-    String reply
+    Map reply = null
     try {
-        reply = sh(
-                script: "python3 jenkinsfile/nightly_triage_slack.py '${triageJsonPath()}' --job-url '${env.BUILD_URL}'",
+        String output = sh(
+                script: "python3 jenkinsfile/nightly_triage_slack.py '${triageJsonPath()}' --job-url '${env.BUILD_URL}' --blocks" +
+                        slackUserArguments(),
                 returnStdout: true,
         ).trim()
+        reply = parseJson(output)
     } catch (Exception e) {
         println("[WARNING] Failed to format the triage result: ${e.message}")
-        reply = triageNotRunMessage()
     }
-    replyInThread(reply)
+    if (reply == null) {
+        replyInThread(triageNotRunMessage())
+        return
+    }
+    def response = slackSend(channel: replyChannel(), message: reply.text as String, blocks: reply.blocks)
+    if (response == null) {
+        println("[WARNING] Slack did not accept the reply blocks, so the reply is posted as text")
+        replyInThread(textOfBlocks(reply.blocks as List))
+    }
 }
 
 /**
- * Reply in the thread of the nightly failure message. Without a thread, post to the dev team
- * channel, where the failure message is.
+ * The `--slack-user` arguments that let the formatter mention the authors of the suspect
+ * commits. `slackUserIdFromEmail` needs the `users:read.email` scope of the Slack bot. Without
+ * it, or for an author without a Slack user, the reply shows the author's name.
+ */
+private String slackUserArguments() {
+    String arguments = ""
+    try {
+        String emails = sh(
+                script: "python3 jenkinsfile/nightly_triage_slack.py '${triageJsonPath()}' --author-emails",
+                returnStdout: true,
+        ).trim()
+        for (String email : emails.split("\n")) {
+            if (!(email ==~ /[^'\s]+@[^'\s]+/)) {
+                continue
+            }
+            String user = slackUserIdFromEmail(email)
+            if (user) {
+                arguments += " --slack-user '${email}=${user}'"
+            }
+        }
+    } catch (Exception e) {
+        println("[WARNING] Failed to find the Slack users of the suspect authors: ${e.message}")
+    }
+    return arguments
+}
+
+/**
+ * The text of the section blocks, one block per line.
+ */
+@NonCPS
+private String textOfBlocks(List blocks) {
+    return blocks.collect { it.text.text }.join("\n")
+}
+
+/**
+ * The thread of the nightly failure message. Without a thread, the dev team channel, where the
+ * failure message is.
+ */
+private String replyChannel() {
+    return params.SLACK_THREAD ?: env.SLACK_CHANNEL_ANDROID_DEV_TEAM
+}
+
+/**
+ * Reply in the thread with plain text. The message has no `color`, because Slack posts a colored
+ * message as a legacy attachment and cuts its text.
  *
  * @param message the Slack message
  */
 private void replyInThread(String message) {
-    String channel = params.SLACK_THREAD ?: env.SLACK_CHANNEL_ANDROID_DEV_TEAM
-    slackSend(channel: channel, color: 'warning', message: message)
+    slackSend(channel: replyChannel(), message: message)
 }
 
 /**
