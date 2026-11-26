@@ -35,6 +35,21 @@ interface SettingsItem {
     val section: SettingsSection
 
     /**
+     * Returns true if the screen must show the row of the item.
+     *
+     * A screen calls this function before it draws the rows of a section, so that the dividers and
+     * the card of the section include only the visible rows. A screen does not show a section if no
+     * item of the section is visible. The default is true, so an item that is always available does
+     * not override this function.
+     *
+     * The function is composable, so that an item can read its visibility from its own ViewModel,
+     * for example with `hiltViewModel(key = key)`. The function must not draw content, because the
+     * screen calls it outside of the row.
+     */
+    @Composable
+    fun isVisible(): Boolean = true
+
+    /**
      * Shows the row of the item.
      *
      * This is an intentional exception to the rule that a [NavigationHandler] is not passed to

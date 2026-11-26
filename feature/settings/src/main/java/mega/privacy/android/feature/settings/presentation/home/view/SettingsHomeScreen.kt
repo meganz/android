@@ -22,6 +22,7 @@ import mega.android.core.ui.theme.AndroidThemeForPreviews
 import mega.privacy.android.feature.settings.presentation.home.model.LogoutStep
 import mega.privacy.android.feature.settings.presentation.home.model.SettingsHomeUiState
 import mega.privacy.android.feature.settings.presentation.list.view.settingsSections
+import mega.privacy.android.feature.settings.presentation.list.view.visibleSettingsSections
 import mega.privacy.android.navigation.contract.settings.SettingsItem
 import mega.privacy.android.shared.resources.R as sharedR
 
@@ -61,6 +62,7 @@ fun SettingsHomeScreen(
         }
     }
 
+    val visibleSections = visibleSettingsSections(uiState.sections)
     MegaScaffold(
         modifier = modifier
             .testTag(SETTINGS_HOME_SCREEN_TAG)
@@ -79,7 +81,7 @@ fun SettingsHomeScreen(
                 .fillMaxSize()
                 .padding(paddingValues),
         ) {
-            settingsSections(sections = uiState.sections, itemContent = itemContent)
+            settingsSections(sections = visibleSections, itemContent = itemContent)
 
             item(key = SETTINGS_HOME_LOGOUT_BUTTON_TAG) {
                 MegaOutlinedButton(
