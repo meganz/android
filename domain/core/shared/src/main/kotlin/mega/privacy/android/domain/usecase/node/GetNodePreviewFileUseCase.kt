@@ -39,7 +39,12 @@ class GetNodePreviewFileUseCase @Inject constructor(
             }
         }
         return file ?: fileSystemRepository.getLocalFile(node)
-        ?: cacheRepository.getPreviewFile(node.name, node.size, node.modificationTime)
+        ?: cacheRepository.getPreviewFile(
+            nodeHandle = node.id.longValue,
+            fileName = node.name,
+            fileSize = node.size,
+            lastModifiedDate = node.modificationTime,
+        )
             ?.takeIf { isValidNodeFileUseCase(node, it) }
     }
 }

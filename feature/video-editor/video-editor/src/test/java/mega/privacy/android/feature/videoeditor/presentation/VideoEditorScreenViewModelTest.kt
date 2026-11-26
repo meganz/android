@@ -22,7 +22,7 @@ import mega.privacy.android.domain.entity.transfer.Transfer
 import mega.privacy.android.domain.entity.transfer.TransferEvent
 import mega.privacy.android.domain.entity.transfer.event.TransferTriggerEvent
 import mega.privacy.android.domain.usecase.GetNodeByIdUseCase
-import mega.privacy.android.domain.usecase.node.GetFilePreviewDownloadPathUseCase
+import mega.privacy.android.domain.usecase.node.GetNodePreviewDownloadPathUseCase
 import mega.privacy.android.domain.usecase.node.GetNodePreviewFileUseCase
 import mega.privacy.android.domain.usecase.node.namecollision.GetNodeNameCollisionRenameNameUseCase
 import mega.privacy.android.domain.usecase.thumbnailpreview.GetPreviewUseCase
@@ -76,7 +76,7 @@ class VideoEditorScreenViewModelTest {
 
     private val getNodeByIdUseCase = mock<GetNodeByIdUseCase>()
     private val getNodePreviewFileUseCase = mock<GetNodePreviewFileUseCase>()
-    private val getFilePreviewDownloadPathUseCase = mock<GetFilePreviewDownloadPathUseCase>()
+    private val getNodePreviewDownloadPathUseCase = mock<GetNodePreviewDownloadPathUseCase>()
     private val downloadNodeUseCase = mock<DownloadNodeUseCase>()
     private val getNodeNameCollisionRenameNameUseCase = mock<GetNodeNameCollisionRenameNameUseCase>()
     private val getPreviewUseCase = mock<GetPreviewUseCase>()
@@ -96,7 +96,7 @@ class VideoEditorScreenViewModelTest {
         reset(
             getNodeByIdUseCase,
             getNodePreviewFileUseCase,
-            getFilePreviewDownloadPathUseCase,
+            getNodePreviewDownloadPathUseCase,
             downloadNodeUseCase,
             getNodeNameCollisionRenameNameUseCase,
             getPreviewUseCase,
@@ -113,7 +113,7 @@ class VideoEditorScreenViewModelTest {
             nodeHandle = NODE_HANDLE,
             getNodeByIdUseCase = getNodeByIdUseCase,
             getNodePreviewFileUseCase = getNodePreviewFileUseCase,
-            getFilePreviewDownloadPathUseCase = getFilePreviewDownloadPathUseCase,
+            getNodePreviewDownloadPathUseCase = getNodePreviewDownloadPathUseCase,
             downloadNodeUseCase = downloadNodeUseCase,
             getNodeNameCollisionRenameNameUseCase = getNodeNameCollisionRenameNameUseCase,
             getPreviewUseCase = getPreviewUseCase,
@@ -141,7 +141,7 @@ class VideoEditorScreenViewModelTest {
         // Build the node outside the whenever stubbing to avoid nested stubbing.
         val node = stubNode()
         whenever(getNodeByIdUseCase(NodeId(NODE_HANDLE))) doReturn node
-        whenever(getFilePreviewDownloadPathUseCase()) doReturn tempDir.path
+        whenever(getNodePreviewDownloadPathUseCase(any())) doReturn tempDir.path
         initViewModel()
     }
 
@@ -186,7 +186,7 @@ class VideoEditorScreenViewModelTest {
         File(tempDir, FILE_NAME).writeBytes(ByteArray(FILE_SIZE.toInt()))
         val node = stubNode()
         whenever(getNodeByIdUseCase(NodeId(NODE_HANDLE))) doReturn node
-        whenever(getFilePreviewDownloadPathUseCase()) doReturn tempDir.path
+        whenever(getNodePreviewDownloadPathUseCase(any())) doReturn tempDir.path
         initViewModel()
 
         underTest.uiState.test {
@@ -208,7 +208,7 @@ class VideoEditorScreenViewModelTest {
         val preview = File(tempDir, "preview.jpg").apply { writeBytes(ByteArray(4)) }
         val node = stubNode()
         whenever(getNodeByIdUseCase(NodeId(NODE_HANDLE))) doReturn node
-        whenever(getFilePreviewDownloadPathUseCase()) doReturn tempDir.path
+        whenever(getNodePreviewDownloadPathUseCase(any())) doReturn tempDir.path
         whenever(getPreviewUseCase(node)) doReturn preview
         initViewModel()
 
@@ -232,7 +232,7 @@ class VideoEditorScreenViewModelTest {
         val thumbnail = File(tempDir, "thumbnail.jpg").apply { writeBytes(ByteArray(4)) }
         val node = stubNode()
         whenever(getNodeByIdUseCase(NodeId(NODE_HANDLE))) doReturn node
-        whenever(getFilePreviewDownloadPathUseCase()) doReturn tempDir.path
+        whenever(getNodePreviewDownloadPathUseCase(any())) doReturn tempDir.path
         whenever(getPreviewUseCase(node)) doReturn null
         whenever(getThumbnailUseCase(NODE_HANDLE)) doReturn thumbnail
         initViewModel()
@@ -272,7 +272,7 @@ class VideoEditorScreenViewModelTest {
         // A complete local copy must not be downloaded again.
         org.mockito.kotlin.verifyNoInteractions(downloadNodeUseCase)
         // The cache download path is not even resolved when a local copy is reused.
-        org.mockito.kotlin.verifyNoInteractions(getFilePreviewDownloadPathUseCase)
+        org.mockito.kotlin.verifyNoInteractions(getNodePreviewDownloadPathUseCase)
     }
 
     @Test
@@ -286,7 +286,7 @@ class VideoEditorScreenViewModelTest {
         val node = stubNode()
         whenever(getNodeByIdUseCase(NodeId(NODE_HANDLE))) doReturn node
         whenever(getNodePreviewFileUseCase(node)) doReturn partial
-        whenever(getFilePreviewDownloadPathUseCase()) doReturn tempDir.path
+        whenever(getNodePreviewDownloadPathUseCase(any())) doReturn tempDir.path
         whenever(downloadNodeUseCase(any(), any(), anyOrNull(), any())) doReturn flow {
             File(tempDir, FILE_NAME).writeBytes(ByteArray(FILE_SIZE.toInt()))
             emit(finishEvent)
@@ -337,7 +337,7 @@ class VideoEditorScreenViewModelTest {
         val finishEvent = TransferEvent.TransferFinishEvent(transfer, error = null)
         val node = stubNode()
         whenever(getNodeByIdUseCase(NodeId(NODE_HANDLE))) doReturn node
-        whenever(getFilePreviewDownloadPathUseCase()) doReturn tempDir.path
+        whenever(getNodePreviewDownloadPathUseCase(any())) doReturn tempDir.path
         whenever(downloadNodeUseCase(any(), any(), anyOrNull(), any())) doReturn flow {
             escapedFile.writeBytes(ByteArray(FILE_SIZE.toInt()))
             emit(finishEvent)
@@ -361,7 +361,7 @@ class VideoEditorScreenViewModelTest {
         val updateEvent = TransferEvent.TransferUpdateEvent(transferWithProgress(0.5f))
         val node = stubNode()
         whenever(getNodeByIdUseCase(NodeId(NODE_HANDLE))) doReturn node
-        whenever(getFilePreviewDownloadPathUseCase()) doReturn tempDir.path
+        whenever(getNodePreviewDownloadPathUseCase(any())) doReturn tempDir.path
         // Flow emits progress but never finishes, so the download stays in progress.
         whenever(downloadNodeUseCase(any(), any(), anyOrNull(), any())) doReturn flowOf(updateEvent)
         initViewModel()
@@ -386,7 +386,7 @@ class VideoEditorScreenViewModelTest {
         val finishEvent = TransferEvent.TransferFinishEvent(transferWithProgress(1f), error = null)
         val node = stubNode()
         whenever(getNodeByIdUseCase(NodeId(NODE_HANDLE))) doReturn node
-        whenever(getFilePreviewDownloadPathUseCase()) doReturn tempDir.path
+        whenever(getNodePreviewDownloadPathUseCase(any())) doReturn tempDir.path
         whenever(downloadNodeUseCase(any(), any(), anyOrNull(), any())) doReturn flow {
             emit(updateEvent)
             File(tempDir, FILE_NAME).writeBytes(ByteArray(FILE_SIZE.toInt()))
@@ -416,7 +416,7 @@ class VideoEditorScreenViewModelTest {
         val finishEvent = TransferEvent.TransferFinishEvent(transfer, error = error)
         val node = stubNode()
         whenever(getNodeByIdUseCase(NodeId(NODE_HANDLE))) doReturn node
-        whenever(getFilePreviewDownloadPathUseCase()) doReturn tempDir.path
+        whenever(getNodePreviewDownloadPathUseCase(any())) doReturn tempDir.path
         whenever(downloadNodeUseCase(any(), any(), anyOrNull(), any())) doReturn flowOf(finishEvent)
         initViewModel()
 
@@ -439,7 +439,7 @@ class VideoEditorScreenViewModelTest {
         val errorEvent = TransferEvent.TransferTemporaryErrorEvent(transfer, error)
         val node = stubNode()
         whenever(getNodeByIdUseCase(NodeId(NODE_HANDLE))) doReturn node
-        whenever(getFilePreviewDownloadPathUseCase()) doReturn tempDir.path
+        whenever(getNodePreviewDownloadPathUseCase(any())) doReturn tempDir.path
         whenever(downloadNodeUseCase(any(), any(), anyOrNull(), any())) doReturn flowOf(errorEvent)
         initViewModel()
         advanceUntilIdle()
@@ -467,7 +467,7 @@ class VideoEditorScreenViewModelTest {
         val errorEvent = TransferEvent.TransferTemporaryErrorEvent(transfer, error)
         val node = stubNode()
         whenever(getNodeByIdUseCase(NodeId(NODE_HANDLE))) doReturn node
-        whenever(getFilePreviewDownloadPathUseCase()) doReturn tempDir.path
+        whenever(getNodePreviewDownloadPathUseCase(any())) doReturn tempDir.path
         whenever(downloadNodeUseCase(any(), any(), anyOrNull(), any())) doReturn flowOf(errorEvent)
         initViewModel()
         advanceUntilIdle()
@@ -486,7 +486,7 @@ class VideoEditorScreenViewModelTest {
         val errorEvent = TransferEvent.TransferTemporaryErrorEvent(transfer, error)
         val node = stubNode()
         whenever(getNodeByIdUseCase(NodeId(NODE_HANDLE))) doReturn node
-        whenever(getFilePreviewDownloadPathUseCase()) doReturn tempDir.path
+        whenever(getNodePreviewDownloadPathUseCase(any())) doReturn tempDir.path
         whenever(downloadNodeUseCase(any(), any(), anyOrNull(), any())) doReturn flowOf(errorEvent)
         initViewModel()
         advanceUntilIdle()
@@ -507,7 +507,7 @@ class VideoEditorScreenViewModelTest {
         val updateEvent = TransferEvent.TransferUpdateEvent(transferWithProgress(0.5f))
         val node = stubNode()
         whenever(getNodeByIdUseCase(NodeId(NODE_HANDLE))) doReturn node
-        whenever(getFilePreviewDownloadPathUseCase()) doReturn tempDir.path
+        whenever(getNodePreviewDownloadPathUseCase(any())) doReturn tempDir.path
         whenever(downloadNodeUseCase(any(), any(), anyOrNull(), any())) doReturn
                 flowOf(updateEvent, errorEvent)
         initViewModel()
@@ -555,7 +555,7 @@ class VideoEditorScreenViewModelTest {
             on { modificationTime } doReturn MODIFICATION_TIME
         }
         whenever(getNodeByIdUseCase(NodeId(NODE_HANDLE))) doReturn node
-        whenever(getFilePreviewDownloadPathUseCase()) doReturn tempDir.path
+        whenever(getNodePreviewDownloadPathUseCase(any())) doReturn tempDir.path
         initViewModel()
         advanceUntilIdle()
         wheneverBlocking { getNodeNameCollisionRenameNameUseCase(any()) } doReturn "video (1).mp4"
@@ -597,7 +597,7 @@ class VideoEditorScreenViewModelTest {
         val node = stubNode()
         val updateEvent = TransferEvent.TransferUpdateEvent(transferWith(0.5f, TRANSFER_TAG))
         whenever(getNodeByIdUseCase(NodeId(NODE_HANDLE))) doReturn node
-        whenever(getFilePreviewDownloadPathUseCase()) doReturn tempDir.path
+        whenever(getNodePreviewDownloadPathUseCase(any())) doReturn tempDir.path
         // Emit a progress event so the transfer tag is captured, but never finish the download.
         whenever(downloadNodeUseCase(any(), any(), anyOrNull(), any())) doReturn flowOf(updateEvent)
         initViewModel()

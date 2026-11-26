@@ -38,13 +38,23 @@ internal class CacheRepositoryImpl @Inject constructor(
     }
 
     override suspend fun getPreviewFile(
+        nodeHandle: Long,
         fileName: String,
         fileSize: Long,
         lastModifiedDate: Long,
-    ): File? = cacheFolderGateway.getPreviewFile(fileName, fileSize, lastModifiedDate)
+    ): File? = withContext(ioDispatcher) {
+        cacheFolderGateway.getPreviewFile(nodeHandle, fileName, fileSize, lastModifiedDate)
+    }
 
     override suspend fun getPreviewDownloadPathForNode(): String =
         cacheFolderGateway.getPreviewDownloadPathForNode()
+
+    override suspend fun getPreviewDownloadPathForNode(
+        nodeHandle: Long,
+        modificationTime: Long,
+    ): String = withContext(ioDispatcher) {
+        cacheFolderGateway.getPreviewDownloadPathForNode(nodeHandle, modificationTime)
+    }
 
     override suspend fun isFileInCacheDirectory(file: File) = withContext(ioDispatcher) {
         cacheFolderGateway.isFileInCacheDirectory(file)

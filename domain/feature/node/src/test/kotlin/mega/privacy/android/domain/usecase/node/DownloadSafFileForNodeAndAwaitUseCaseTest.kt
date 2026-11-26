@@ -23,12 +23,13 @@ import org.mockito.kotlin.verify
 import org.mockito.kotlin.whenever
 import java.io.File
 import java.io.FileNotFoundException
+import java.io.IOException
 import java.nio.file.Files
 
 @TestInstance(TestInstance.Lifecycle.PER_CLASS)
 class DownloadSafFileForNodeAndAwaitUseCaseTest {
 
-    private val getFilePreviewDownloadPathUseCase: GetFilePreviewDownloadPathUseCase = mock()
+    private val getNodePreviewDownloadPathUseCase: GetNodePreviewDownloadPathUseCase = mock()
     private val downloadNodeUseCase: DownloadNodeUseCase = mock()
 
     private lateinit var underTest: DownloadSafFileForNodeAndAwaitUseCase
@@ -36,27 +37,23 @@ class DownloadSafFileForNodeAndAwaitUseCaseTest {
     @BeforeEach
     fun setUp() {
         reset(
-            getFilePreviewDownloadPathUseCase,
+            getNodePreviewDownloadPathUseCase,
             downloadNodeUseCase,
         )
         underTest = DownloadSafFileForNodeAndAwaitUseCase(
-            getFilePreviewDownloadPathUseCase = getFilePreviewDownloadPathUseCase,
+            getNodePreviewDownloadPathUseCase = getNodePreviewDownloadPathUseCase,
             downloadNodeUseCase = downloadNodeUseCase,
         )
     }
 
     @Test
-    fun `test that invoke returns existing dest file when file already exists with content`() =
+    fun `test that invoke returns existing dest file when size and modification time match the node`() =
         runTest {
-            val node: TypedFileNode = mock()
-            whenever(node.name).thenReturn("existing.pdf")
+            val node = mockNode("existing.pdf")
             val tempDir = Files.createTempDirectory("saf_dest_1").toFile()
             try {
-                val dest = File(tempDir, "existing.pdf").apply {
-                    createNewFile()
-                    writeText("data")
-                }
-                whenever(getFilePreviewDownloadPathUseCase()).thenReturn(tempDir.absolutePath)
+                val dest = createCachedFile(tempDir, "existing.pdf", NODE_SIZE, NODE_MODIFICATION_TIME)
+                whenever(getNodePreviewDownloadPathUseCase(node)).thenReturn(tempDir.absolutePath)
 
                 val result = underTest(node)
 
@@ -74,7 +71,7 @@ class DownloadSafFileForNodeAndAwaitUseCaseTest {
             whenever(node.name).thenReturn("new.doc")
             val tempDir = Files.createTempDirectory("saf_dest_2").toFile()
             try {
-                whenever(getFilePreviewDownloadPathUseCase()).thenReturn(tempDir.absolutePath)
+                whenever(getNodePreviewDownloadPathUseCase(node)).thenReturn(tempDir.absolutePath)
                 val finishEvent = TransferEvent.TransferFinishEvent(
                     transfer = mock(),
                     error = null,
@@ -116,7 +113,7 @@ class DownloadSafFileForNodeAndAwaitUseCaseTest {
         whenever(node.name).thenReturn("wait.bin")
         val tempDir = Files.createTempDirectory("saf_dest_3").toFile()
         try {
-            whenever(getFilePreviewDownloadPathUseCase()).thenReturn(tempDir.absolutePath)
+            whenever(getNodePreviewDownloadPathUseCase(node)).thenReturn(tempDir.absolutePath)
             val updateTransfer: Transfer = mock()
             val finishTransfer: Transfer = mock()
             whenever(downloadNodeUseCase(any(), any(), any(), any())).thenReturn(
@@ -146,7 +143,7 @@ class DownloadSafFileForNodeAndAwaitUseCaseTest {
             whenever(node.name).thenReturn("failed.bin")
             val tempDir = Files.createTempDirectory("saf_dest_4").toFile()
             try {
-                whenever(getFilePreviewDownloadPathUseCase()).thenReturn(tempDir.absolutePath)
+                whenever(getNodePreviewDownloadPathUseCase(node)).thenReturn(tempDir.absolutePath)
                 val error: MegaException = mock()
                 whenever(downloadNodeUseCase(any(), any(), any(), any())).thenReturn(
                     flowOf(TransferEvent.TransferFinishEvent(mock(), error = error))
@@ -165,7 +162,7 @@ class DownloadSafFileForNodeAndAwaitUseCaseTest {
             whenever(node.name).thenReturn("missing.txt")
             val tempDir = Files.createTempDirectory("saf_dest_5").toFile()
             try {
-                whenever(getFilePreviewDownloadPathUseCase()).thenReturn(tempDir.absolutePath)
+                whenever(getNodePreviewDownloadPathUseCase(node)).thenReturn(tempDir.absolutePath)
                 whenever(downloadNodeUseCase(any(), any(), any(), any())).thenReturn(
                     flowOf(TransferEvent.TransferFinishEvent(mock(), error = null))
                 )
@@ -189,7 +186,7 @@ class DownloadSafFileForNodeAndAwaitUseCaseTest {
                 }
                 val node: TypedFileNode = mock()
                 whenever(node.name).thenReturn("../../databases/session.db")
-                whenever(getFilePreviewDownloadPathUseCase())
+                whenever(getNodePreviewDownloadPathUseCase(node))
                     .thenReturn(downloadDir.absolutePath)
 
                 assertThrows<FileNotFoundException> { underTest(node) }
@@ -201,4 +198,102 @@ class DownloadSafFileForNodeAndAwaitUseCaseTest {
                 root.deleteRecursively()
             }
         }
+
+    @Test
+    fun `test that invoke downloads again when the cached file size differs from the node`() =
+        runTest {
+            val node = mockNode(CACHED_NAME)
+            val tempDir = Files.createTempDirectory("saf_dest_size").toFile()
+            try {
+                createCachedFile(tempDir, CACHED_NAME, NODE_SIZE + 1, NODE_MODIFICATION_TIME)
+                stubDownloadWritesFile(node, tempDir, "fresh")
+
+                val result = underTest(node)
+
+                assertThat(result.readText()).isEqualTo("fresh")
+                verify(downloadNodeUseCase).invoke(any(), any(), any(), any())
+            } finally {
+                tempDir.deleteRecursively()
+            }
+        }
+
+    @Test
+    fun `test that invoke downloads again when the cached file modification time differs from the node`() =
+        runTest {
+            val node = mockNode(CACHED_NAME)
+            val tempDir = Files.createTempDirectory("saf_dest_mtime").toFile()
+            try {
+                createCachedFile(tempDir, CACHED_NAME, NODE_SIZE, NODE_MODIFICATION_TIME + 1)
+                stubDownloadWritesFile(node, tempDir, "fresh")
+
+                val result = underTest(node)
+
+                assertThat(result.readText()).isEqualTo("fresh")
+                verify(downloadNodeUseCase).invoke(any(), any(), any(), any())
+            } finally {
+                tempDir.deleteRecursively()
+            }
+        }
+
+    @Test
+    fun `test that invoke throws FileNotFoundException when the preview folder cannot be created`() =
+        runTest {
+            val node = mockNode(CACHED_NAME)
+            val cause = IOException("Cannot create the preview folder")
+            whenever(getNodePreviewDownloadPathUseCase(node)).thenAnswer { throw cause }
+
+            val exception = assertThrows<FileNotFoundException> { underTest(node) }
+
+            assertThat(exception).hasCauseThat().isSameInstanceAs(cause)
+            verify(downloadNodeUseCase, never()).invoke(any(), any(), any(), any())
+        }
+
+    @Test
+    fun `test that invoke throws FileNotFoundException when the destination path cannot be resolved`() =
+        runTest {
+            val tempDir = Files.createTempDirectory("saf_invalid_path").toFile()
+            try {
+                val node = mockNode("invalid\u0000name.pdf")
+                whenever(getNodePreviewDownloadPathUseCase(node)).thenReturn(tempDir.absolutePath)
+
+                val exception = assertThrows<FileNotFoundException> { underTest(node) }
+
+                assertThat(exception).hasCauseThat().isInstanceOf(IOException::class.java)
+                verify(downloadNodeUseCase, never()).invoke(any(), any(), any(), any())
+            } finally {
+                tempDir.deleteRecursively()
+            }
+        }
+
+    private fun mockNode(name: String): TypedFileNode = mock {
+        whenever(it.name).thenReturn(name)
+        whenever(it.size).thenReturn(NODE_SIZE)
+        whenever(it.modificationTime).thenReturn(NODE_MODIFICATION_TIME)
+    }
+
+    private fun createCachedFile(
+        dir: File,
+        name: String,
+        size: Long,
+        modificationTimeSeconds: Long,
+    ) = File(dir, name).apply {
+        writeBytes(ByteArray(size.toInt()) { 1 })
+        setLastModified(modificationTimeSeconds * 1000L)
+    }
+
+    private suspend fun stubDownloadWritesFile(node: TypedFileNode, dir: File, content: String) {
+        whenever(getNodePreviewDownloadPathUseCase(node)).thenReturn(dir.absolutePath)
+        whenever(downloadNodeUseCase(any(), any(), any(), any())).thenReturn(
+            flow {
+                File(dir, node.name).writeText(content)
+                emit(TransferEvent.TransferFinishEvent(mock(), error = null))
+            }
+        )
+    }
+
+    private companion object {
+        const val CACHED_NAME = "report.pdf"
+        const val NODE_SIZE = 16L
+        const val NODE_MODIFICATION_TIME = 1_700_000_000L
+    }
 }

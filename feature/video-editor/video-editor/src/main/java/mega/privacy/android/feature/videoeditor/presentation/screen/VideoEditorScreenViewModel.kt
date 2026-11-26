@@ -30,7 +30,7 @@ import mega.privacy.android.domain.exception.BlockedMegaException
 import mega.privacy.android.domain.exception.QuotaExceededMegaException
 import mega.privacy.android.domain.qualifier.ApplicationScope
 import mega.privacy.android.domain.usecase.GetNodeByIdUseCase
-import mega.privacy.android.domain.usecase.node.GetFilePreviewDownloadPathUseCase
+import mega.privacy.android.domain.usecase.node.GetNodePreviewDownloadPathUseCase
 import mega.privacy.android.domain.usecase.node.GetNodePreviewFileUseCase
 import mega.privacy.android.domain.usecase.node.namecollision.GetNodeNameCollisionRenameNameUseCase
 import mega.privacy.android.domain.usecase.thumbnailpreview.GetPreviewUseCase
@@ -58,7 +58,7 @@ internal class VideoEditorScreenViewModel @AssistedInject constructor(
     @Assisted private val nodeHandle: Long,
     private val getNodeByIdUseCase: GetNodeByIdUseCase,
     private val getNodePreviewFileUseCase: GetNodePreviewFileUseCase,
-    private val getFilePreviewDownloadPathUseCase: GetFilePreviewDownloadPathUseCase,
+    private val getNodePreviewDownloadPathUseCase: GetNodePreviewDownloadPathUseCase,
     private val downloadNodeUseCase: DownloadNodeUseCase,
     private val getNodeNameCollisionRenameNameUseCase: GetNodeNameCollisionRenameNameUseCase,
     private val getPreviewUseCase: GetPreviewUseCase,
@@ -124,7 +124,7 @@ internal class VideoEditorScreenViewModel @AssistedInject constructor(
                 return@launch
             }
 
-            val downloadPath = runCatching { getFilePreviewDownloadPathUseCase() }
+            val downloadPath = runCatching { getNodePreviewDownloadPathUseCase(node) }
                 .onFailure { Timber.e(it, "Failed to resolve cache download path") }
                 .getOrNull()
             if (downloadPath == null) {

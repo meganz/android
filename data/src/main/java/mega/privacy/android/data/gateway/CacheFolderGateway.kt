@@ -85,13 +85,32 @@ interface CacheFolderGateway {
     suspend fun getPreviewDownloadPathForNode(): String
 
     /**
+     * Get the path to download one version of a node for preview, and create the folder.
+     *
+     * Each node version has its own folder, so that two nodes with the same name do not share
+     * a cache file.
+     *
+     * @param nodeHandle Handle of the node
+     * @param modificationTime Modification time (in seconds) of the node
+     * @return the folder path, with a trailing separator
+     */
+    suspend fun getPreviewDownloadPathForNode(nodeHandle: Long, modificationTime: Long): String
+
+    /**
      * Get the file preview download, only if the cached copy still matches the current node.
      *
+     * @param nodeHandle Handle of the node
      * @param fileName Name of the file
      * @param fileSize Size of the node, used to discard an outdated cached copy
      * @param lastModifiedDate Modification time (in seconds) of the node, used to discard an outdated cached copy
+     * @return the cached file, or null when there is no matching copy or its path cannot be resolved
      */
-    suspend fun getPreviewFile(fileName: String, fileSize: Long, lastModifiedDate: Long): File?
+    suspend fun getPreviewFile(
+        nodeHandle: Long,
+        fileName: String,
+        fileSize: Long,
+        lastModifiedDate: Long,
+    ): File?
 
     /**
      * @return true if the path represents a file or folder in the device cache directory, false otherwise

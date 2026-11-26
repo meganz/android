@@ -62,7 +62,14 @@ class GetNodePreviewFileUseCaseTest {
         else {
             whenever(fileSystemRepository.getLocalFile(node)).thenReturn(null)
         }
-        whenever(cacheRepository.getPreviewFile(node.name, node.size, node.modificationTime))
+        whenever(
+            cacheRepository.getPreviewFile(
+                node.id.longValue,
+                node.name,
+                node.size,
+                node.modificationTime,
+            )
+        )
             .thenReturn(expected)
         whenever(isValidNodeFileUseCase(node, expected)).thenReturn(true)
         val actual = underTest(node)
@@ -73,23 +80,31 @@ class GetNodePreviewFileUseCaseTest {
     fun `test that invoke returns null when the cache preview file does not match the node`() =
         runTest {
             val node = mock<DefaultTypedFileNode> {
+                whenever(it.id).thenReturn(NodeId(NODE_HANDLE))
                 whenever(it.name).thenReturn(NODE_NAME)
                 whenever(it.size).thenReturn(NODE_SIZE)
                 whenever(it.modificationTime).thenReturn(NODE_MODIFICATION_TIME)
             }
             val preview = File("cached path")
             whenever(fileSystemRepository.getLocalFile(node)).thenReturn(null)
-            whenever(cacheRepository.getPreviewFile(NODE_NAME, NODE_SIZE, NODE_MODIFICATION_TIME))
-                .thenReturn(preview)
+            whenever(
+                cacheRepository.getPreviewFile(
+                    NODE_HANDLE,
+                    NODE_NAME,
+                    NODE_SIZE,
+                    NODE_MODIFICATION_TIME,
+                )
+            ).thenReturn(preview)
             whenever(isValidNodeFileUseCase(node, preview)).thenReturn(false)
 
             assertThat(underTest(node)).isNull()
         }
 
     @Test
-    fun `test that cache preview file is requested with the node size and modification time`() =
+    fun `test that cache preview file is requested with the node handle, size and modification time`() =
         runTest {
             val node = mock<DefaultTypedFileNode> {
+                whenever(it.id).thenReturn(NodeId(NODE_HANDLE))
                 whenever(it.name).thenReturn(NODE_NAME)
                 whenever(it.size).thenReturn(NODE_SIZE)
                 whenever(it.modificationTime).thenReturn(NODE_MODIFICATION_TIME)
@@ -98,7 +113,12 @@ class GetNodePreviewFileUseCaseTest {
 
             underTest(node)
 
-            verify(cacheRepository).getPreviewFile(NODE_NAME, NODE_SIZE, NODE_MODIFICATION_TIME)
+            verify(cacheRepository).getPreviewFile(
+                NODE_HANDLE,
+                NODE_NAME,
+                NODE_SIZE,
+                NODE_MODIFICATION_TIME,
+            )
         }
 
     @Test
@@ -116,6 +136,7 @@ class GetNodePreviewFileUseCaseTest {
     }
 
     companion object {
+        private const val NODE_HANDLE = 5678L
         private const val NODE_NAME = "some name"
         private const val NODE_SIZE = 1024L
         private const val NODE_MODIFICATION_TIME = 1_700_000_000L

@@ -8,6 +8,7 @@ import mega.privacy.android.domain.entity.transfer.TransferEvent
 import mega.privacy.android.domain.usecase.transfers.downloads.DownloadNodeUseCase
 import java.io.File
 import java.io.FileNotFoundException
+import java.io.IOException
 import javax.inject.Inject
 import kotlin.time.Duration.Companion.milliseconds
 
@@ -16,11 +17,11 @@ import kotlin.time.Duration.Companion.milliseconds
  * the transfer with [TransferAppData.SafDownload] so it's filtered out of the user-visible
  * transfer surfaces (Transfer screen, toolbar widget).
  *
- * @param getFilePreviewDownloadPathUseCase
+ * @param getNodePreviewDownloadPathUseCase
  * @param downloadNodeUseCase
  */
 class DownloadSafFileForNodeAndAwaitUseCase @Inject constructor(
-    private val getFilePreviewDownloadPathUseCase: GetFilePreviewDownloadPathUseCase,
+    private val getNodePreviewDownloadPathUseCase: GetNodePreviewDownloadPathUseCase,
     private val downloadNodeUseCase: DownloadNodeUseCase,
 ) {
 
@@ -28,16 +29,25 @@ class DownloadSafFileForNodeAndAwaitUseCase @Inject constructor(
      * Anonymous operator function
      * @param node
      * @return the file
-     * @throws FileNotFoundException
+     * @throws FileNotFoundException when the file cannot be prepared or downloaded. A
+     * DocumentsProvider must only throw this type from openDocument, so other I/O errors are
+     * reported as this type.
      */
     suspend operator fun invoke(node: TypedFileNode): File {
-        val downloadPath = getFilePreviewDownloadPathUseCase()
-        val downloadDir = File(downloadPath)
-        val destFile = File(downloadDir, node.name)
-        if (!destFile.isContainedIn(downloadDir)) {
-            throw FileNotFoundException("Invalid node name for SAF download: ${node.name}")
+        val (downloadPath, destFile) = try {
+            val path = getNodePreviewDownloadPathUseCase(node)
+            val file = File(path, node.name)
+            if (!file.isContainedIn(File(path))) {
+                throw FileNotFoundException("Invalid node name for SAF download: ${node.name}")
+            }
+            path to file
+        } catch (e: FileNotFoundException) {
+            throw e
+        } catch (e: IOException) {
+            throw FileNotFoundException("Cannot prepare the SAF download of ${node.name}")
+                .apply { initCause(e) }
         }
-        if (destFile.exists() && destFile.length() > 0L) {
+        if (destFile.isCachedCopyOf(node)) {
             return destFile
         }
         destFile.delete()
@@ -54,6 +64,14 @@ class DownloadSafFileForNodeAndAwaitUseCase @Inject constructor(
         }
         return destFile
     }
+
+    /**
+     * The download sets the file modification time to the node modification time, so a file
+     * with a different size or modification time is an incomplete or outdated copy.
+     */
+    private fun File.isCachedCopyOf(node: TypedFileNode): Boolean =
+        exists() && length() > 0L && length() == node.size &&
+                lastModified().milliseconds.inWholeSeconds == node.modificationTime
 
     /**
      * Guards against path traversal: a node name is attacker-controlled and may contain "/" or

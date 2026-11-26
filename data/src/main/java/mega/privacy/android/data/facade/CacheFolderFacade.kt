@@ -19,6 +19,7 @@ import timber.log.Timber
 import java.io.File
 import java.io.IOException
 import javax.inject.Inject
+import kotlin.time.Duration.Companion.milliseconds
 
 /**
  * Default implementation of [CacheFolderGateway]
@@ -138,14 +139,43 @@ internal class CacheFolderFacade @Inject constructor(
     override suspend fun getPreviewDownloadPathForNode(): String =
         (context.externalCacheDir ?: context.cacheDir).path + File.separator
 
+    override suspend fun getPreviewDownloadPathForNode(
+        nodeHandle: Long,
+        modificationTime: Long,
+    ): String {
+        val folder = getPreviewFolderForNode(nodeHandle, modificationTime)
+        if (!folder.mkdirs() && !folder.isDirectory) {
+            throw IOException("Cannot create the preview folder ${folder.path}")
+        }
+        return folder.path + File.separator
+    }
+
     override suspend fun getPreviewFile(
+        nodeHandle: Long,
         fileName: String,
         fileSize: Long,
         lastModifiedDate: Long,
-    ) = File(getPreviewDownloadPathForNode() + fileName).takeIf {
-        // node modificationTime is in seconds; File.lastModified() is in milliseconds
-        it.exists() && it.length() == fileSize && it.lastModified() / 1000L == lastModifiedDate
+    ): File? {
+        val folder = getPreviewFolderForNode(nodeHandle, lastModifiedDate)
+        return File(folder, fileName).takeIf {
+            it.isDirectlyIn(folder) && it.exists() && it.length() == fileSize &&
+                    it.lastModified().milliseconds.inWholeSeconds == lastModifiedDate
+        }
     }
+
+    /**
+     * A file name with "/" or ".." segments must not point to a file of another node. A path
+     * that cannot be resolved is a cache miss, so that the caller downloads the file again.
+     */
+    private fun File.isDirectlyIn(folder: File): Boolean = try {
+        canonicalFile.parentFile == folder.canonicalFile
+    } catch (e: IOException) {
+        Timber.w(e, "Cannot resolve the preview file path")
+        false
+    }
+
+    private suspend fun getPreviewFolderForNode(nodeHandle: Long, modificationTime: Long) =
+        File(getPreviewDownloadPathForNode(), "${nodeHandle}_$modificationTime")
 
     override fun isFileInCacheDirectory(file: File): Boolean {
         val cachePaths = context.externalCacheDirs.asSequence()

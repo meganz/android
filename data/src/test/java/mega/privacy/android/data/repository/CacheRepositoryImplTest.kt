@@ -88,14 +88,16 @@ class CacheRepositoryImplTest {
 
     @Test
     fun `test that file preview path is same as expected and actual`() = runTest {
+        val nodeHandle = 1234L
         val fileName = "file"
         val fileSize = 1024L
         val lastModifiedDate = 1_700_000_000L
         val expected = File("path")
-        whenever(cacheFolderGateway.getPreviewFile(fileName, fileSize, lastModifiedDate))
-            .thenReturn(expected)
-        val actual = underTest.getPreviewFile(fileName, fileSize, lastModifiedDate)
-        verify(cacheFolderGateway).getPreviewFile(fileName, fileSize, lastModifiedDate)
+        whenever(
+            cacheFolderGateway.getPreviewFile(nodeHandle, fileName, fileSize, lastModifiedDate)
+        ).thenReturn(expected)
+        val actual = underTest.getPreviewFile(nodeHandle, fileName, fileSize, lastModifiedDate)
+        verify(cacheFolderGateway).getPreviewFile(nodeHandle, fileName, fileSize, lastModifiedDate)
         assertEquals(expected, actual)
     }
 
@@ -107,6 +109,18 @@ class CacheRepositoryImplTest {
         verify(cacheFolderGateway).getPreviewDownloadPathForNode()
         assertEquals(expected, actual)
     }
+
+    @Test
+    fun `test that preview download path for a node version is returned from gateway`() =
+        runTest {
+            val expected = "path/1234_1700000000/"
+            whenever(cacheFolderGateway.getPreviewDownloadPathForNode(1234L, 1_700_000_000L))
+                .thenReturn(expected)
+
+            val actual = underTest.getPreviewDownloadPathForNode(1234L, 1_700_000_000L)
+
+            assertEquals(expected, actual)
+        }
 
     @Test
     fun `test that cache folder is returned from gateway`() = runTest {

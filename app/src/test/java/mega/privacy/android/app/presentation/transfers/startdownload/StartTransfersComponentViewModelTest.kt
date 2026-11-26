@@ -67,6 +67,7 @@ import mega.privacy.android.domain.usecase.environment.GetCurrentTimeInMillisUse
 import mega.privacy.android.domain.usecase.file.TotalFileSizeOfNodesUseCase
 import mega.privacy.android.domain.usecase.network.IsConnectedToInternetUseCase
 import mega.privacy.android.domain.usecase.node.GetFilePreviewDownloadPathUseCase
+import mega.privacy.android.domain.usecase.node.GetNodePreviewDownloadPathUseCase
 import mega.privacy.android.domain.usecase.offline.GetOfflinePathForNodeUseCase
 import mega.privacy.android.domain.usecase.setting.IsAskBeforeLargeDownloadsSettingUseCase
 import mega.privacy.android.domain.usecase.setting.SetAskBeforeLargeDownloadsSettingUseCase
@@ -150,6 +151,7 @@ class StartTransfersComponentViewModelTest {
     private val monitorOngoingActiveTransfersUseCase = mock<MonitorOngoingActiveTransfersUseCase>()
     private val getCurrentDownloadSpeedUseCase = mock<GetCurrentDownloadSpeedUseCase>()
     private val getFilePreviewDownloadPathUseCase = mock<GetFilePreviewDownloadPathUseCase>()
+    private val getNodePreviewDownloadPathUseCase = mock<GetNodePreviewDownloadPathUseCase>()
     private val shouldAskDownloadDestinationUseCase = mock<ShouldAskDownloadDestinationUseCase>()
     private val shouldPromptToSaveDestinationUseCase = mock<ShouldPromptToSaveDestinationUseCase>()
     private val saveDoNotPromptToSaveDestinationUseCase =
@@ -239,6 +241,7 @@ class StartTransfersComponentViewModelTest {
             getOfflinePathForNodeUseCase = getOfflinePathForNodeUseCase,
             getOrCreateDownloadLocationUseCase = getOrCreateDownloadLocationUseCase,
             getFilePreviewDownloadPathUseCase = getFilePreviewDownloadPathUseCase,
+            getNodePreviewDownloadPathUseCase = getNodePreviewDownloadPathUseCase,
             clearActiveTransfersIfFinishedUseCase = clearActiveTransfersIfFinishedUseCase,
             isConnectedToInternetUseCase = isConnectedToInternetUseCase,
             totalFileSizeOfNodesUseCase = totalFileSizeOfNodesUseCase,
@@ -294,6 +297,7 @@ class StartTransfersComponentViewModelTest {
             getOfflinePathForNodeUseCase,
             getOrCreateDownloadLocationUseCase,
             getFilePreviewDownloadPathUseCase,
+            getNodePreviewDownloadPathUseCase,
             clearActiveTransfersIfFinishedUseCase,
             isConnectedToInternetUseCase,
             totalFileSizeOfNodesUseCase,
@@ -372,7 +376,7 @@ class StartTransfersComponentViewModelTest {
             whenever(getOfflinePathForNodeUseCase(any())).thenReturn(DESTINATION)
         } else if (startEvent is TransferTriggerEvent.StartDownloadForPreview) {
             whenever(getPreviewDownloadUseCase(node)).thenReturn(null)
-            whenever(getFilePreviewDownloadPathUseCase()).thenReturn(DESTINATION)
+            whenever(getNodePreviewDownloadPathUseCase(any())).thenReturn(DESTINATION)
         } else if (startEvent is TransferTriggerEvent.StartDownloadForAttach) {
             whenever(getFilePreviewDownloadPathUseCase()).thenReturn(DESTINATION)
         }
@@ -389,7 +393,7 @@ class StartTransfersComponentViewModelTest {
         val startEvent = TransferTriggerEvent.StartDownloadForPreview(node, false)
 
         whenever(getPreviewDownloadUseCase(node)).thenReturn(null)
-        whenever(getFilePreviewDownloadPathUseCase()) doReturn previewCachePath
+        whenever(getNodePreviewDownloadPathUseCase(node)) doReturn previewCachePath
 
         underTest.startTransfer(startEvent)
 
@@ -397,10 +401,26 @@ class StartTransfersComponentViewModelTest {
     }
 
     @Test
+    fun `test that startTransfer emits TransferCancelled and does not start the download when the preview node is not a file`() =
+        runTest {
+            commonStub()
+            whenever(parentNode.name).thenReturn("folder")
+            whenever(getPreviewDownloadUseCase(parentNode)).thenReturn(null)
+            val startEvent =
+                TransferTriggerEvent.StartDownloadForPreview(parentNode, isOpenWith = false)
+
+            underTest.startTransfer(startEvent)
+
+            assertCurrentEventIsEqualTo(StartTransferEvent.Message.TransferCancelled)
+            verifyNoInteractions(getNodePreviewDownloadPathUseCase)
+            verifyNoInteractions(startDownloadsWorkerAndWaitUntilIsStartedUseCase)
+        }
+
+    @Test
     fun `test that the preview download starts`() = runTest {
         commonStub()
         whenever(getPreviewDownloadUseCase(node)).thenReturn(null)
-        whenever(getFilePreviewDownloadPathUseCase()).thenReturn(DESTINATION)
+        whenever(getNodePreviewDownloadPathUseCase(node)).thenReturn(DESTINATION)
         val startEvent = TransferTriggerEvent.StartDownloadForPreview(node, isOpenWith = false)
 
         underTest.startTransfer(startEvent)
@@ -506,7 +526,7 @@ class StartTransfersComponentViewModelTest {
             whenever(totalFileSizeOfNodesUseCase(any()))
                 .thenReturn(TransfersConstants.CONFIRM_SIZE_MIN_BYTES + 1)
             whenever(getPreviewDownloadUseCase(node)).thenReturn(null)
-            whenever(getFilePreviewDownloadPathUseCase()).thenReturn(DESTINATION)
+            whenever(getNodePreviewDownloadPathUseCase(node)).thenReturn(DESTINATION)
             val startEvent = TransferTriggerEvent.StartDownloadForPreview(node, isOpenWith = false)
 
             underTest.startTransfer(startEvent)
@@ -694,7 +714,7 @@ class StartTransfersComponentViewModelTest {
                 flow { awaitCancellation() } //no events when it's paused
             )
             whenever(areTransfersPausedUseCase()).thenReturn(true)
-            whenever(getFilePreviewDownloadPathUseCase()).thenReturn("/path")
+            whenever(getNodePreviewDownloadPathUseCase(any())).thenReturn("/path")
             val triggerEvent =
                 TransferTriggerEvent.StartDownloadForPreview(mock<ChatDefaultFile>(), false)
             underTest.startTransfer(triggerEvent)
@@ -1484,6 +1504,7 @@ class StartTransfersComponentViewModelTest {
         commonStub()
         whenever(getOfflinePathForNodeUseCase(any())) doReturn DESTINATION
         whenever(getFilePreviewDownloadPathUseCase()) doReturn DESTINATION
+        whenever(getNodePreviewDownloadPathUseCase(any())) doReturn DESTINATION
 
         underTest.startTransfer(startDownloadEvent)
 
@@ -1509,7 +1530,7 @@ class StartTransfersComponentViewModelTest {
             }
 
             commonStub()
-            whenever(getFilePreviewDownloadPathUseCase()).thenReturn(DESTINATION)
+            whenever(getNodePreviewDownloadPathUseCase(node)).thenReturn(DESTINATION)
             whenever(getPreviewDownloadUseCase(node)).thenReturn(null, previewDownload)
             whenever(getCurrentTimeInMillisUseCase()).thenReturn(currentTime)
 

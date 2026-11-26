@@ -134,9 +134,15 @@ class CacheFolderFacadeTest {
         @TempDir tempDir: File,
     ) = runTest {
         whenever(context.externalCacheDir) doReturn tempDir
-        val cached = createCachedFile(tempDir, PREVIEW_FILE_NAME, NODE_SIZE, NODE_MODIFICATION_TIME)
+        val cached =
+            createCachedFile(nodeFolder(tempDir), PREVIEW_FILE_NAME, NODE_SIZE, NODE_MODIFICATION_TIME)
 
-        val actual = underTest.getPreviewFile(PREVIEW_FILE_NAME, NODE_SIZE, NODE_MODIFICATION_TIME)
+        val actual = underTest.getPreviewFile(
+            NODE_HANDLE,
+            PREVIEW_FILE_NAME,
+            NODE_SIZE,
+            NODE_MODIFICATION_TIME,
+        )
 
         assertThat(actual).isEqualTo(cached)
     }
@@ -146,10 +152,14 @@ class CacheFolderFacadeTest {
         @TempDir tempDir: File,
     ) = runTest {
         whenever(context.externalCacheDir) doReturn tempDir
-        createCachedFile(tempDir, PREVIEW_FILE_NAME, NODE_SIZE, NODE_MODIFICATION_TIME)
+        createCachedFile(nodeFolder(tempDir), PREVIEW_FILE_NAME, NODE_SIZE, NODE_MODIFICATION_TIME)
 
-        val actual =
-            underTest.getPreviewFile(PREVIEW_FILE_NAME, NODE_SIZE + 1, NODE_MODIFICATION_TIME)
+        val actual = underTest.getPreviewFile(
+            NODE_HANDLE,
+            PREVIEW_FILE_NAME,
+            NODE_SIZE + 1,
+            NODE_MODIFICATION_TIME,
+        )
 
         assertThat(actual).isNull()
     }
@@ -159,10 +169,14 @@ class CacheFolderFacadeTest {
         @TempDir tempDir: File,
     ) = runTest {
         whenever(context.externalCacheDir) doReturn tempDir
-        createCachedFile(tempDir, PREVIEW_FILE_NAME, NODE_SIZE, NODE_MODIFICATION_TIME)
+        createCachedFile(nodeFolder(tempDir), PREVIEW_FILE_NAME, NODE_SIZE, NODE_MODIFICATION_TIME)
 
-        val actual =
-            underTest.getPreviewFile(PREVIEW_FILE_NAME, NODE_SIZE, NODE_MODIFICATION_TIME + 1)
+        val actual = underTest.getPreviewFile(
+            NODE_HANDLE,
+            PREVIEW_FILE_NAME,
+            NODE_SIZE,
+            NODE_MODIFICATION_TIME + 1,
+        )
 
         assertThat(actual).isNull()
     }
@@ -173,7 +187,12 @@ class CacheFolderFacadeTest {
     ) = runTest {
         whenever(context.externalCacheDir) doReturn tempDir
 
-        val actual = underTest.getPreviewFile(PREVIEW_FILE_NAME, NODE_SIZE, NODE_MODIFICATION_TIME)
+        val actual = underTest.getPreviewFile(
+            NODE_HANDLE,
+            PREVIEW_FILE_NAME,
+            NODE_SIZE,
+            NODE_MODIFICATION_TIME,
+        )
 
         assertThat(actual).isNull()
     }
@@ -204,6 +223,28 @@ class CacheFolderFacadeTest {
         assertThat(actual).isNull()
     }
 
+    @Test
+    fun `test that getPreviewFile returns null when the cached file belongs to another node with the same name`(
+        @TempDir tempDir: File,
+    ) = runTest {
+        whenever(context.externalCacheDir) doReturn tempDir
+        createCachedFile(
+            nodeFolder(tempDir, OTHER_NODE_HANDLE),
+            PREVIEW_FILE_NAME,
+            NODE_SIZE,
+            NODE_MODIFICATION_TIME,
+        )
+
+        val actual = underTest.getPreviewFile(
+            NODE_HANDLE,
+            PREVIEW_FILE_NAME,
+            NODE_SIZE,
+            NODE_MODIFICATION_TIME,
+        )
+
+        assertThat(actual).isNull()
+    }
+
     @ParameterizedTest
     @MethodSource("provideNamesInsideCacheFolder")
     fun `test that getCacheFileAsync returns the file when the name stays inside the cache folder`(
@@ -230,6 +271,28 @@ class CacheFolderFacadeTest {
         assertThat(actual).isNull()
     }
 
+    @Test
+    fun `test that getPreviewFile returns null when the file name points to the folder of another node`(
+        @TempDir tempDir: File,
+    ) = runTest {
+        whenever(context.externalCacheDir) doReturn tempDir
+        createCachedFile(
+            nodeFolder(tempDir, OTHER_NODE_HANDLE),
+            PREVIEW_FILE_NAME,
+            NODE_SIZE,
+            NODE_MODIFICATION_TIME,
+        )
+
+        val actual = underTest.getPreviewFile(
+            NODE_HANDLE,
+            "../${OTHER_NODE_HANDLE}_$NODE_MODIFICATION_TIME/$PREVIEW_FILE_NAME",
+            NODE_SIZE,
+            NODE_MODIFICATION_TIME,
+        )
+
+        assertThat(actual).isNull()
+    }
+
     private fun provideNamesInsideCacheFolder() = listOf(
         "hello.txt",
         "sub/hello.txt",
@@ -244,6 +307,101 @@ class CacheFolderFacadeTest {
         "..",
         "../${CACHE_FOLDER_NAME}2/hello.txt",
     )
+
+    @Test
+    fun `test that getPreviewFile returns null when the file path cannot be resolved`(
+        @TempDir tempDir: File,
+    ) = runTest {
+        whenever(context.externalCacheDir) doReturn tempDir
+
+        val actual = underTest.getPreviewFile(
+            NODE_HANDLE,
+            "invalid\u0000name.docx",
+            NODE_SIZE,
+            NODE_MODIFICATION_TIME,
+        )
+
+        assertThat(actual).isNull()
+    }
+
+    @Test
+    fun `test that getPreviewFile returns null when the cached file is in the flat preview folder`(
+        @TempDir tempDir: File,
+    ) = runTest {
+        whenever(context.externalCacheDir) doReturn tempDir
+        createCachedFile(tempDir, PREVIEW_FILE_NAME, NODE_SIZE, NODE_MODIFICATION_TIME)
+
+        val actual = underTest.getPreviewFile(
+            NODE_HANDLE,
+            PREVIEW_FILE_NAME,
+            NODE_SIZE,
+            NODE_MODIFICATION_TIME,
+        )
+
+        assertThat(actual).isNull()
+    }
+
+    @Test
+    fun `test that getPreviewDownloadPathForNode returns different paths when two nodes have the same name`(
+        @TempDir tempDir: File,
+    ) = runTest {
+        whenever(context.externalCacheDir) doReturn tempDir
+
+        val path = underTest.getPreviewDownloadPathForNode(NODE_HANDLE, NODE_MODIFICATION_TIME)
+        val otherPath =
+            underTest.getPreviewDownloadPathForNode(OTHER_NODE_HANDLE, NODE_MODIFICATION_TIME)
+
+        assertThat(path).isNotEqualTo(otherPath)
+    }
+
+    @Test
+    fun `test that getPreviewDownloadPathForNode returns a different path when the node has a new version`(
+        @TempDir tempDir: File,
+    ) = runTest {
+        whenever(context.externalCacheDir) doReturn tempDir
+
+        val path = underTest.getPreviewDownloadPathForNode(NODE_HANDLE, NODE_MODIFICATION_TIME)
+        val newVersionPath =
+            underTest.getPreviewDownloadPathForNode(NODE_HANDLE, NODE_MODIFICATION_TIME + 1)
+
+        assertThat(path).isNotEqualTo(newVersionPath)
+    }
+
+    @Test
+    fun `test that getPreviewDownloadPathForNode creates the node folder inside the preview folder`(
+        @TempDir tempDir: File,
+    ) = runTest {
+        whenever(context.externalCacheDir) doReturn tempDir
+
+        val path = underTest.getPreviewDownloadPathForNode(NODE_HANDLE, NODE_MODIFICATION_TIME)
+
+        val folder = File(path)
+        assertThat(path).endsWith(File.separator)
+        assertThat(folder.isDirectory).isTrue()
+        assertThat(folder.canonicalFile.parentFile).isEqualTo(tempDir.canonicalFile)
+    }
+
+    @Test
+    fun `test that getPreviewFile finds the file downloaded to getPreviewDownloadPathForNode`(
+        @TempDir tempDir: File,
+    ) = runTest {
+        whenever(context.externalCacheDir) doReturn tempDir
+        val path = underTest.getPreviewDownloadPathForNode(NODE_HANDLE, NODE_MODIFICATION_TIME)
+        val downloaded =
+            createCachedFile(File(path), PREVIEW_FILE_NAME, NODE_SIZE, NODE_MODIFICATION_TIME)
+
+        val actual = underTest.getPreviewFile(
+            NODE_HANDLE,
+            PREVIEW_FILE_NAME,
+            NODE_SIZE,
+            NODE_MODIFICATION_TIME,
+        )
+
+        assertThat(actual).isEqualTo(downloaded)
+    }
+
+    private fun nodeFolder(previewDir: File, nodeHandle: Long = NODE_HANDLE) =
+        File(previewDir, "${nodeHandle}_$NODE_MODIFICATION_TIME").apply { mkdirs() }
 
     private fun createCachedFile(
         dir: File,
@@ -286,6 +444,8 @@ class CacheFolderFacadeTest {
 }
 
 private const val CACHE_FOLDER_NAME = "tempMEGA"
+private const val NODE_HANDLE = 1234L
+private const val OTHER_NODE_HANDLE = 5678L
 private const val PREVIEW_FILE_NAME = "document.docx"
 private const val NODE_SIZE = 2048L
 private const val NODE_MODIFICATION_TIME = 1_700_000_000L

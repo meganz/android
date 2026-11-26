@@ -34,6 +34,7 @@ import mega.privacy.android.app.presentation.transfers.starttransfer.model.Start
 import mega.privacy.android.app.presentation.transfers.starttransfer.model.StartTransferViewState
 import mega.privacy.android.app.service.iar.RatingHandlerImpl
 import mega.privacy.android.domain.entity.StorageState
+import mega.privacy.android.domain.entity.node.FileNode
 import mega.privacy.android.domain.entity.node.TypedNode
 import mega.privacy.android.domain.entity.pitag.PitagTrigger
 import mega.privacy.android.domain.entity.transfer.ActiveTransferTotals
@@ -54,6 +55,7 @@ import mega.privacy.android.domain.usecase.environment.GetCurrentTimeInMillisUse
 import mega.privacy.android.domain.usecase.file.TotalFileSizeOfNodesUseCase
 import mega.privacy.android.domain.usecase.network.IsConnectedToInternetUseCase
 import mega.privacy.android.domain.usecase.node.GetFilePreviewDownloadPathUseCase
+import mega.privacy.android.domain.usecase.node.GetNodePreviewDownloadPathUseCase
 import mega.privacy.android.domain.usecase.offline.GetOfflinePathForNodeUseCase
 import mega.privacy.android.domain.usecase.setting.IsAskBeforeLargeDownloadsSettingUseCase
 import mega.privacy.android.domain.usecase.setting.SetAskBeforeLargeDownloadsSettingUseCase
@@ -103,6 +105,7 @@ internal class StartTransfersComponentViewModel @Inject constructor(
     private val getOfflinePathForNodeUseCase: GetOfflinePathForNodeUseCase,
     private val getOrCreateDownloadLocationUseCase: GetOrCreateDownloadLocationUseCase,
     private val getFilePreviewDownloadPathUseCase: GetFilePreviewDownloadPathUseCase,
+    private val getNodePreviewDownloadPathUseCase: GetNodePreviewDownloadPathUseCase,
     private val clearActiveTransfersIfFinishedUseCase: ClearActiveTransfersIfFinishedUseCase,
     private val isConnectedToInternetUseCase: IsConnectedToInternetUseCase,
     private val totalFileSizeOfNodesUseCase: TotalFileSizeOfNodesUseCase,
@@ -585,8 +588,9 @@ internal class StartTransfersComponentViewModel @Inject constructor(
                         isHighPriority = true,
                         getUri = {
                             runCatching {
-                                getFilePreviewDownloadPathUseCase().also {
-                                    // delete the existing file if already exists, because if the preview exists and we need to download it means it's outdated
+                                require(node is FileNode) { "Only a file node has a preview" }
+                                getNodePreviewDownloadPathUseCase(node).also {
+                                    // A file at this path is not a valid copy of this node version (for example, an incomplete download), so delete it before the new download.
                                     deleteCacheFilesUseCase(listOf(UriPath(it + node.name)))
                                 }
                             }
