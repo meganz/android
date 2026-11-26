@@ -7,8 +7,12 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.text.BasicTextField
-import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.text.input.KeyboardActionHandler
+import androidx.compose.foundation.text.input.TextFieldDecorator
+import androidx.compose.foundation.text.input.TextFieldLineLimits
+import androidx.compose.foundation.text.input.TextFieldState
+import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.foundation.text.selection.LocalTextSelectionColors
 import androidx.compose.material.ExperimentalMaterialApi
 import androidx.compose.material.MaterialTheme
@@ -40,27 +44,24 @@ import androidx.compose.ui.unit.dp
 import mega.android.core.ui.theme.values.TextColor
 import mega.android.core.ui.tokens.theme.DSTokens
 import mega.privacy.android.shared.original.core.ui.controls.text.MegaText
-import mega.privacy.android.shared.original.core.ui.controls.textfields.transformations.PrefixTransformation
 import mega.privacy.android.shared.original.core.ui.preview.CombinedThemePreviews
 import mega.privacy.android.shared.original.core.ui.theme.OriginalTheme
 
 /**
  * TextField Generic Description
  *
- * @param value                 Text
- * @param onValueChange         When text changes
+ * @param state                 State of the text
  * @param placeholder           Placeholder string
  */
 @Composable
 fun GenericDescriptionTextField(
-    value: String,
-    onValueChange: (String) -> Unit,
+    state: TextFieldState,
     modifier: Modifier = Modifier,
     initiallyFocused: Boolean = true,
     isEnabled: Boolean = true,
-    maxLines: Int = Int.MAX_VALUE,
+    lineLimits: TextFieldLineLimits = TextFieldLineLimits.Default,
     imeAction: ImeAction = ImeAction.Default,
-    keyboardActions: KeyboardActions = KeyboardActions.Default,
+    onKeyboardAction: KeyboardActionHandler? = null,
     showUnderline: Boolean = false,
     placeholder: String? = null,
     supportingText: String? = null,
@@ -68,7 +69,6 @@ fun GenericDescriptionTextField(
     showError: Boolean = false,
     onSizeChange: () -> Unit = {},
     interactionSource: MutableInteractionSource = remember { MutableInteractionSource() },
-    visualTransformation: VisualTransformation = VisualTransformation.None,
 ) {
     var isFocused by remember { mutableStateOf(false) }
     val focusRequester = remember { FocusRequester() }
@@ -98,7 +98,7 @@ fun GenericDescriptionTextField(
             capitalization = KeyboardCapitalization.Sentences
         )
 
-        if (!isFocused && value.isNotEmpty()) {
+        if (!isFocused && state.text.isNotEmpty()) {
             title?.let { text ->
                 Text(
                     modifier = modifier
@@ -117,8 +117,8 @@ fun GenericDescriptionTextField(
         CompositionLocalProvider(LocalTextSelectionColors provides customTextSelectionColors) {
             @OptIn(ExperimentalMaterialApi::class)
             BasicTextField(
-                value = value,
-                maxLines = maxLines,
+                state = state,
+                lineLimits = lineLimits,
                 enabled = isEnabled,
                 modifier = modifier
                     .fillMaxWidth()
@@ -143,20 +143,18 @@ fun GenericDescriptionTextField(
                         size = newSize
                     }
                     .testTag(GENERIC_DESCRIPTION_TEXT_FIELD_TEXT),
-                onValueChange = onValueChange,
                 textStyle = MaterialTheme.typography.subtitle2.copy(
                     color = DSTokens.colors.text.primary,
                     textAlign = TextAlign.Start
                 ),
-                visualTransformation = visualTransformation,
                 cursorBrush = SolidColor(textFieldColors.cursorColor(showError).value),
                 keyboardOptions = keyboardOption,
-                keyboardActions = keyboardActions,
+                onKeyboardAction = onKeyboardAction,
                 interactionSource = interactionSource,
-                decorationBox = @Composable { innerTextField ->
+                decorator = TextFieldDecorator { innerTextField ->
                     TextFieldDefaults.TextFieldDecorationBox(
-                        value = value,
-                        visualTransformation = visualTransformation,
+                        value = state.text.toString(),
+                        visualTransformation = VisualTransformation.None,
                         innerTextField = innerTextField,
                         placeholder = {
                             placeholder?.let { text ->
@@ -208,14 +206,11 @@ fun GenericDescriptionTextField(
 @Composable
 private fun GenericDescriptionTextFieldPreview() {
     OriginalTheme(isDark = isSystemInDarkTheme()) {
-        var textFieldValue by remember { mutableStateOf("") }
         GenericDescriptionTextField(
-            value = textFieldValue,
-            onValueChange = { textFieldValue = it },
+            state = rememberTextFieldState(),
             placeholder = "Description",
             showUnderline = true,
             supportingText = "Error message",
-            visualTransformation = PrefixTransformation("#"),
         )
     }
 }

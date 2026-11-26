@@ -8,8 +8,11 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.text.BasicTextField
-import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.text.input.TextFieldDecorator
+import androidx.compose.foundation.text.input.TextFieldLineLimits
+import androidx.compose.foundation.text.input.TextFieldState
+import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.foundation.text.selection.LocalTextSelectionColors
 import androidx.compose.material.ExperimentalMaterialApi
 import androidx.compose.material.MaterialTheme
@@ -22,6 +25,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
@@ -43,20 +47,21 @@ import mega.privacy.android.shared.original.core.ui.theme.OriginalTheme
 /**
  * TextField Generic Title
  *
- * @param value                 Text
- * @param onValueChange         When text changes
+ * @param state                 State of the text
  * @param placeholderId         Placeholder string resource Id
  * @param charLimitErrorId      Char limit error string resource Id
  * @param emptyValueErrorId     Empty value error string resource Id
  * @param shouldInitialFocus    True, if the focus should be requested. False, if not.
  * @param isEmptyValueError     True if it's empty value error. False, if not.
- * @param charLimit             Char limit value
+ * @param charLimit             Char limit value. The user can type more characters, but then the
+ *                              field shows the char limit error.
+ * @param onCharLimitError      Called with true when the text becomes longer than [charLimit], and
+ *                              with false when it becomes short enough again.
  */
 @OptIn(ExperimentalMaterialApi::class)
 @Composable
 fun GenericTitleTextField(
-    value: String,
-    onValueChange: (String) -> Unit,
+    state: TextFieldState,
     charLimit: Int,
     modifier: Modifier = Modifier,
     onCharLimitError: (Boolean) -> Unit = {},
@@ -66,21 +71,16 @@ fun GenericTitleTextField(
     shouldInitialFocus: Boolean = true,
     @StringRes emptyValueErrorId: Int? = null,
     interactionSource: MutableInteractionSource = remember { MutableInteractionSource() },
-    visualTransformation: VisualTransformation = VisualTransformation.None,
 ) {
     var isFocused by remember { mutableStateOf(false) }
     val focusRequester = remember { FocusRequester() }
-    var isCharLimitError by remember { mutableStateOf(false) }
-
-    fun validate(text: String) {
-        isCharLimitError = text.length > charLimit
-        onCharLimitError(isCharLimitError)
+    val isCharLimitError = state.text.length > charLimit
+    val currentOnCharLimitError by rememberUpdatedState(onCharLimitError)
+    LaunchedEffect(isCharLimitError) {
+        currentOnCharLimitError(isCharLimitError)
     }
 
     Column(modifier = modifier) {
-        if (value.isNotEmpty()) {
-            validate(value)
-        }
 
         val textFieldColors = TextFieldDefaults.textFieldColors(
             textColor = DSTokens.colors.text.primary,
@@ -108,7 +108,7 @@ fun GenericTitleTextField(
         CompositionLocalProvider(LocalTextSelectionColors provides customTextSelectionColors) {
             @OptIn(ExperimentalMaterialApi::class)
             BasicTextField(
-                value = value,
+                state = state,
                 modifier = Modifier
                     .defaultMinSize(
                         minWidth = TextFieldDefaults.MinWidth,
@@ -127,21 +127,18 @@ fun GenericTitleTextField(
                         interactionSource,
                         textFieldColors
                     ),
-                onValueChange = onValueChange,
                 textStyle = MaterialTheme.typography.h6.copy(
                     color = DSTokens.colors.text.primary,
                     textAlign = TextAlign.Start
                 ),
                 cursorBrush = SolidColor(textFieldColors.cursorColor(isError).value),
                 keyboardOptions = keyboardOption,
-                keyboardActions = KeyboardActions.Default,
                 interactionSource = interactionSource,
-                singleLine = true,
-                maxLines = 1,
-                decorationBox = @Composable { innerTextField ->
+                lineLimits = TextFieldLineLimits.SingleLine,
+                decorator = TextFieldDecorator { innerTextField ->
                     TextFieldDefaults.TextFieldDecorationBox(
-                        value = value,
-                        visualTransformation = visualTransformation,
+                        value = state.text.toString(),
+                        visualTransformation = VisualTransformation.None,
                         innerTextField = innerTextField,
                         placeholder = {
                             placeholderId?.let { id ->
@@ -190,9 +187,8 @@ fun GenericTitleTextField(
 private fun PreviewGenericTitleTextField() {
     OriginalTheme(isDark = isSystemInDarkTheme()) {
         GenericTitleTextField(
-            value = "title",
+            state = rememberTextFieldState("title"),
             isEmptyValueError = false,
-            onValueChange = { },
             charLimit = 30
         )
     }

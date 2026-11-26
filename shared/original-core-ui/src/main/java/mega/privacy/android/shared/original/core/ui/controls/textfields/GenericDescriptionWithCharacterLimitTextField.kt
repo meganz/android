@@ -12,6 +12,9 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.wrapContentSize
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.text.input.TextFieldState
+import androidx.compose.foundation.text.input.clearText
+import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.material.Icon
 import androidx.compose.material.IconButton
 import androidx.compose.material.MaterialTheme
@@ -38,7 +41,6 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
-import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import mega.android.core.ui.theme.values.TextColor
@@ -52,23 +54,26 @@ import mega.privacy.android.shared.original.core.ui.theme.extensions.body3
 
 /**
  * TextField Generic Description with Character Limit
+ *
+ * @param state State of the text.
+ * @param maxCharacterLimit The user can type more characters, but then the counter and the border
+ * show an error.
+ * @param onClearText Called after the clear icon clears [state].
  */
 @Composable
 fun GenericDescriptionWithCharacterLimitTextField(
+    state: TextFieldState,
     maxCharacterLimit: Int,
-    onValueChange: (String) -> Unit,
     modifier: Modifier = Modifier,
     errorMessage: String? = null,
     showClearIcon: Boolean = true,
     initiallyFocused: Boolean = false,
     imeAction: ImeAction = ImeAction.Done,
-    value: String = "",
     onClearText: () -> Unit = {},
 ) {
-    var textFieldValue by remember { mutableStateOf(TextFieldValue(value)) }
     var isFocused by rememberSaveable { mutableStateOf(initiallyFocused) }
     val focusRequester = remember { FocusRequester() }
-    val isMaxCharLimitError = textFieldValue.text.length > maxCharacterLimit
+    val isMaxCharLimitError = state.text.length > maxCharacterLimit
     val isError = errorMessage != null || isMaxCharLimitError
     val keyboardOption = KeyboardOptions(
         keyboardType = KeyboardType.Text,
@@ -77,11 +82,7 @@ fun GenericDescriptionWithCharacterLimitTextField(
     )
     Column(modifier = modifier) {
         OutlinedTextField(
-            value = textFieldValue,
-            onValueChange = {
-                textFieldValue = it
-                onValueChange(it.text)
-            },
+            state = state,
             modifier = Modifier
                 .fillMaxWidth()
                 .focusRequester(focusRequester)
@@ -103,7 +104,7 @@ fun GenericDescriptionWithCharacterLimitTextField(
             isError = isError,
             keyboardOptions = keyboardOption,
             trailingIcon = {
-                if (showClearIcon && textFieldValue.text.isNotEmpty()) {
+                if (showClearIcon && state.text.isNotEmpty()) {
                     Box(
                         contentAlignment = Alignment.TopEnd,
                         modifier = Modifier
@@ -111,7 +112,7 @@ fun GenericDescriptionWithCharacterLimitTextField(
                     ) {
                         IconButton(
                             onClick = {
-                                textFieldValue = TextFieldValue("")
+                                state.clearText()
                                 onClearText()
                             },
                         ) {
@@ -129,7 +130,7 @@ fun GenericDescriptionWithCharacterLimitTextField(
         )
 
         MegaText(
-            text = "${textFieldValue.text.length}/${maxCharacterLimit}",
+            text = "${state.text.length}/${maxCharacterLimit}",
             textColor = if (isError) TextColor.Error else TextColor.Secondary,
             style = MaterialTheme.typography.body3,
             textAlign = TextAlign.Start,
@@ -183,9 +184,9 @@ fun GenericDescriptionWithCharacterLimitTextField(
 private fun TextFieldWithCharacterLimitEmptyPreview() {
     OriginalTheme(isDark = isSystemInDarkTheme()) {
         GenericDescriptionWithCharacterLimitTextField(
+            state = rememberTextFieldState(),
             maxCharacterLimit = 120,
             errorMessage = "This field is required",
-            onValueChange = {}
         )
     }
 }
@@ -195,10 +196,9 @@ private fun TextFieldWithCharacterLimitEmptyPreview() {
 private fun TextFieldWithCharacterLimitDefaultPreview() {
     OriginalTheme(isDark = isSystemInDarkTheme()) {
         GenericDescriptionWithCharacterLimitTextField(
+            state = rememberTextFieldState("This is a description with a character limit"),
             maxCharacterLimit = 120,
-            value = "This is a description with a character limit",
             initiallyFocused = true,
-            onValueChange = {}
         )
     }
 }
@@ -208,9 +208,8 @@ private fun TextFieldWithCharacterLimitDefaultPreview() {
 private fun TextFieldWithMaxCharacterLimitErrorPreview() {
     OriginalTheme(isDark = isSystemInDarkTheme()) {
         GenericDescriptionWithCharacterLimitTextField(
+            state = rememberTextFieldState("This is a description with a character limit, but it's too long and takes times to fully read it because the number of characters of it exceeds the allowed limit"),
             maxCharacterLimit = 120,
-            value = "This is a description with a character limit, but it's too long and takes times to fully read it because the number of characters of it exceeds the allowed limit",
-            onValueChange = {}
         )
     }
 }
@@ -220,10 +219,9 @@ private fun TextFieldWithMaxCharacterLimitErrorPreview() {
 private fun TextFieldWithMinCharacterLimitErrorPreview() {
     OriginalTheme(isDark = isSystemInDarkTheme()) {
         GenericDescriptionWithCharacterLimitTextField(
+            state = rememberTextFieldState("This is.."),
             maxCharacterLimit = 120,
             errorMessage = "Message must be at least 10 characters",
-            value = "This is..",
-            onValueChange = {}
         )
     }
 }

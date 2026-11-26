@@ -91,6 +91,7 @@ import mega.privacy.android.shared.original.core.ui.controls.dividers.MegaDivide
 import mega.privacy.android.shared.original.core.ui.controls.text.MegaSpannedText
 import mega.privacy.android.shared.original.core.ui.controls.textfields.GenericDescriptionTextField
 import mega.privacy.android.shared.original.core.ui.controls.textfields.GenericTitleTextField
+import mega.privacy.android.shared.original.core.ui.controls.textfields.rememberSyncedTextFieldState
 import mega.privacy.android.shared.original.core.ui.model.MegaSpanStyle
 import mega.privacy.android.shared.original.core.ui.model.SpanIndicator
 import mega.privacy.android.shared.original.core.ui.preview.BooleanProvider
@@ -415,10 +416,10 @@ private fun AddDescriptionButton(
                         .fillMaxSize()
                 ) {
                     GenericDescriptionTextField(
-                        value = description.ifEmpty { "" },
-                        onValueChange = { text ->
-                            onValueChange(text)
-                        },
+                        state = rememberSyncedTextFieldState(
+                            text = description,
+                            onTextChange = onValueChange,
+                        ),
                         showError = isCharLimitReached,
                         initiallyFocused = description.isEmpty(),
                         placeholder = stringResource(id = R.string.meetings_schedule_meeting_add_description_label),
@@ -588,14 +589,16 @@ private fun ScheduleMeetingAppBar(
                 var emptyValueError = rememberSaveable { mutableStateOf(state.isEmptyTitleError) }
                 var charLimitError = rememberSaveable { mutableStateOf(false) }
                 GenericTitleTextField(
-                    value = state.meetingTitle.ifEmpty { "" },
+                    state = rememberSyncedTextFieldState(
+                        text = state.meetingTitle,
+                        onTextChange = { text ->
+                            onValueChange(text)
+                            emptyValueError.value = text.isEmpty()
+                        },
+                    ),
                     isEmptyValueError = emptyValueError.value,
                     placeholderId = R.string.meetings_schedule_meeting_name_hint,
                     shouldInitialFocus = state.type == ScheduledMeetingType.Creation,
-                    onValueChange = { text ->
-                        onValueChange(text)
-                        emptyValueError.value = text.isEmpty()
-                    },
                     charLimitErrorId = R.string.meetings_schedule_meeting_meeting_name_too_long_error,
                     emptyValueErrorId = R.string.meetings_schedule_meeting_empty_meeting_name_error,
                     charLimit = Constants.MAX_TITLE_SIZE,

@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.MaterialTheme
 import androidx.compose.runtime.Composable
@@ -35,6 +36,7 @@ import mega.privacy.android.shared.original.core.ui.controls.buttons.TextMegaBut
 import mega.privacy.android.shared.original.core.ui.controls.controlssliders.MegaRadioButton
 import mega.privacy.android.shared.original.core.ui.controls.text.MegaText
 import mega.privacy.android.shared.original.core.ui.controls.textfields.GenericDescriptionWithCharacterLimitTextField
+import mega.privacy.android.shared.original.core.ui.controls.textfields.TextFieldTextChangeEffect
 import mega.privacy.android.shared.original.core.ui.preview.CombinedThemePreviews
 import mega.privacy.android.shared.original.core.ui.preview.CombinedThemeTabletLandscapePreviews
 import mega.privacy.android.shared.original.core.ui.preview.CombinedThemeTabletPortraitPreviews
@@ -56,8 +58,9 @@ internal fun CancelSubscriptionSurveyView(
     var allowContact by rememberSaveable { mutableStateOf(false) }
     var selectedOptionId by rememberSaveable { mutableIntStateOf(NONE) }
     var selectedOptionResourceId by rememberSaveable { mutableStateOf<Int?>(null) }
-    var othersDescriptionText by rememberSaveable { mutableStateOf("") }
+    val othersDescriptionState = rememberTextFieldState()
     var othersErrorResourceId by rememberSaveable { mutableStateOf<Int?>(null) }
+    TextFieldTextChangeEffect(state = othersDescriptionState) { othersErrorResourceId = null }
     val scrollState = rememberScrollState()
     val selectedOptionString = selectedOptionResourceId?.let { stringResource(id = it) } ?: ""
 
@@ -130,19 +133,12 @@ internal fun CancelSubscriptionSurveyView(
                 GenericDescriptionWithCharacterLimitTextField(
                     maxCharacterLimit = MAX_CHARACTER_LIMIT,
                     errorMessage = othersErrorResourceId?.let { stringResource(id = it) },
-                    value = othersDescriptionText,
+                    state = othersDescriptionState,
                     modifier = Modifier
                         .padding(top = 10.dp)
                         .testTag(CANCEL_SUBSCRIPTION_SURVEY_OTHER_TEXT_FIELD_TEST_TAG),
                     initiallyFocused = true,
-                    onValueChange = {
-                        othersDescriptionText = it
-                        othersErrorResourceId = null
-                    },
-                    onClearText = {
-                        othersDescriptionText = ""
-                        othersErrorResourceId = null
-                    }
+                    onClearText = { othersErrorResourceId = null }
                 )
             }
 
@@ -183,6 +179,7 @@ internal fun CancelSubscriptionSurveyView(
                         when (selectedOptionId) {
                             NONE -> showError = true
                             UICancellationSurveyAnswer.Answer8.answerId -> {
+                                val othersDescriptionText = othersDescriptionState.text.toString()
                                 showError = false
                                 othersErrorResourceId =
                                     if (othersDescriptionText.length < MIN_CHARACTER_LIMIT) {
