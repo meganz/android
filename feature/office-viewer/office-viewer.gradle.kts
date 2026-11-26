@@ -16,6 +16,8 @@ dependencies {
     implementation(project(":core:navigation-contract"))
     implementation(project(":navigation"))
 
+    implementation(lib.logging.timber)
+
     // Compose
     implementation(androidx.bundles.compose.bom)
 
