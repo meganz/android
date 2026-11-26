@@ -18,6 +18,7 @@ import mega.privacy.android.domain.usecase.cache.GetCacheFileUseCase
 import mega.privacy.android.domain.usecase.mediaplayer.videoplayer.GetNodeAccessUseCase
 import mega.privacy.android.domain.usecase.node.namecollision.GetNodeNameCollisionRenameNameUseCase
 import java.io.File
+import java.util.UUID
 import javax.inject.Inject
 
 /**
@@ -88,6 +89,15 @@ class SaveTextContentForTextEditorUseCase @Inject constructor(
                 tempFile = getCacheFileUseCase(TEXT_EDITOR_TEMP_FOLDER, fallbackName)
                     ?: throw IllegalStateException("Cannot get temp file")
             }
+        }
+        if (tempFile.exists()) {
+            // The upload of an earlier save can still read this file, and the upload deletes the
+            // file when it ends. This save writes to its own folder so that neither upload fails.
+            tempFile = getCacheFileUseCase(
+                TEXT_EDITOR_TEMP_FOLDER,
+                "${UUID.randomUUID()}${File.separator}${tempFile.name}",
+            ) ?: throw IllegalStateException("Cannot get temp file")
+            tempFile.parent?.let { fileSystemRepository.createDirectory(it) }
         }
         fileSystemRepository.writeTextToPath(tempFile.absolutePath, text, encoding)
         TextEditorSaveResult.UploadRequired(

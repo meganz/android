@@ -304,6 +304,35 @@ internal class SaveTextContentForTextEditorUseCaseTest {
             assertThat(saveResult).isInstanceOf(TextEditorSaveResult.UploadRequired::class.java)
         }
 
+    @Test
+    fun `test that save writes to a separate folder when the temp file of an earlier save exists`() =
+        runTest {
+            val nodeHandle = 99L
+            val node = mock<TypedFileNode> {
+                on { id } doReturn NodeId(nodeHandle)
+                on { parentId } doReturn NodeId(100L)
+            }
+            val earlierSaveFile = File(tempDir, "notes.txt").apply { writeText("earlier save") }
+            whenever(getNodeByIdUseCase(NodeId(nodeHandle))).thenReturn(node)
+            whenever(getCacheFileUseCase(any(), any())).thenAnswer {
+                File(tempDir, it.getArgument<String>(1))
+            }
+
+            val saveResult = underTest(
+                nodeHandle = nodeHandle,
+                text = "content",
+                fileName = "notes.txt",
+                mode = TextEditorMode.Edit,
+            )
+
+            val tempPath = (saveResult as TextEditorSaveResult.UploadRequired).tempPath
+            assertThat(tempPath).isNotEqualTo(earlierSaveFile.absolutePath)
+            assertThat(File(tempPath).name).isEqualTo("notes.txt")
+            assertThat(File(tempPath).parentFile?.parentFile).isEqualTo(tempDir)
+            verify(fileSystemRepository).createDirectory(File(tempPath).parent)
+            verify(fileSystemRepository).writeTextToPath(tempPath, "content", TextEncoding.Utf8)
+        }
+
     @ParameterizedTest(name = "access is {0}")
     @MethodSource("provideAccessWithoutVersioningRight")
     fun `test that save uses unique name when mode is Edit and node access cannot create a version`(
