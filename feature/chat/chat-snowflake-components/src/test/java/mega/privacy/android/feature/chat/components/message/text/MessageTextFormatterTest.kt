@@ -124,6 +124,50 @@ class MessageTextFormatterTest {
     }
 
     @Test
+    fun `test that toFormattedText annotates each copy of a link when the link appears more than once`() {
+        val text = "see www.mega.io and again www.mega.io"
+            .toFormattedText(listOf("www.mega.io", "www.mega.io"))
+
+        assertThat(text.text).isEqualTo("see www.mega.io and again www.mega.io")
+        assertThat(text.linkAnnotationRanges()).containsExactly(
+            (4 until 15) to "www.mega.io",
+            (26 until 37) to "www.mega.io",
+        ).inOrder()
+    }
+
+    @Test
+    fun `test that toFormattedText annotates the other links when one link appears more than once`() {
+        val text = "www.mega.io www.example.com www.mega.io"
+            .toFormattedText(listOf("www.mega.io", "www.example.com", "www.mega.io"))
+
+        assertThat(text.linkAnnotations())
+            .containsExactly("www.mega.io", "www.example.com", "www.mega.io").inOrder()
+    }
+
+    @Test
+    fun `test that toFormattedText keeps the format tags in a link when the link contains them`() {
+        val link = "https://mega.nz/folder/OigXyLAQ#ECcPD_-F01ul_KPfW6sw4A"
+
+        val text = "Open $link now".toFormattedText(listOf(link))
+
+        assertThat(text.text).isEqualTo("Open $link now")
+        assertThat(text.linkAnnotations()).containsExactly(link)
+        assertThat(text.spanStyles.map { it.item.fontStyle }).doesNotContain(FontStyle.Italic)
+    }
+
+    @Test
+    fun `test that toFormattedText applies italic to the link when the tags around the link close after it`() {
+        val link = "www.mega.io/a_b"
+
+        val text = "_see $link now_".toFormattedText(listOf(link))
+
+        assertThat(text.text).isEqualTo("see $link now")
+        assertThat(text.linkAnnotations()).containsExactly(link)
+        assertThat(text.mergedStyleAt(text.text.indexOf(link)).fontStyle)
+            .isEqualTo(FontStyle.Italic)
+    }
+
+    @Test
     fun `test that toFormattedText applies bold and annotates the link when a bold tag wraps it and other formats follow`() {
         val text = "*www.mega.io* _italic_ ~strike~".toFormattedText(listOf("www.mega.io"))
 

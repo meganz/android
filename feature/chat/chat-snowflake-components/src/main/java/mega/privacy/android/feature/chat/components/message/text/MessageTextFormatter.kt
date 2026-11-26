@@ -36,18 +36,23 @@ internal val messageMonospaceFontFamily = FontFamily(
  *
  * Supported tags are `*bold*`, `_italic_`, `~strikethrough~`, `` `quote` `` and
  * ```` ```multi-line quote``` ````. Tags can be nested. Text inside a multi-line quote is not
- * formatted. A single-line tag that contains a line break is shown as plain text.
+ * formatted. A single-line tag that contains a line break is shown as plain text. A tag
+ * character inside a link is part of the link, so it is not a tag.
  *
- * @param links Links found in the text, for example URLs, emails or phone numbers. Each link is
- * underlined and annotated with [MESSAGE_TEXT_URL_TAG].
+ * @param links Links found in the text, for example URLs, emails or phone numbers, with one
+ * entry for each occurrence in the text. Each link is underlined and annotated with
+ * [MESSAGE_TEXT_URL_TAG].
  * @return The formatted text.
  */
 fun String.toFormattedText(
     links: List<String> = emptyList(),
 ): AnnotatedString {
     val text = this
+    val linkFormats = getFormatsFromLinks(links)
+    val linkRanges = linkFormats.map { it.formatStart until it.formatEnd }
     val formatList = buildList {
         text.forEachIndexed { index, char ->
+            if (linkRanges.any { index in it }) return@forEachIndexed
             when (char) {
                 FormatTag.Quote.tag -> {
                     if (text.getOrNull(index + 1) == FormatTag.Quote.tag
@@ -57,22 +62,23 @@ fun String.toFormattedText(
                     } else {
                         FormatType.Quote
                     }.let { formatType ->
-                        text.getFormat(this, index, formatType)
+                        text.getFormat(this, index, formatType, linkRanges)
                             ?.let { add(it) }
                     }
                 }
 
-                FormatTag.Bold.tag -> text.getFormat(this, index, FormatType.Bold)
+                FormatTag.Bold.tag -> text.getFormat(this, index, FormatType.Bold, linkRanges)
                     ?.let { add(it) }
 
-                FormatTag.Italic.tag -> text.getFormat(this, index, FormatType.Italic)
+                FormatTag.Italic.tag -> text.getFormat(this, index, FormatType.Italic, linkRanges)
                     ?.let { add(it) }
 
-                FormatTag.Strikethrough.tag -> text.getFormat(this, index, FormatType.Strikethrough)
-                    ?.let { add(it) }
+                FormatTag.Strikethrough.tag ->
+                    text.getFormat(this, index, FormatType.Strikethrough, linkRanges)
+                        ?.let { add(it) }
             }
         }
-        addAll(getFormatsFromLinks(links))
+        addAll(linkFormats)
     }.sortedBy { it.formatStart }.filterInvalidFormats().compactInnerFormats()
 
     return buildAnnotatedString {
@@ -289,7 +295,12 @@ private fun compactLinkFormat(
     }
 }
 
-private fun String.getFormat(formatList: List<Format>, index: Int, formatType: FormatType) =
+private fun String.getFormat(
+    formatList: List<Format>,
+    index: Int,
+    formatType: FormatType,
+    linkRanges: List<IntRange>,
+) =
     when (formatType) {
         FormatType.Bold -> FormatTag.Bold.tag.toString()
         FormatType.Italic -> FormatTag.Italic.tag.toString()
@@ -303,7 +314,7 @@ private fun String.getFormat(formatList: List<Format>, index: Int, formatType: F
         }
 
         val isMultiQuote = formatType == FormatType.MultiQuote
-        val endIndex = getEndFormatIndex(tag, isMultiQuote, index) ?: return@let null
+        val endIndex = getEndFormatIndex(tag, isMultiQuote, index, linkRanges) ?: return@let null
 
         val formatTypeList = buildList {
             add(formatType)
@@ -338,9 +349,17 @@ private fun String.getFormat(formatList: List<Format>, index: Int, formatType: F
         }
     }
 
-private fun String.getEndFormatIndex(tag: String, isMultiQuote: Boolean, startIndex: Int): Int? {
+private fun String.getEndFormatIndex(
+    tag: String,
+    isMultiQuote: Boolean,
+    startIndex: Int,
+    linkRanges: List<IntRange>,
+): Int? {
     val formatCharsSize = if (isMultiQuote) MULTI_QUOTE_TAG_LENGTH else 1
-    val endIndex = indexOf(tag, startIndex + formatCharsSize)
+    var endIndex = indexOf(tag, startIndex + formatCharsSize)
+    while (endIndex != -1 && linkRanges.any { endIndex in it }) {
+        endIndex = indexOf(tag, endIndex + 1)
+    }
     val existsStringInFormat = startIndex != endIndex - 1
 
     if (endIndex != -1 && existsStringInFormat) {
@@ -389,13 +408,23 @@ private fun List<Format>.isAlreadyPartOfAFormat(index: Int) =
         }
     }
 
+/**
+ * Finds the [Format] of each link. A link that occurs more than once has one entry in [links]
+ * for each occurrence, so the search for an entry starts at the end of the previous match of
+ * the same link. A match that overlaps a link that was already found is ignored, because
+ * overlapping formats cannot be applied.
+ */
 private fun String.getFormatsFromLinks(links: List<String>): List<Format> = buildList {
+    val searchStartByLink = mutableMapOf<String, Int>()
     links.forEach {
         val link = it.getLinkWithoutFormatTags()
         if (link.isEmpty()) return@forEach
-        val startIndex = this@getFormatsFromLinks.indexOf(link)
+        val startIndex =
+            this@getFormatsFromLinks.indexOf(link, searchStartByLink[link] ?: 0)
         if (startIndex < 0) return@forEach
         val endIndex = startIndex + link.length
+        searchStartByLink[link] = endIndex
+        if (any { startIndex < it.formatEnd && it.formatStart < endIndex }) return@forEach
         add(
             Format(
                 formatStart = startIndex,
