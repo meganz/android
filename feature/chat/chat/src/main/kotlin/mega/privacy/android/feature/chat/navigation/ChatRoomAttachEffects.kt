@@ -40,6 +40,7 @@ import mega.privacy.android.feature.chat.room.attachment.ChatRoomAttachmentViewM
 import mega.privacy.android.feature.chat.room.model.ChatMessageItem
 import mega.privacy.android.feature.chat.room.view.ChatRoomAttachOption
 import mega.privacy.android.feature.chat.room.view.ChatRoomAttachTexts
+import mega.privacy.android.feature.chat.room.view.LOCATION_BUTTON_MIN_SDK
 import mega.privacy.android.navigation.camera.CameraArg
 import mega.privacy.android.navigation.contract.NavigationHandler
 import mega.privacy.android.navigation.contract.TransferHandler
@@ -216,9 +217,11 @@ internal fun ChatRoomAttachEffects(
  * Remembers the action that opens the location picker of a chat room.
  *
  * The picker needs the precise location of the device. When the app cannot read it, the action
- * asks for it with the permission dialog if [isPreciseLocationRequestable] is true, and otherwise
- * shows [permissionDeniedMessage]. From API 37, only a tap on the system location button of the
- * attach sheet can grant the precise location.
+ * asks for it with the permission dialog if [isPreciseLocationRequestable] is true. From API 37,
+ * only a tap on the system location button of the attach sheet can grant the precise location.
+ * The picker that changes a location message has no such button, so it opens without the device
+ * location, because the user can still select a place on the map. The picker of a new location
+ * message shows [permissionDeniedMessage], because the user denied the location button.
  *
  * @param navigationHandler Opens the location picker.
  * @param permissionDeniedMessage Message that shows when the app cannot read the precise location.
@@ -270,6 +273,7 @@ internal fun rememberChatLocationPicker(
                 )
             }
 
+            picker.editingMessageId != null -> openPicker(picker)
             else -> showPermissionDenied()
         }
     }
@@ -327,5 +331,3 @@ private class InAppCameraContract(
     override fun parseResult(resultCode: Int, intent: Intent?): Uri? =
         delegate.parseResult(resultCode, intent)
 }
-
-private const val LOCATION_BUTTON_MIN_SDK = 37

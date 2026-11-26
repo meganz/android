@@ -37,6 +37,7 @@ dependencies {
     implementation(lib.coil.compose)
     implementation(lib.logging.timber)
     implementation(androidx.emojiPicker)
+    implementation(androidx.locationbutton.compose)
 
     //test
     testImplementation(project(":core-test"))

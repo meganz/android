@@ -179,6 +179,26 @@ class ChatRoomAttachEffectsTest {
     }
 
     @Test
+    fun `test that the location picker opens to change a location message when the app cannot ask for the precise location`() {
+        lateinit var pick: (ChatRoomLocationPickerNavKey) -> Unit
+        composeTestRule.setContent {
+            CompositionLocalProvider(LocalSnackBarHostState provides snackbarHostState) {
+                pick = rememberChatLocationPicker(
+                    navigationHandler = navigationHandler,
+                    permissionDeniedMessage = texts.locationPermissionDenied,
+                    isPreciseLocationRequestable = false,
+                )
+            }
+        }
+        val picker = ChatRoomLocationPickerNavKey(chatId = CHAT_ID, editingMessageId = MESSAGE_ID)
+
+        composeTestRule.runOnIdle { pick(picker) }
+
+        verify(navigationHandler).navigate(picker)
+        assertThat(snackbarHostState.currentSnackbarData).isNull()
+    }
+
+    @Test
     fun `test that editLocationPicker opens the map at the location of the message`() {
         val geolocation = mock<ChatGeolocationInfo> {
             on { latitude } doReturn 1.5f

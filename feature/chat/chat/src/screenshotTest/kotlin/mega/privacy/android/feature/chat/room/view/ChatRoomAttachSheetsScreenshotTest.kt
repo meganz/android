@@ -28,6 +28,13 @@ class ChatRoomAttachSheetsScreenshotTest {
     @PreviewTest
     @CombinedThemePreviews
     @Composable
+    fun AttachSheetWithLocationButton() {
+        AttachSheet(access = ChatGalleryAccess.Denied, isLoading = false, useLocationButton = true)
+    }
+
+    @PreviewTest
+    @CombinedThemePreviews
+    @Composable
     fun AttachFileSheet() {
         AndroidThemeForPreviews {
             ChatRoomAttachFileSheet(
@@ -39,7 +46,11 @@ class ChatRoomAttachSheetsScreenshotTest {
     }
 
     @Composable
-    private fun AttachSheet(access: ChatGalleryAccess, isLoading: Boolean) {
+    private fun AttachSheet(
+        access: ChatGalleryAccess,
+        isLoading: Boolean,
+        useLocationButton: Boolean = false,
+    ) {
         AndroidThemeForPreviews {
             ChatRoomAttachSheet(
                 galleryItems = persistentListOf(),
@@ -50,6 +61,7 @@ class ChatRoomAttachSheetsScreenshotTest {
                 onGalleryItemClick = {},
                 onRequestGalleryAccess = {},
                 onOptionClick = {},
+                useLocationButton = useLocationButton,
             )
         }
     }

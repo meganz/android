@@ -1,5 +1,8 @@
 package mega.privacy.android.feature.chat.room.view
 
+import android.Manifest
+import android.content.pm.PackageManager
+import android.os.Build
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -22,9 +25,11 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.graphics.vector.rememberVectorPainter
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import androidx.core.content.ContextCompat
 import coil3.compose.AsyncImage
 import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.persistentListOf
@@ -41,6 +46,7 @@ import mega.android.core.ui.theme.values.IconColor
 import mega.android.core.ui.theme.values.TextColor
 import mega.privacy.android.domain.entity.chat.FileGalleryItem
 import mega.privacy.android.feature.chat.components.attach.ChatAttachCell
+import mega.privacy.android.feature.chat.components.attach.ChatAttachLocationButtonCell
 import mega.privacy.android.feature.chat.components.attach.ChatAttachCellPlaceholder
 import mega.privacy.android.feature.chat.components.attach.ChatGalleryTile
 import mega.privacy.android.feature.chat.location.view.ChatLocationPickerTexts
@@ -159,6 +165,11 @@ enum class ChatGalleryAccess {
  * @param onGalleryItemClick Sends an image or a video of the device gallery.
  * @param onRequestGalleryAccess Asks the user for access to the device gallery.
  * @param onOptionClick Runs an option of the sheet.
+ * @param useLocationButton True when the location option is the system location button, which
+ * is the only way to grant the precise location from API 37. The option runs after the user
+ * answers the location dialog of the button, or when the user taps the label of the option and
+ * the precise location is already granted. Only the button can ask for the permission, so the
+ * label does nothing before that.
  */
 @Composable
 internal fun ChatRoomAttachSheet(
@@ -171,6 +182,7 @@ internal fun ChatRoomAttachSheet(
     onRequestGalleryAccess: () -> Unit,
     onOptionClick: (ChatRoomAttachOption) -> Unit,
     modifier: Modifier = Modifier,
+    useLocationButton: Boolean = Build.VERSION.SDK_INT >= LOCATION_BUTTON_MIN_SDK,
 ) {
     Column(modifier = modifier.fillMaxWidth().testTag(CHAT_ROOM_ATTACH_SHEET_TAG)) {
         ChatGalleryRow(
@@ -228,12 +240,31 @@ internal fun ChatRoomAttachSheet(
                 .padding(start = 24.dp, end = 24.dp, bottom = 40.dp),
             horizontalArrangement = Arrangement.SpaceBetween,
         ) {
-            AttachCell(
-                option = ChatRoomAttachOption.Location,
-                icon = IconPack.Medium.Thin.Outline.MapPin,
-                name = texts.location,
-                onClick = onOptionClick,
-            )
+            if (useLocationButton) {
+                val context = LocalContext.current
+                // The chat room shows why the location cannot be sent when the user denies it.
+                ChatAttachLocationButtonCell(
+                    name = texts.location,
+                    onPermissionResult = { onOptionClick(ChatRoomAttachOption.Location) },
+                    onClick = {
+                        if (ContextCompat.checkSelfPermission(
+                                context,
+                                Manifest.permission.ACCESS_FINE_LOCATION,
+                            ) == PackageManager.PERMISSION_GRANTED
+                        ) {
+                            onOptionClick(ChatRoomAttachOption.Location)
+                        }
+                    },
+                    modifier = Modifier.testTag(CHAT_ROOM_ATTACH_LOCATION_BUTTON_TAG),
+                )
+            } else {
+                AttachCell(
+                    option = ChatRoomAttachOption.Location,
+                    icon = IconPack.Medium.Thin.Outline.MapPin,
+                    name = texts.location,
+                    onClick = onOptionClick,
+                )
+            }
             AttachCell(
                 option = ChatRoomAttachOption.Contact,
                 icon = IconPack.Medium.Thin.Outline.User,
@@ -431,6 +462,24 @@ private fun ChatRoomAttachSheetPreview() {
 
 @CombinedThemePreviews
 @Composable
+private fun ChatRoomAttachSheetWithLocationButtonPreview() {
+    AndroidThemeForPreviews {
+        ChatRoomAttachSheet(
+            galleryItems = persistentListOf(),
+            isGalleryLoading = false,
+            galleryAccess = ChatGalleryAccess.Denied,
+            texts = previewChatRoomAttachTexts(),
+            onTakePicture = {},
+            onGalleryItemClick = {},
+            onRequestGalleryAccess = {},
+            onOptionClick = {},
+            useLocationButton = true,
+        )
+    }
+}
+
+@CombinedThemePreviews
+@Composable
 private fun ChatRoomAttachFileSheetPreview() {
     AndroidThemeForPreviews {
         ChatRoomAttachFileSheet(
@@ -464,6 +513,12 @@ internal fun previewChatRoomAttachTexts() = ChatRoomAttachTexts(
 private val TILE_SIZE = 88.dp
 
 /**
+ * The lowest API level where only the system location button can grant the precise location,
+ * because the app declares the precise location permission with the onlyForLocationButton flag.
+ */
+internal const val LOCATION_BUTTON_MIN_SDK = 37
+
+/**
  * Test tag of [ChatRoomAttachSheet].
  */
 const val CHAT_ROOM_ATTACH_SHEET_TAG = "chat_room_attach_sheet"
@@ -472,6 +527,11 @@ const val CHAT_ROOM_ATTACH_SHEET_TAG = "chat_room_attach_sheet"
  * Test tag prefix of an option of [ChatRoomAttachSheet], followed by the name of the option.
  */
 const val CHAT_ROOM_ATTACH_OPTION_TAG = "$CHAT_ROOM_ATTACH_SHEET_TAG:option"
+
+/**
+ * Test tag of the system location button of [ChatRoomAttachSheet].
+ */
+const val CHAT_ROOM_ATTACH_LOCATION_BUTTON_TAG = "$CHAT_ROOM_ATTACH_SHEET_TAG:location_button"
 
 /**
  * Test tag of the camera tile of [ChatRoomAttachSheet].
