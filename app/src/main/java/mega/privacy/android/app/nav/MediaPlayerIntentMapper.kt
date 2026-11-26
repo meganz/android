@@ -73,7 +73,11 @@ class MediaPlayerIntentMapper @Inject constructor(
         localFilePath: String? = null,
         resumeFromSavedPosition: Boolean = false,
     ): Intent {
-        val intent = getIntent(context, fileTypeInfo).apply {
+        val intent = getIntent(context, fileTypeInfo)
+        // The extras are read only by MEGA's own players. An external app that receives a
+        // Serializable extra such as SortOrder cannot load its class and crashes when it reads
+        // the extras, so the ACTION_VIEW intent for an unsupported type gets none of them.
+        if (intent.component != null) intent.apply {
             putExtra(INTENT_EXTRA_KEY_ORDER_GET_CHILDREN, sortOrder)
             putExtra(INTENT_EXTRA_KEY_PLACEHOLDER, 0)
             putExtra(INTENT_EXTRA_KEY_FILE_NAME, name)
