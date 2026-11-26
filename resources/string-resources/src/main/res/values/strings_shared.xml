@@ -5377,4 +5377,6 @@
     <string name="settings_help_and_feedback_title">Help and feedback</string>
     <!-- Title of the top bar of the chat location picker when the user changes the location of a location message that was already sent. The picker shows a map where the user selects the new location. -->
     <string name="chat_location_picker_edit_title">Edit location</string>
+    <!-- The name of the Device Center Bottom Sheet item for this device. It opens the list of the folders of this device: synced folders, backed up folders, and backup folders that are not backed up any more -->
+    <string name="device_center_bottom_sheet_item_show_folders">Show folders</string>
 </resources>

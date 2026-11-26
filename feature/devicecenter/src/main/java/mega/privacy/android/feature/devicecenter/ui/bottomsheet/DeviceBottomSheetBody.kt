@@ -48,6 +48,7 @@ internal const val BOTTOM_SHEET_HEADER =
  * @param onAddNewSyncClicked Lambda that is executed when the "Add new sync" Tile is selected
  * @param onAddBackupClicked Lambda that is executed when the "Add backup" Tile is selected
  * @param onBottomSheetDismissed Lambda that is executed when the bottom sheet is dismissed
+ * @param onShowFoldersClicked Lambda that is executed when the "Show folders" Tile is selected
  */
 @Composable
 internal fun DeviceBottomSheetBody(
@@ -59,6 +60,7 @@ internal fun DeviceBottomSheetBody(
     onAddNewSyncClicked: (DeviceUINode) -> Unit,
     onAddBackupClicked: (DeviceUINode) -> Unit,
     onBottomSheetDismissed: () -> Unit,
+    onShowFoldersClicked: (DeviceUINode) -> Unit = {},
 ) {
     Column(Modifier.testTag(BOTTOM_SHEET_CONTAINER)) {
         MenuActionNodeHeaderWithBody(
@@ -96,6 +98,10 @@ internal fun DeviceBottomSheetBody(
                     onAddBackupClicked = {
                         onBottomSheetDismissed()
                         onAddBackupClicked(device)
+                    },
+                    onShowFoldersClicked = {
+                        onBottomSheetDismissed()
+                        onShowFoldersClicked(device)
                     },
                 )
             }
@@ -174,6 +180,7 @@ private fun DeviceBottomSheetBodyPreview(
             onAddNewSyncClicked = {},
             onAddBackupClicked = {},
             onBottomSheetDismissed = {},
+            onShowFoldersClicked = {},
         )
     }
 }

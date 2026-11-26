@@ -14,6 +14,7 @@ import mega.privacy.android.feature.devicecenter.ui.bottomsheet.tiles.AddNewSync
 import mega.privacy.android.feature.devicecenter.ui.bottomsheet.tiles.CameraUploadsBottomSheetTile
 import mega.privacy.android.feature.devicecenter.ui.bottomsheet.tiles.InfoBottomSheetTile
 import mega.privacy.android.feature.devicecenter.ui.bottomsheet.tiles.RenameDeviceBottomSheetTile
+import mega.privacy.android.feature.devicecenter.ui.bottomsheet.tiles.ShowFoldersBottomSheetTile
 
 /**
  * Test Tag for the Own Device Bottom Sheet Body
@@ -26,12 +27,13 @@ internal const val BOTTOM_SHEET_BODY_OWN_DEVICE =
  * device" category
  *
  * @param isCameraUploadsEnabled true if Camera Uploads is Enabled, and false if otherwise
- * @param hasSyncedFolders True if the device has synced folders. False otherwise
+ * @param hasSyncedFolders True if the device has at least one folder in Device Center
  * @param onCameraUploadsClicked Lambda that is executed when the "Camera uploads" Tile is selected
  * @param onRenameDeviceClicked Lambda that is executed when the "Rename" Tile is selected
  * @param onInfoClicked Lambda that is executed when the "Info" Tile is selected
  * @param onAddNewSyncClicked Lambda that is executed when the "Add new sync" Tile is selected
  * @param onAddBackupClicked Lambda that is executed when the "Add backup" Tile is selected
+ * @param onShowFoldersClicked Lambda that is executed when the "Show folders" Tile is selected
  */
 @Composable
 internal fun OwnDeviceBottomSheetBody(
@@ -42,10 +44,14 @@ internal fun OwnDeviceBottomSheetBody(
     onInfoClicked: () -> Unit,
     onAddNewSyncClicked: () -> Unit,
     onAddBackupClicked: () -> Unit,
+    onShowFoldersClicked: () -> Unit,
 ) {
     Column(modifier = Modifier.testTag(BOTTOM_SHEET_BODY_OWN_DEVICE)) {
         if (hasSyncedFolders || isCameraUploadsEnabled) {
             InfoBottomSheetTile(onActionClicked = onInfoClicked)
+        }
+        if (hasSyncedFolders) {
+            ShowFoldersBottomSheetTile(onActionClicked = onShowFoldersClicked)
         }
         CameraUploadsBottomSheetTile(
             isCameraUploadsEnabled = isCameraUploadsEnabled,
@@ -77,6 +83,7 @@ private fun PreviewOwnDeviceBottomSheet(
             onInfoClicked = {},
             onAddNewSyncClicked = {},
             onAddBackupClicked = {},
+            onShowFoldersClicked = {},
         )
     }
 }

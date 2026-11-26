@@ -7,6 +7,7 @@ import mega.privacy.android.domain.entity.backup.BackupInfo
 import mega.privacy.android.domain.usecase.backup.GetBackupInfoUseCase
 import mega.privacy.android.domain.usecase.backup.GetDeviceIdAndNameMapUseCase
 import mega.privacy.android.domain.usecase.backup.GetDeviceIdUseCase
+import mega.privacy.android.feature.devicecenter.domain.entity.DeviceFolderNode
 import mega.privacy.android.feature.devicecenter.domain.entity.OtherDeviceNode
 import mega.privacy.android.feature.devicecenter.domain.entity.OwnDeviceNode
 import mega.privacy.android.feature.devicecenter.domain.usecase.mapper.DeviceNodeMapper
@@ -32,6 +33,7 @@ internal class GetDevicesUseCaseTest {
     private val getBackupInfoUseCase = mock<GetBackupInfoUseCase>()
     private val getDeviceIdAndNameMapUseCase = mock<GetDeviceIdAndNameMapUseCase>()
     private val getDeviceIdUseCase = mock<GetDeviceIdUseCase>()
+    private val getDeconfiguredBackupFoldersUseCase = mock<GetDeconfiguredBackupFoldersUseCase>()
 
     @BeforeAll
     fun setUp() {
@@ -40,6 +42,7 @@ internal class GetDevicesUseCaseTest {
             getBackupInfoUseCase = getBackupInfoUseCase,
             getDeviceIdAndNameMapUseCase = getDeviceIdAndNameMapUseCase,
             getDeviceIdUseCase = getDeviceIdUseCase,
+            getDeconfiguredBackupFoldersUseCase = getDeconfiguredBackupFoldersUseCase,
         )
     }
 
@@ -50,6 +53,7 @@ internal class GetDevicesUseCaseTest {
             getBackupInfoUseCase,
             getDeviceIdAndNameMapUseCase,
             getDeviceIdUseCase,
+            getDeconfiguredBackupFoldersUseCase,
         )
     }
 
@@ -60,16 +64,20 @@ internal class GetDevicesUseCaseTest {
             val backupInfoList = listOf(mock<BackupInfo>())
             val currentDeviceId = "12345-6789"
             val deviceIdAndNameMap = mapOf(currentDeviceId to "Device Name One")
+            val deconfiguredBackupFolders = listOf(mock<DeviceFolderNode>())
             val deviceNodes = listOf(mock<OwnDeviceNode>(), mock<OtherDeviceNode>())
 
             whenever(getDeviceIdUseCase()).thenReturn(currentDeviceId)
             whenever(getBackupInfoUseCase()).thenReturn(backupInfoList)
             whenever(getDeviceIdAndNameMapUseCase()).thenReturn(deviceIdAndNameMap)
+            whenever(getDeconfiguredBackupFoldersUseCase(backupInfoList))
+                .thenReturn(deconfiguredBackupFolders)
             whenever(
                 deviceNodeMapper(
                     backupInfoList = backupInfoList,
                     currentDeviceId = currentDeviceId,
                     deviceIdAndNameMap = deviceIdAndNameMap,
+                    deconfiguredBackupFolders = deconfiguredBackupFolders,
                 )
             ).thenReturn(deviceNodes)
 

@@ -23,12 +23,15 @@ import mega.privacy.android.shared.original.core.ui.preview.CombinedThemePreview
  * A [Composable] that represents the Body of the Folder Bottom Sheet
  *
  * @param folder The [DeviceFolderUINode] to be displayed
+ * @param isOwnDeviceFolder True if the folder is of this device. "Remove connection" is then
+ * hidden, because it would remove the backup record of a sync that still runs on this device
  * @param onInfoClicked Lambda that is executed when the "Info" Tile is selected
  * @param onRemoveConnectionClicked Lambda that is executed when the "Remove connection" Tile is selected
  */
 @Composable
 internal fun DeviceFolderBottomSheetBody(
     folder: DeviceFolderUINode,
+    isOwnDeviceFolder: Boolean = false,
     onInfoClicked: () -> Unit,
     onRemoveConnectionClicked: () -> Unit,
 ) {
@@ -42,11 +45,15 @@ internal fun DeviceFolderBottomSheetBody(
             statusIcon = folder.status.icon,
             statusColor = folder.status.color,
         )
-        InfoBottomSheetTile(onActionClicked = onInfoClicked)
-        RemoveConnectionBottomSheetTile(
-            onActionClicked = onRemoveConnectionClicked,
-            dividerType = null,
-        )
+        if (isOwnDeviceFolder) {
+            InfoBottomSheetTile(onActionClicked = onInfoClicked, dividerType = null)
+        } else {
+            InfoBottomSheetTile(onActionClicked = onInfoClicked)
+            RemoveConnectionBottomSheetTile(
+                onActionClicked = onRemoveConnectionClicked,
+                dividerType = null,
+            )
+        }
     }
 }
 
@@ -93,6 +100,7 @@ private fun DeviceFolderBottomSheetBodyPreview(
     AndroidThemeForPreviews {
         DeviceFolderBottomSheetBody(
             folder = folder,
+            isOwnDeviceFolder = false,
             onInfoClicked = {},
             onRemoveConnectionClicked = {}
         )

@@ -70,6 +70,7 @@ internal class DeviceNodeMapperTest {
                 backupInfoList = backupInfoList,
                 currentDeviceId = currentDeviceId,
                 deviceIdAndNameMap = deviceIdAndNameMap,
+                deconfiguredBackupFolders = emptyList(),
             )
         ).isEqualTo(
             listOf(
@@ -145,6 +146,7 @@ internal class DeviceNodeMapperTest {
                 backupInfoList = backupInfoList,
                 currentDeviceId = currentDeviceId,
                 deviceIdAndNameMap = deviceIdAndNameMap,
+                deconfiguredBackupFolders = emptyList(),
             )
         ).isEqualTo(deviceNodes)
     }
@@ -200,8 +202,48 @@ internal class DeviceNodeMapperTest {
                 backupInfoList = backupInfoList,
                 currentDeviceId = currentDeviceId,
                 deviceIdAndNameMap = deviceIdAndNameMap,
+                deconfiguredBackupFolders = emptyList(),
             )
         ).isEqualTo(deviceNodes)
+    }
+
+    @Test
+    fun `test that invoke adds the deconfigured backup folders to the current device when they exist`() {
+        val currentDeviceId = "1234-5678"
+        val deviceIdAndNameMap = mapOf(currentDeviceId to "Current Device Name")
+        val backupInfoList = listOf<BackupInfo>(
+            mock { on { deviceId }.thenReturn(currentDeviceId) }
+        )
+        val currentDeviceFolderNodes = listOf<DeviceFolderNode>(
+            mock { on { name }.thenReturn("Current Device Folder One") }
+        )
+        val deconfiguredBackupFolders = listOf<DeviceFolderNode>(
+            mock { on { name }.thenReturn("Deconfigured Backup Folder") }
+        )
+        val currentDeviceStatus = DeviceStatus.UpToDate
+        whenever(deviceFolderNodeMapper(backupInfoList)).thenReturn(currentDeviceFolderNodes)
+        whenever(
+            deviceNodeStatusMapper(
+                folders = currentDeviceFolderNodes,
+                isCurrentDevice = true,
+            )
+        ).thenReturn(currentDeviceStatus)
+
+        assertThat(
+            underTest(
+                backupInfoList = backupInfoList,
+                currentDeviceId = currentDeviceId,
+                deviceIdAndNameMap = deviceIdAndNameMap,
+                deconfiguredBackupFolders = deconfiguredBackupFolders,
+            )
+        ).containsExactly(
+            OwnDeviceNode(
+                id = currentDeviceId,
+                name = deviceIdAndNameMap[currentDeviceId].orEmpty(),
+                status = currentDeviceStatus,
+                folders = currentDeviceFolderNodes + deconfiguredBackupFolders,
+            )
+        )
     }
 
     private fun List<BackupInfo>.filterBackupInfoByDeviceId(deviceId: String) =

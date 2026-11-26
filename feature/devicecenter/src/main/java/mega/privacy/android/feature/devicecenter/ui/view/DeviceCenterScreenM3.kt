@@ -33,6 +33,7 @@ import mega.privacy.android.feature.devicecenter.ui.model.DeviceCenterUiState
 import mega.privacy.android.feature.devicecenter.ui.model.DeviceFolderUINode
 import mega.privacy.android.feature.devicecenter.ui.model.DeviceUINode
 import mega.privacy.android.feature.devicecenter.ui.model.NonBackupDeviceFolderUINode
+import mega.privacy.android.feature.devicecenter.ui.model.OwnDeviceUINode
 import mega.privacy.android.feature.devicecenter.ui.renamedevice.RenameDeviceDialog
 import mega.privacy.android.shared.original.core.ui.preview.CombinedThemePreviews
 import mega.privacy.android.shared.original.core.ui.theme.OriginalTheme
@@ -50,6 +51,7 @@ import mega.privacy.android.shared.resources.R as sharedR
  * @param onNonBackupFolderClicked Lambda that performs a specific action when a Non Backup Folder is clicked
  * @param onCameraUploadsClicked Lambda that performs a specific action when Camera Uploads is clicked
  * @param onInfoOptionClicked Lambda that performs a specific action when the User clicks the "Info" Bottom Dialog Option
+ * @param onShowFoldersOptionClicked Lambda that performs a specific action when the User clicks the "Show folders" Bottom Dialog Option
  * @param onAddNewSyncOptionClicked Lambda that performs a specific action when the User clicks the "Add new sync" Bottom Dialog Option
  * @param onAddBackupOptionClicked Lambda that performs a specific action when the User clicks the "Add backup" Bottom Dialog Option
  * @param onRenameDeviceOptionClicked Lambda that performs a specific action when the User clicks the "Rename" Bottom Dialog Option
@@ -74,6 +76,7 @@ internal fun DeviceCenterScreenM3(
     onAddNewSyncOptionClicked: () -> Unit,
     onAddBackupOptionClicked: () -> Unit,
     onRemoveConnectionClicked: (DeviceFolderUINode) -> Unit,
+    onShowFoldersOptionClicked: (DeviceUINode) -> Unit,
     onRemoveFolderConnectionSuccessSnackbarShown: () -> Unit,
     onRenameDeviceOptionClicked: (DeviceUINode) -> Unit,
     onRenameDeviceCancelled: () -> Unit,
@@ -176,7 +179,9 @@ internal fun DeviceCenterScreenM3(
                         keyboardController?.hide()
                         onFolderMenuClicked(folderNode)
                         if (!modalSheetState.isVisible) {
-                            coroutineScope.launch { modalSheetState.show() }
+                            // show() can move the sheet to PartiallyExpanded after the taller device sheet.
+                            // The short folder sheet has no PartiallyExpanded state, so the sheet then crashes.
+                            coroutineScope.launch { modalSheetState.expand() }
                         }
                     },
                     onInfoClicked = onInfoOptionClicked,
@@ -214,6 +219,7 @@ internal fun DeviceCenterScreenM3(
                     onInfoClicked = onInfoOptionClicked,
                     onAddNewSyncClicked = { onAddNewSyncOptionClicked() },
                     onAddBackupClicked = { onAddBackupOptionClicked() },
+                    onShowFoldersClicked = onShowFoldersOptionClicked,
                     onBottomSheetDismissed = {
                         coroutineScope.launch { modalSheetState.hide() }
                     },
@@ -229,6 +235,7 @@ internal fun DeviceCenterScreenM3(
             ) {
                 DeviceFolderBottomSheetBody(
                     folder = folder,
+                    isOwnDeviceFolder = uiState.selectedDevice is OwnDeviceUINode,
                     onInfoClicked = {
                         coroutineScope
                             .launch { modalSheetState.hide() }
@@ -275,6 +282,7 @@ private fun DeviceCenterM3NoNetworkStatePreview() {
             onFeatureExited = {},
             onFolderMenuClicked = {},
             onRemoveConnectionClicked = {},
+            onShowFoldersOptionClicked = {},
             onRemoveFolderConnectionSuccessSnackbarShown = {},
         )
     }
@@ -307,6 +315,7 @@ private fun DeviceCenterM3NoItemsFoundPreview() {
             onFeatureExited = {},
             onFolderMenuClicked = {},
             onRemoveConnectionClicked = {},
+            onShowFoldersOptionClicked = {},
             onRemoveFolderConnectionSuccessSnackbarShown = {},
         )
     }
@@ -337,6 +346,7 @@ private fun DeviceCenterM3InInitialLoadingPreview() {
             onFeatureExited = {},
             onFolderMenuClicked = {},
             onRemoveConnectionClicked = {},
+            onShowFoldersOptionClicked = {},
             onRemoveFolderConnectionSuccessSnackbarShown = {},
         )
     }
@@ -377,6 +387,7 @@ private fun DeviceCenterM3InDeviceViewPreview() {
             onFeatureExited = {},
             onFolderMenuClicked = {},
             onRemoveConnectionClicked = {},
+            onShowFoldersOptionClicked = {},
             onRemoveFolderConnectionSuccessSnackbarShown = {},
         )
     }
@@ -414,6 +425,7 @@ private fun DeviceCenterM3InFolderViewEmptyStatePreview() {
             onFeatureExited = {},
             onFolderMenuClicked = {},
             onRemoveConnectionClicked = {},
+            onShowFoldersOptionClicked = {},
             onRemoveFolderConnectionSuccessSnackbarShown = {},
         )
     }
@@ -450,6 +462,7 @@ private fun DeviceCenterM3InFolderViewPreview() {
             onFeatureExited = {},
             onFolderMenuClicked = {},
             onRemoveConnectionClicked = {},
+            onShowFoldersOptionClicked = {},
             onRemoveFolderConnectionSuccessSnackbarShown = {},
         )
     }

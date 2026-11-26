@@ -1,6 +1,7 @@
 package mega.privacy.android.feature.devicecenter.domain.usecase.mapper
 
 import mega.privacy.android.domain.entity.backup.BackupInfo
+import mega.privacy.android.feature.devicecenter.domain.entity.DeviceFolderNode
 import mega.privacy.android.feature.devicecenter.domain.entity.DeviceNode
 import mega.privacy.android.feature.devicecenter.domain.entity.OtherDeviceNode
 import mega.privacy.android.feature.devicecenter.domain.entity.OwnDeviceNode
@@ -23,6 +24,8 @@ internal class DeviceNodeMapper @Inject constructor(
      * @param currentDeviceId The ID of the User's Current Device
      * @param deviceIdAndNameMap A String map of the User's backed up Device IDs and Device Names.
      * Each Key-Value entry corresponds to the User's Device ID and Device Name
+     * @param deconfiguredBackupFolders The backup folders of the Current Device that have no
+     * Backup Centre record. They do not change the Device Status, because they are not backed up
      *
      * @return A list of [DeviceNode] objects
      */
@@ -30,6 +33,7 @@ internal class DeviceNodeMapper @Inject constructor(
         backupInfoList: List<BackupInfo>,
         currentDeviceId: String,
         deviceIdAndNameMap: Map<String, String>,
+        deconfiguredBackupFolders: List<DeviceFolderNode>,
     ): List<DeviceNode> {
         val deviceNodeList = mutableListOf<DeviceNode>()
 
@@ -44,7 +48,7 @@ internal class DeviceNodeMapper @Inject constructor(
                     folders = currentDeviceFolders,
                     isCurrentDevice = true,
                 ),
-                folders = currentDeviceFolders,
+                folders = currentDeviceFolders + deconfiguredBackupFolders,
             )
         )
 

@@ -161,6 +161,14 @@ fun EntryProviderScope<NavKey>.deviceCenterScreen(
                 onInfoOptionClicked = viewModel::onInfoClicked,
                 onFolderMenuClicked = viewModel::setMenuClickedFolder,
                 onRemoveConnectionClicked = viewModel::removeFolderConnection,
+                onShowFoldersOptionClicked = { device ->
+                    Analytics.tracker.trackEvent(
+                        DeviceCenterItemClickedEvent(
+                            DeviceCenterItemClicked.ItemType.Device
+                        )
+                    )
+                    viewModel.showDeviceFolders(device)
+                },
                 onRemoveFolderConnectionSuccessSnackbarShown = viewModel::resetRemoveFolderConnectionSuccess,
                 onAddNewSyncOptionClicked = { onNavigateToNewSync(SyncType.TYPE_TWOWAY) },
                 onAddBackupOptionClicked = { onNavigateToNewSync(SyncType.TYPE_BACKUP) },
