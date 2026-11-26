@@ -24,6 +24,7 @@ import mega.privacy.android.data.listener.RemoveSetsListenerInterface
 import mega.privacy.android.data.mapper.SortOrderIntMapper
 import mega.privacy.android.data.mapper.UserSetMapper
 import mega.privacy.android.data.mapper.node.FileNodeMapper
+import mega.privacy.android.data.mapper.photos.MediaTimelineListFilterMapper
 import mega.privacy.android.data.mapper.search.MegaSearchFilterMapper
 import mega.privacy.android.data.mapper.videos.TypedVideoNodeMapper
 import mega.privacy.android.data.mapper.videosection.FavouritesVideoPlaylistMapper
@@ -33,6 +34,7 @@ import mega.privacy.android.data.model.GlobalUpdate
 import mega.privacy.android.data.model.VideoRecentlyWatchedItem
 import mega.privacy.android.domain.entity.Offline
 import mega.privacy.android.domain.entity.SortOrder
+import mega.privacy.android.domain.entity.media.MediaTimelineFilter
 import mega.privacy.android.domain.entity.node.NodeId
 import mega.privacy.android.domain.entity.node.TypedVideoNode
 import mega.privacy.android.domain.entity.search.SearchCategory
@@ -67,6 +69,7 @@ internal class VideoSectionRepositoryImpl @Inject constructor(
     private val appPreferencesGateway: AppPreferencesGateway,
     private val videoRecentlyWatchedItemMapper: VideoRecentlyWatchedItemMapper,
     private val favouritesVideoPlaylistMapper: FavouritesVideoPlaylistMapper,
+    private val mediaTimelineListFilterMapper: MediaTimelineListFilterMapper,
     @IoDispatcher private val ioDispatcher: CoroutineDispatcher,
 ) : VideoSectionRepository {
     private val videoPlaylistsMap: MutableMap<Long, UserSet> = mutableMapOf()
@@ -106,7 +109,6 @@ internal class VideoSectionRepositoryImpl @Inject constructor(
         tag: String? = null,
         description: String? = null,
         order: SortOrder,
-        favouriteOnly: Boolean = false,
     ): List<MegaNode> {
         val megaCancelToken = cancelTokenProvider.getOrCreateCancelToken()
         val filter = megaSearchFilterMapper(
@@ -116,13 +118,47 @@ internal class VideoSectionRepositoryImpl @Inject constructor(
             tag = tag,
             description = description,
             useAndForTextQuery = description == null && tag == null,
-            favouriteOnly = favouriteOnly,
         )
         return megaApiGateway.searchWithFilter(
             filter,
             sortOrderIntMapper(order),
             megaCancelToken,
         ).filter { !megaApiGateway.isInBackups(it) }
+    }
+
+    /**
+     * Gets the favourite videos in Cloud Drive.
+     *
+     * This uses listAllNodesByPage and not search, because search walks every node in the
+     * account and holds the SDK lock while it does, even when it filters by favourite.
+     * listAllNodesByPage selects the favourite videos with indexed SQL conditions.
+     */
+    private suspend fun getFavouriteVideoMegaNodes(order: SortOrder): List<MegaNode> =
+        when (order) {
+            // listAllNodesByPage cannot sort by creation time. A stable sort of the list in name
+            // order gives the same order as search: creation time first, then name.
+            SortOrder.ORDER_CREATION_ASC ->
+                listFavouriteVideoMegaNodes(SortOrder.ORDER_DEFAULT_ASC)
+                    .sortedBy { it.creationTime }
+
+            SortOrder.ORDER_CREATION_DESC ->
+                listFavouriteVideoMegaNodes(SortOrder.ORDER_DEFAULT_DESC)
+                    .sortedByDescending { it.creationTime }
+
+            else -> listFavouriteVideoMegaNodes(
+                order.takeIf { it in LIST_ALL_SORT_ORDERS } ?: SortOrder.ORDER_DEFAULT_ASC
+            )
+        }
+
+    private suspend fun listFavouriteVideoMegaNodes(listAllOrder: SortOrder): List<MegaNode> {
+        val nodeList = megaApiGateway.listAllNodesByPageAtOffset(
+            filter = mediaTimelineListFilterMapper(FAVOURITE_VIDEOS_FILTER),
+            order = sortOrderIntMapper(listAllOrder),
+            cancelToken = cancelTokenProvider.getOrCreateCancelToken(),
+            maxElements = 0,
+            offset = 0,
+        ) ?: return emptyList()
+        return megaApiGateway.getNodesFromMegaNodeList(nodeList)
     }
 
     private suspend fun getAllOfflineNodeHandle() =
@@ -155,10 +191,7 @@ internal class VideoSectionRepositoryImpl @Inject constructor(
     ): FavouritesVideoPlaylist {
         val outShareStatusByParentHandle = mutableMapOf<Long, Boolean>()
         val favouriteVideos =
-            getAllVideoMegaNodes(
-                order = sortOrder,
-                favouriteOnly = true,
-            )
+            getFavouriteVideoMegaNodes(sortOrder)
                 .mapNotNull { megaNode ->
                     megaNode.convertToFileNode(offlineItems[megaNode.handle.toString()])
                         ?.let { fileNode ->
@@ -507,6 +540,38 @@ internal class VideoSectionRepositoryImpl @Inject constructor(
     companion object {
         private const val PREFERENCE_KEY_RECENTLY_WATCHED_VIDEOS =
             "PREFERENCE_KEY_RECENTLY_WATCHED_VIDEOS"
+
+        /**
+         * Uses [MediaTimelineFilter.Location.CloudDrive] so that the result does not include the
+         * videos in Backups (Vault). listAllNodesByPage ignores [MediaTimelineFilter.Granularity],
+         * so the value `Day` has no effect on the result.
+         */
+        private val FAVOURITE_VIDEOS_FILTER = MediaTimelineFilter(
+            granularity = MediaTimelineFilter.Granularity.Day,
+            category = MediaTimelineFilter.Category.Videos,
+            location = MediaTimelineFilter.Location.CloudDrive,
+            sensitivity = MediaTimelineFilter.Sensitivity.ShowAll,
+            favourites = MediaTimelineFilter.Favourites.Favourites,
+        )
+
+        /**
+         * The sort orders that listAllNodesByPage supports. For any other order it returns no
+         * nodes.
+         */
+        private val LIST_ALL_SORT_ORDERS = setOf(
+            SortOrder.ORDER_DEFAULT_ASC,
+            SortOrder.ORDER_DEFAULT_DESC,
+            SortOrder.ORDER_SIZE_ASC,
+            SortOrder.ORDER_SIZE_DESC,
+            SortOrder.ORDER_MODIFICATION_ASC,
+            SortOrder.ORDER_MODIFICATION_DESC,
+            SortOrder.ORDER_LABEL_ASC,
+            SortOrder.ORDER_LABEL_DESC,
+            SortOrder.ORDER_FAV_ASC,
+            SortOrder.ORDER_FAV_DESC,
+            SortOrder.ORDER_MEDIATS_ASC,
+            SortOrder.ORDER_MEDIATS_DESC,
+        )
     }
 }
 

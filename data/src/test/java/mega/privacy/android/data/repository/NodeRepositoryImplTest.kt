@@ -2489,7 +2489,6 @@ internal class NodeRepositoryImplTest {
                 tag = anyOrNull(),
                 useAndForTextQuery = any(),
                 sensitivityFilter = eq(SensitivityFilterOption.NonSensitiveOnly),
-                favouriteOnly = eq(false),
             )
         }
 
@@ -2746,7 +2745,6 @@ internal class NodeRepositoryImplTest {
                 tag = anyOrNull(),
                 useAndForTextQuery = any(),
                 sensitivityFilter = anyOrNull(),
-                favouriteOnly = eq(false),
             )
         ).thenReturn(filter)
         whenever(sortOrderIntMapper(any(), any())).thenReturn(0)
@@ -2790,7 +2788,6 @@ internal class NodeRepositoryImplTest {
                 tag = anyOrNull(),
                 useAndForTextQuery = any(),
                 sensitivityFilter = anyOrNull(),
-                favouriteOnly = eq(false),
             )
         ).thenReturn(filter)
         whenever(megaSearchPageMapper(any(), any())).thenReturn(searchPage)

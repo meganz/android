@@ -15,6 +15,7 @@ import mega.privacy.android.data.gateway.preferences.AppPreferencesGateway
 import mega.privacy.android.data.mapper.SortOrderIntMapper
 import mega.privacy.android.data.mapper.UserSetMapper
 import mega.privacy.android.data.mapper.node.FileNodeMapper
+import mega.privacy.android.data.mapper.photos.MediaTimelineListFilterMapper
 import mega.privacy.android.data.mapper.search.MegaSearchFilterMapper
 import mega.privacy.android.data.mapper.videos.TypedVideoNodeMapper
 import mega.privacy.android.data.mapper.videosection.FavouritesVideoPlaylistMapper
@@ -24,6 +25,7 @@ import mega.privacy.android.data.model.GlobalUpdate
 import mega.privacy.android.data.model.node.DefaultFileNode
 import mega.privacy.android.data.model.VideoRecentlyWatchedItem
 import mega.privacy.android.domain.entity.SortOrder
+import mega.privacy.android.domain.entity.media.MediaTimelineFilter
 import mega.privacy.android.domain.entity.node.FileNode
 import mega.privacy.android.domain.entity.node.NodeId
 import mega.privacy.android.domain.entity.node.TypedFileNode
@@ -38,7 +40,9 @@ import nz.mega.sdk.MegaApiJava
 import nz.mega.sdk.MegaApiJava.ORDER_DEFAULT_DESC
 import nz.mega.sdk.MegaCancelToken
 import nz.mega.sdk.MegaError
+import nz.mega.sdk.MegaListAllNodesFilter
 import nz.mega.sdk.MegaNode
+import nz.mega.sdk.MegaNodeList
 import nz.mega.sdk.MegaRequest
 import nz.mega.sdk.MegaRequestListenerInterface
 import nz.mega.sdk.MegaSearchFilter
@@ -53,7 +57,10 @@ import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.TestInstance
 import org.mockito.kotlin.any
 import org.mockito.kotlin.anyOrNull
+import org.mockito.kotlin.argumentCaptor
+import org.mockito.kotlin.eq
 import org.mockito.kotlin.mock
+import org.mockito.kotlin.never
 import org.mockito.kotlin.reset
 import org.mockito.kotlin.times
 import org.mockito.kotlin.verify
@@ -78,6 +85,7 @@ class VideoSectionRepositoryImplTest {
     private val appPreferencesGateway = mock<AppPreferencesGateway>()
     private val videoRecentlyWatchedItemMapper = mock<VideoRecentlyWatchedItemMapper>()
     private val favouritesVideoPlaylistMapper = mock<FavouritesVideoPlaylistMapper>()
+    private val mediaTimelineListFilterMapper = mock<MediaTimelineListFilterMapper>()
 
     @BeforeAll
     fun setUp() {
@@ -99,6 +107,7 @@ class VideoSectionRepositoryImplTest {
             appPreferencesGateway = appPreferencesGateway,
             videoRecentlyWatchedItemMapper = videoRecentlyWatchedItemMapper,
             favouritesVideoPlaylistMapper = favouritesVideoPlaylistMapper,
+            mediaTimelineListFilterMapper = mediaTimelineListFilterMapper,
             ioDispatcher = UnconfinedTestDispatcher()
         )
     }
@@ -116,6 +125,7 @@ class VideoSectionRepositoryImplTest {
             videoRecentlyWatchedItemMapper,
             favouritesVideoPlaylistMapper,
             megaSearchFilterMapper,
+            mediaTimelineListFilterMapper,
             cancelTokenProvider
         )
     }
@@ -273,20 +283,25 @@ class VideoSectionRepositoryImplTest {
     private suspend fun initEmptyFavouritesVideoPlaylist(
         favouritePlaylist: FavouritesVideoPlaylist = mock(),
     ) {
-        val filter = mock<MegaSearchFilter>()
-        val token = mock<MegaCancelToken>()
-        whenever(cancelTokenProvider.getOrCreateCancelToken()).thenReturn(token)
-        whenever(
-            megaSearchFilterMapper(
-                searchTarget = SearchTarget.ROOT_NODES,
-                searchCategory = SearchCategory.VIDEO,
-                favouriteOnly = true,
-            )
-        ).thenReturn(filter)
-        whenever(
-            megaApiGateway.searchWithFilter(filter, sortOrderIntMapper(SortOrder.ORDER_NONE), token)
-        ).thenReturn(emptyList())
+        stubFavouriteVideoNodes(emptyList())
         whenever(favouritesVideoPlaylistMapper(anyOrNull())).thenReturn(favouritePlaylist)
+    }
+
+    private suspend fun stubFavouriteVideoNodes(nodes: List<MegaNode>) {
+        val listFilter = mock<MegaListAllNodesFilter>()
+        val nodeList = mock<MegaNodeList>()
+        whenever(cancelTokenProvider.getOrCreateCancelToken()).thenReturn(mock<MegaCancelToken>())
+        whenever(mediaTimelineListFilterMapper(any())).thenReturn(listFilter)
+        whenever(
+            megaApiGateway.listAllNodesByPageAtOffset(
+                filter = eq(listFilter),
+                order = any(),
+                cancelToken = anyOrNull(),
+                maxElements = any(),
+                offset = any(),
+            )
+        ).thenReturn(nodeList)
+        whenever(megaApiGateway.getNodesFromMegaNodeList(nodeList)).thenReturn(nodes)
     }
 
     @Test
@@ -813,25 +828,7 @@ class VideoSectionRepositoryImplTest {
             val favouritesVideoPlaylist = mock<FavouritesVideoPlaylist> {
                 on { videos }.thenReturn(expectedVideos)
             }
-            val filter = mock<MegaSearchFilter>()
-            val token = mock<MegaCancelToken>()
-            whenever(cancelTokenProvider.getOrCreateCancelToken()).thenReturn(token)
-            whenever(megaApiGateway.isInBackups(any())).thenReturn(false)
-            whenever(sortOrderIntMapper(SortOrder.ORDER_NONE)).thenReturn(ORDER_DEFAULT_DESC)
-            whenever(
-                megaSearchFilterMapper(
-                    searchTarget = SearchTarget.ROOT_NODES,
-                    searchCategory = SearchCategory.VIDEO,
-                    favouriteOnly = true,
-                )
-            ).thenReturn(filter)
-            whenever(
-                megaApiGateway.searchWithFilter(
-                    filter,
-                    sortOrderIntMapper(SortOrder.ORDER_NONE),
-                    token
-                )
-            ).thenReturn(favouriteMegaNodes)
+            stubFavouriteVideoNodes(favouriteMegaNodes)
             whenever(megaLocalRoomGateway.getAllOfflineInfo()).thenReturn(emptyList())
             megaNodes.mapIndexed { index, node ->
                 whenever(
@@ -1068,44 +1065,153 @@ class VideoSectionRepositoryImplTest {
     }
 
     @Test
-    fun `test that getFavouritePlaylist asks the sdk for favourite videos only`() = runTest {
-        initEmptyFavouritesVideoPlaylist()
+    fun `test that getFavouritePlaylist lists the favourite videos in Cloud Drive only`() =
+        runTest {
+            initEmptyFavouritesVideoPlaylist()
+            initUnderTest()
+            underTest.getFavouritePlaylist(SortOrder.ORDER_DEFAULT_ASC)
+
+            val filterCaptor = argumentCaptor<MediaTimelineFilter>()
+            verify(mediaTimelineListFilterMapper).invoke(filterCaptor.capture())
+            with(filterCaptor.firstValue) {
+                assertThat(category).isEqualTo(MediaTimelineFilter.Category.Videos)
+                assertThat(favourites).isEqualTo(MediaTimelineFilter.Favourites.Favourites)
+                assertThat(location).isEqualTo(MediaTimelineFilter.Location.CloudDrive)
+                assertThat(sensitivity).isEqualTo(MediaTimelineFilter.Sensitivity.ShowAll)
+            }
+            verify(megaApiGateway, never()).searchWithFilter(any(), any(), any(), anyOrNull())
+        }
+
+    @Test
+    fun `test that getFavouritePlaylist lists the favourite videos in the given sort order`() =
+        runTest {
+            initEmptyFavouritesVideoPlaylist()
+            whenever(sortOrderIntMapper(SortOrder.ORDER_MODIFICATION_DESC))
+                .thenReturn(MegaApiJava.ORDER_MODIFICATION_DESC)
+            initUnderTest()
+            underTest.getFavouritePlaylist(SortOrder.ORDER_MODIFICATION_DESC)
+
+            verify(megaApiGateway).listAllNodesByPageAtOffset(
+                filter = any(),
+                order = eq(MegaApiJava.ORDER_MODIFICATION_DESC),
+                cancelToken = anyOrNull(),
+                maxElements = eq(0),
+                offset = eq(0L),
+            )
+        }
+
+    @Test
+    fun `test that getFavouritePlaylist lists the favourite videos by name when the sort order is not supported`() =
+        runTest {
+            initEmptyFavouritesVideoPlaylist()
+            whenever(sortOrderIntMapper(SortOrder.ORDER_DEFAULT_ASC))
+                .thenReturn(MegaApiJava.ORDER_DEFAULT_ASC)
+            initUnderTest()
+            underTest.getFavouritePlaylist(SortOrder.ORDER_NONE)
+
+            verify(megaApiGateway).listAllNodesByPageAtOffset(
+                filter = any(),
+                order = eq(MegaApiJava.ORDER_DEFAULT_ASC),
+                cancelToken = anyOrNull(),
+                maxElements = any(),
+                offset = any(),
+            )
+        }
+
+    @Test
+    fun `test that getFavouritePlaylist sorts by creation time then by name when the order is creation ascending`() =
+        runTest {
+            val nodesInNameOrder = listOf(
+                initCreatedMegaNode(handle = 1L, creationTime = 300L),
+                initCreatedMegaNode(handle = 2L, creationTime = 100L),
+                initCreatedMegaNode(handle = 3L, creationTime = 300L),
+                initCreatedMegaNode(handle = 4L, creationTime = 200L),
+            )
+            val actual = getFavouriteVideoHandles(
+                order = SortOrder.ORDER_CREATION_ASC,
+                listAllOrder = SortOrder.ORDER_DEFAULT_ASC,
+                nodesInListAllOrder = nodesInNameOrder,
+            )
+
+            assertThat(actual).containsExactly(2L, 4L, 1L, 3L).inOrder()
+        }
+
+    @Test
+    fun `test that getFavouritePlaylist sorts by creation time then by name when the order is creation descending`() =
+        runTest {
+            val nodesInNameDescendingOrder = listOf(
+                initCreatedMegaNode(handle = 1L, creationTime = 100L),
+                initCreatedMegaNode(handle = 2L, creationTime = 300L),
+                initCreatedMegaNode(handle = 3L, creationTime = 100L),
+                initCreatedMegaNode(handle = 4L, creationTime = 200L),
+            )
+            val actual = getFavouriteVideoHandles(
+                order = SortOrder.ORDER_CREATION_DESC,
+                listAllOrder = SortOrder.ORDER_DEFAULT_DESC,
+                nodesInListAllOrder = nodesInNameDescendingOrder,
+            )
+
+            assertThat(actual).containsExactly(2L, 4L, 1L, 3L).inOrder()
+        }
+
+    private fun initCreatedMegaNode(handle: Long, creationTime: Long) = mock<MegaNode> {
+        on { this.handle }.thenReturn(handle)
+        on { this.creationTime }.thenReturn(creationTime)
+        on { duration }.thenReturn(1)
+    }
+
+    private suspend fun getFavouriteVideoHandles(
+        order: SortOrder,
+        listAllOrder: SortOrder,
+        nodesInListAllOrder: List<MegaNode>,
+    ): List<Long> {
+        stubFavouriteVideoNodes(nodesInListAllOrder)
+        whenever(sortOrderIntMapper(listAllOrder)).thenReturn(LIST_ALL_SDK_ORDER)
+        nodesInListAllOrder.forEach { node ->
+            val fileNode = mock<DefaultFileNode>()
+            whenever(fileNodeMapper(megaNode = node, requireSerializedData = false, offline = null))
+                .thenReturn(fileNode)
+            val nodeId = NodeId(node.handle)
+            val videoNode = mock<TypedVideoNode> { on { id }.thenReturn(nodeId) }
+            whenever(typedVideoNodeMapper(eq(fileNode), any(), anyOrNull(), any(), any(), anyOrNull()))
+                .thenReturn(videoNode)
+        }
+        val videosCaptor = argumentCaptor<List<TypedVideoNode>>()
+        whenever(favouritesVideoPlaylistMapper(videosCaptor.capture())).thenReturn(mock())
         initUnderTest()
-        underTest.getFavouritePlaylist(SortOrder.ORDER_NONE)
-        verify(megaSearchFilterMapper).invoke(
-            searchTarget = SearchTarget.ROOT_NODES,
-            searchCategory = SearchCategory.VIDEO,
-            favouriteOnly = true,
+
+        underTest.getFavouritePlaylist(order)
+
+        verify(megaApiGateway).listAllNodesByPageAtOffset(
+            filter = any(),
+            order = eq(LIST_ALL_SDK_ORDER),
+            cancelToken = anyOrNull(),
+            maxElements = any(),
+            offset = any(),
         )
+        return videosCaptor.firstValue.map { it.id.longValue }
     }
 
     @Test
-    fun `test that getAllVideos does not restrict the sdk query to favourites`() = runTest {
-        val filter = mock<MegaSearchFilter>()
-        val token = mock<MegaCancelToken>()
-        whenever(cancelTokenProvider.getOrCreateCancelToken()).thenReturn(token)
-        whenever(
-            megaSearchFilterMapper(
-                searchTarget = SearchTarget.ROOT_NODES,
-                searchCategory = SearchCategory.VIDEO,
-            )
-        ).thenReturn(filter)
-        whenever(
-            megaApiGateway.searchWithFilter(
-                filter,
-                sortOrderIntMapper(SortOrder.ORDER_NONE),
-                token
-            )
-        ).thenReturn(emptyList())
+    fun `test that getFavouritePlaylist returns an empty playlist when the sdk returns no list`() =
+        runTest {
+            whenever(mediaTimelineListFilterMapper(any())).thenReturn(mock())
+            whenever(
+                megaApiGateway.listAllNodesByPageAtOffset(
+                    filter = any(),
+                    order = any(),
+                    cancelToken = anyOrNull(),
+                    maxElements = any(),
+                    offset = any(),
+                )
+            ).thenReturn(null)
+            val emptyPlaylist = mock<FavouritesVideoPlaylist>()
+            whenever(favouritesVideoPlaylistMapper(emptyList())).thenReturn(emptyPlaylist)
+            initUnderTest()
 
-        initUnderTest()
-        underTest.getAllVideos("", null, null, SortOrder.ORDER_NONE)
-        verify(megaSearchFilterMapper).invoke(
-            searchTarget = SearchTarget.ROOT_NODES,
-            searchCategory = SearchCategory.VIDEO,
-            favouriteOnly = false,
-        )
-    }
+            assertThat(underTest.getFavouritePlaylist(SortOrder.ORDER_DEFAULT_ASC))
+                .isEqualTo(emptyPlaylist)
+        }
 
     @Test
     fun `test that getFavouritesVideoPlaylist only calls getMegaNodeByHandle once per unique parent`() =
@@ -1127,26 +1233,8 @@ class VideoSectionRepositoryImplTest {
                 on { duration }.thenReturn(100)
                 on { parentHandle }.thenReturn(parentHandle2)
             }
-            val filter = mock<MegaSearchFilter>()
-            val token = mock<MegaCancelToken>()
             val parentNode = mock<MegaNode> { on { isOutShare }.thenReturn(false) }
-            whenever(cancelTokenProvider.getOrCreateCancelToken()).thenReturn(token)
-            whenever(sortOrderIntMapper(SortOrder.ORDER_NONE)).thenReturn(ORDER_DEFAULT_DESC)
-            whenever(
-                megaSearchFilterMapper(
-                    searchTarget = SearchTarget.ROOT_NODES,
-                    searchCategory = SearchCategory.VIDEO,
-                    favouriteOnly = true,
-                )
-            ).thenReturn(filter)
-            whenever(
-                megaApiGateway.searchWithFilter(
-                    filter,
-                    sortOrderIntMapper(SortOrder.ORDER_NONE),
-                    token
-                )
-            ).thenReturn(listOf(node1, node2, node3))
-            whenever(megaApiGateway.isInBackups(any())).thenReturn(false)
+            stubFavouriteVideoNodes(listOf(node1, node2, node3))
             whenever(megaApiGateway.getMegaNodeByHandle(parentHandle1)).thenReturn(parentNode)
             whenever(megaApiGateway.getMegaNodeByHandle(parentHandle2)).thenReturn(parentNode)
             whenever(fileNodeMapper(any(), any(), anyOrNull())).thenReturn(mock<DefaultFileNode>())
@@ -1204,3 +1292,5 @@ class VideoSectionRepositoryImplTest {
             assertThat(result).isEmpty()
         }
 }
+
+private const val LIST_ALL_SDK_ORDER = 1234
