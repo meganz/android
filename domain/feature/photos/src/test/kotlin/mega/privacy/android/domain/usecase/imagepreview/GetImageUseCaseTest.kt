@@ -4,9 +4,11 @@ import app.cash.turbine.test
 import com.google.common.truth.Truth.assertThat
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.toList
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.resetMain
@@ -15,6 +17,7 @@ import kotlinx.coroutines.test.setMain
 import mega.privacy.android.domain.entity.StaticImageFileTypeInfo
 import mega.privacy.android.domain.entity.VideoFileTypeInfo
 import mega.privacy.android.domain.entity.imageviewer.ImageProgress
+import mega.privacy.android.domain.entity.imageviewer.ImageResult
 import mega.privacy.android.domain.entity.node.NodeId
 import mega.privacy.android.domain.entity.node.TypedImageNode
 import mega.privacy.android.domain.entity.transfer.TransferOverQuotaStatus
@@ -262,6 +265,48 @@ internal class GetImageUseCaseTest {
             }
 
             verify(photosRepository).clearImageResult(NodeId(7L))
+        }
+
+    @Test
+    internal fun `test that invoke starts the download when the download it followed stops before the image loads`() =
+        runTest {
+            imageNode.stub {
+                on { type } doReturn mock<StaticImageFileTypeInfo>()
+                on { id } doReturn NodeId(7L)
+                on { previewPath } doReturn previewFilePath
+            }
+            whenever(isFullSizeRequiredUseCase(any(), any())).thenReturn(false)
+            whenever(photosRepository.monitorImageResult(NodeId(7L)))
+                .thenReturn(flowOf(ImageResult(isFullyLoaded = false)), null)
+
+            underTest.invoke(imageNode, false, highPriority = false, resetDownloads = {}).test {
+                assertThat(awaitItem().isFullyLoaded).isFalse()
+                assertThat(awaitItem().isFullyLoaded).isTrue()
+                awaitComplete()
+            }
+        }
+
+    @Test
+    internal fun `test that invoke completes without a download when the download it followed loads the image`() =
+        runTest {
+            imageNode.stub {
+                on { type } doReturn mock<StaticImageFileTypeInfo>()
+                on { id } doReturn NodeId(7L)
+            }
+            whenever(photosRepository.monitorImageResult(NodeId(7L))).thenReturn(
+                flow {
+                    emit(ImageResult(isFullyLoaded = false))
+                    emit(ImageResult(isFullyLoaded = true))
+                    awaitCancellation()
+                }
+            )
+
+            underTest.invoke(imageNode, true, highPriority = false, resetDownloads = {}).test {
+                assertThat(awaitItem().isFullyLoaded).isFalse()
+                assertThat(awaitItem().isFullyLoaded).isTrue()
+                awaitComplete()
+            }
+            verifyNoInteractions(isFullSizeRequiredUseCase)
         }
 
     @Test

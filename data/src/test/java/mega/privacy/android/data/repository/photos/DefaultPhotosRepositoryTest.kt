@@ -411,6 +411,35 @@ class DefaultPhotosRepositoryTest {
     }
 
     @Test
+    fun `test that monitorImageResult completes when the uncompleted result is cleared`() =
+        runTest {
+            underTest = createUnderTest()
+            val nodeId = NodeId(1L)
+            underTest.saveImageResult(nodeId, ImageResult(isFullyLoaded = false))
+
+            underTest.monitorImageResult(nodeId)?.test {
+                assertThat(awaitItem().isFullyLoaded).isFalse()
+                underTest.clearImageResult(nodeId)
+                awaitComplete()
+            }
+        }
+
+    @Test
+    fun `test that monitorImageResult completes when all uncompleted results are cleared`() =
+        runTest {
+            underTest = createUnderTest()
+            val nodeId = NodeId(1L)
+            underTest.saveImageResult(nodeId, ImageResult(isFullyLoaded = false))
+
+            underTest.monitorImageResult(nodeId)?.test {
+                awaitItem()
+                underTest.clearImageResult(uncompletedOnly = true)
+                awaitComplete()
+            }
+            assertThat(underTest.monitorImageResult(nodeId)).isNull()
+        }
+
+    @Test
     fun `test that clearImageResult by node id does nothing when the node is not cached`() =
         runTest {
             underTest = createUnderTest()

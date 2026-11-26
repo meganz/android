@@ -27,6 +27,7 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.flow.shareIn
+import kotlinx.coroutines.flow.takeWhile
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.suspendCancellableCoroutine
@@ -166,7 +167,11 @@ internal class DefaultPhotosRepository @Inject constructor(
 
     private val imageNodesCache: MutableMap<NodeId, ImageNode> = mutableMapOf()
 
-    private val imageResultCache: MutableMap<NodeId, MutableStateFlow<ImageResult>> = mutableMapOf()
+    /**
+     * A null value means that the download stopped before the image loaded, so that a collector
+     * of [monitorImageResult] stops waiting for it.
+     */
+    private val imageResultCache: MutableMap<NodeId, MutableStateFlow<ImageResult?>> = mutableMapOf()
 
     @Volatile
     private var offlineNodesCache: Map<String, Offline> = mapOf()
@@ -1279,7 +1284,7 @@ internal class DefaultPhotosRepository @Inject constructor(
 
     override fun monitorImageResult(nodeId: NodeId): Flow<ImageResult>? {
         return try {
-            imageResultCache[nodeId] ?: run {
+            imageResultCache[nodeId]?.takeWhile { it != null }?.filterNotNull() ?: run {
                 imageResultCache[nodeId] = MutableStateFlow(ImageResult())
                 null
             }
@@ -1291,7 +1296,7 @@ internal class DefaultPhotosRepository @Inject constructor(
 
     override suspend fun saveImageResult(nodeId: NodeId, imageResult: ImageResult) {
         try {
-            imageResultCache.getOrPut(nodeId) { MutableStateFlow(ImageResult()) }
+            imageResultCache.getOrPut(nodeId) { MutableStateFlow<ImageResult?>(ImageResult()) }
                 .emit(imageResult.copy())
 
             if (imageResult.isFullyLoaded) {
@@ -1305,8 +1310,9 @@ internal class DefaultPhotosRepository @Inject constructor(
     override suspend fun clearImageResult(nodeId: NodeId) {
         try {
             val entry = imageResultCache[nodeId]
-            if (entry != null && !entry.value.isFullyLoaded) {
+            if (entry != null && entry.value?.isFullyLoaded != true) {
                 imageResultCache.remove(nodeId)
+                entry.value = null
             }
         } catch (e: Throwable) {
             Timber.e(e)
@@ -1315,10 +1321,10 @@ internal class DefaultPhotosRepository @Inject constructor(
 
     override fun clearImageResult(uncompletedOnly: Boolean) {
         try {
-            if (uncompletedOnly) {
-                imageResultCache.entries.removeIf { !it.value.value.isFullyLoaded }
-            } else {
-                imageResultCache.clear()
+            imageResultCache.entries.removeIf { (_, entry) ->
+                val isRemoved = !uncompletedOnly || entry.value?.isFullyLoaded != true
+                if (isRemoved) entry.value = null
+                isRemoved
             }
         } catch (e: Throwable) {
             Timber.e(e)

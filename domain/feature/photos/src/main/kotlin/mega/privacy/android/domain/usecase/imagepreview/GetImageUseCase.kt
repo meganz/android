@@ -1,9 +1,11 @@
 package mega.privacy.android.domain.usecase.imagepreview
 
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.emitAll
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.onCompletion
+import kotlinx.coroutines.flow.transformWhile
 import mega.privacy.android.domain.entity.VideoFileTypeInfo
 import mega.privacy.android.domain.entity.imageviewer.ImageProgress
 import mega.privacy.android.domain.entity.imageviewer.ImageResult
@@ -43,7 +45,22 @@ class GetImageUseCase @Inject constructor(
         skipThumbnail: Boolean = false,
         resetDownloads: () -> Unit,
     ): Flow<ImageResult> {
-        return photosRepository.monitorImageResult(node.id) ?: flow {
+        photosRepository.monitorImageResult(node.id)?.let { inProgress ->
+            return flow {
+                var isFullyLoaded = false
+                emitAll(inProgress.transformWhile {
+                    isFullyLoaded = it.isFullyLoaded
+                    emit(it)
+                    !isFullyLoaded
+                })
+                // The flow of the download that this collector followed ends when that download
+                // stops before the image loads, so this collector must start the download.
+                if (!isFullyLoaded) {
+                    emitAll(invoke(node, fullSize, highPriority, skipThumbnail, resetDownloads))
+                }
+            }
+        }
+        return flow {
             val imageResult = ImageResult(
                 isVideo = node.type is VideoFileTypeInfo,
                 thumbnailUri = node.thumbnailPath?.let { "$FILE$it" },
