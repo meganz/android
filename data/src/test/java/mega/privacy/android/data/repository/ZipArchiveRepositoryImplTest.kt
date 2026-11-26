@@ -1,10 +1,16 @@
 package mega.privacy.android.data.repository
 
 import com.google.common.truth.Truth.assertThat
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.async
+import kotlinx.coroutines.flow.take
 import kotlinx.coroutines.flow.toList
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
+import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.withContext
 import mega.privacy.android.data.facade.ZipArchiveFacade
 import mega.privacy.android.data.gateway.FileGateway
 import mega.privacy.android.data.gateway.zipremote.RemoteZipArchiveStore
@@ -46,10 +52,11 @@ class ZipArchiveRepositoryImplTest {
     private val zipExtractionCache = mock<ZipExtractionCache>()
     private val remoteZipArchiveStore = mock<RemoteZipArchiveStore>()
     private val zipDestinationWriter = mock<ZipDestinationWriter>()
+    private val ioDispatcher = UnconfinedTestDispatcher()
     private val underTest = zipArchiveRepository(
         fileGateway = fileGateway,
         remoteZipArchiveStore = remoteZipArchiveStore,
-        ioDispatcher = UnconfinedTestDispatcher(),
+        ioDispatcher = ioDispatcher,
         zipArchiveGateway = zipArchiveGateway,
         zipExtractionCache = zipExtractionCache,
         zipDestinationWriter = zipDestinationWriter,
@@ -242,6 +249,70 @@ class ZipArchiveRepositoryImplTest {
         underTest.extractEntry(archive, ENTRY).toList()
 
         assertThat(File(archiveFolder, ENTRY).readText()).isEqualTo(CONTENT)
+    }
+
+    @Test
+    fun `test that extractEntry does not write to the cache path before the entry is complete`(
+        @TempDir dir: File,
+    ) = runTest {
+        val archive = archive(dir).absolutePath
+        val archiveFolder = File(dir, "archive-folder").apply { mkdirs() }
+        stubMiss(archive, archiveFolder)
+        val target = File(archiveFolder, ENTRY)
+        val existedWhileInProgress = mutableListOf<Boolean>()
+
+        // Collected on the IO dispatcher so that flowOn adds no buffer, and each state is
+        // observed before the extraction goes on.
+        withContext(ioDispatcher) {
+            underTest.extractEntry(archive, ENTRY).collect { state ->
+                if (state is ZipExtractionState.InProgress) existedWhileInProgress += target.exists()
+            }
+        }
+
+        assertThat(existedWhileInProgress).containsExactly(false)
+        assertThat(target.readText()).isEqualTo(CONTENT)
+        assertThat(target.parentFile?.list()).asList().containsExactly(target.name)
+    }
+
+    @Test
+    fun `test that extractEntry leaves no file behind when the collection stops during the copy`(
+        @TempDir dir: File,
+    ) = runTest {
+        val archive = archive(dir).absolutePath
+        val archiveFolder = File(dir, "archive-folder").apply { mkdirs() }
+        stubMiss(archive, archiveFolder)
+
+        withContext(ioDispatcher) { underTest.extractEntry(archive, ENTRY).take(1).toList() }
+
+        assertThat(archiveFolder.walkTopDown().filter { it.isFile }.toList()).isEmpty()
+    }
+
+    @Test
+    fun `test that extractEntry waits for a running extraction of the same entry and returns its file`(
+        @TempDir dir: File,
+    ) = runTest {
+        val archive = archive(dir).absolutePath
+        val archiveFolder = File(dir, "archive-folder").apply { mkdirs() }
+        val target = File(archiveFolder, ENTRY)
+        zipExtractionCache.stub {
+            onBlocking { existing(archive, ENTRY) } doAnswer { target.takeIf { it.isFile } }
+            onBlocking { archiveFolderFor(archive) } doReturn archiveFolder
+        }
+        val firstCopyGate = CompletableDeferred<Unit>()
+        val first = launch(ioDispatcher) {
+            underTest.extractEntry(archive, ENTRY).collect { state ->
+                if (state is ZipExtractionState.InProgress) firstCopyGate.await()
+            }
+        }
+        runCurrent()
+        val second = async(ioDispatcher) { underTest.extractEntry(archive, ENTRY).toList() }
+        runCurrent()
+
+        assertThat(second.isCompleted).isFalse()
+        firstCopyGate.complete(Unit)
+        first.join()
+        assertThat(second.await())
+            .containsExactly(ZipExtractionState.Completed(target.absolutePath))
     }
 
     @Test

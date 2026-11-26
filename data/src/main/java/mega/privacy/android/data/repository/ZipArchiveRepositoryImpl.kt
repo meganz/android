@@ -11,6 +11,8 @@ import kotlinx.coroutines.flow.FlowCollector
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOn
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import mega.privacy.android.data.gateway.FileGateway
 import mega.privacy.android.data.gateway.ZipArchiveGateway
@@ -90,6 +92,13 @@ internal class ZipArchiveRepositoryImpl @Inject constructor(
      */
     private val openedArchives = ConcurrentHashMap<String, OpenedArchive>()
 
+    /**
+     * One lock for each entry that is extracted into the cache, so that a second caller of the
+     * same entry, for example a download started while the preview extracts it, waits for the
+     * running extraction and then gets the cached file instead of extracting the entry again.
+     */
+    private val entryLocks = ConcurrentHashMap<String, Mutex>()
+
     override suspend fun getArchiveIndex(archivePath: String): ZipArchiveIndex =
         withContext(ioDispatcher) {
             val (length, lastModified) = identityOf(archivePath)
@@ -107,6 +116,18 @@ internal class ZipArchiveRepositoryImpl @Inject constructor(
         password: CharArray?,
     ): Flow<ZipExtractionState> = flow {
         val isProtected = isEntryEncrypted(archivePath, entryPath)
+        val lockKey = "$archivePath\u0000$entryPath\u0000$isProtected"
+        entryLocks.getOrPut(lockKey) { Mutex() }.withLock {
+            extractEntryToCache(archivePath, entryPath, password, isProtected)
+        }
+    }.endingInFailed(entryPath).flowOn(ioDispatcher)
+
+    private suspend fun FlowCollector<ZipExtractionState>.extractEntryToCache(
+        archivePath: String,
+        entryPath: String,
+        password: CharArray?,
+        isProtected: Boolean,
+    ) {
         zipExtractionCache.existing(archivePath, entryPath, isProtected)?.let { cached ->
             // A decrypted copy on disk must not stand in for the password: the caller has to
             // hold the right one before it is handed out again.
@@ -117,7 +138,7 @@ internal class ZipArchiveRepositoryImpl @Inject constructor(
                 zipExtractionCache.touch(cached)
                 emit(ZipExtractionState.Completed(cached.absolutePath))
             }
-            return@flow
+            return
         }
 
         var completed: ZipExtractionState.Completed? = null
@@ -143,7 +164,7 @@ internal class ZipArchiveRepositoryImpl @Inject constructor(
             // screens that browse it must still be able to read it.
             zipExtractionCache.prune(exclude = setOf(file.absolutePath) + indexes.keys)
         }
-    }.endingInFailed(entryPath).flowOn(ioDispatcher)
+    }
 
     override fun extractEntryToFolder(
         archivePath: String,
@@ -366,23 +387,35 @@ internal class ZipArchiveRepositoryImpl @Inject constructor(
 
         target.parentFile?.mkdirs()
         var isOpened = false
+        // The entry is written to a temporary file and renamed only when it is complete, so that
+        // a file at the target path is always a finished extraction, also when the copy is still
+        // running or the process died during the copy.
+        var partial: File? = null
         val failure = try {
             val input = readingEntry { archive.reader.getInputStream(header, password) }
             isOpened = true
             try {
+                val temporary = readingEntry {
+                    File.createTempFile(PARTIAL_PREFIX, PARTIAL_SUFFIX, target.absoluteFile.parentFile)
+                }
+                partial = temporary
                 copyWithProgress(
                     input = input,
-                    target = target,
+                    target = temporary,
                     header = header,
                     progressFrom = if (remote) REMOTE_READ_SHARE else 0f,
                 )
+                readingEntry {
+                    if (!temporary.renameTo(target)) {
+                        throw IOException("Could not move the extracted entry to its target path")
+                    }
+                }
             } finally {
                 runCatching { input.close() }
             }
             null
         } catch (failure: EntryIoFailure) {
-            // A half-written file would otherwise be mistaken for a cached extraction.
-            target.delete()
+            partial?.delete()
             if (failure.cause is DiskFullException) {
                 ZipArchiveException.InsufficientStorage(
                     requiredBytes = header.uncompressedSize,
@@ -394,7 +427,7 @@ internal class ZipArchiveRepositoryImpl @Inject constructor(
         } catch (throwable: Throwable) {
             // Cancellation, or a failure thrown by the collector of a progress state. The file is
             // incomplete either way, and the failure is not this flow's to report.
-            target.delete()
+            partial?.delete()
             throw throwable
         }
         // Emitted after the copy so that a collector that stops at Completed keeps the file.
@@ -601,6 +634,8 @@ internal class ZipArchiveRepositoryImpl @Inject constructor(
         const val BUFFER_BYTES = 64 * 1024
         const val REMOTE_READ_SHARE = 0.9f
         const val MAX_OPENED_ARCHIVES = 2
+        const val PARTIAL_PREFIX = ".extracting"
+        const val PARTIAL_SUFFIX = ".part"
 
         /**
          * Failures that come from how the entry is stored, which no password changes.
