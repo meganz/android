@@ -7,6 +7,7 @@ import android.content.Intent
 import android.os.Build
 import android.os.Bundle
 import android.os.Parcelable
+import androidx.activity.compose.ReportDrawnWhen
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
@@ -233,10 +234,13 @@ class MegaActivity : FragmentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         Timber.d("MegaActivity created ${this.hashCode()}")
         val splashScreen = installSplashScreen()
-        var keepSplashScreen by mutableStateOf(true)
+        var isAppStateLoading by mutableStateOf(true)
         super.onCreate(savedInstanceState)
         intentActionHandler.restorePendingDeepLinkFromBundle(savedInstanceState)
-        splashScreen.setKeepOnScreenCondition { keepSplashScreen }
+        // The default exit animation fades the splash screen out over AppLoadingScreen, and the
+        // two partly transparent logos show as a dimmed logo. The screens are identical, so the
+        // splash screen is removed without an animation.
+        splashScreen.setOnExitAnimationListener { it.remove() }
         enableEdgeToEdge()
         lifecycleScope.launch {
             consumeIntentExtras()
@@ -257,9 +261,10 @@ class MegaActivity : FragmentActivity() {
 
             LaunchedEffect(globalState, navGraphState) {
                 if (globalState !is GlobalState.Loading && navGraphState !is NavigationGraphState.Loading) {
-                    keepSplashScreen = false
+                    isAppStateLoading = false
                 }
             }
+            ReportDrawnWhen { !isAppStateLoading }
 
             // Consumed here rather than in a login screen because the post-signup auto-login
             // succeeds while the ConfirmEmail screen is showing, and the prompt must survive
@@ -271,7 +276,11 @@ class MegaActivity : FragmentActivity() {
                 savePasswordCredential(credential)
             }
 
-            if (!keepSplashScreen) {
+            // The system splash screen is not held while the app state loads, because a held
+            // splash screen blocks the first frame and the wait is counted in the start-up time.
+            if (isAppStateLoading) {
+                AppLoadingScreen()
+            } else {
                 val backStack: PendingBackStack<NavKey> =
                     rememberPendingBackStack(HomeScreensNavKey())
 
@@ -427,10 +436,6 @@ class MegaActivity : FragmentActivity() {
                                     loginState.isPendingToShowFragment,
                                     loginViewModel::isPendingToShowFragmentConsumed
                                 ) {
-                                    if (it != LoginScreen.LoginScreen) {
-                                        keepSplashScreen = false
-                                    }
-
                                     when (it) {
                                         LoginScreen.LoginScreen -> navigationHandler.navigate(
                                             LoginNavKey(),
