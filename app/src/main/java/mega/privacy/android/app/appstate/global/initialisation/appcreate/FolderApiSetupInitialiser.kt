@@ -31,6 +31,7 @@ internal class FolderApiSetupInitialiser @Inject constructor(
                 accountAuth = megaApi.accountAuth
             }
             retrySSLerrors(true)
+            httpServerSetLinkTtl(MegaApiJava.LOCAL_LINK_TTL_NEVER)
             downloadMethod = MegaApiJava.TRANSFER_METHOD_AUTO_ALTERNATIVE
             uploadMethod = MegaApiJava.TRANSFER_METHOD_AUTO_ALTERNATIVE
             httpServerSetMaxBufferSize(megaApi.httpServerGetMaxBufferSize())

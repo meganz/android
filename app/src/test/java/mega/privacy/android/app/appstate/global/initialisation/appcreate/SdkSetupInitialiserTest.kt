@@ -48,6 +48,13 @@ class SdkSetupInitialiserTest {
     }
 
     @Test
+    fun `test that invoke stops local links from expiring synchronously`() = runTest {
+        underTest(this).invoke()
+
+        verify(megaApi).httpServerSetLinkTtl(MegaApiJava.LOCAL_LINK_TTL_NEVER)
+    }
+
+    @Test
     fun `test that invoke adds the global listener synchronously`() = runTest {
         underTest(this).invoke()
 

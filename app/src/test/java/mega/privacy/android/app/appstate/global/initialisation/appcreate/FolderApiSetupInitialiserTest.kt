@@ -32,6 +32,13 @@ class FolderApiSetupInitialiserTest {
     }
 
     @Test
+    fun `test that invoke stops local links of the folder api from expiring`() = runTest {
+        underTest()
+
+        verify(megaApiFolder).httpServerSetLinkTtl(MegaApiJava.LOCAL_LINK_TTL_NEVER)
+    }
+
+    @Test
     fun `test that invoke sets the account auth token when logged in`() = runTest {
         whenever(megaApi.isLoggedIn).thenReturn(1)
         whenever(megaApi.accountAuth).thenReturn("auth-token")

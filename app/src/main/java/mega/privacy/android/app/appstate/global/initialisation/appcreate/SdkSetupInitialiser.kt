@@ -42,6 +42,9 @@ internal class SdkSetupInitialiser @Inject constructor(
 
     override suspend operator fun invoke() {
         megaApi.retrySSLerrors(true)
+        // The play queue creates a local link for every item before playback starts, so a link
+        // must not expire while its item is still waiting to play.
+        megaApi.httpServerSetLinkTtl(MegaApiJava.LOCAL_LINK_TTL_NEVER)
         megaApi.downloadMethod = MegaApiJava.TRANSFER_METHOD_AUTO_ALTERNATIVE
         megaApi.uploadMethod = MegaApiJava.TRANSFER_METHOD_AUTO_ALTERNATIVE
         addListeners()
