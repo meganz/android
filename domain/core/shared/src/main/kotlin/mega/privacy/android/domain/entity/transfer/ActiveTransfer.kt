@@ -33,6 +33,12 @@ interface ActiveTransfer : TypedTransfer, AppDataOwner {
     val isCancelled: Boolean
 
     /**
+     * True if the transfer finished with an error. All the bytes can be transferred before the
+     * error, for example when the downloaded file cannot be written to its destination.
+     */
+    val isFailed: Boolean
+
+    /**
      * Name of the file that is being transferred.
      */
     val fileName: String

@@ -47,7 +47,7 @@ internal class ActiveTransferTotalsMapper @Inject constructor(
                             groupId = groupId,
                             totalFiles = activeTransfersFiles.size,
                             finishedFiles = activeTransfersFiles.count { it.isFinished },
-                            completedFiles = activeTransfersFiles.count { it.isFinished && it.transferredBytes == it.totalBytes },
+                            completedFiles = activeTransfersFiles.count { it.isCompleted() },
                             alreadyTransferred = activeTransfersFiles.count { it.isAlreadyTransferred },
                             destination = dest,
                             selectedNames = names,
@@ -75,7 +75,7 @@ internal class ActiveTransferTotalsMapper @Inject constructor(
             pausedFileTransfers = onlyFiles.count { it.isPaused },
             totalFinishedTransfers = transfers.count { it.isFinished },
             totalFinishedFileTransfers = onlyFiles.count { it.isFinished },
-            totalCompletedFileTransfers = onlyFiles.count { it.isFinished && it.transferredBytes == it.totalBytes },
+            totalCompletedFileTransfers = onlyFiles.count { it.isCompleted() },
             totalBytes = onlyFiles.sumOf { it.totalBytes },
             transferredBytes = onlyFiles.sumOf {
                 //if it's finished always totalBytes as it can be cancelled or failed
@@ -86,4 +86,7 @@ internal class ActiveTransferTotalsMapper @Inject constructor(
             actionGroups = actionGroups
         )
     }
+
+    private fun ActiveTransfer.isCompleted() =
+        isFinished && !isFailed && transferredBytes == totalBytes
 }

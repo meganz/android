@@ -86,6 +86,9 @@ data class Transfer(
     override val isCancelled =
         state == TransferState.STATE_CANCELLED
 
+    override val isFailed =
+        state == TransferState.STATE_FAILED
+
     /**
      * true if represents a transfer initiated by the app false if the transfer was initiated by the sdk for children nodes of a folder transfer
      */

@@ -65,6 +65,9 @@ data class CompletedTransfer(
     val isError
         get() = state == TransferState.STATE_FAILED
 
+    override val isFailed
+        get() = isError
+
     /**
      * Whether the transfer was cancelled.
      */

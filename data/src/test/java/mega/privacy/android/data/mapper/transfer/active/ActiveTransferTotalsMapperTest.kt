@@ -134,6 +134,32 @@ class ActiveTransferTotalsMapperTest {
 
     @ParameterizedTest(name = "Transfer Type {0}")
     @EnumSource(TransferType::class)
+    fun `test that mapper does not count a failed transfer as completed when all its bytes were transferred`(
+        transferType: TransferType,
+    ) = runTest {
+        val groupId = 1
+        whenever(transferRepository.getActiveTransferGroupById(groupId)) doReturn ActiveTransferActionGroupImpl(
+            groupId = groupId,
+            transferType = transferType,
+            destination = "destination",
+            startTime = 0L,
+        )
+        val failedTransfer = createEntities(transferType).first { !it.isFolderTransfer }.copy(
+            isFinished = true,
+            state = TransferState.STATE_FAILED,
+            appData = listOf(TransferAppData.TransferGroup(groupId.toLong())),
+        ).let { it.copy(transferredBytes = it.totalBytes) }
+
+        val actual = underTest(transferType, listOf(failedTransfer))
+
+        assertThat(actual.totalCompletedFileTransfers).isEqualTo(0)
+        assertThat(actual.totalFinishedWithErrorsFileTransfers).isEqualTo(1)
+        assertThat(actual.actionGroups.single().completedFiles).isEqualTo(0)
+        assertThat(actual.actionGroups.single().finishedFilesWithErrors).isEqualTo(1)
+    }
+
+    @ParameterizedTest(name = "Transfer Type {0}")
+    @EnumSource(TransferType::class)
     fun `test that mapper returns correct total already transferred files`(transferType: TransferType) =
         runTest {
             val entities = createEntities(transferType)
