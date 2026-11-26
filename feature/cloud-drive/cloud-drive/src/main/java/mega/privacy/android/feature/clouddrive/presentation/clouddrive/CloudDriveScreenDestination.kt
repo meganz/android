@@ -15,6 +15,8 @@ import mega.privacy.android.feature.clouddrive.presentation.folderbrowser.Folder
 import mega.privacy.android.feature.clouddrive.presentation.folderbrowser.FolderBrowserViewModel
 import mega.privacy.android.navigation.contract.NavigationHandler
 import mega.privacy.android.navigation.contract.featureflag.FeatureFlagGate
+import mega.privacy.android.navigation.contract.metadata.buildMetadata
+import mega.privacy.android.navigation.contract.metadata.withMiniAudioPlayer
 import mega.privacy.android.navigation.destination.CloudDriveNavKey
 
 /**
@@ -30,7 +32,9 @@ fun EntryProviderScope<NavKey>.cloudDriveScreen(
     onTransfer: (TransferTriggerEvent) -> Unit,
     setNavigationBarVisibility: (Boolean) -> Unit = { },
 ) {
-    entry<CloudDriveNavKey> { key ->
+    entry<CloudDriveNavKey>(
+        metadata = buildMetadata { withMiniAudioPlayer() }
+    ) { key ->
         val nodeOptionsActionViewModel =
             hiltViewModel<NodeOptionsActionViewModel, NodeOptionsActionViewModel.Factory>(
                 creationCallback = { it.create(key.nodeSourceType) }
