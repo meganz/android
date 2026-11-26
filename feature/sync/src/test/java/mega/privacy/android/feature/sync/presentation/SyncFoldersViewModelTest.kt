@@ -21,6 +21,8 @@ import mega.privacy.android.domain.entity.account.AccountDetail
 import mega.privacy.android.domain.entity.account.AccountLevelDetail
 import mega.privacy.android.domain.entity.node.FolderNode
 import mega.privacy.android.domain.entity.node.NodeId
+import mega.privacy.android.domain.entity.sync.StopBackupFolderAction
+import mega.privacy.android.domain.entity.sync.StopBackupResult
 import mega.privacy.android.domain.entity.sync.SyncType
 import mega.privacy.android.domain.entity.uri.UriPath
 import mega.privacy.android.domain.entity.environment.AppStandbyBucket
@@ -48,8 +50,7 @@ import mega.privacy.android.domain.featuretoggle.ApiFeatures
 import mega.privacy.android.domain.usecase.featureflag.GetFeatureFlagValueUseCase
 import mega.privacy.android.domain.usecase.network.MonitorConnectivityUseCase
 import mega.privacy.android.domain.usecase.node.MonitorNodeUpdatesUseCase
-import mega.privacy.android.domain.usecase.node.MoveDeconfiguredBackupNodesUseCase
-import mega.privacy.android.domain.usecase.node.RemoveDeconfiguredBackupNodesUseCase
+import mega.privacy.android.domain.usecase.sync.StopBackupUseCase
 import mega.privacy.android.feature.sync.domain.entity.FolderPair
 import mega.privacy.android.feature.sync.domain.entity.RemoteFolder
 import mega.privacy.android.feature.sync.domain.entity.StallIssueType
@@ -122,8 +123,7 @@ internal class SyncFoldersViewModelTest {
     private val isStorageOverQuotaUseCase: IsStorageOverQuotaUseCase = mock()
     private val monitorAccountDetailUseCase: MonitorAccountDetailUseCase = mock()
     private val getRootNodeUseCase: GetRootNodeUseCase = mock()
-    private val moveDeconfiguredBackupNodesUseCase: MoveDeconfiguredBackupNodesUseCase = mock()
-    private val removeDeconfiguredBackupNodesUseCase: RemoveDeconfiguredBackupNodesUseCase = mock()
+    private val stopBackupUseCase: StopBackupUseCase = mock()
     private val getCameraUploadsBackupUseCase: GetCameraUploadsBackupUseCase = mock()
     private val getMediaUploadsBackupUseCase: GetMediaUploadsBackupUseCase = mock()
     private val monitorCameraUploadsSettingsActionsUseCase: MonitorCameraUploadsSettingsActionsUseCase =
@@ -247,7 +247,7 @@ internal class SyncFoldersViewModelTest {
             isStorageOverQuotaUseCase,
             monitorAccountDetailUseCase,
             getRootNodeUseCase,
-            moveDeconfiguredBackupNodesUseCase,
+            stopBackupUseCase,
             getNodePathByIdUseCase,
             getCameraUploadsBackupUseCase,
             monitorCameraUploadsStatusInfoUseCase,
@@ -311,14 +311,15 @@ internal class SyncFoldersViewModelTest {
     }
 
     @Test
-    fun `test that confirm the remove action for a Backup with move option removes folder pair and moves remote folder to Cloud Drive`() =
+    fun `test that confirm the remove action for a Backup with move option stops the backup and moves remote folder to Cloud Drive`() =
         runTest {
             val rootFolder: FolderNode = mock {
                 on { id } doReturn NodeId(123456L)
+                on { name } doReturn "Cloud Drive"
             }
             whenever(syncUiItemMapper(folderPairs)).thenReturn(syncUiItems)
             val syncUiItem = syncUiItems.first { it.syncType == SyncType.TYPE_BACKUP }
-            whenever(removeFolderPairUseCase(syncUiItem.id)).thenReturn(Unit)
+            whenever(stopBackupUseCase(any(), any(), any())).thenReturn(StopBackupResult.Moved)
             whenever(getRootNodeUseCase()).thenReturn(rootFolder)
             initViewModel()
             underTest.handleAction(SyncFoldersAction.RemoveFolderClicked(syncUiItem))
@@ -328,20 +329,20 @@ internal class SyncFoldersViewModelTest {
                     selectedFolder = null,
                 )
             )
-            verify(moveDeconfiguredBackupNodesUseCase).invoke(
-                deconfiguredBackupRoot = syncUiItem.megaStorageNodeId,
-                backupDestination = rootFolder.id
+            verify(stopBackupUseCase).invoke(
+                syncId = syncUiItem.id,
+                rootNodeId = syncUiItem.megaStorageNodeId,
+                folderAction = StopBackupFolderAction.MoveTo(rootFolder.id),
             )
-            verify(removeFolderPairUseCase).invoke(folderPairId = syncUiItem.id)
         }
 
     @Test
-    fun `test that confirm the remove action for a Backup with move option removes folder pair and moves remote folder to selected folder`() =
+    fun `test that confirm the remove action for a Backup with move option stops the backup and moves remote folder to selected folder`() =
         runTest {
             val remoteFolder = RemoteFolder(NodeId(123L), "Selected Folder")
             whenever(syncUiItemMapper(folderPairs)).thenReturn(syncUiItems)
             val syncUiItem = syncUiItems.first { it.syncType == SyncType.TYPE_BACKUP }
-            whenever(removeFolderPairUseCase(syncUiItem.id)).thenReturn(Unit)
+            whenever(stopBackupUseCase(any(), any(), any())).thenReturn(StopBackupResult.Moved)
             initViewModel()
             underTest.handleAction(SyncFoldersAction.RemoveFolderClicked(syncUiItem))
             underTest.handleAction(
@@ -351,11 +352,12 @@ internal class SyncFoldersViewModelTest {
                 )
             )
 
-            verify(removeFolderPairUseCase).invoke(folderPairId = syncUiItem.id)
-            verify(moveDeconfiguredBackupNodesUseCase).invoke(
-                deconfiguredBackupRoot = syncUiItem.megaStorageNodeId,
-                backupDestination = remoteFolder.id
+            verify(stopBackupUseCase).invoke(
+                syncId = syncUiItem.id,
+                rootNodeId = syncUiItem.megaStorageNodeId,
+                folderAction = StopBackupFolderAction.MoveTo(remoteFolder.id),
             )
+            verify(clearSelectedMegaFolderUseCase).invoke()
             underTest.uiState.test {
                 val state = awaitItem()
                 assertThat(state.snackbarMessage).isEqualTo(
@@ -373,7 +375,7 @@ internal class SyncFoldersViewModelTest {
             whenever(monitorSelectedMegaFolderUseCase()).thenReturn(selectedMegaFolderFlow)
             whenever(syncUiItemMapper(folderPairs)).thenReturn(syncUiItems)
             val syncUiItem = syncUiItems.first { it.syncType == SyncType.TYPE_BACKUP }
-            whenever(removeFolderPairUseCase(syncUiItem.id)).thenReturn(Unit)
+            whenever(stopBackupUseCase(any(), any(), any())).thenReturn(StopBackupResult.Moved)
             initViewModel()
             underTest.handleAction(SyncFoldersAction.RemoveFolderClicked(syncUiItem))
 
@@ -397,9 +399,10 @@ internal class SyncFoldersViewModelTest {
                 assertThat(moveCompleted.movedFolderName).isEqualTo(remoteFolder.name)
             }
 
-            verify(moveDeconfiguredBackupNodesUseCase).invoke(
-                deconfiguredBackupRoot = syncUiItem.megaStorageNodeId,
-                backupDestination = remoteFolder.id,
+            verify(stopBackupUseCase).invoke(
+                syncId = syncUiItem.id,
+                rootNodeId = syncUiItem.megaStorageNodeId,
+                folderAction = StopBackupFolderAction.MoveTo(remoteFolder.id),
             )
         }
 
@@ -428,11 +431,11 @@ internal class SyncFoldersViewModelTest {
         }
 
     @Test
-    fun `test that confirm the remove action for a Backup with delete option removes folder pair and delete remote folder`() =
+    fun `test that confirm the remove action for a Backup with delete option stops the backup and deletes remote folder`() =
         runTest {
             whenever(syncUiItemMapper(folderPairs)).thenReturn(syncUiItems)
             val syncUiItem = syncUiItems.first { it.syncType == SyncType.TYPE_BACKUP }
-            whenever(removeFolderPairUseCase(syncUiItem.id)).thenReturn(Unit)
+            whenever(stopBackupUseCase(any(), any(), any())).thenReturn(StopBackupResult.Deleted)
             initViewModel()
             underTest.handleAction(SyncFoldersAction.RemoveFolderClicked(syncUiItem))
             underTest.handleAction(
@@ -442,9 +445,10 @@ internal class SyncFoldersViewModelTest {
                 )
             )
 
-            verify(removeFolderPairUseCase).invoke(folderPairId = syncUiItem.id)
-            verify(removeDeconfiguredBackupNodesUseCase).invoke(
-                deconfiguredBackupRoot = syncUiItem.megaStorageNodeId,
+            verify(stopBackupUseCase).invoke(
+                syncId = syncUiItem.id,
+                rootNodeId = syncUiItem.megaStorageNodeId,
+                folderAction = StopBackupFolderAction.Delete,
             )
             underTest.uiState.test {
                 val state = awaitItem()
@@ -452,6 +456,80 @@ internal class SyncFoldersViewModelTest {
                     sharedResR.string.sync_snackbar_message_confirm_backup_deleted,
                 )
                 assertThat(state.movedFolderName).isEqualTo(null)
+            }
+        }
+
+    @Test
+    fun `test that confirm the remove action for a Backup keeps the selected folder when the destination has the same name`() =
+        runTest {
+            whenever(syncUiItemMapper(folderPairs)).thenReturn(syncUiItems)
+            val syncUiItem = syncUiItems.first { it.syncType == SyncType.TYPE_BACKUP }
+            whenever(stopBackupUseCase(any(), any(), any()))
+                .thenReturn(StopBackupResult.DestinationHasSameName)
+            initViewModel()
+            underTest.handleAction(SyncFoldersAction.RemoveFolderClicked(syncUiItem))
+            underTest.handleAction(
+                SyncFoldersAction.OnRemoveBackupFolderDialogConfirmed(
+                    stopBackupOption = StopBackupOption.MOVE,
+                    selectedFolder = RemoteFolder(NodeId(123L), "Selected Folder"),
+                )
+            )
+
+            underTest.uiState.test {
+                val state = awaitItem()
+                assertThat(state.snackbarMessage).isEqualTo(
+                    sharedResR.string.create_new_folder_dialog_error_existing_folder,
+                )
+                assertThat(state.showConfirmRemoveSyncFolderDialog).isFalse()
+                assertThat(state.syncUiItemToRemove).isNull()
+            }
+            verify(clearSelectedMegaFolderUseCase, never()).invoke()
+        }
+
+    @Test
+    fun `test that confirm the remove action for a Backup shows backup stopped when the folder change fails`() =
+        runTest {
+            whenever(syncUiItemMapper(folderPairs)).thenReturn(syncUiItems)
+            val syncUiItem = syncUiItems.first { it.syncType == SyncType.TYPE_BACKUP }
+            whenever(stopBackupUseCase(any(), any(), any())).thenReturn(StopBackupResult.Stopped)
+            initViewModel()
+            underTest.handleAction(SyncFoldersAction.RemoveFolderClicked(syncUiItem))
+            underTest.handleAction(
+                SyncFoldersAction.OnRemoveBackupFolderDialogConfirmed(
+                    stopBackupOption = StopBackupOption.DELETE,
+                    selectedFolder = null,
+                )
+            )
+
+            underTest.uiState.test {
+                val state = awaitItem()
+                assertThat(state.snackbarMessage).isEqualTo(
+                    sharedResR.string.sync_snackbar_message_confirm_backup_stopped,
+                )
+                assertThat(state.showConfirmRemoveSyncFolderDialog).isFalse()
+                assertThat(state.syncUiItemToRemove).isNull()
+            }
+            verify(clearSelectedMegaFolderUseCase).invoke()
+        }
+
+    @Test
+    fun `test that confirm the remove action for a Backup with move option does nothing when there is no destination`() =
+        runTest {
+            whenever(syncUiItemMapper(folderPairs)).thenReturn(syncUiItems)
+            val syncUiItem = syncUiItems.first { it.syncType == SyncType.TYPE_BACKUP }
+            whenever(getRootNodeUseCase()).thenReturn(null)
+            initViewModel()
+            underTest.handleAction(SyncFoldersAction.RemoveFolderClicked(syncUiItem))
+            underTest.handleAction(
+                SyncFoldersAction.OnRemoveBackupFolderDialogConfirmed(
+                    stopBackupOption = StopBackupOption.MOVE,
+                    selectedFolder = null,
+                )
+            )
+
+            verifyNoInteractions(stopBackupUseCase)
+            underTest.uiState.test {
+                assertThat(awaitItem().syncUiItemToRemove).isEqualTo(syncUiItem)
             }
         }
 
@@ -1310,8 +1388,7 @@ internal class SyncFoldersViewModelTest {
             isStorageOverQuotaUseCase = isStorageOverQuotaUseCase,
             monitorAccountDetailUseCase = monitorAccountDetailUseCase,
             getRootNodeUseCase = getRootNodeUseCase,
-            moveDeconfiguredBackupNodesUseCase = moveDeconfiguredBackupNodesUseCase,
-            removeDeconfiguredBackupNodesUseCase = removeDeconfiguredBackupNodesUseCase,
+            stopBackupUseCase = stopBackupUseCase,
             getCameraUploadsBackupUseCase = getCameraUploadsBackupUseCase,
             getMediaUploadsBackupUseCase = getMediaUploadsBackupUseCase,
             monitorCameraUploadsSettingsActionsUseCase = monitorCameraUploadsSettingsActionsUseCase,

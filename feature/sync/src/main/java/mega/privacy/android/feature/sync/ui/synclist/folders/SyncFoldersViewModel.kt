@@ -24,7 +24,8 @@ import kotlinx.coroutines.withTimeoutOrNull
 import mega.privacy.android.domain.entity.backup.Backup
 import mega.privacy.android.domain.entity.backup.BackupInfoType
 import mega.privacy.android.domain.entity.camerauploads.CameraUploadsStatusInfo
-import mega.privacy.android.domain.exception.ResourceAlreadyExistsMegaException
+import mega.privacy.android.domain.entity.sync.StopBackupFolderAction
+import mega.privacy.android.domain.entity.sync.StopBackupResult
 import mega.privacy.android.domain.usecase.GetCompleteFolderInfoUseCase
 import mega.privacy.android.domain.usecase.GetNodeByIdUseCase
 import mega.privacy.android.domain.usecase.GetNodePathByIdUseCase
@@ -48,8 +49,8 @@ import mega.privacy.android.domain.featuretoggle.ApiFeatures
 import mega.privacy.android.domain.usecase.featureflag.GetFeatureFlagValueUseCase
 import mega.privacy.android.domain.usecase.network.MonitorConnectivityUseCase
 import mega.privacy.android.domain.usecase.node.MonitorNodeUpdatesUseCase
-import mega.privacy.android.domain.usecase.node.MoveDeconfiguredBackupNodesUseCase
-import mega.privacy.android.domain.usecase.node.RemoveDeconfiguredBackupNodesUseCase
+import mega.privacy.android.domain.usecase.sync.StopBackupUseCase
+import mega.privacy.android.feature.sync.domain.entity.RemoteFolder
 import mega.privacy.android.feature.sync.domain.entity.SyncStatus
 import mega.privacy.android.feature.sync.domain.entity.progress.SyncPauseAction
 import mega.privacy.android.feature.sync.domain.usecase.progress.MonitorSyncCardProgressUseCase
@@ -95,8 +96,7 @@ internal class SyncFoldersViewModel @Inject constructor(
     private val isStorageOverQuotaUseCase: IsStorageOverQuotaUseCase,
     private val monitorAccountDetailUseCase: MonitorAccountDetailUseCase,
     private val getRootNodeUseCase: GetRootNodeUseCase,
-    private val moveDeconfiguredBackupNodesUseCase: MoveDeconfiguredBackupNodesUseCase,
-    private val removeDeconfiguredBackupNodesUseCase: RemoveDeconfiguredBackupNodesUseCase,
+    private val stopBackupUseCase: StopBackupUseCase,
     private val getCameraUploadsBackupUseCase: GetCameraUploadsBackupUseCase,
     private val getMediaUploadsBackupUseCase: GetMediaUploadsBackupUseCase,
     private val monitorCameraUploadsSettingsActionsUseCase: MonitorCameraUploadsSettingsActionsUseCase,
@@ -401,74 +401,9 @@ internal class SyncFoldersViewModel @Inject constructor(
 
             is SyncFoldersAction.OnRemoveBackupFolderDialogConfirmed -> {
                 viewModelScope.launch {
-                    Timber.d("Sync Ui Item to remove: ${uiState.value.syncUiItemToRemove?.id}")
-                    uiState.value.syncUiItemToRemove?.let { syncUiItemToRemove ->
-                        syncUiItemToRemove.apply {
-                            runCatching {
-                                when (action.stopBackupOption) {
-                                    StopBackupOption.MOVE -> {
-                                        val destinationFolderId =
-                                            action.selectedFolder?.id ?: getRootNodeUseCase()?.id
-                                        val destinationFolderName = action.selectedFolder?.name
-                                            ?: getRootNodeUseCase()?.name
-                                        destinationFolderId?.let { folderId ->
-                                            Timber.d("Moving deconfigured backup nodes to folder with id: $folderId")
-                                            moveDeconfiguredBackupNodesUseCase(
-                                                deconfiguredBackupRoot = megaStorageNodeId,
-                                                backupDestination = folderId,
-                                            )
-                                            removeFolderPairUseCase(syncUiItemToRemove.id)
-                                            clearSelectedMegaFolderUseCase()
-                                            _uiState.update { state ->
-                                                state.copy(
-                                                    snackbarMessage = sharedResR.string.sync_snackbar_message_confirm_backup_moved,
-                                                    showConfirmRemoveSyncFolderDialog = false,
-                                                    syncUiItemToRemove = null,
-                                                    movedFolderName = destinationFolderName ?: ""
-                                                )
-                                            }
-                                        }
-                                    }
-
-                                    StopBackupOption.DELETE -> {
-                                        removeDeconfiguredBackupNodesUseCase(
-                                            deconfiguredBackupRoot = megaStorageNodeId,
-                                        )
-                                        removeFolderPairUseCase(syncUiItemToRemove.id)
-                                        clearSelectedMegaFolderUseCase()
-                                        _uiState.update { state ->
-                                            state.copy(
-                                                snackbarMessage = sharedResR.string.sync_snackbar_message_confirm_backup_deleted,
-                                                showConfirmRemoveSyncFolderDialog = false,
-                                                syncUiItemToRemove = null
-                                            )
-                                        }
-                                    }
-                                }
-                            }.onFailure {
-                                if (it is ResourceAlreadyExistsMegaException) {
-                                    _uiState.update { state ->
-                                        state.copy(
-                                            snackbarMessage = sharedResR.string.create_new_folder_dialog_error_existing_folder,
-                                            showConfirmRemoveSyncFolderDialog = false,
-                                            syncUiItemToRemove = null
-                                        )
-                                    }
-                                } else {
-                                    removeFolderPairUseCase(syncUiItemToRemove.id)
-                                    clearSelectedMegaFolderUseCase()
-                                    _uiState.update { state ->
-                                        state.copy(
-                                            snackbarMessage = sharedResR.string.sync_snackbar_message_confirm_backup_stopped,
-                                            showConfirmRemoveSyncFolderDialog = false,
-                                            syncUiItemToRemove = null
-                                        )
-                                    }
-                                    Timber.e(it)
-                                }
-                            }
-                        }
-                    }
+                    val syncUiItemToRemove = uiState.value.syncUiItemToRemove ?: return@launch
+                    runCatching { stopBackup(syncUiItemToRemove, action) }
+                        .onFailure { Timber.e(it) }
                 }
             }
 
@@ -587,6 +522,43 @@ internal class SyncFoldersViewModel @Inject constructor(
         } else {
             resumeSyncUseCase(syncUiItem.id)
             setUserPausedSyncsUseCase(syncUiItem.id, false)
+        }
+    }
+
+    private suspend fun stopBackup(
+        syncUiItem: SyncUiItem,
+        action: SyncFoldersAction.OnRemoveBackupFolderDialogConfirmed,
+    ) {
+        val destination = when (action.stopBackupOption) {
+            StopBackupOption.MOVE -> action.selectedFolder
+                ?: getRootNodeUseCase()?.let { RemoteFolder(id = it.id, name = it.name) }
+                ?: return
+
+            StopBackupOption.DELETE -> null
+        }
+        val result = stopBackupUseCase(
+            syncId = syncUiItem.id,
+            rootNodeId = syncUiItem.megaStorageNodeId,
+            folderAction = destination?.let { StopBackupFolderAction.MoveTo(it.id) }
+                ?: StopBackupFolderAction.Delete,
+        )
+        if (result != StopBackupResult.DestinationHasSameName) clearSelectedMegaFolderUseCase()
+        _uiState.update { state ->
+            state.copy(
+                snackbarMessage = when (result) {
+                    StopBackupResult.Moved -> sharedResR.string.sync_snackbar_message_confirm_backup_moved
+                    StopBackupResult.Deleted -> sharedResR.string.sync_snackbar_message_confirm_backup_deleted
+                    StopBackupResult.DestinationHasSameName -> sharedResR.string.create_new_folder_dialog_error_existing_folder
+                    StopBackupResult.Stopped -> sharedResR.string.sync_snackbar_message_confirm_backup_stopped
+                },
+                showConfirmRemoveSyncFolderDialog = false,
+                syncUiItemToRemove = null,
+                movedFolderName = if (result == StopBackupResult.Moved) {
+                    destination?.name.orEmpty()
+                } else {
+                    state.movedFolderName
+                },
+            )
         }
     }
 
