@@ -24,8 +24,6 @@ import mega.privacy.android.domain.entity.shares.AccessPermission
  * @property downloadEvent Downloads the versions with the given ids
  * @property messageEvent Shows a message
  * @property finishEvent Closes the screen
- * @property deleteHistoryResultEvent Closes the screen with a result that asks the caller to delete
- * the version history of the file with the given id
  */
 data class VersionsFileUiState(
     val isLoading: Boolean = true,
@@ -47,7 +45,6 @@ data class VersionsFileUiState(
     val downloadEvent: StateEventWithContent<List<NodeId>> = consumed(),
     val messageEvent: StateEventWithContent<VersionsMessage> = consumed(),
     val finishEvent: StateEvent = consumed,
-    val deleteHistoryResultEvent: StateEventWithContent<NodeId> = consumed(),
 ) {
     /**
      * True when the user has full access or owns the node

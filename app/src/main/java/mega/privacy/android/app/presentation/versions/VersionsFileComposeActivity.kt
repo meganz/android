@@ -15,21 +15,19 @@ import dagger.hilt.android.AndroidEntryPoint
 import mega.android.core.ui.components.LocalSnackBarHostState
 import mega.android.core.ui.theme.AndroidTheme
 import mega.privacy.android.app.activities.PasscodeActivity
-import mega.privacy.android.app.presentation.versions.VersionsFileResultKeys.KEY_DELETE_NODE_HANDLE
-import mega.privacy.android.app.presentation.versions.VersionsFileResultKeys.KEY_DELETE_VERSION_HISTORY
 import mega.privacy.android.app.presentation.versions.opener.VersionFileOpener
 import mega.privacy.android.app.presentation.versions.view.VersionsFileScreen
 import mega.privacy.android.app.utils.Constants
 import mega.privacy.android.core.sharedcomponents.extension.isDarkMode
 import mega.privacy.android.domain.entity.ThemeMode
-import mega.privacy.android.domain.entity.node.NodeId
 import mega.privacy.android.domain.usecase.MonitorThemeModeUseCase
 import javax.inject.Inject
 
 /**
  * Compose implementation of the file versions screen. It takes the same [Constants.HANDLE] extra
- * and returns the same result as the legacy versions screen, so that the callers can open one of
- * the two screens with the same result handling.
+ * as the legacy versions screen. The screen deletes the version history (the previous versions
+ * of the file) itself and does not return a result, because a caller that opens the screen
+ * without a result launcher never receives the result, and the versions are then not deleted.
  */
 @AndroidEntryPoint
 class VersionsFileComposeActivity : PasscodeActivity() {
@@ -63,21 +61,10 @@ class VersionsFileComposeActivity : PasscodeActivity() {
                         versionFileOpener = versionFileOpener,
                         onBackPressed = onBackPressedDispatcher::onBackPressed,
                         onFinish = ::finish,
-                        onDeleteHistoryResult = ::finishWithDeleteHistoryResult,
                     )
                 }
             }
         }
-    }
-
-    private fun finishWithDeleteHistoryResult(nodeId: NodeId) {
-        setResult(
-            RESULT_OK,
-            Intent()
-                .putExtra(KEY_DELETE_VERSION_HISTORY, true)
-                .putExtra(KEY_DELETE_NODE_HANDLE, nodeId.longValue),
-        )
-        finish()
     }
 
     companion object {

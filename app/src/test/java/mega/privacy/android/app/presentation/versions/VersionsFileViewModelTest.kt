@@ -2,13 +2,19 @@ package mega.privacy.android.app.presentation.versions
 
 import app.cash.turbine.test
 import com.google.common.truth.Truth.assertThat
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.runTest
 import mega.privacy.android.app.presentation.versions.VersionsFileViewModel
+import mega.privacy.android.core.nodecomponents.mapper.message.NodeVersionHistoryRemoveMessageMapper
 import mega.privacy.android.core.test.extension.CoroutineMainDispatcherExtension
 import mega.privacy.android.domain.entity.node.NodeContentUri
+import mega.privacy.android.domain.entity.node.NodeId
+import mega.privacy.android.domain.usecase.filenode.DeleteNodeVersionsUseCase
 import mega.privacy.android.domain.usecase.node.GetNodeContentUriByHandleUseCase
 import mega.privacy.android.domain.usecase.node.IsNodeInBackupsUseCase
+import mega.privacy.android.navigation.contract.queue.snackbar.SnackbarEventQueue
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.TestInstance
@@ -18,8 +24,10 @@ import org.junit.jupiter.params.provider.Arguments
 import org.junit.jupiter.params.provider.MethodSource
 import org.junit.jupiter.params.provider.ValueSource
 import org.mockito.kotlin.any
+import org.mockito.kotlin.doThrow
 import org.mockito.kotlin.mock
 import org.mockito.kotlin.reset
+import org.mockito.kotlin.stub
 import org.mockito.kotlin.verify
 import org.mockito.kotlin.verifyNoInteractions
 import org.mockito.kotlin.whenever
@@ -37,14 +45,27 @@ class VersionsFileViewModelTest {
 
     private val isNodeInBackupsUseCase = mock<IsNodeInBackupsUseCase>()
     private val getNodeContentUriByHandleUseCase = mock<GetNodeContentUriByHandleUseCase>()
+    private val deleteNodeVersionsUseCase = mock<DeleteNodeVersionsUseCase>()
+    private val versionHistoryRemoveMessageMapper = mock<NodeVersionHistoryRemoveMessageMapper>()
+    private val snackbarEventQueue = mock<SnackbarEventQueue>()
 
     @BeforeEach
     fun reset() {
         underTest = VersionsFileViewModel(
             isNodeInBackupsUseCase = isNodeInBackupsUseCase,
-            getNodeContentUriByHandleUseCase = getNodeContentUriByHandleUseCase
+            getNodeContentUriByHandleUseCase = getNodeContentUriByHandleUseCase,
+            deleteNodeVersionsUseCase = deleteNodeVersionsUseCase,
+            versionHistoryRemoveMessageMapper = versionHistoryRemoveMessageMapper,
+            snackbarEventQueue = snackbarEventQueue,
+            applicationScope = CoroutineScope(UnconfinedTestDispatcher()),
         )
-        reset(isNodeInBackupsUseCase, getNodeContentUriByHandleUseCase)
+        reset(
+            isNodeInBackupsUseCase,
+            getNodeContentUriByHandleUseCase,
+            deleteNodeVersionsUseCase,
+            versionHistoryRemoveMessageMapper,
+            snackbarEventQueue,
+        )
     }
 
     @Test
@@ -189,4 +210,33 @@ class VersionsFileViewModelTest {
             assertThat(actual).isEqualTo(expectedContentUri)
             verify(getNodeContentUriByHandleUseCase).invoke(paramHandle)
         }
+
+    @Test
+    fun `test that deleteVersionHistory deletes the versions and queues the success message`() =
+        runTest {
+            whenever(versionHistoryRemoveMessageMapper(null)).thenReturn(SUCCESS_MESSAGE)
+
+            underTest.deleteVersionHistory(NODE_HANDLE)
+
+            verify(deleteNodeVersionsUseCase).invoke(NodeId(NODE_HANDLE))
+            verify(snackbarEventQueue).queueMessage(SUCCESS_MESSAGE)
+        }
+
+    @Test
+    fun `test that deleteVersionHistory queues the error message when the deletion fails`() =
+        runTest {
+            val error = RuntimeException("delete failed")
+            deleteNodeVersionsUseCase.stub { onBlocking { invoke(any()) } doThrow error }
+            whenever(versionHistoryRemoveMessageMapper(error)).thenReturn(ERROR_MESSAGE)
+
+            underTest.deleteVersionHistory(NODE_HANDLE)
+
+            verify(snackbarEventQueue).queueMessage(ERROR_MESSAGE)
+        }
+
+    companion object {
+        private const val NODE_HANDLE = 123456L
+        private const val SUCCESS_MESSAGE = "Previous versions deleted"
+        private const val ERROR_MESSAGE = "Previous versions not deleted"
+    }
 }

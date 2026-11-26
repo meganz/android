@@ -81,20 +81,12 @@ class NodeActionHandler(
     private val versionsActivityLauncher =
         (activity as? AppCompatActivity)?.registerForActivityResult(
             VersionsFileActivityContract()
-        ) { result ->
-            result?.let {
-                nodeActionsViewModel.deleteVersionHistory(it)
-            }
-        }
+        ) {}
 
     private val versionsComposeActivityLauncher =
         (activity as? AppCompatActivity)?.registerForActivityResult(
             VersionsFileComposeActivityContract()
-        ) { result ->
-            result?.let {
-                nodeActionsViewModel.deleteVersionHistory(it)
-            }
-        }
+        ) {}
 
     private val shareFolderActivityLauncher =
         (activity as? AppCompatActivity)?.registerForActivityResult(

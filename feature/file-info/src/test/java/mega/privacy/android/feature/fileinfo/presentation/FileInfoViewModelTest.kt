@@ -2,6 +2,7 @@ package mega.privacy.android.feature.fileinfo.presentation
 
 import com.google.common.truth.Truth.assertThat
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.test.advanceUntilIdle
@@ -19,11 +20,13 @@ import mega.privacy.android.domain.entity.StaticImageFileTypeInfo
 import mega.privacy.android.domain.entity.UnknownFileTypeInfo
 import mega.privacy.android.domain.entity.AudioFileTypeInfo
 import mega.privacy.android.domain.entity.VideoFileTypeInfo
+import mega.privacy.android.domain.entity.node.FileNode
 import mega.privacy.android.domain.entity.mediaplayer.AudioMetadata
 import mega.privacy.android.domain.entity.node.NodeChanges
 import mega.privacy.android.domain.entity.node.NodeId
 import mega.privacy.android.domain.entity.node.NodeLocation
 import mega.privacy.android.domain.entity.node.NodeSourceType
+import mega.privacy.android.domain.entity.node.NodeUpdate
 import mega.privacy.android.domain.entity.node.thumbnail.ThumbnailRequest
 import mega.privacy.android.domain.entity.node.TypedFileNode
 import mega.privacy.android.domain.entity.node.TypedFolderNode
@@ -33,11 +36,12 @@ import mega.privacy.android.domain.usecase.GetAddressFromCoordinatesUseCase
 import mega.privacy.android.domain.usecase.GetImageNodeByIdUseCase
 import mega.privacy.android.domain.usecase.GetNodeByIdUseCase
 import mega.privacy.android.domain.usecase.GetNodePathByIdUseCase
-import mega.privacy.android.domain.usecase.MonitorNodeUpdatesById
 import mega.privacy.android.domain.usecase.node.GetAudioMetadataUseCase
 import mega.privacy.android.domain.usecase.node.GetNodeLocationByIdUseCase
 import mega.privacy.android.domain.usecase.node.IsNodeInBackupsUseCase
 import mega.privacy.android.domain.usecase.node.IsNodeInRubbishBinUseCase
+import mega.privacy.android.domain.usecase.node.MonitorNodeUpdatesUseCase
+import mega.privacy.android.domain.usecase.filenode.GetNodeVersionsByHandleUseCase
 import mega.privacy.android.domain.usecase.node.SetNodeDescriptionUseCase
 import mega.privacy.android.domain.usecase.shares.GetContactItemFromInShareFolder
 import mega.privacy.android.domain.usecase.shares.GetNodeAccessPermission
@@ -77,7 +81,7 @@ import kotlin.time.Duration.Companion.seconds
 internal class FileInfoViewModelTest {
 
     private val getNodeByIdUseCase: GetNodeByIdUseCase = mock()
-    private val monitorNodeUpdatesById: MonitorNodeUpdatesById = mock()
+    private val monitorNodeUpdatesUseCase: MonitorNodeUpdatesUseCase = mock()
     private val isNodeInRubbishBinUseCase: IsNodeInRubbishBinUseCase = mock()
     private val isNodeInBackupsUseCase: IsNodeInBackupsUseCase = mock()
     private val getNodeAccessPermission: GetNodeAccessPermission = mock()
@@ -96,6 +100,8 @@ internal class FileInfoViewModelTest {
     private val durationInSecondsTextMapper: DurationInSecondsTextMapper = mock()
     private val nodeDestinationMapper: NodeDestinationMapper = mock()
     private val snackbarEventQueue: SnackbarEventQueue = mock()
+    private val getNodeVersionsByHandleUseCase: GetNodeVersionsByHandleUseCase = mock()
+    private var nodeUpdates = MutableSharedFlow<NodeUpdate>()
 
     private val fileTypeInfo = UnknownFileTypeInfo(mimeType = "image/heic", extension = "heic")
 
@@ -104,7 +110,7 @@ internal class FileInfoViewModelTest {
     private fun initViewModel(nodeHandle: Long = NODE_HANDLE) {
         underTest = FileInfoViewModel(
             getNodeByIdUseCase = getNodeByIdUseCase,
-            monitorNodeUpdatesById = monitorNodeUpdatesById,
+            monitorNodeUpdatesUseCase = monitorNodeUpdatesUseCase,
             isNodeInRubbishBinUseCase = isNodeInRubbishBinUseCase,
             isNodeInBackupsUseCase = isNodeInBackupsUseCase,
             getNodeAccessPermission = getNodeAccessPermission,
@@ -123,6 +129,7 @@ internal class FileInfoViewModelTest {
             durationInSecondsTextMapper = durationInSecondsTextMapper,
             nodeDestinationMapper = nodeDestinationMapper,
             snackbarEventQueue = snackbarEventQueue,
+            getNodeVersionsByHandleUseCase = getNodeVersionsByHandleUseCase,
             nodeHandle = nodeHandle,
         )
     }
@@ -131,7 +138,7 @@ internal class FileInfoViewModelTest {
     fun resetMocks() {
         Mockito.reset(
             getNodeByIdUseCase,
-            monitorNodeUpdatesById,
+            monitorNodeUpdatesUseCase,
             isNodeInRubbishBinUseCase,
             isNodeInBackupsUseCase,
             getNodeAccessPermission,
@@ -150,8 +157,10 @@ internal class FileInfoViewModelTest {
             durationInSecondsTextMapper,
             nodeDestinationMapper,
             snackbarEventQueue,
+            getNodeVersionsByHandleUseCase,
         )
-        whenever(monitorNodeUpdatesById(any())).thenReturn(emptyFlow())
+        nodeUpdates = MutableSharedFlow()
+        whenever(monitorNodeUpdatesUseCase()).thenReturn(emptyFlow())
         whenever(fileTypeIconMapper(any(), any())).thenReturn(FILE_ICON_RES)
         wheneverBlocking { getFolderTreeInfo(any()) } doReturn FolderTreeInfo(
             numberOfFiles = 0,
@@ -195,6 +204,26 @@ internal class FileInfoViewModelTest {
         on { description } doReturn null
         on { tags } doReturn null
         on { isTakenDown } doReturn false
+    }
+
+    private fun mockFileVersion(handle: Long, parentHandle: Long): FileNode = mock {
+        on { id } doReturn NodeId(handle)
+        on { parentId } doReturn NodeId(parentHandle)
+    }
+
+    /**
+     * Stubs a file whose previous versions are [previousVersions]. The second load returns the
+     * file without previous versions.
+     */
+    private suspend fun stubFileWithVersions(vararg previousVersions: FileNode) {
+        val current = mockFileNode(versionCount = previousVersions.size + 1)
+        val withoutVersions = mockFileNode(versionCount = 1)
+        whenever(monitorNodeUpdatesUseCase()).thenReturn(nodeUpdates)
+        whenever(getNodeByIdUseCase(NodeId(NODE_HANDLE)))
+            .thenReturn(current)
+            .thenReturn(withoutVersions)
+        whenever(getNodeVersionsByHandleUseCase(NodeId(NODE_HANDLE)))
+            .thenReturn(listOf(current) + previousVersions)
     }
 
     private fun mockImageNode(
@@ -300,8 +329,8 @@ internal class FileInfoViewModelTest {
     fun `test that a node update re-fetches node info`() = runTest {
         val oldNode = mockFileNode(name = "old.txt")
         val newNode = mockFileNode(name = "new.txt")
-        whenever(monitorNodeUpdatesById(NodeId(NODE_HANDLE)))
-            .thenReturn(flowOf(listOf(NodeChanges.Name)))
+        whenever(monitorNodeUpdatesUseCase())
+            .thenReturn(flowOf(NodeUpdate(mapOf(newNode to listOf(NodeChanges.Name)))))
         whenever(getNodeByIdUseCase(NodeId(NODE_HANDLE)))
             .thenReturn(oldNode)
             .thenReturn(newNode)
@@ -311,6 +340,66 @@ internal class FileInfoViewModelTest {
 
         verify(getNodeByIdUseCase, times(2)).invoke(NodeId(NODE_HANDLE))
         assertThat(underTest.uiState.value.title).isEqualTo("new.txt")
+    }
+
+    @Test
+    fun `test that a removed previous version re-fetches node info when the file has no update`() =
+        runTest {
+            val previousVersion = mockFileVersion(OTHER_HANDLE, parentHandle = NODE_HANDLE)
+            stubFileWithVersions(previousVersion)
+
+            initViewModel()
+            advanceUntilIdle()
+            nodeUpdates.emit(NodeUpdate(mapOf(previousVersion to listOf(NodeChanges.Remove))))
+            advanceUntilIdle()
+
+            verify(getNodeByIdUseCase, times(2)).invoke(NodeId(NODE_HANDLE))
+            assertThat(underTest.uiState.value.versionCount).isEqualTo(1)
+        }
+
+    @Test
+    fun `test that a removed older previous version re-fetches node info when the file has no update`() =
+        runTest {
+            val newerVersion = mockFileVersion(OTHER_HANDLE, parentHandle = NODE_HANDLE)
+            val olderVersion = mockFileVersion(OTHER_HANDLE + 1, parentHandle = OTHER_HANDLE)
+            stubFileWithVersions(newerVersion, olderVersion)
+
+            initViewModel()
+            advanceUntilIdle()
+            nodeUpdates.emit(NodeUpdate(mapOf(olderVersion to listOf(NodeChanges.Remove))))
+            advanceUntilIdle()
+
+            verify(getNodeByIdUseCase, times(2)).invoke(NodeId(NODE_HANDLE))
+        }
+
+    @Test
+    fun `test that a previous version change that is not a removal does not re-fetch node info`() =
+        runTest {
+            val previousVersion = mockFileVersion(OTHER_HANDLE, parentHandle = NODE_HANDLE)
+            stubFileWithVersions(previousVersion)
+
+            initViewModel()
+            advanceUntilIdle()
+            nodeUpdates.emit(NodeUpdate(mapOf(previousVersion to listOf(NodeChanges.Attributes))))
+            advanceUntilIdle()
+
+            verify(getNodeByIdUseCase, times(1)).invoke(NodeId(NODE_HANDLE))
+        }
+
+    @Test
+    fun `test that a removed file in a folder does not re-fetch node info`() = runTest {
+        val folder = mockFolderNode()
+        val child = mockFileVersion(OTHER_HANDLE, parentHandle = NODE_HANDLE)
+        whenever(monitorNodeUpdatesUseCase()).thenReturn(nodeUpdates)
+        whenever(getNodeByIdUseCase(NodeId(NODE_HANDLE))).thenReturn(folder)
+
+        initViewModel()
+        advanceUntilIdle()
+        nodeUpdates.emit(NodeUpdate(mapOf(child to listOf(NodeChanges.Remove))))
+        advanceUntilIdle()
+
+        verify(getNodeByIdUseCase, times(1)).invoke(NodeId(NODE_HANDLE))
+        verifyNoInteractions(getNodeVersionsByHandleUseCase)
     }
 
     @Test
@@ -909,8 +998,8 @@ internal class FileInfoViewModelTest {
         val metadata = AudioMetadata(title = "Title", artist = "Artist", album = "Album")
         whenever(getNodeByIdUseCase(NodeId(NODE_HANDLE))).thenReturn(node)
         whenever(getAudioMetadataUseCase(node)).thenReturn(metadata)
-        whenever(monitorNodeUpdatesById(NodeId(NODE_HANDLE)))
-            .thenReturn(flowOf(listOf(NodeChanges.Name)))
+        whenever(monitorNodeUpdatesUseCase())
+            .thenReturn(flowOf(NodeUpdate(mapOf(node to listOf(NodeChanges.Name)))))
 
         initViewModel()
         advanceUntilIdle()
@@ -922,6 +1011,7 @@ internal class FileInfoViewModelTest {
 
     private companion object {
         const val NODE_HANDLE = 99113034474275L
+        const val OTHER_HANDLE = 12345678L
         const val FILE_ICON_RES = 12345
         val FILE_TYPE_NAME = LocalizedText.StringRes(54321)
         val AUDIO_TYPE = AudioFileTypeInfo(mimeType = "audio/mpeg", extension = "mp3", duration = 204.seconds)

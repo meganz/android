@@ -47,8 +47,6 @@ import mega.privacy.android.domain.entity.shares.AccessPermission
  * @param versionFileOpener Opens a version in its viewer
  * @param onBackPressed Called when the user leaves the screen with the back button of the top bar
  * @param onFinish Called when the screen must close
- * @param onDeleteHistoryResult Called with the id of the file when the user confirmed the deletion
- * of its version history. The caller must close the screen with the result.
  * @param startDownloadViewModel Starts the download of versions. It is the same download path as
  * the legacy screen, so that the download behaviour does not change.
  */
@@ -58,7 +56,6 @@ fun VersionsFileScreen(
     versionFileOpener: VersionFileOpener,
     onBackPressed: () -> Unit,
     onFinish: () -> Unit,
-    onDeleteHistoryResult: (NodeId) -> Unit,
     @Suppress("DEPRECATION") startDownloadViewModel: StartDownloadViewModel = hiltViewModel(),
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
@@ -110,11 +107,6 @@ fun VersionsFileScreen(
         event = uiState.finishEvent,
         onConsumed = viewModel::onFinishEventConsumed,
         action = onFinish,
-    )
-    EventEffect(
-        event = uiState.deleteHistoryResultEvent,
-        onConsumed = viewModel::onDeleteHistoryResultEventConsumed,
-        action = onDeleteHistoryResult,
     )
 }
 

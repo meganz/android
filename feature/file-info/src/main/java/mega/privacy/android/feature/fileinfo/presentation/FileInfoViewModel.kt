@@ -12,6 +12,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.catch
+import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.update
@@ -23,8 +24,10 @@ import mega.privacy.android.core.nodecomponents.mapper.NodeDestinationMapper
 import mega.privacy.android.domain.entity.AudioFileTypeInfo
 import mega.privacy.android.domain.entity.ImageFileTypeInfo
 import mega.privacy.android.domain.entity.VideoFileTypeInfo
+import mega.privacy.android.domain.entity.node.NodeChanges
 import mega.privacy.android.domain.entity.node.NodeId
 import mega.privacy.android.domain.entity.node.NodeSourceType
+import mega.privacy.android.domain.entity.node.NodeUpdate
 import mega.privacy.android.domain.entity.node.TypedFileNode
 import mega.privacy.android.domain.entity.node.TypedFolderNode
 import mega.privacy.android.domain.entity.node.TypedNode
@@ -38,12 +41,13 @@ import mega.privacy.android.domain.usecase.GetAddressFromCoordinatesUseCase
 import mega.privacy.android.domain.usecase.GetFolderTreeInfo
 import mega.privacy.android.domain.usecase.GetImageNodeByIdUseCase
 import mega.privacy.android.domain.usecase.GetNodeByIdUseCase
+import mega.privacy.android.domain.usecase.filenode.GetNodeVersionsByHandleUseCase
 import mega.privacy.android.domain.usecase.GetNodePathByIdUseCase
-import mega.privacy.android.domain.usecase.MonitorNodeUpdatesById
 import mega.privacy.android.domain.usecase.node.GetAudioMetadataUseCase
 import mega.privacy.android.domain.usecase.node.GetNodeLocationByIdUseCase
 import mega.privacy.android.domain.usecase.node.IsNodeInBackupsUseCase
 import mega.privacy.android.domain.usecase.node.IsNodeInRubbishBinUseCase
+import mega.privacy.android.domain.usecase.node.MonitorNodeUpdatesUseCase
 import mega.privacy.android.domain.usecase.node.SetNodeDescriptionUseCase
 import mega.privacy.android.domain.usecase.shares.GetContactItemFromInShareFolder
 import mega.privacy.android.domain.usecase.shares.GetNodeAccessPermission
@@ -64,7 +68,7 @@ import timber.log.Timber
 @HiltViewModel(assistedFactory = FileInfoViewModel.Factory::class)
 internal class FileInfoViewModel @AssistedInject constructor(
     private val getNodeByIdUseCase: GetNodeByIdUseCase,
-    private val monitorNodeUpdatesById: MonitorNodeUpdatesById,
+    private val monitorNodeUpdatesUseCase: MonitorNodeUpdatesUseCase,
     private val isNodeInRubbishBinUseCase: IsNodeInRubbishBinUseCase,
     private val isNodeInBackupsUseCase: IsNodeInBackupsUseCase,
     private val getNodeAccessPermission: GetNodeAccessPermission,
@@ -83,10 +87,17 @@ internal class FileInfoViewModel @AssistedInject constructor(
     private val durationInSecondsTextMapper: DurationInSecondsTextMapper,
     private val nodeDestinationMapper: NodeDestinationMapper,
     private val snackbarEventQueue: SnackbarEventQueue,
+    private val getNodeVersionsByHandleUseCase: GetNodeVersionsByHandleUseCase,
     @Assisted private val nodeHandle: Long,
 ) : ViewModel() {
 
     private val nodeId = NodeId(nodeHandle)
+
+    /**
+     * The ids of the previous versions of the file, so that [monitorNodeUpdates] can reload the
+     * version count when one of them is removed.
+     */
+    private var previousVersionIds: Set<NodeId> = emptySet()
 
     private val _uiState = MutableStateFlow(FileInfoUiState())
     val uiState: StateFlow<FileInfoUiState> = _uiState.asStateFlow()
@@ -194,6 +205,21 @@ internal class FileInfoViewModel @AssistedInject constructor(
             loadFolderStats(node)
             loadPreview(node)
             loadAudioMetadata(node)
+            loadPreviousVersionIds(node)
+        }
+    }
+
+    private suspend fun loadPreviousVersionIds(node: TypedNode) {
+        previousVersionIds = if (node is TypedFileNode) {
+            runCatching { getNodeVersionsByHandleUseCase(nodeId) }
+                .onFailure { Timber.e(it, "Failed to load the versions of $nodeHandle") }
+                .getOrNull()
+                .orEmpty()
+                .map { it.id }
+                .filterNot { it == nodeId }
+                .toSet()
+        } else {
+            emptySet()
         }
     }
 
@@ -327,7 +353,8 @@ internal class FileInfoViewModel @AssistedInject constructor(
     }
 
     private fun monitorNodeUpdates() {
-        monitorNodeUpdatesById(nodeId)
+        monitorNodeUpdatesUseCase()
+            .filter { it.affectsNode() }
             .catch { Timber.e(it, "Error monitoring node updates for $nodeHandle") }
             .onEach {
                 loadNodeInfo()
@@ -336,6 +363,16 @@ internal class FileInfoViewModel @AssistedInject constructor(
                 loadSharedContacts()
             }
             .launchIn(viewModelScope)
+    }
+
+    /**
+     * True when the update changes the node, or removes a previous version of it. The SDK does
+     * not always send an update for the current version when its previous versions are deleted,
+     * so the version count must also be loaded again when a previous version is removed.
+     */
+    private fun NodeUpdate.affectsNode() = changes.any { (node, nodeChanges) ->
+        node.id == nodeId ||
+                (node.id in previousVersionIds && NodeChanges.Remove in nodeChanges)
     }
 
     private fun List<String>.stripOwnerEmailPrefix(): List<String> {

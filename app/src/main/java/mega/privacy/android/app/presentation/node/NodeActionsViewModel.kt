@@ -18,7 +18,6 @@ import mega.privacy.android.app.presentation.node.model.NodeActionState
 import mega.privacy.android.core.nodecomponents.mapper.NodeContentUriIntentMapper
 import mega.privacy.android.shared.nodes.mapper.message.NodeMoveRequestMessageMapper
 import mega.privacy.android.core.nodecomponents.mapper.message.NodeSendToChatMessageMapper
-import mega.privacy.android.core.nodecomponents.mapper.message.NodeVersionHistoryRemoveMessageMapper
 import mega.privacy.android.core.sharedcomponents.snackbar.SnackBarHandler
 import mega.privacy.android.data.mapper.FileTypeInfoMapper
 import mega.privacy.android.domain.entity.AudioFileTypeInfo
@@ -53,7 +52,6 @@ import mega.privacy.android.domain.usecase.account.SetMoveLatestTargetPathUseCas
 import mega.privacy.android.domain.usecase.chat.AttachMultipleNodesUseCase
 import mega.privacy.android.domain.usecase.chat.Get1On1ChatIdUseCase
 import mega.privacy.android.domain.usecase.featureflag.GetFeatureFlagValueUseCase
-import mega.privacy.android.domain.usecase.filenode.DeleteNodeVersionsUseCase
 import mega.privacy.android.domain.usecase.node.CheckNodesNameCollisionUseCase
 import mega.privacy.android.domain.usecase.node.CopyNodesUseCase
 import mega.privacy.android.domain.usecase.node.GetFileTypeInfoByContentUseCase
@@ -78,10 +76,8 @@ import javax.inject.Inject
  * @property copyNodesUseCase
  * @property setMoveLatestTargetPathUseCase
  * @property setCopyLatestTargetPathUseCase
- * @property deleteNodeVersionsUseCase
  * @property snackBarHandler
  * @property nodeMoveRequestMessageMapper
- * @property versionHistoryRemoveMessageMapper
  * @property checkBackupNodeTypeUseCase
  * @property attachMultipleNodesUseCase
  * @property chatRequestMessageMapper
@@ -97,10 +93,8 @@ class NodeActionsViewModel @Inject constructor(
     private val copyNodesUseCase: CopyNodesUseCase,
     private val setMoveLatestTargetPathUseCase: SetMoveLatestTargetPathUseCase,
     private val setCopyLatestTargetPathUseCase: SetCopyLatestTargetPathUseCase,
-    private val deleteNodeVersionsUseCase: DeleteNodeVersionsUseCase,
     private val snackBarHandler: SnackBarHandler,
     private val nodeMoveRequestMessageMapper: NodeMoveRequestMessageMapper,
-    private val versionHistoryRemoveMessageMapper: NodeVersionHistoryRemoveMessageMapper,
     private val checkBackupNodeTypeUseCase: CheckBackupNodeTypeUseCase,
     private val attachMultipleNodesUseCase: AttachMultipleNodesUseCase,
     private val chatRequestMessageMapper: NodeSendToChatMessageMapper,
@@ -229,18 +223,6 @@ class NodeActionsViewModel @Inject constructor(
      */
     fun markHandleNodeNameCollisionResult() {
         _state.update { it.copy(nodeNameCollisionsResult = consumed()) }
-    }
-
-    /**
-     * Delete version history of selected node
-     */
-    fun deleteVersionHistory(it: Long) = applicationScope.launch {
-        val result = runCatching {
-            deleteNodeVersionsUseCase(NodeId(it))
-        }
-        versionHistoryRemoveMessageMapper(result.exceptionOrNull()).let {
-            snackBarHandler.postSnackbarMessage(it)
-        }
     }
 
     /**

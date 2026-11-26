@@ -16,7 +16,6 @@ import kotlinx.coroutines.test.runTest
 import mega.privacy.android.core.nodecomponents.mapper.NodeContentUriIntentMapper
 import mega.privacy.android.shared.nodes.mapper.message.NodeMoveRequestMessageMapper
 import mega.privacy.android.core.nodecomponents.mapper.message.NodeSendToChatMessageMapper
-import mega.privacy.android.core.nodecomponents.mapper.message.NodeVersionHistoryRemoveMessageMapper
 import mega.privacy.android.core.sharedcomponents.snackbar.SnackBarHandler
 import mega.privacy.android.core.test.extension.CoroutineMainDispatcherExtension
 import mega.privacy.android.data.mapper.FileTypeInfoMapper
@@ -55,7 +54,6 @@ import mega.privacy.android.domain.usecase.account.SetMoveLatestTargetPathUseCas
 import mega.privacy.android.domain.usecase.chat.AttachMultipleNodesUseCase
 import mega.privacy.android.domain.usecase.chat.Get1On1ChatIdUseCase
 import mega.privacy.android.domain.usecase.featureflag.GetFeatureFlagValueUseCase
-import mega.privacy.android.domain.usecase.filenode.DeleteNodeVersionsUseCase
 import mega.privacy.android.domain.usecase.node.CheckNodesNameCollisionUseCase
 import mega.privacy.android.domain.usecase.node.CopyNodesUseCase
 import mega.privacy.android.domain.usecase.node.GetFileTypeInfoByContentUseCase
@@ -77,7 +75,6 @@ import org.junit.jupiter.params.provider.Arguments
 import org.junit.jupiter.params.provider.MethodSource
 import org.junit.jupiter.params.provider.ValueSource
 import org.mockito.kotlin.any
-import org.mockito.kotlin.anyOrNull
 import org.mockito.kotlin.doReturn
 import org.mockito.kotlin.mock
 import org.mockito.kotlin.reset
@@ -101,10 +98,7 @@ class NodeActionsViewModelTest {
     private val copyNodesUseCase = mock<CopyNodesUseCase>()
     private val setCopyLatestTargetPathUseCase = mock<SetCopyLatestTargetPathUseCase>()
     private val setMoveLatestTargetPathUseCase = mock<SetMoveLatestTargetPathUseCase>()
-    private val deleteNodeVersionsUseCase = mock<DeleteNodeVersionsUseCase>()
     private val nodeMoveRequestMessageMapper = mock<NodeMoveRequestMessageMapper>()
-    private val nodeVersionHistoryRemoveMessageMapper =
-        mock<NodeVersionHistoryRemoveMessageMapper>()
     private val snackBarHandler = mock<SnackBarHandler>()
     private val checkBackupNodeTypeUseCase: CheckBackupNodeTypeUseCase = mock()
     private val attachMultipleNodesUseCase: AttachMultipleNodesUseCase = mock()
@@ -136,9 +130,7 @@ class NodeActionsViewModelTest {
             copyNodesUseCase = copyNodesUseCase,
             setMoveLatestTargetPathUseCase = setMoveLatestTargetPathUseCase,
             setCopyLatestTargetPathUseCase = setCopyLatestTargetPathUseCase,
-            deleteNodeVersionsUseCase = deleteNodeVersionsUseCase,
             nodeMoveRequestMessageMapper = nodeMoveRequestMessageMapper,
-            versionHistoryRemoveMessageMapper = nodeVersionHistoryRemoveMessageMapper,
             snackBarHandler = snackBarHandler,
             checkBackupNodeTypeUseCase = checkBackupNodeTypeUseCase,
             attachMultipleNodesUseCase = attachMultipleNodesUseCase,
@@ -174,9 +166,7 @@ class NodeActionsViewModelTest {
             copyNodesUseCase,
             setMoveLatestTargetPathUseCase,
             setCopyLatestTargetPathUseCase,
-            deleteNodeVersionsUseCase,
             nodeMoveRequestMessageMapper,
-            nodeVersionHistoryRemoveMessageMapper,
             snackBarHandler,
             checkBackupNodeTypeUseCase,
             attachMultipleNodesUseCase,
@@ -273,18 +263,6 @@ class NodeActionsViewModelTest {
         viewModel.moveNodes(mapOf(sampleNode.id.longValue to sampleNode.id.longValue))
         verify(setMoveLatestTargetPathUseCase).invoke(sampleNode.id.longValue)
     }
-
-    @Test
-    fun `test that deleteNodeVersionsUseCase is triggered when delete node history is called`() =
-        runTest {
-            whenever(deleteNodeVersionsUseCase(sampleNode.id)).thenReturn(Unit)
-            whenever(nodeVersionHistoryRemoveMessageMapper(anyOrNull())).thenReturn("")
-            initViewModel()
-            viewModel.deleteVersionHistory(sampleNode.id.longValue)
-            verify(deleteNodeVersionsUseCase).invoke(sampleNode.id)
-            verify(nodeVersionHistoryRemoveMessageMapper).invoke(anyOrNull())
-            verify(snackBarHandler).postSnackbarMessage("")
-        }
 
     @Test
     fun `test that copyNodesUseCase is called when copy node method is invoked`() =

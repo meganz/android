@@ -6,7 +6,9 @@ import de.palm.composestateevents.StateEventWithContentTriggered
 import de.palm.composestateevents.consumed
 import de.palm.composestateevents.triggered
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.runTest
 import mega.privacy.android.app.R
 import mega.privacy.android.app.presentation.versions.VersionsFileComposeViewModel.Companion.KEY_CURRENT_NODE_HANDLE
@@ -21,6 +23,7 @@ import mega.privacy.android.app.presentation.versions.model.VersionOptionsVisibi
 import mega.privacy.android.app.presentation.versions.model.VersionsDialogState
 import mega.privacy.android.app.presentation.versions.model.VersionsMessage
 import mega.privacy.android.app.utils.Constants
+import mega.privacy.android.core.nodecomponents.mapper.message.NodeVersionHistoryRemoveMessageMapper
 import mega.privacy.android.core.test.extension.CoroutineMainDispatcherExtension
 import mega.privacy.android.domain.entity.AudioFileTypeInfo
 import mega.privacy.android.domain.entity.FileTypeInfo
@@ -42,6 +45,7 @@ import mega.privacy.android.domain.entity.shares.AccessPermission
 import mega.privacy.android.domain.usecase.GetLocalFileForNodeUseCase
 import mega.privacy.android.domain.usecase.GetNodeByIdUseCase
 import mega.privacy.android.domain.usecase.filenode.DeleteNodeVersionUseCase
+import mega.privacy.android.domain.usecase.filenode.DeleteNodeVersionsUseCase
 import mega.privacy.android.domain.usecase.filenode.GetNodeVersionsByHandleUseCase
 import mega.privacy.android.domain.usecase.filenode.RestoreNodeVersionUseCase
 import mega.privacy.android.domain.usecase.network.IsConnectedToInternetUseCase
@@ -50,6 +54,7 @@ import mega.privacy.android.domain.usecase.node.IsNodeInBackupsUseCase
 import mega.privacy.android.domain.usecase.node.IsNodeInRubbishBinUseCase
 import mega.privacy.android.domain.usecase.node.MonitorNodeUpdatesUseCase
 import mega.privacy.android.domain.usecase.shares.GetNodeAccessPermission
+import mega.privacy.android.navigation.contract.queue.snackbar.SnackbarEventQueue
 import mega.privacy.android.shared.nodes.mapper.FileTypeIconMapper
 import mega.privacy.android.shared.resources.R as sharedR
 import org.junit.jupiter.api.AfterEach
@@ -69,6 +74,7 @@ import org.mockito.kotlin.reset
 import org.mockito.kotlin.stub
 import org.mockito.kotlin.times
 import org.mockito.kotlin.verify
+import org.mockito.kotlin.verifyNoInteractions
 import org.mockito.kotlin.whenever
 import java.io.File
 import kotlin.time.Duration.Companion.seconds
@@ -90,6 +96,9 @@ class VersionsFileComposeViewModelTest {
     private val isConnectedToInternetUseCase = mock<IsConnectedToInternetUseCase>()
     private val getLocalFileForNodeUseCase = mock<GetLocalFileForNodeUseCase>()
     private val getNodeContentUriByHandleUseCase = mock<GetNodeContentUriByHandleUseCase>()
+    private val deleteNodeVersionsUseCase = mock<DeleteNodeVersionsUseCase>()
+    private val versionHistoryRemoveMessageMapper = mock<NodeVersionHistoryRemoveMessageMapper>()
+    private val snackbarEventQueue = mock<SnackbarEventQueue>()
 
     private val nodeUpdates = MutableSharedFlow<NodeUpdate>()
 
@@ -124,6 +133,9 @@ class VersionsFileComposeViewModelTest {
             isConnectedToInternetUseCase,
             getLocalFileForNodeUseCase,
             getNodeContentUriByHandleUseCase,
+            deleteNodeVersionsUseCase,
+            versionHistoryRemoveMessageMapper,
+            snackbarEventQueue,
         )
     }
 
@@ -143,6 +155,10 @@ class VersionsFileComposeViewModelTest {
             versionFileOpenTypeMapper = VersionFileOpenTypeMapper(),
             getLocalFileForNodeUseCase = getLocalFileForNodeUseCase,
             getNodeContentUriByHandleUseCase = getNodeContentUriByHandleUseCase,
+            deleteNodeVersionsUseCase = deleteNodeVersionsUseCase,
+            versionHistoryRemoveMessageMapper = versionHistoryRemoveMessageMapper,
+            snackbarEventQueue = snackbarEventQueue,
+            applicationScope = CoroutineScope(UnconfinedTestDispatcher()),
             savedStateHandle = savedStateHandle,
         )
     }
@@ -1017,19 +1033,49 @@ class VersionsFileComposeViewModelTest {
         }
 
     @Test
-    fun `test that onDeleteHistoryConfirmed emits the result event with the current node`() =
+    fun `test that onDeleteHistoryConfirmed deletes the versions of the current node and finishes`() =
         runTest {
+            whenever(versionHistoryRemoveMessageMapper(null)).thenReturn(DELETE_HISTORY_MESSAGE)
             initViewModel()
 
             underTest.onDeleteHistoryClicked()
             assertThat(state.dialog).isEqualTo(VersionsDialogState.DeleteHistory)
 
             underTest.onDeleteHistoryConfirmed()
-            assertThat(state.dialog).isEqualTo(VersionsDialogState.None)
-            assertThat(state.deleteHistoryResultEvent).isEqualTo(triggered(NodeId(CURRENT)))
 
-            underTest.onDeleteHistoryResultEventConsumed()
-            assertThat(state.deleteHistoryResultEvent).isEqualTo(consumed())
+            assertThat(state.dialog).isEqualTo(VersionsDialogState.None)
+            assertThat(state.finishEvent).isEqualTo(triggered)
+            verify(deleteNodeVersionsUseCase).invoke(NodeId(CURRENT))
+            verify(snackbarEventQueue).queueMessage(DELETE_HISTORY_MESSAGE)
+        }
+
+    @Test
+    fun `test that onDeleteHistoryConfirmed queues the mapped error message when the deletion fails`() =
+        runTest {
+            val error = RuntimeException("delete failed")
+            deleteNodeVersionsUseCase.stub { onBlocking { invoke(any()) } doThrow error }
+            whenever(versionHistoryRemoveMessageMapper(error))
+                .thenReturn(DELETE_HISTORY_ERROR_MESSAGE)
+            initViewModel()
+
+            underTest.onDeleteHistoryClicked()
+            underTest.onDeleteHistoryConfirmed()
+
+            assertThat(state.finishEvent).isEqualTo(triggered)
+            verify(snackbarEventQueue).queueMessage(DELETE_HISTORY_ERROR_MESSAGE)
+        }
+
+    @Test
+    fun `test that onDeleteHistoryConfirmed does not delete or finish when there is no current node`() =
+        runTest {
+            initViewModel(saved = emptyMap())
+
+            underTest.onDeleteHistoryClicked()
+            underTest.onDeleteHistoryConfirmed()
+
+            assertThat(state.dialog).isEqualTo(VersionsDialogState.None)
+            assertThat(state.finishEvent).isNotEqualTo(triggered)
+            verifyNoInteractions(deleteNodeVersionsUseCase, snackbarEventQueue)
         }
 
     @Test
@@ -1074,7 +1120,7 @@ class VersionsFileComposeViewModelTest {
         assertThat(state.totalSize).isEqualTo(1123L)
         underTest.onDeleteHistoryClicked()
         underTest.onDeleteHistoryConfirmed()
-        assertThat(state.deleteHistoryResultEvent).isEqualTo(triggered(NodeId(NEW_CURRENT)))
+        verify(deleteNodeVersionsUseCase).invoke(NodeId(NEW_CURRENT))
     }
 
     @Test
@@ -1442,6 +1488,8 @@ class VersionsFileComposeViewModelTest {
         const val NEW_CURRENT = 4L
         const val UNRELATED = 5L
         const val FOLDER = 10L
+        const val DELETE_HISTORY_MESSAGE = "Previous versions deleted"
+        const val DELETE_HISTORY_ERROR_MESSAGE = "Previous versions not deleted"
         val REMOTE_CONTENT = NodeContentUri.RemoteContentUri("http://127.0.0.1/a", false)
     }
 }

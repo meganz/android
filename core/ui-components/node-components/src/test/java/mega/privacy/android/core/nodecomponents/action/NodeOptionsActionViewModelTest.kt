@@ -33,7 +33,6 @@ import mega.privacy.android.shared.nodes.mapper.message.NodeMoveRequestMessageMa
 import mega.privacy.android.shared.nodes.namecollision.NameCollisionActionResult
 import mega.privacy.android.shared.nodes.namecollision.NameCollisionOutcome
 import mega.privacy.android.core.nodecomponents.mapper.message.NodeSendToChatMessageMapper
-import mega.privacy.android.core.nodecomponents.mapper.message.NodeVersionHistoryRemoveMessageMapper
 import mega.privacy.android.core.nodecomponents.menu.menuaction.CopyMenuAction
 import mega.privacy.android.core.nodecomponents.menu.menuaction.DownloadMenuAction
 import mega.privacy.android.core.nodecomponents.menu.menuaction.HideMenuAction
@@ -101,7 +100,6 @@ import mega.privacy.android.domain.usecase.account.SetMoveLatestTargetPathUseCas
 import mega.privacy.android.domain.usecase.chat.AttachMultipleNodesUseCase
 import mega.privacy.android.domain.usecase.chat.Get1On1ChatIdUseCase
 import mega.privacy.android.domain.usecase.featureflag.GetFeatureFlagValueUseCase
-import mega.privacy.android.domain.usecase.filenode.DeleteNodeVersionsUseCase
 import mega.privacy.android.domain.usecase.node.CheckChatNodesNameCollisionAndCopyUseCase
 import mega.privacy.android.domain.usecase.node.CheckNodesNameCollisionUseCase
 import mega.privacy.android.domain.usecase.node.CopyNodesUseCase
@@ -170,10 +168,7 @@ class NodeOptionsActionViewModelTest {
     private val restoreNodeResultMapper = mock<RestoreNodeResultMapper>()
     private val setCopyLatestTargetPathUseCase = mock<SetCopyLatestTargetPathUseCase>()
     private val setMoveLatestTargetPathUseCase = mock<SetMoveLatestTargetPathUseCase>()
-    private val deleteNodeVersionsUseCase = mock<DeleteNodeVersionsUseCase>()
     private val moveRequestMessageMapper = mock<NodeMoveRequestMessageMapper>()
-    private val nodeVersionHistoryRemoveMessageMapper =
-        mock<NodeVersionHistoryRemoveMessageMapper>()
 
     private val snackbarEventQueue = mock<SnackbarEventQueue>()
     private val checkBackupNodeTypeUseCase: CheckBackupNodeTypeUseCase = mock()
@@ -258,9 +253,7 @@ class NodeOptionsActionViewModelTest {
             restoreNodeResultMapper = restoreNodeResultMapper,
             setMoveLatestTargetPathUseCase = setMoveLatestTargetPathUseCase,
             setCopyLatestTargetPathUseCase = setCopyLatestTargetPathUseCase,
-            deleteNodeVersionsUseCase = deleteNodeVersionsUseCase,
             moveRequestMessageMapper = moveRequestMessageMapper,
-            versionHistoryRemoveMessageMapper = nodeVersionHistoryRemoveMessageMapper,
             snackbarEventQueue = snackbarEventQueue,
             checkBackupNodeTypeUseCase = checkBackupNodeTypeUseCase,
             attachMultipleNodesUseCase = attachMultipleNodesUseCase,
@@ -352,9 +345,7 @@ class NodeOptionsActionViewModelTest {
             restoreNodeResultMapper,
             setCopyLatestTargetPathUseCase,
             setMoveLatestTargetPathUseCase,
-            deleteNodeVersionsUseCase,
             moveRequestMessageMapper,
-            nodeVersionHistoryRemoveMessageMapper,
             snackbarEventQueue,
             checkBackupNodeTypeUseCase,
             attachMultipleNodesUseCase,
@@ -1159,18 +1150,6 @@ class NodeOptionsActionViewModelTest {
     }
 
     @Test
-    fun `test that deleteNodeVersionsUseCase is triggered when delete node history is called`() =
-        runTest {
-            whenever(deleteNodeVersionsUseCase(sampleNode.id)).thenReturn(Unit)
-            whenever(nodeVersionHistoryRemoveMessageMapper(anyOrNull())).thenReturn("")
-            initViewModel()
-            viewModel.deleteVersionHistory(sampleNode.id.longValue)
-            verify(deleteNodeVersionsUseCase).invoke(sampleNode.id)
-            verify(nodeVersionHistoryRemoveMessageMapper).invoke(anyOrNull())
-            //verify(snackBarHandler).postSnackbarMessage("")
-        }
-
-    @Test
     fun `test that copyNodesUseCase is called when copy node method is invoked`() =
         runTest {
             whenever(copyNodesUseCase(emptyMap())).thenThrow(ForeignNodeException())
@@ -1535,9 +1514,7 @@ class NodeOptionsActionViewModelTest {
             restoreNodeResultMapper = restoreNodeResultMapper,
             setMoveLatestTargetPathUseCase = setMoveLatestTargetPathUseCase,
             setCopyLatestTargetPathUseCase = setCopyLatestTargetPathUseCase,
-            deleteNodeVersionsUseCase = deleteNodeVersionsUseCase,
             moveRequestMessageMapper = moveRequestMessageMapper,
-            versionHistoryRemoveMessageMapper = nodeVersionHistoryRemoveMessageMapper,
             checkBackupNodeTypeUseCase = checkBackupNodeTypeUseCase,
             attachMultipleNodesUseCase = attachMultipleNodesUseCase,
             nodeSendToChatMessageMapper = nodeSendToChatMessageMapper,
@@ -1612,9 +1589,7 @@ class NodeOptionsActionViewModelTest {
             restoreNodeResultMapper = restoreNodeResultMapper,
             setMoveLatestTargetPathUseCase = setMoveLatestTargetPathUseCase,
             setCopyLatestTargetPathUseCase = setCopyLatestTargetPathUseCase,
-            deleteNodeVersionsUseCase = deleteNodeVersionsUseCase,
             moveRequestMessageMapper = moveRequestMessageMapper,
-            versionHistoryRemoveMessageMapper = nodeVersionHistoryRemoveMessageMapper,
             checkBackupNodeTypeUseCase = checkBackupNodeTypeUseCase,
             attachMultipleNodesUseCase = attachMultipleNodesUseCase,
             nodeSendToChatMessageMapper = nodeSendToChatMessageMapper,
@@ -1683,9 +1658,7 @@ class NodeOptionsActionViewModelTest {
             restoreNodeResultMapper = restoreNodeResultMapper,
             setMoveLatestTargetPathUseCase = setMoveLatestTargetPathUseCase,
             setCopyLatestTargetPathUseCase = setCopyLatestTargetPathUseCase,
-            deleteNodeVersionsUseCase = deleteNodeVersionsUseCase,
             moveRequestMessageMapper = moveRequestMessageMapper,
-            versionHistoryRemoveMessageMapper = nodeVersionHistoryRemoveMessageMapper,
             checkBackupNodeTypeUseCase = checkBackupNodeTypeUseCase,
             attachMultipleNodesUseCase = attachMultipleNodesUseCase,
             nodeSendToChatMessageMapper = nodeSendToChatMessageMapper,
@@ -1746,9 +1719,7 @@ class NodeOptionsActionViewModelTest {
             restoreNodeResultMapper = restoreNodeResultMapper,
             setMoveLatestTargetPathUseCase = setMoveLatestTargetPathUseCase,
             setCopyLatestTargetPathUseCase = setCopyLatestTargetPathUseCase,
-            deleteNodeVersionsUseCase = deleteNodeVersionsUseCase,
             moveRequestMessageMapper = moveRequestMessageMapper,
-            versionHistoryRemoveMessageMapper = nodeVersionHistoryRemoveMessageMapper,
             checkBackupNodeTypeUseCase = checkBackupNodeTypeUseCase,
             attachMultipleNodesUseCase = attachMultipleNodesUseCase,
             nodeSendToChatMessageMapper = nodeSendToChatMessageMapper,

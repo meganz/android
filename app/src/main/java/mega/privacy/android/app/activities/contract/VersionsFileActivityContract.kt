@@ -7,16 +7,15 @@ import mega.privacy.android.app.main.VersionsFileActivity
 import mega.privacy.android.app.utils.Constants
 
 /**
- * Versions file activity contract
+ * Starts the legacy [VersionsFileActivity] for the file with the input handle. The screen deletes
+ * the previous versions itself, so it has no result.
  */
-class VersionsFileActivityContract :
-    ActivityResultContract<Long, Long?>() {
+class VersionsFileActivityContract : ActivityResultContract<Long, Unit>() {
 
     override fun createIntent(context: Context, input: Long): Intent =
         Intent(context, VersionsFileActivity::class.java).apply {
             putExtra(Constants.HANDLE, input)
         }
 
-    override fun parseResult(resultCode: Int, intent: Intent?): Long? =
-        parseVersionsFileResult(resultCode, intent)
+    override fun parseResult(resultCode: Int, intent: Intent?) = Unit
 }

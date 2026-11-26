@@ -36,7 +36,6 @@ import mega.privacy.android.core.nodecomponents.mapper.NodeSelectionModeActionMa
 import mega.privacy.android.core.nodecomponents.mapper.RestoreNodeResultMapper
 import mega.privacy.android.shared.nodes.mapper.message.NodeMoveRequestMessageMapper
 import mega.privacy.android.core.nodecomponents.mapper.message.NodeSendToChatMessageMapper
-import mega.privacy.android.core.nodecomponents.mapper.message.NodeVersionHistoryRemoveMessageMapper
 import mega.privacy.android.core.nodecomponents.menu.registry.NodeMenuProviderRegistry
 import mega.privacy.android.core.nodecomponents.model.NodeActionState
 import mega.privacy.android.core.nodecomponents.model.NodeSelectionModeMenuItem
@@ -93,7 +92,6 @@ import mega.privacy.android.domain.usecase.account.SetMoveLatestTargetPathUseCas
 import mega.privacy.android.domain.usecase.chat.AttachMultipleNodesUseCase
 import mega.privacy.android.domain.usecase.chat.Get1On1ChatIdUseCase
 import mega.privacy.android.domain.usecase.featureflag.GetFeatureFlagValueUseCase
-import mega.privacy.android.domain.usecase.filenode.DeleteNodeVersionsUseCase
 import mega.privacy.android.domain.usecase.node.CheckChatNodesNameCollisionAndCopyUseCase
 import mega.privacy.android.domain.usecase.node.CheckNodesNameCollisionUseCase
 import mega.privacy.android.domain.usecase.node.CopyNodesUseCase
@@ -133,10 +131,8 @@ import java.io.File
  * @property copyNodesUseCase
  * @property setMoveLatestTargetPathUseCase
  * @property setCopyLatestTargetPathUseCase
- * @property deleteNodeVersionsUseCase
  * @property snackbarEventQueue
  * @property moveRequestMessageMapper
- * @property versionHistoryRemoveMessageMapper
  * @property checkBackupNodeTypeUseCase
  * @property attachMultipleNodesUseCase
  * @property nodeSendToChatMessageMapper
@@ -155,9 +151,7 @@ class NodeOptionsActionViewModel @AssistedInject constructor(
     private val restoreNodeResultMapper: RestoreNodeResultMapper,
     private val setMoveLatestTargetPathUseCase: SetMoveLatestTargetPathUseCase,
     private val setCopyLatestTargetPathUseCase: SetCopyLatestTargetPathUseCase,
-    private val deleteNodeVersionsUseCase: DeleteNodeVersionsUseCase,
     private val moveRequestMessageMapper: NodeMoveRequestMessageMapper,
-    private val versionHistoryRemoveMessageMapper: NodeVersionHistoryRemoveMessageMapper,
     private val checkBackupNodeTypeUseCase: CheckBackupNodeTypeUseCase,
     private val attachMultipleNodesUseCase: AttachMultipleNodesUseCase,
     private val nodeSendToChatMessageMapper: NodeSendToChatMessageMapper,
@@ -616,22 +610,6 @@ class NodeOptionsActionViewModel @AssistedInject constructor(
             // Folder uploads never start from here, so a resolved batch has nothing to upload.
             is NameCollisionOutcome.Resolved -> Unit
         }
-    }
-
-    /**
-     * Delete version history of selected node
-     */
-    fun deleteVersionHistory(nodeId: Long?) = applicationScope.launch {
-        nodeId?.let { long ->
-            val result = runCatching {
-                deleteNodeVersionsUseCase(NodeId(long))
-            }
-            versionHistoryRemoveMessageMapper(result.exceptionOrNull()).let {
-                snackbarEventQueue.queueMessage(it)
-            }
-        }
-
-        dismiss()
     }
 
     /**

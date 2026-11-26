@@ -19,20 +19,21 @@ import mega.privacy.android.navigation.camera.CameraArg
 interface MegaActivityResultContract {
 
     /**
-     * Contract for file version management.
+     * Contract for the legacy file versions screen. The screen deletes the previous versions
+     * itself, so it has no result.
      *
-     * @return [ActivityResultContract] with input type [Long] (file handle) and output type [Long?] (selected version handle)
+     * @return [ActivityResultContract] with input type [Long] (file handle) and no output
      */
-    val versionsFileActivityResultContract: ActivityResultContract<Long, Long?>
+    val versionsFileActivityResultContract: ActivityResultContract<Long, Unit>
 
     /**
-     * Contract for the Compose implementation of the file versions screen. The input and the
-     * output are the same as [versionsFileActivityResultContract].
+     * Contract for the Compose implementation of the file versions screen. The input is the same
+     * as [versionsFileActivityResultContract]. The screen deletes the previous versions itself,
+     * so it has no result.
      *
-     * @return [ActivityResultContract] with input type [Long] (file handle) and output type [Long?]
-     *         (handle of the file whose version history must be deleted)
+     * @return [ActivityResultContract] with input type [Long] (file handle) and no output
      */
-    val versionsFileComposeActivityResultContract: ActivityResultContract<Long, Long?>
+    val versionsFileComposeActivityResultContract: ActivityResultContract<Long, Unit>
 
     /**
      * Contract for selecting destination folder for move operations.

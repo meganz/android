@@ -3,14 +3,21 @@ package mega.privacy.android.app.presentation.versions
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import mega.privacy.android.app.presentation.versions.model.VersionsFileState
+import mega.privacy.android.core.nodecomponents.mapper.message.NodeVersionHistoryRemoveMessageMapper
+import mega.privacy.android.domain.entity.node.NodeId
+import mega.privacy.android.domain.qualifier.ApplicationScope
+import mega.privacy.android.domain.usecase.filenode.DeleteNodeVersionsUseCase
 import mega.privacy.android.domain.usecase.node.GetNodeContentUriByHandleUseCase
 import mega.privacy.android.domain.usecase.node.IsNodeInBackupsUseCase
+import mega.privacy.android.navigation.contract.queue.snackbar.SnackbarEventQueue
+import timber.log.Timber
 import javax.inject.Inject
 
 /**
@@ -22,6 +29,10 @@ import javax.inject.Inject
 class VersionsFileViewModel @Inject constructor(
     private val isNodeInBackupsUseCase: IsNodeInBackupsUseCase,
     private val getNodeContentUriByHandleUseCase: GetNodeContentUriByHandleUseCase,
+    private val deleteNodeVersionsUseCase: DeleteNodeVersionsUseCase,
+    private val versionHistoryRemoveMessageMapper: NodeVersionHistoryRemoveMessageMapper,
+    private val snackbarEventQueue: SnackbarEventQueue,
+    @ApplicationScope private val applicationScope: CoroutineScope,
 ) : ViewModel() {
 
     private val _state = MutableStateFlow(VersionsFileState())
@@ -78,4 +89,20 @@ class VersionsFileViewModel @Inject constructor(
         }
 
     internal suspend fun getNodeContentUri(handle: Long) = getNodeContentUriByHandleUseCase(handle)
+
+    /**
+     * Deletes the previous versions of the file with [nodeHandle]. The deletion runs in the
+     * application scope because the screen closes before the deletion finishes, and
+     * `viewModelScope` would cancel it. The result message goes to [SnackbarEventQueue] so that
+     * the screen shown after this one displays the message.
+     */
+    fun deleteVersionHistory(nodeHandle: Long) {
+        applicationScope.launch {
+            val result = runCatching { deleteNodeVersionsUseCase(NodeId(nodeHandle)) }
+                .onFailure { Timber.e(it, "Failed to delete the version history") }
+            snackbarEventQueue.queueMessage(
+                versionHistoryRemoveMessageMapper(result.exceptionOrNull())
+            )
+        }
+    }
 }

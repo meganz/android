@@ -9,6 +9,7 @@ import de.palm.composestateevents.consumed
 import de.palm.composestateevents.triggered
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
@@ -32,14 +33,17 @@ import mega.privacy.android.app.presentation.versions.model.VersionsFileUiState
 import mega.privacy.android.app.presentation.versions.model.VersionsMessage
 import mega.privacy.android.app.presentation.versions.model.versionOptionsVisibility
 import mega.privacy.android.app.utils.Constants
+import mega.privacy.android.core.nodecomponents.mapper.message.NodeVersionHistoryRemoveMessageMapper
 import mega.privacy.android.domain.entity.node.FileNode
 import mega.privacy.android.domain.entity.node.NodeContentUri
 import mega.privacy.android.domain.entity.node.NodeChanges
 import mega.privacy.android.domain.entity.node.NodeId
 import mega.privacy.android.domain.entity.node.NodeUpdate
+import mega.privacy.android.domain.qualifier.ApplicationScope
 import mega.privacy.android.domain.usecase.GetLocalFileForNodeUseCase
 import mega.privacy.android.domain.usecase.GetNodeByIdUseCase
 import mega.privacy.android.domain.usecase.filenode.DeleteNodeVersionUseCase
+import mega.privacy.android.domain.usecase.filenode.DeleteNodeVersionsUseCase
 import mega.privacy.android.domain.usecase.filenode.GetNodeVersionsByHandleUseCase
 import mega.privacy.android.domain.usecase.filenode.RestoreNodeVersionUseCase
 import mega.privacy.android.domain.usecase.network.IsConnectedToInternetUseCase
@@ -48,6 +52,7 @@ import mega.privacy.android.domain.usecase.node.IsNodeInBackupsUseCase
 import mega.privacy.android.domain.usecase.node.IsNodeInRubbishBinUseCase
 import mega.privacy.android.domain.usecase.node.MonitorNodeUpdatesUseCase
 import mega.privacy.android.domain.usecase.shares.GetNodeAccessPermission
+import mega.privacy.android.navigation.contract.queue.snackbar.SnackbarEventQueue
 import mega.privacy.android.shared.resources.R as sharedR
 import timber.log.Timber
 import javax.inject.Inject
@@ -71,6 +76,10 @@ class VersionsFileComposeViewModel @Inject constructor(
     private val versionFileOpenTypeMapper: VersionFileOpenTypeMapper,
     private val getLocalFileForNodeUseCase: GetLocalFileForNodeUseCase,
     private val getNodeContentUriByHandleUseCase: GetNodeContentUriByHandleUseCase,
+    private val deleteNodeVersionsUseCase: DeleteNodeVersionsUseCase,
+    private val versionHistoryRemoveMessageMapper: NodeVersionHistoryRemoveMessageMapper,
+    private val snackbarEventQueue: SnackbarEventQueue,
+    @ApplicationScope private val applicationScope: CoroutineScope,
     private val savedStateHandle: SavedStateHandle,
 ) : ViewModel() {
 
@@ -598,17 +607,22 @@ class VersionsFileComposeViewModel @Inject constructor(
     }
 
     /**
-     * Closes the screen with a result that asks the caller to delete the version history
+     * Deletes the previous versions of the current file and closes the screen. The deletion runs
+     * in the application scope because the screen closes before the deletion finishes, and
+     * `viewModelScope` would cancel it. The result message goes to [SnackbarEventQueue] so that
+     * the screen shown after this one displays the message.
      */
     fun onDeleteHistoryConfirmed() {
-        val nodeId = currentNodeId
-        updateState { state ->
-            state.copy(
-                dialog = VersionsDialogState.None,
-                deleteHistoryResultEvent = nodeId?.let { triggered(it) }
-                    ?: state.deleteHistoryResultEvent,
+        updateState { it.copy(dialog = VersionsDialogState.None) }
+        val nodeId = currentNodeId ?: return
+        applicationScope.launch {
+            val result = runCatching { deleteNodeVersionsUseCase(nodeId) }
+                .onFailure { Timber.e(it, "Failed to delete the version history") }
+            snackbarEventQueue.queueMessage(
+                versionHistoryRemoveMessageMapper(result.exceptionOrNull())
             )
         }
+        finish()
     }
 
     /**
@@ -644,13 +658,6 @@ class VersionsFileComposeViewModel @Inject constructor(
      */
     fun onFinishEventConsumed() {
         _uiState.update { it.copy(finishEvent = consumed) }
-    }
-
-    /**
-     * Consumes [VersionsFileUiState.deleteHistoryResultEvent]
-     */
-    fun onDeleteHistoryResultEventConsumed() {
-        _uiState.update { it.copy(deleteHistoryResultEvent = consumed()) }
     }
 
     private fun finish() {
