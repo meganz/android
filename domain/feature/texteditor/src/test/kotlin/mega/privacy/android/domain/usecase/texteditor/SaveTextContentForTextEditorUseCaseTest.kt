@@ -18,6 +18,7 @@ import mega.privacy.android.domain.usecase.GetNodeByIdUseCase
 import mega.privacy.android.domain.usecase.GetRootNodeUseCase
 import mega.privacy.android.domain.usecase.cache.GetCacheFileUseCase
 import mega.privacy.android.domain.usecase.mediaplayer.videoplayer.GetNodeAccessUseCase
+import mega.privacy.android.domain.usecase.node.GetParentFolderIdUseCase
 import mega.privacy.android.domain.usecase.node.namecollision.GetNodeNameCollisionRenameNameUseCase
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
@@ -33,6 +34,7 @@ import org.mockito.kotlin.eq
 import org.mockito.kotlin.mock
 import org.mockito.kotlin.never
 import org.mockito.kotlin.reset
+import org.mockito.kotlin.stub
 import org.mockito.kotlin.verify
 import org.mockito.kotlin.verifyNoInteractions
 import org.mockito.kotlin.whenever
@@ -50,6 +52,7 @@ internal class SaveTextContentForTextEditorUseCaseTest {
     private val getCacheFileUseCase: GetCacheFileUseCase = mock()
     private val fileSystemRepository: FileSystemRepository = mock()
     private val getNodeAccessUseCase: GetNodeAccessUseCase = mock()
+    private val getParentFolderIdUseCase: GetParentFolderIdUseCase = mock()
 
     private val underTest = SaveTextContentForTextEditorUseCase(
         ioDispatcher = ioDispatcher,
@@ -59,6 +62,7 @@ internal class SaveTextContentForTextEditorUseCaseTest {
         getCacheFileUseCase = getCacheFileUseCase,
         fileSystemRepository = fileSystemRepository,
         getNodeAccessUseCase = getNodeAccessUseCase,
+        getParentFolderIdUseCase = getParentFolderIdUseCase,
     )
 
     @TempDir
@@ -73,7 +77,11 @@ internal class SaveTextContentForTextEditorUseCaseTest {
             getCacheFileUseCase,
             fileSystemRepository,
             getNodeAccessUseCase,
+            getParentFolderIdUseCase,
         )
+        getParentFolderIdUseCase.stub {
+            onBlocking { invoke(any()) }.thenAnswer { (it.arguments[0] as Node).parentId }
+        }
     }
 
     @Test
@@ -107,6 +115,31 @@ internal class SaveTextContentForTextEditorUseCaseTest {
             .writeTextToPath(tempFile.absolutePath, "content", TextEncoding.Utf8)
         verifyNoInteractions(getNodeNameCollisionRenameNameUseCase)
     }
+
+    @Test
+    fun `test that save uploads to the folder that contains the file when the node is an old version`() =
+        runTest {
+            val newerVersionHandle = 100L
+            val folderHandle = 50L
+            val nodeHandle = 99L
+            val node = mock<TypedFileNode> {
+                on { id } doReturn NodeId(nodeHandle)
+                on { parentId } doReturn NodeId(newerVersionHandle)
+            }
+            whenever(getNodeByIdUseCase(NodeId(nodeHandle))).thenReturn(node)
+            whenever(getParentFolderIdUseCase(node)).thenReturn(NodeId(folderHandle))
+            whenever(getCacheFileUseCase(any(), any())).thenReturn(File(tempDir, "notes.txt"))
+
+            val saveResult = underTest(
+                nodeHandle = nodeHandle,
+                text = "content",
+                fileName = "notes.txt",
+                mode = TextEditorMode.Edit,
+            )
+
+            assertThat((saveResult as TextEditorSaveResult.UploadRequired).parentHandle)
+                .isEqualTo(folderHandle)
+        }
 
     @Test
     fun `test that save writes the file in the given encoding`() = runTest {

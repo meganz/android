@@ -2,6 +2,7 @@ package mega.privacy.android.domain.usecase.node
 
 import com.google.common.truth.Truth.assertThat
 import kotlinx.coroutines.test.runTest
+import mega.privacy.android.domain.entity.node.FileNode
 import mega.privacy.android.domain.entity.node.Node
 import mega.privacy.android.domain.entity.node.NodeId
 import mega.privacy.android.domain.repository.NodeRepository
@@ -20,7 +21,10 @@ class GetAncestorsIdsUseCaseTest {
 
     @BeforeAll
     fun setUp() {
-        underTest = GetAncestorsIdsUseCase(nodeRepository = nodeRepository)
+        underTest = GetAncestorsIdsUseCase(
+            nodeRepository = nodeRepository,
+            getParentFolderIdUseCase = GetParentFolderIdUseCase(nodeRepository),
+        )
     }
 
     @BeforeEach
@@ -84,5 +88,22 @@ class GetAncestorsIdsUseCaseTest {
 
             assertThat(actual).containsExactly(parentId, grandParentId).inOrder()
         }
-}
 
+    @Test
+    fun `test that newer versions of the file are not returned when the node is an old version`() =
+        runTest {
+            val newerVersionId = NodeId(456L)
+            val folderId = NodeId(789L)
+            val node = mock<Node> {
+                whenever(it.parentId).thenReturn(newerVersionId)
+            }
+            val newerVersion = mock<FileNode>()
+            whenever(nodeRepository.getNodeById(newerVersionId)).thenReturn(newerVersion)
+            whenever(nodeRepository.getParentNodeId(newerVersionId)).thenReturn(folderId)
+            whenever(nodeRepository.getParentNodeId(folderId)).thenReturn(NodeId(-1L))
+
+            val actual = underTest(node)
+
+            assertThat(actual).containsExactly(folderId)
+        }
+}

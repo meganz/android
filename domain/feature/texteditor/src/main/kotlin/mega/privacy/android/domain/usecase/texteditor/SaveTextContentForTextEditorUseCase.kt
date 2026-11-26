@@ -16,6 +16,7 @@ import mega.privacy.android.domain.usecase.GetNodeByIdUseCase
 import mega.privacy.android.domain.usecase.GetRootNodeUseCase
 import mega.privacy.android.domain.usecase.cache.GetCacheFileUseCase
 import mega.privacy.android.domain.usecase.mediaplayer.videoplayer.GetNodeAccessUseCase
+import mega.privacy.android.domain.usecase.node.GetParentFolderIdUseCase
 import mega.privacy.android.domain.usecase.node.namecollision.GetNodeNameCollisionRenameNameUseCase
 import java.io.File
 import java.util.UUID
@@ -49,6 +50,7 @@ class SaveTextContentForTextEditorUseCase @Inject constructor(
     private val getCacheFileUseCase: GetCacheFileUseCase,
     private val fileSystemRepository: FileSystemRepository,
     private val getNodeAccessUseCase: GetNodeAccessUseCase,
+    private val getParentFolderIdUseCase: GetParentFolderIdUseCase,
 ) {
 
     /**
@@ -154,7 +156,7 @@ class SaveTextContentForTextEditorUseCase @Inject constructor(
     ): Long? = when (mode) {
         TextEditorMode.Edit -> {
             val node = getNodeByIdUseCase(NodeId(nodeHandle)) ?: return null
-            node.parentId.longValue
+            getParentFolderIdUseCase(node)?.longValue
         }
 
         TextEditorMode.Create -> {
