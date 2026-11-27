@@ -91,6 +91,9 @@ internal fun EntryProviderScope<NavKey>.pdfViewerScreen(
             }
         )
 
+        val externalPdfAnalyticsViewModel =
+            if (navKey.isExternalFile) hiltViewModel<ExternalPdfAnalyticsViewModel>() else null
+
         val uiState by viewModel.state.collectAsStateWithLifecycle()
 
         val nodeOptionsActionViewModel =
@@ -193,6 +196,10 @@ internal fun EntryProviderScope<NavKey>.pdfViewerScreen(
             onNavigateToPreviousMatch = viewModel::navigateToPreviousMatch,
             textSelectionCallbacks = textSelectionCallbacks,
             onUploadToCloudDrive = {
+                externalPdfAnalyticsViewModel?.onSaveToMegaClick(
+                    contentUri = navKey.localOrExternalUri,
+                    isLoggedIn = nodeActionState.isLoggedIn,
+                )
                 if (!nodeActionState.isLoggedIn) {
                     // Not logged in: prompt to log in / sign up. The content URI is stashed via
                     // setPendingDeepLink so the host re-emits the PDF deep link after
