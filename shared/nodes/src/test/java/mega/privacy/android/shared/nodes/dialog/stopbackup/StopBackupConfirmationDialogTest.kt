@@ -1,4 +1,4 @@
-package mega.privacy.android.feature.sync.ui.stopbackup
+package mega.privacy.android.shared.nodes.dialog.stopbackup
 
 import androidx.activity.ComponentActivity
 import androidx.compose.ui.test.assertHasClickAction
@@ -21,10 +21,9 @@ internal class StopBackupConfirmationDialogTest {
     private fun initComposeRuleContent() {
         composeRule.setContent {
             StopBackupConfirmationDialogBody(
-                onConfirm = { _, _ -> },
+                onMoveClicked = {},
+                onDeleteClicked = {},
                 onDismiss = {},
-                onSelectStopBackupDestinationClicked = {},
-                folderName = null
             )
         }
     }

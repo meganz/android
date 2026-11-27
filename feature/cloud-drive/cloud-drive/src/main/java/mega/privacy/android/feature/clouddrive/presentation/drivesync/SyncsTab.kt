@@ -6,23 +6,19 @@ import androidx.compose.foundation.layout.calculateEndPadding
 import androidx.compose.foundation.layout.calculateStartPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.produceState
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalLayoutDirection
-import mega.privacy.android.domain.usecase.featureflag.GetFeatureFlagValueUseCase
 import mega.privacy.android.feature.sync.navigation.ManageSyncExclusionsNavKey
 import mega.privacy.android.feature.sync.navigation.SyncProgressNavKey
 import mega.privacy.android.feature.sync.ui.synclist.SyncListFabState
 import mega.privacy.android.feature.sync.ui.synclist.SyncListRoute
-import mega.privacy.android.feature_flags.AppFeatures
 import mega.privacy.android.navigation.contract.NavigationHandler
 import mega.privacy.android.navigation.destination.CloudDriveNavKey
-import mega.privacy.android.navigation.destination.SelectStopBackupDestinationNavKey
 import mega.privacy.android.navigation.destination.SettingsCameraUploadsNavKey
-import mega.privacy.android.navigation.destination.SyncSelectStopBackupDestinationNavKey
 import mega.privacy.android.navigation.destination.SyncStalledIssueResolutionNavKey
 import mega.privacy.android.navigation.destination.UpgradeAccountNavKey
+import mega.privacy.android.shared.nodes.dialog.stopbackup.StopBackupDialogNavKey
+import mega.privacy.android.shared.nodes.dialog.stopsync.StopSyncDialogNavKey
 
 /**
  * The Syncs tab of the Drive screen, shared by [DriveSyncScreen] and [LegacyDriveSyncScreen] so a
@@ -36,18 +32,11 @@ import mega.privacy.android.navigation.destination.UpgradeAccountNavKey
 @Composable
 internal fun SyncsTab(
     navigationHandler: NavigationHandler,
-    getFeatureFlagValueUseCase: GetFeatureFlagValueUseCase,
     fabState: SyncListFabState,
     onSyncFolderClicked: () -> Unit,
     onBackupFolderClicked: () -> Unit,
     contentPadding: PaddingValues = PaddingValues(),
 ) {
-    val useCloudExplorerPicker by produceState(initialValue = false) {
-        value = runCatching {
-            getFeatureFlagValueUseCase(AppFeatures.CloudExplorer)
-        }.getOrDefault(false)
-    }
-
     val layoutDirection = LocalLayoutDirection.current
     Box(
         modifier = Modifier.padding(
@@ -63,13 +52,16 @@ internal fun SyncsTab(
             },
             onSyncFolderClicked = onSyncFolderClicked,
             onBackupFolderClicked = onBackupFolderClicked,
-            onSelectStopBackupDestinationClicked = {
+            onStopSyncClicked = { syncId ->
+                navigationHandler.navigate(StopSyncDialogNavKey(syncId = syncId))
+            },
+            onStopBackupClicked = { syncId, rootNodeId, folderName ->
                 navigationHandler.navigate(
-                    if (useCloudExplorerPicker) {
-                        SelectStopBackupDestinationNavKey(folderName = it)
-                    } else {
-                        SyncSelectStopBackupDestinationNavKey(folderName = it)
-                    }
+                    StopBackupDialogNavKey(
+                        syncId = syncId,
+                        rootNodeId = rootNodeId,
+                        folderName = folderName,
+                    )
                 )
             },
             onOpenUpgradeAccountClicked = {

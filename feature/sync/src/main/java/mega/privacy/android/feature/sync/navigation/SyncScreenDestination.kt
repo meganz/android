@@ -33,7 +33,6 @@ import mega.privacy.android.navigation.contract.NavigationHandler
 import mega.privacy.android.navigation.contract.bottomsheet.bottomSheetMetadata
 import mega.privacy.android.navigation.contract.navOptions
 import mega.privacy.android.navigation.destination.CloudDriveNavKey
-import mega.privacy.android.navigation.destination.SelectStopBackupDestinationNavKey
 import mega.privacy.android.navigation.destination.SelectSyncFolderNavKey
 import mega.privacy.android.navigation.destination.SettingsCameraUploadsNavKey
 import mega.privacy.android.navigation.destination.SyncApplyToAllNavKey
@@ -44,6 +43,8 @@ import mega.privacy.android.navigation.destination.SyncSelectStopBackupDestinati
 import mega.privacy.android.navigation.destination.SyncSettingsNavKey
 import mega.privacy.android.navigation.destination.SyncStalledIssueResolutionNavKey
 import mega.privacy.android.navigation.destination.SyncTab
+import mega.privacy.android.shared.nodes.dialog.stopbackup.StopBackupDialogNavKey
+import mega.privacy.android.shared.nodes.dialog.stopsync.StopSyncDialogNavKey
 import mega.privacy.android.shared.nodes.mapper.FileTypeIconMapper
 import mega.privacy.android.shared.original.core.ui.navigation.launchFolderPicker
 import mega.privacy.android.shared.original.core.ui.theme.OriginalTheme
@@ -59,11 +60,6 @@ fun EntryProviderScope<NavKey>.syncScreens(
     openUpgradeAccountPage: () -> Unit,
 ) {
     entry<SyncListNavKey> { navKey ->
-        val useCloudExplorerPicker by produceState(initialValue = false) {
-            value = runCatching {
-                getFeatureFlagValueUseCase(AppFeatures.CloudExplorer)
-            }.getOrDefault(false)
-        }
         SyncLegacyTheme {
             SyncListRoute(
                 onStalledIssueMoreClicked = { issueId ->
@@ -77,13 +73,16 @@ fun EntryProviderScope<NavKey>.syncScreens(
                 onBackupFolderClicked = {
                     navigationHandler.navigate(SyncNewFolderNavKey(syncType = SyncType.TYPE_BACKUP))
                 },
-                onSelectStopBackupDestinationClicked = { folderName ->
+                onStopSyncClicked = { syncId ->
+                    navigationHandler.navigate(StopSyncDialogNavKey(syncId = syncId))
+                },
+                onStopBackupClicked = { syncId, rootNodeId, folderName ->
                     navigationHandler.navigate(
-                        if (useCloudExplorerPicker) {
-                            SelectStopBackupDestinationNavKey(folderName = folderName)
-                        } else {
-                            SyncSelectStopBackupDestinationNavKey(folderName = folderName)
-                        }
+                        StopBackupDialogNavKey(
+                            syncId = syncId,
+                            rootNodeId = rootNodeId,
+                            folderName = folderName,
+                        )
                     )
                 },
                 onOpenUpgradeAccountClicked = openUpgradeAccountPage,

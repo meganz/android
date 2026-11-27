@@ -14,6 +14,7 @@ import androidx.lifecycle.viewmodel.compose.LocalViewModelStoreOwner
 import de.palm.composestateevents.EventEffect
 import kotlinx.coroutines.launch
 import mega.android.core.ui.components.LocalSnackBarHostState
+import mega.privacy.android.domain.entity.node.NodeId
 import mega.privacy.android.domain.entity.uri.UriPath
 import mega.privacy.android.feature.sync.navigation.SyncProgressInitialTab
 import mega.privacy.android.feature.sync.ui.SyncIssueNotificationViewModel
@@ -43,7 +44,8 @@ import mega.privacy.android.feature.sync.ui.extension.showAutoDurationSnackbar
  *
  * @param onSyncFolderClicked Callback invoked when the user clicks to manage sync folders.
  * @param onBackupFolderClicked Callback invoked when the user clicks to manage backup folders.
- * @param onSelectStopBackupDestinationClicked Callback invoked when the user clicks to stop a backup destination.
+ * @param onStopSyncClicked Callback invoked when the user clicks to stop a sync.
+ * @param onStopBackupClicked Callback invoked when the user clicks to stop a backup.
  * @param onOpenUpgradeAccountClicked Callback invoked when the user clicks to upgrade their account.
  * @param onCameraUploadsSettingsClicked Callback invoked when the user clicks to see the Camera Uploads settings.
  * @param isInCloudDrive Indicates whether the user is currently within the cloud drive context. Defaults to false.
@@ -59,7 +61,8 @@ import mega.privacy.android.feature.sync.ui.extension.showAutoDurationSnackbar
 fun SyncListRoute(
     onSyncFolderClicked: () -> Unit,
     onBackupFolderClicked: () -> Unit,
-    onSelectStopBackupDestinationClicked: (String?) -> Unit,
+    onStopSyncClicked: (syncId: Long) -> Unit,
+    onStopBackupClicked: (syncId: Long, rootNodeId: NodeId, folderName: String) -> Unit,
     onOpenUpgradeAccountClicked: () -> Unit,
     onCameraUploadsSettingsClicked: () -> Unit,
     onOpenMegaFolderClicked: (Long) -> Unit,
@@ -77,7 +80,8 @@ fun SyncListRoute(
     SyncListRoute(
         onSyncFolderClicked = onSyncFolderClicked,
         onBackupFolderClicked = onBackupFolderClicked,
-        onSelectStopBackupDestinationClicked = onSelectStopBackupDestinationClicked,
+        onStopSyncClicked = onStopSyncClicked,
+        onStopBackupClicked = onStopBackupClicked,
         onOpenUpgradeAccountClicked = onOpenUpgradeAccountClicked,
         syncFoldersViewModel = hiltViewModel(viewModelStoreOwner = viewModelStoreOwner),
         syncStalledIssuesViewModel = hiltSyncStalledIssuesViewModel(viewModelStoreOwner = viewModelStoreOwner),
@@ -113,7 +117,8 @@ internal fun SyncListRoute(
     onOpenMegaFolderClicked: (handle: Long) -> Unit,
     onExclusionsClicked: (syncId: Long, localRoot: UriPath) -> Unit,
     onCameraUploadsSettingsClicked: () -> Unit,
-    onSelectStopBackupDestinationClicked: (String?) -> Unit,
+    onStopSyncClicked: (syncId: Long) -> Unit,
+    onStopBackupClicked: (syncId: Long, rootNodeId: NodeId, folderName: String) -> Unit,
     onOpenUpgradeAccountClicked: () -> Unit,
     syncFoldersViewModel: SyncFoldersViewModel,
     syncStalledIssuesViewModel: SyncStalledIssuesViewModel,
@@ -143,7 +148,8 @@ internal fun SyncListRoute(
         SelectedChipScreen(
             onAddNewSyncClicked = onSyncFolderClicked,
             onAddNewBackupClicked = onBackupFolderClicked,
-            onSelectStopBackupDestinationClicked = onSelectStopBackupDestinationClicked,
+            onStopSyncClicked = onStopSyncClicked,
+            onStopBackupClicked = onStopBackupClicked,
             onOpenMegaFolderClicked = onOpenMegaFolderClicked,
             onExclusionsClicked = onExclusionsClicked,
             onOpenSyncProgress = onOpenSyncProgress,
@@ -217,7 +223,8 @@ internal fun SyncListRoute(
 private fun SelectedChipScreen(
     onAddNewSyncClicked: () -> Unit,
     onAddNewBackupClicked: () -> Unit,
-    onSelectStopBackupDestinationClicked: (String?) -> Unit,
+    onStopSyncClicked: (syncId: Long) -> Unit,
+    onStopBackupClicked: (syncId: Long, rootNodeId: NodeId, folderName: String) -> Unit,
     onOpenMegaFolderClicked: (handle: Long) -> Unit,
     onExclusionsClicked: (syncId: Long, localRoot: UriPath) -> Unit,
     onOpenSyncProgress: (syncId: Long, initialTab: SyncProgressInitialTab) -> Unit,
@@ -236,7 +243,8 @@ private fun SelectedChipScreen(
             SyncFoldersRoute(
                 onAddNewSyncClicked = onAddNewSyncClicked,
                 onAddNewBackupClicked = onAddNewBackupClicked,
-                onSelectStopBackupDestinationClicked = onSelectStopBackupDestinationClicked,
+                onStopSyncClicked = onStopSyncClicked,
+                onStopBackupClicked = onStopBackupClicked,
                 issuesInfoClicked = issuesInfoClicked,
                 onAction = onFoldersAction,
                 uiState = syncFoldersUiState,

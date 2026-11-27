@@ -48,7 +48,6 @@ import mega.privacy.android.feature.sync.ui.synclist.SyncListState
 import mega.privacy.android.feature.sync.ui.synclist.SyncListTabFab
 import mega.privacy.android.feature.sync.ui.synclist.SyncListViewModel
 import mega.privacy.android.feature.sync.ui.synclist.rememberSyncListFabState
-import mega.privacy.android.feature.sync.ui.synclist.folders.SyncFoldersAction
 import mega.privacy.android.feature.sync.ui.synclist.folders.SyncFoldersUiState
 import mega.privacy.android.feature.sync.ui.synclist.folders.SyncFoldersViewModel
 import mega.privacy.android.feature.sync.ui.synclist.folders.TEST_TAG_SYNC_LIST_SCREEN_FAB
@@ -143,7 +142,8 @@ internal class SyncListRouteTest {
                 viewModel = viewModel,
                 onSyncFolderClicked = {},
                 onBackupFolderClicked = {},
-                onSelectStopBackupDestinationClicked = {},
+                onStopSyncClicked = {},
+                onStopBackupClicked = { _, _, _ -> },
                 onOpenUpgradeAccountClicked = {},
                 syncFoldersViewModel = syncFoldersViewModel,
                 syncStalledIssuesViewModel = syncStalledIssuesViewModel,
@@ -227,21 +227,6 @@ internal class SyncListRouteTest {
     }
 
     @Test
-    fun `test that sync folders SnackBarShown is dispatched when route leaves composition mid snackbar`() {
-        whenever(syncFoldersUiState.value).thenReturn(
-            SyncFoldersUiState(
-                syncUiItems = synUiItems.toImmutableList(),
-                snackbarMessage = sharedR.string.sync_snackbar_message_confirm_sync_stopped,
-            )
-        )
-
-        setComposeContentWithDisposeSwitch().value = false
-        composeTestRule.waitForIdle()
-
-        verify(syncFoldersViewModel).handleAction(SyncFoldersAction.SnackBarShown)
-    }
-
-    @Test
     fun `test that stalled issues SnackBarShown is dispatched when route leaves composition mid snackbar`() {
         whenever(syncStalledIssuesState.value).thenReturn(
             SyncStalledIssuesState(
@@ -263,7 +248,8 @@ internal class SyncListRouteTest {
                     viewModel = viewModel,
                     onSyncFolderClicked = {},
                     onBackupFolderClicked = {},
-                    onSelectStopBackupDestinationClicked = {},
+                    onStopSyncClicked = {},
+                    onStopBackupClicked = { _, _, _ -> },
                     onOpenUpgradeAccountClicked = {},
                     syncFoldersViewModel = syncFoldersViewModel,
                     syncStalledIssuesViewModel = syncStalledIssuesViewModel,
@@ -295,40 +281,6 @@ internal class SyncListRouteTest {
         verify(syncStalledIssuesViewModel).handleAction(SyncListAction.SnackBarShown)
     }
 
-    @Test
-    fun `test that sync folders snackbar is consumed before it finishes displaying`() {
-        whenever(syncFoldersUiState.value).thenReturn(
-            SyncFoldersUiState(
-                syncUiItems = synUiItems.toImmutableList(),
-                snackbarMessage = sharedR.string.sync_snackbar_message_confirm_sync_stopped,
-            )
-        )
-
-        setComposeContentWithSnackbarHost(SnackbarHostState())
-
-        verify(syncFoldersViewModel).handleAction(SyncFoldersAction.SnackBarShown)
-    }
-
-    @Test
-    fun `test that sync folders snackbar keeps the moved folder name once consumed`() {
-        whenever(syncFoldersUiState.value).thenReturn(
-            SyncFoldersUiState(
-                syncUiItems = synUiItems.toImmutableList(),
-                snackbarMessage = sharedR.string.sync_snackbar_message_confirm_backup_moved,
-                movedFolderName = "Camera uploads",
-            )
-        )
-        val hostState = SnackbarHostState()
-
-        setComposeContentWithSnackbarHost(hostState)
-
-        val expected = composeTestRule.activity.getString(
-            sharedR.string.sync_snackbar_message_confirm_backup_moved,
-            "Camera uploads",
-        )
-        assertThat(hostState.currentSnackbarData?.visuals?.message).isEqualTo(expected)
-    }
-
     /**
      * Mirrors how Cloud Drive hosts the Syncs tab: the host owns the scaffold, and so the only
      * snackbar host and the FAB, while the tab supplies content only.
@@ -354,7 +306,8 @@ internal class SyncListRouteTest {
                         viewModel = viewModel,
                         onSyncFolderClicked = {},
                         onBackupFolderClicked = {},
-                        onSelectStopBackupDestinationClicked = {},
+                        onStopSyncClicked = {},
+                        onStopBackupClicked = { _, _, _ -> },
                         onOpenUpgradeAccountClicked = {},
                         syncFoldersViewModel = syncFoldersViewModel,
                         syncStalledIssuesViewModel = syncStalledIssuesViewModel,
@@ -387,23 +340,6 @@ internal class SyncListRouteTest {
 
         val message =
             composeTestRule.activity.getString(sharedR.string.sync_stalled_issue_resolved)
-        composeTestRule.onAllNodesWithText(message).assertCountEquals(1)
-    }
-
-    @Test
-    fun `test that the sync folders snackbar is displayed once when the sync list is hosted as a tab`() {
-        whenever(syncFoldersUiState.value).thenReturn(
-            SyncFoldersUiState(
-                syncUiItems = synUiItems.toImmutableList(),
-                snackbarMessage = sharedR.string.sync_snackbar_message_confirm_sync_stopped,
-            )
-        )
-
-        setComposeContentInHostScaffold(SnackbarHostState())
-
-        val message = composeTestRule.activity.getString(
-            sharedR.string.sync_snackbar_message_confirm_sync_stopped
-        )
         composeTestRule.onAllNodesWithText(message).assertCountEquals(1)
     }
 
@@ -642,7 +578,8 @@ internal class SyncListRouteTest {
                     viewModel = viewModel,
                     onSyncFolderClicked = {},
                     onBackupFolderClicked = {},
-                    onSelectStopBackupDestinationClicked = {},
+                    onStopSyncClicked = {},
+                    onStopBackupClicked = { _, _, _ -> },
                     onOpenUpgradeAccountClicked = {},
                     syncFoldersViewModel = syncFoldersViewModel,
                     syncStalledIssuesViewModel = syncStalledIssuesViewModel,

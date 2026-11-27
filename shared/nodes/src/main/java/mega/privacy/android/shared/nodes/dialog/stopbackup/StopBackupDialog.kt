@@ -1,13 +1,18 @@
-package mega.privacy.android.feature.sync.ui.stopbackup
+package mega.privacy.android.shared.nodes.dialog.stopbackup
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
+import androidx.lifecycle.compose.LifecycleResumeEffect
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import de.palm.composestateevents.EventEffect
 import kotlinx.collections.immutable.persistentListOf
 import mega.android.core.ui.components.MegaText
 import mega.android.core.ui.components.dialogs.BasicDialog
@@ -17,36 +22,50 @@ import mega.android.core.ui.preview.CombinedThemePreviews
 import mega.android.core.ui.theme.AndroidThemeForPreviews
 import mega.android.core.ui.theme.AppTheme
 import mega.android.core.ui.theme.values.TextColor
-import mega.privacy.android.feature.sync.domain.entity.RemoteFolder
-import mega.privacy.android.feature.sync.ui.model.StopBackupOption
 import mega.privacy.android.shared.resources.R as sharedR
 
 @Composable
-internal fun StopBackupConfirmationDialog(
-    onConfirm: (option: StopBackupOption, selectedFolder: RemoteFolder?) -> Unit,
+internal fun StopBackupDialog(
+    navKey: StopBackupDialogNavKey,
+    onSelectDestination: (useCloudExplorerPicker: Boolean) -> Unit,
     onDismiss: () -> Unit,
-    onSelectStopBackupDestinationClicked: (String?) -> Unit,
-    folderName: String?,
-    modifier: Modifier = Modifier,
+    viewModel: StopBackupDialogViewModel = hiltViewModel(),
 ) {
+    val uiState by viewModel.uiState.collectAsStateWithLifecycle()
 
-    StopBackupConfirmationDialogBody(
-        onConfirm = onConfirm,
-        onDismiss = {
-            onDismiss()
-        },
-        folderName = folderName,
-        onSelectStopBackupDestinationClicked = onSelectStopBackupDestinationClicked,
-        modifier = modifier,
+    // The dialog is composed but not resumed while a predictive back gesture previews it under
+    // the picker, so the selection must be read only when the dialog is resumed.
+    LifecycleResumeEffect(Unit) {
+        viewModel.onShown(navKey)
+        onPauseOrDispose { }
+    }
+
+    EventEffect(
+        event = uiState.openPickerEvent,
+        onConsumed = viewModel::onOpenPickerEventConsumed,
+        action = onSelectDestination,
     )
+
+    EventEffect(
+        event = uiState.closeEvent,
+        onConsumed = viewModel::onCloseEventConsumed,
+        action = onDismiss,
+    )
+
+    if (!uiState.isSelectingDestination) {
+        StopBackupConfirmationDialogBody(
+            onMoveClicked = viewModel::onMoveClicked,
+            onDeleteClicked = { viewModel.onDeleteClicked(navKey) },
+            onDismiss = onDismiss,
+        )
+    }
 }
 
 @Composable
 internal fun StopBackupConfirmationDialogBody(
-    onConfirm: (option: StopBackupOption, selectedFolder: RemoteFolder?) -> Unit,
+    onMoveClicked: () -> Unit,
+    onDeleteClicked: () -> Unit,
     onDismiss: () -> Unit,
-    folderName: String?,
-    onSelectStopBackupDestinationClicked: (String?) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     BasicDialog(
@@ -56,11 +75,11 @@ internal fun StopBackupConfirmationDialogBody(
         buttons = persistentListOf(
             BasicDialogButton(
                 text = stringResource(sharedR.string.sync_stop_backup_confirm_dialog_move_cloud_drive),
-                onClick = { onSelectStopBackupDestinationClicked(folderName) },
+                onClick = onMoveClicked,
             ),
             BasicDialogButton(
                 text = stringResource(sharedR.string.sync_stop_backup_confirm_dialog_delete_permanently),
-                onClick = { onConfirm(StopBackupOption.DELETE, null) },
+                onClick = onDeleteClicked,
             ),
             BasicDialogButton(
                 text = stringResource(id = sharedR.string.general_dialog_cancel_button),
@@ -93,10 +112,9 @@ internal fun StopBackupConfirmationDialogBody(
 private fun StopBackupConfirmationDialogBodyPreview() {
     AndroidThemeForPreviews {
         StopBackupConfirmationDialogBody(
-            onConfirm = { _, _ -> },
+            onMoveClicked = {},
+            onDeleteClicked = {},
             onDismiss = {},
-            folderName = null,
-            onSelectStopBackupDestinationClicked = {},
         )
     }
 }

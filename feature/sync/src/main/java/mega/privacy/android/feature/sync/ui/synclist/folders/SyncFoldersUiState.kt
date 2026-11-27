@@ -1,6 +1,5 @@
 package mega.privacy.android.feature.sync.ui.synclist.folders
 
-import androidx.annotation.StringRes
 import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.ImmutableMap
 import kotlinx.collections.immutable.persistentMapOf
@@ -18,12 +17,8 @@ internal data class SyncFoldersUiState(
     val syncPauseReason: SyncPauseReason? = null,
     val isStorageOverQuota: Boolean = false,
     val isLoading: Boolean = false,
-    val showConfirmRemoveSyncFolderDialog: Boolean = false,
     val isBatteryOptimisationBannerShown: Boolean = false,
     val isBackgroundRestricted: Boolean = false,
-    val syncUiItemToRemove: SyncUiItem? = null,
-    val movedFolderName: String? = null,
-    @StringRes val snackbarMessage: Int? = null,
     val stalledIssueCount: Int = 0,
     val isExclusionsEnabled: Boolean = false,
     /**

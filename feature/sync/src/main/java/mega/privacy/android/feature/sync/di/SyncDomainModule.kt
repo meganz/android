@@ -8,6 +8,7 @@ import dagger.hilt.components.SingletonComponent
 import dagger.multibindings.IntoSet
 import mega.privacy.android.domain.usecase.backup.GetLocalSyncOrBackupUriPathUseCase
 import mega.privacy.android.domain.usecase.logout.LogoutTask
+import mega.privacy.android.domain.usecase.sync.ConsumeSelectedSyncFolderUseCase
 import mega.privacy.android.domain.usecase.sync.GetSyncByRootNodeUseCase
 import mega.privacy.android.domain.usecase.sync.PauseSyncByNodeUseCase
 import mega.privacy.android.domain.usecase.sync.ResumeSyncByNodeUseCase
@@ -26,6 +27,7 @@ import mega.privacy.android.feature.sync.domain.usecase.sync.PauseSyncByNodeUseC
 import mega.privacy.android.feature.sync.domain.usecase.sync.ResumeSyncByNodeUseCaseImpl
 import mega.privacy.android.feature.sync.domain.usecase.sync.StopBackupUseCaseImpl
 import mega.privacy.android.feature.sync.domain.usecase.sync.StopSyncUseCaseImpl
+import mega.privacy.android.feature.sync.domain.usecase.sync.option.ConsumeSelectedSyncFolderUseCaseImpl
 import mega.privacy.android.feature.sync.initialisation.ResumeSyncsAfterStorageStateEventInitialiser
 import mega.privacy.android.navigation.contract.initialisation.initialisers.PostLoginInitialiser
 import javax.inject.Singleton
@@ -65,6 +67,9 @@ internal interface SyncDomainModule {
 
     @Binds
     fun bindStopBackupUseCase(impl: StopBackupUseCaseImpl): StopBackupUseCase
+
+    @Binds
+    fun bindConsumeSelectedSyncFolderUseCase(impl: ConsumeSelectedSyncFolderUseCaseImpl): ConsumeSelectedSyncFolderUseCase
 
     companion object {
         @Provides

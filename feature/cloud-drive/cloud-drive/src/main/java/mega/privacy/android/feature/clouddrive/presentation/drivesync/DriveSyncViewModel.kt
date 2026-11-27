@@ -2,7 +2,6 @@ package mega.privacy.android.feature.clouddrive.presentation.drivesync
 
 import androidx.lifecycle.ViewModel
 import dagger.hilt.android.lifecycle.HiltViewModel
-import mega.privacy.android.domain.usecase.featureflag.GetFeatureFlagValueUseCase
 import mega.privacy.android.navigation.MegaNavigator
 import javax.inject.Inject
 
@@ -12,7 +11,6 @@ import javax.inject.Inject
 @HiltViewModel
 class DriveSyncViewModel @Inject constructor(
     val megaNavigator: MegaNavigator,
-    val getFeatureFlagValueUseCase: GetFeatureFlagValueUseCase,
 ) : ViewModel() {
 
 }

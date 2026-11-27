@@ -17,6 +17,8 @@ import mega.privacy.android.shared.nodes.dialog.removelink.removeNodeLinkDialogM
 import mega.privacy.android.navigation.contract.FeatureDestination
 import mega.privacy.android.navigation.contract.NavigationHandler
 import mega.privacy.android.navigation.contract.TransferHandler
+import mega.privacy.android.shared.nodes.dialog.stopbackup.stopBackupDialog
+import mega.privacy.android.shared.nodes.dialog.stopsync.stopSyncDialog
 
 class NodeComponentsFeatureDestination : FeatureDestination {
     override val navigationGraph: EntryProviderScope<NavKey>.(NavigationHandler, TransferHandler) -> Unit =
@@ -33,6 +35,11 @@ class NodeComponentsFeatureDestination : FeatureDestination {
             leaveShareDialogM3(navigationHandler::back)
             homeScreenShortcutPermissionDialog(navigationHandler::back)
             shareFolderAccessDialogM3(navigationHandler::back)
+            stopSyncDialog(navigationHandler::remove)
+            stopBackupDialog(
+                navigate = { navigationHandler.navigate(it) },
+                remove = navigationHandler::remove,
+            )
             shareFolderDialogM3(
                 onDismiss = navigationHandler::back,
                 returnResult = navigationHandler::returnResult

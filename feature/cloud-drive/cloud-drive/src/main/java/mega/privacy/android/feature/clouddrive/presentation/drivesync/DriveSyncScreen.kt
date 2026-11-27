@@ -261,7 +261,6 @@ internal fun DriveSyncScreen(
                 ) {
                     SyncsTab(
                         navigationHandler = navigationHandler,
-                        getFeatureFlagValueUseCase = viewModel.getFeatureFlagValueUseCase,
                         fabState = syncFabState,
                         onSyncFolderClicked = onSyncFolderClicked,
                         onBackupFolderClicked = onBackupFolderClicked,

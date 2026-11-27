@@ -5,7 +5,6 @@ import kotlinx.collections.immutable.persistentListOf
 import kotlinx.collections.immutable.persistentMapOf
 import android.content.Context
 import androidx.activity.ComponentActivity
-import androidx.compose.ui.test.assertHasNoClickAction
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotDisplayed
 import androidx.compose.ui.test.assertTextEquals
@@ -27,11 +26,7 @@ import mega.privacy.android.feature.sync.domain.entity.progress.SyncCardStatus
 import mega.privacy.android.feature.sync.domain.entity.progress.SyncPauseAction
 import mega.privacy.android.feature.sync.navigation.SyncProgressInitialTab
 import mega.privacy.android.feature.sync.ui.model.SyncUiItem
-import mega.privacy.android.feature.sync.ui.stopbackup.STOP_BACKUP_CONFIRMATION_DIALOG_BODY_TEST_TAG
-import mega.privacy.android.feature.sync.ui.stopbackup.StopBackupConfirmationDialogBody
-import mega.privacy.android.feature.sync.ui.synclist.folders.STOP_SYNC_CONFIRM_DIALOG_TEST_TAG
 import mega.privacy.android.feature.sync.ui.synclist.folders.SyncFoldersAction
-import mega.privacy.android.feature.sync.ui.synclist.folders.StopSyncConfirmDialog
 import mega.privacy.android.feature.sync.ui.synclist.folders.SyncFoldersRoute
 import mega.privacy.android.feature.sync.ui.synclist.folders.SyncFoldersScreen
 import mega.privacy.android.feature.sync.ui.synclist.folders.SyncFoldersUiState
@@ -97,7 +92,8 @@ class SyncFoldersScreenTest {
         composeTestRule.setContent {
             SyncFoldersRoute(
                 onAction = viewModel::handleAction,
-                onSelectStopBackupDestinationClicked = {},
+                onStopSyncClicked = {},
+                onStopBackupClicked = { _, _, _ -> },
                 onAddNewSyncClicked = {},
                 onAddNewBackupClicked = {},
                 issuesInfoClicked = {},
@@ -126,7 +122,8 @@ class SyncFoldersScreenTest {
                 onAction = viewModel::handleAction,
                 onAddNewSyncClicked = {},
                 onAddNewBackupClicked = {},
-                onSelectStopBackupDestinationClicked = {},
+                onStopSyncClicked = {},
+                onStopBackupClicked = { _, _, _ -> },
                 issuesInfoClicked = {},
                 uiState = syncFoldersUiState,
                 deviceName = "Device Name",
@@ -165,7 +162,8 @@ class SyncFoldersScreenTest {
                 onAction = viewModel::handleAction,
                 onAddNewSyncClicked = {},
                 onAddNewBackupClicked = {},
-                onSelectStopBackupDestinationClicked = {},
+                onStopSyncClicked = {},
+                onStopBackupClicked = { _, _, _ -> },
                 issuesInfoClicked = {},
                 uiState = syncFoldersUiState,
                 deviceName = "Device Name",
@@ -207,51 +205,72 @@ class SyncFoldersScreenTest {
     }
 
     @Test
-    fun `test that stop sync confirm dialog is properly displayed `() {
-        composeTestRule.setContent {
-            StopSyncConfirmDialog(
-                onConfirm = {},
-                onDismiss = {},
-            )
-        }
+    fun `test that the stop button of a backup card calls onStopBackupClicked`() {
+        var stopped: Triple<Long, NodeId, String>? = null
+        setStopButtonContent(
+            syncType = SyncType.TYPE_BACKUP,
+            onStopBackupClicked = { syncId, rootNodeId, folderName ->
+                stopped = Triple(syncId, rootNodeId, folderName)
+            },
+        )
 
-        composeTestRule.onNodeWithTag(STOP_SYNC_CONFIRM_DIALOG_TEST_TAG)
-            .assertIsDisplayed()
-        composeTestRule.onNodeWithText(composeTestRule.activity.getString(sharedResR.string.sync_stop_sync_confirm_dialog_title))
-            .assertIsDisplayed()
-        composeTestRule.onNodeWithText(composeTestRule.activity.getString(sharedResR.string.sync_stop_sync_confirm_dialog_message))
-            .assertIsDisplayed()
-        composeTestRule.onNodeWithText(composeTestRule.activity.getString(sharedResR.string.sync_stop_sync_button))
-            .assertIsDisplayed()
-        composeTestRule.onNodeWithText(composeTestRule.activity.getString(sharedResR.string.general_dialog_cancel_button))
-            .assertIsDisplayed()
+        composeTestRule.onNodeWithText(context.getString(sharedR.string.sync_stop_backup_button))
+            .performClick()
+
+        assertThat(stopped).isEqualTo(Triple(1L, NodeId(1234L), "Folder name"))
     }
 
     @Test
-    fun `test that stop backup confirm dialog is properly displayed `() {
+    fun `test that the stop button of a sync card calls onStopSyncClicked`() {
+        var stoppedSyncId: Long? = null
+        setStopButtonContent(
+            syncType = SyncType.TYPE_TWOWAY,
+            onStopSyncClicked = { stoppedSyncId = it },
+        )
+
+        composeTestRule.onNodeWithText(context.getString(sharedR.string.sync_stop_sync_button))
+            .performClick()
+
+        assertThat(stoppedSyncId).isEqualTo(1L)
+    }
+
+    private fun setStopButtonContent(
+        syncType: SyncType,
+        onStopSyncClicked: (Long) -> Unit = {},
+        onStopBackupClicked: (Long, NodeId, String) -> Unit = { _, _, _ -> },
+    ) {
+        val syncFoldersUiState = SyncFoldersUiState(
+            persistentListOf(
+                SyncUiItem(
+                    id = 1L,
+                    syncType = syncType,
+                    folderPairName = "Folder name",
+                    status = SyncStatus.SYNCING,
+                    hasStalledIssues = false,
+                    deviceStoragePath = "Folder name",
+                    megaStoragePath = "Folder name",
+                    megaStorageNodeId = NodeId(1234L),
+                    expanded = true,
+                    uriPath = UriPath("content://com.android.externalstorage.documents/document/primary%3ADCIM")
+                )
+            )
+        )
         composeTestRule.setContent {
-            StopBackupConfirmationDialogBody(
-                onConfirm = { _, _ -> },
-                onDismiss = {},
-                onSelectStopBackupDestinationClicked = {},
-                folderName = null
+            SyncFoldersRoute(
+                onAction = {},
+                onStopSyncClicked = onStopSyncClicked,
+                onStopBackupClicked = onStopBackupClicked,
+                onAddNewSyncClicked = {},
+                onAddNewBackupClicked = {},
+                issuesInfoClicked = {},
+                onOpenMegaFolderClicked = {},
+                onExclusionsClicked = { _, _ -> },
+                onOpenSyncProgress = { _, _ -> },
+                onCameraUploadsSettingsClicked = {},
+                uiState = syncFoldersUiState,
+                deviceName = "Device Name",
             )
         }
-        composeTestRule.onNodeWithTag(STOP_BACKUP_CONFIRMATION_DIALOG_BODY_TEST_TAG)
-            .assertIsDisplayed()
-            .assertHasNoClickAction()
-        composeTestRule.onNodeWithText(composeTestRule.activity.getString(sharedR.string.sync_stop_backup_confirm_dialog_title))
-            .assertIsDisplayed()
-        composeTestRule.onNodeWithText(composeTestRule.activity.getString(sharedR.string.sync_stop_backup_confirm_dialog_text))
-            .assertIsDisplayed()
-        composeTestRule.onNodeWithText(composeTestRule.activity.getString(sharedR.string.sync_stop_backup_confirm_dialog_delete_explanation))
-            .assertIsDisplayed()
-        composeTestRule.onNodeWithText(composeTestRule.activity.getString(sharedR.string.sync_stop_backup_confirm_dialog_move_cloud_drive))
-            .assertIsDisplayed()
-        composeTestRule.onNodeWithText(composeTestRule.activity.getString(sharedR.string.sync_stop_backup_confirm_dialog_delete_permanently))
-            .assertIsDisplayed()
-        composeTestRule.onNodeWithText(composeTestRule.activity.getString(sharedR.string.general_dialog_cancel_button))
-            .assertIsDisplayed()
     }
 
     @Test
@@ -535,7 +554,8 @@ class SyncFoldersScreenTest {
         composeTestRule.setContent {
             SyncFoldersRoute(
                 onAction = onAction,
-                onSelectStopBackupDestinationClicked = {},
+                onStopSyncClicked = {},
+                onStopBackupClicked = { _, _, _ -> },
                 onAddNewSyncClicked = {},
                 onAddNewBackupClicked = {},
                 issuesInfoClicked = {},
