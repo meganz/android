@@ -37,6 +37,8 @@ import mega.privacy.android.feature.transfers.components.widget.TransfersToolbar
 import mega.privacy.android.icon.pack.R as iconPackR
 import mega.privacy.android.navigation.contract.NavigationHandler
 import mega.privacy.android.navigation.contract.menu.CommonMenuAction
+import mega.privacy.android.navigation.contract.state.LocalSelectionModeController
+import mega.privacy.android.navigation.contract.state.SelectionModeController
 import mega.privacy.android.navigation.destination.CloudDriveNavKey
 import mega.privacy.android.shared.nodes.components.SORT_ORDER_TAG
 import mega.privacy.android.shared.nodes.model.NodeSortConfiguration
@@ -187,6 +189,39 @@ class ContactSharedFoldersScreenTest {
 
         composeRule.runOnIdle {
             assertThat(selection.selectedNodes.map { it.id }).containsExactly(NodeId(1L))
+        }
+    }
+
+    @Test
+    fun `test that selection mode is reported when an item is selected`() {
+        val reportedModes = mutableListOf<Boolean>()
+        setupComposeContent(
+            items = listOf(createNodeUiItem(id = 1L, name = "Shared folder 1")),
+            isLoading = false,
+            onSelectionModeChanged = { reportedModes.add(it) },
+        )
+
+        composeRule.onNodeWithText("Shared folder 1").performTouchInput { longClick() }
+
+        composeRule.runOnIdle {
+            assertThat(reportedModes.lastOrNull()).isTrue()
+        }
+    }
+
+    @Test
+    fun `test that selection mode is reported as inactive when the selection is cleared`() {
+        val reportedModes = mutableListOf<Boolean>()
+        setupComposeContent(
+            items = listOf(createNodeUiItem(id = 1L, name = "Shared folder 1")),
+            selectedIds = setOf(NodeId(1L)),
+            isLoading = false,
+            onSelectionModeChanged = { reportedModes.add(it) },
+        )
+
+        composeRule.onNodeWithContentDescription(navigationIconContentDescription).performClick()
+
+        composeRule.runOnIdle {
+            assertThat(reportedModes.lastOrNull()).isFalse()
         }
     }
 
@@ -364,6 +399,7 @@ class ContactSharedFoldersScreenTest {
         navigationHandler: NavigationHandler = mock(),
         onIncomingShareAction: (IncomingSharesAction) -> Unit = {},
         setSortOrder: (NodeSortConfiguration) -> Unit = {},
+        onSelectionModeChanged: (Boolean) -> Unit = {},
     ) {
         val uiState = ContactSharedFoldersUiState(
             contactName = contactName,
@@ -382,6 +418,10 @@ class ContactSharedFoldersScreenTest {
             CompositionLocalProvider(
                 LocalActivity provides null,
                 LocalViewModelStoreOwner provides viewModelStoreOwner,
+                LocalSelectionModeController provides SelectionModeController(
+                    isSelectionModeActive = false,
+                    onSelectionModeChanged = onSelectionModeChanged,
+                ),
             ) {
                 AndroidThemeForPreviews {
                     selection = rememberNodeSelection(

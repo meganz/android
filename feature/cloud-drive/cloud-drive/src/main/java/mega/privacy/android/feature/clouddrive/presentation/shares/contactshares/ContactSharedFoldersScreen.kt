@@ -28,6 +28,7 @@ import mega.privacy.android.feature.clouddrive.presentation.shares.contactshares
 import mega.privacy.android.feature.clouddrive.presentation.shares.incomingshares.IncomingSharesContent
 import mega.privacy.android.feature.clouddrive.presentation.shares.incomingshares.model.IncomingSharesAction
 import mega.privacy.android.navigation.contract.NavigationHandler
+import mega.privacy.android.navigation.contract.state.ReportSelectionMode
 import mega.privacy.android.shared.nodes.components.NodeSelectionModeAppBar
 import mega.privacy.android.shared.nodes.components.SortBottomSheet
 import mega.privacy.android.shared.nodes.components.SortBottomSheetResult
@@ -55,6 +56,7 @@ internal fun ContactSharedFoldersScreen(
     setSortOrder: (NodeSortConfiguration) -> Unit,
 ) {
 
+    ReportSelectionMode(isInSelectionMode = selection.isInSelectionMode)
     val sharesState = uiState.shares
 
     val sortBottomSheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)

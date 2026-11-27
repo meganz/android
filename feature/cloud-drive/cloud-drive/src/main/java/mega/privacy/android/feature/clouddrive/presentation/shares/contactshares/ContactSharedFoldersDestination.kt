@@ -15,6 +15,8 @@ import mega.privacy.android.core.nodecomponents.sheet.options.NodeOptionsBottomS
 import mega.privacy.android.domain.entity.node.NodeSourceType
 import mega.privacy.android.navigation.contract.NavigationHandler
 import mega.privacy.android.navigation.contract.TransferHandler
+import mega.privacy.android.navigation.contract.metadata.buildMetadata
+import mega.privacy.android.navigation.contract.metadata.withMiniAudioPlayer
 import mega.privacy.android.navigation.destination.ContactSharedFoldersNavKey
 import mega.privacy.android.navigation.destination.TransfersNavKey
 import mega.privacy.android.navigation.extensions.rememberMegaNavigator
@@ -24,7 +26,9 @@ fun EntryProviderScope<NavKey>.contactSharedFolders(
     navigationHandler: NavigationHandler,
     transferHandler: TransferHandler,
 ) {
-    entry<ContactSharedFoldersNavKey> { key ->
+    entry<ContactSharedFoldersNavKey>(
+        metadata = buildMetadata { withMiniAudioPlayer() }
+    ) { key ->
         val viewModel =
             hiltViewModel<ContactSharedFoldersViewModel, ContactSharedFoldersViewModel.Factory>(
                 creationCallback = { factory ->

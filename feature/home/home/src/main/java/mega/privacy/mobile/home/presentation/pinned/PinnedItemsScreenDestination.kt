@@ -23,6 +23,8 @@ import mega.privacy.android.domain.entity.node.TypedFileNode
 import mega.privacy.android.domain.entity.node.TypedFolderNode
 import mega.privacy.android.navigation.contract.NavigationHandler
 import mega.privacy.android.navigation.contract.TransferHandler
+import mega.privacy.android.navigation.contract.metadata.buildMetadata
+import mega.privacy.android.navigation.contract.metadata.withMiniAudioPlayer
 import mega.privacy.android.navigation.contract.queue.snackbar.rememberSnackBarQueue
 import mega.privacy.android.navigation.destination.CloudDriveNavKey
 import mega.privacy.android.navigation.destination.PinToHomeNavKey
@@ -36,7 +38,9 @@ fun EntryProviderScope<NavKey>.pinnedItemsScreen(
     navigationHandler: NavigationHandler,
     transferHandler: TransferHandler,
 ) {
-    entry<PinnedItemsScreenNavKey> {
+    entry<PinnedItemsScreenNavKey>(
+        metadata = buildMetadata { withMiniAudioPlayer() }
+    ) {
         val viewModel = hiltViewModel<PinnedItemsListViewModel>()
         val uiState by viewModel.uiState.collectAsStateWithLifecycle()
         var openedFileNode by remember { mutableStateOf<TypedFileNode?>(null) }
