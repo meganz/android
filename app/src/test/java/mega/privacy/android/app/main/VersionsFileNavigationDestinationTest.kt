@@ -12,7 +12,7 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.google.common.truth.Truth.assertThat
 import mega.privacy.android.app.presentation.versions.VersionsFileComposeActivity
 import mega.privacy.android.app.utils.Constants
-import mega.privacy.android.feature_flags.AppFeatures
+import mega.privacy.android.domain.featuretoggle.ApiFeatures
 import mega.privacy.android.navigation.contract.featureflag.FeatureFlagResolver
 import mega.privacy.android.navigation.contract.featureflag.LocalFeatureFlagResolver
 import mega.privacy.android.navigation.destination.VersionsFileNavKey
@@ -71,7 +71,7 @@ class VersionsFileNavigationDestinationTest {
 
     private fun setContent(isComposeEnabled: Boolean) = setContent(
         resolver = FeatureFlagResolver { feature ->
-            feature == AppFeatures.VersionsFileComposeUI && isComposeEnabled
+            feature == ApiFeatures.VersionsFileComposeUI && isComposeEnabled
         }
     )
 

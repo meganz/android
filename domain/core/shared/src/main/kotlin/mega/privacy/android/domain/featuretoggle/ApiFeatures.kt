@@ -22,6 +22,15 @@ enum class ApiFeatures(
 ) : ApiFeature {
 
     /**
+     * Opens the Compose versions screen instead of the legacy versions screen.
+     */
+    VersionsFileComposeUI(
+        experimentName = "afver",
+        description = "Open the Compose versions screen instead of the legacy one",
+        defaultValue = false,
+    ),
+
+    /**
      * Prompt that asks the user to remove the system restriction that delays Camera Uploads.
      */
     BackgroundRestrictionPrompt(

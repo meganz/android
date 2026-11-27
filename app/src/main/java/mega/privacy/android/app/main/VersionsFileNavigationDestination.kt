@@ -9,13 +9,13 @@ import androidx.navigation3.runtime.EntryProviderScope
 import androidx.navigation3.runtime.NavKey
 import mega.privacy.android.app.presentation.versions.VersionsFileComposeActivity
 import mega.privacy.android.app.utils.Constants
-import mega.privacy.android.feature_flags.AppFeatures
+import mega.privacy.android.domain.featuretoggle.ApiFeatures
 import mega.privacy.android.navigation.contract.featureflag.FeatureFlagGate
 import mega.privacy.android.navigation.contract.transparent.transparentMetadata
 import mega.privacy.android.navigation.destination.VersionsFileNavKey
 
 /**
- * Registers the [VersionsFileNavKey] destination. [AppFeatures.VersionsFileComposeUI] selects
+ * Registers the [VersionsFileNavKey] destination. [ApiFeatures.VersionsFileComposeUI] selects
  * [VersionsFileComposeActivity] (flag on) or the legacy [VersionsFileActivity] (flag off).
  */
 fun EntryProviderScope<NavKey>.versionsFileScreen(
@@ -37,7 +37,7 @@ private fun VersionsFileEntry(
     removeDestination: () -> Unit,
 ) {
     FeatureFlagGate(
-        feature = AppFeatures.VersionsFileComposeUI,
+        feature = ApiFeatures.VersionsFileComposeUI,
         disabled = {
             StartVersionsActivity(removeDestination) { context ->
                 Intent(context, VersionsFileActivity::class.java)

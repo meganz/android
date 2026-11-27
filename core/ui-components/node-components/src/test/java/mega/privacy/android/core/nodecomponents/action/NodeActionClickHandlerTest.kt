@@ -136,7 +136,6 @@ import mega.privacy.android.domain.usecase.offline.RemoveOfflineNodeUseCase
 import mega.privacy.android.domain.usecase.transfers.offline.CancelAndDeleteOfflineDownloadUseCase
 import mega.privacy.android.domain.usecase.shares.GetNodeShareDataUseCase
 import mega.privacy.android.domain.usecase.streaming.GetStreamingUriStringForNode
-import mega.privacy.android.feature_flags.AppFeatures
 import mega.privacy.android.navigation.MegaNavigator
 import mega.privacy.android.navigation.contract.NavigationHandler
 import mega.privacy.android.navigation.destination.CopyNavKey
@@ -389,7 +388,7 @@ class NodeActionClickHandlerTest {
     @Test
     fun `test that VersionsAction handle launches the compose launcher when the flag is enabled`() =
         runTest {
-            whenever(mockGetFeatureFlagValueUseCase(AppFeatures.VersionsFileComposeUI))
+            whenever(mockGetFeatureFlagValueUseCase(ApiFeatures.VersionsFileComposeUI))
                 .thenReturn(true)
             val action = VersionsActionClickHandler(mockGetFeatureFlagValueUseCase)
 
@@ -402,7 +401,7 @@ class NodeActionClickHandlerTest {
     @Test
     fun `test that VersionsAction handle launches the legacy launcher when the flag is disabled`() =
         runTest {
-            whenever(mockGetFeatureFlagValueUseCase(AppFeatures.VersionsFileComposeUI))
+            whenever(mockGetFeatureFlagValueUseCase(ApiFeatures.VersionsFileComposeUI))
                 .thenReturn(false)
             val action = VersionsActionClickHandler(mockGetFeatureFlagValueUseCase)
 
@@ -415,7 +414,7 @@ class NodeActionClickHandlerTest {
     @Test
     fun `test that VersionsAction handle launches the legacy launcher when the flag read fails`() =
         runTest {
-            whenever(mockGetFeatureFlagValueUseCase(AppFeatures.VersionsFileComposeUI))
+            whenever(mockGetFeatureFlagValueUseCase(ApiFeatures.VersionsFileComposeUI))
                 .thenThrow(RuntimeException("flag read failed"))
             val action = VersionsActionClickHandler(mockGetFeatureFlagValueUseCase)
 

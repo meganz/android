@@ -17,14 +17,6 @@ enum class AppFeatures(override val description: String, private val defaultValu
     Feature {
 
     /**
-     * Enable compose implementation of the file versions screen
-     */
-    VersionsFileComposeUI(
-        "Enable compose implementation of the file versions screen",
-        false,
-    ),
-
-    /**
      * Switching between the accounts registered on this device without logging out.
      */
     MultiAccountSwitch(
