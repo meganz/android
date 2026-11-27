@@ -993,7 +993,7 @@
     <!-- Title of the Rename and Create Backup Dialog -->
     <string name="sync_rename_and_create_backup_dialog_title">Nazwa kopii zapasowej już istnieje</string>
     <!-- Text of the Rename and Create Backup Dialog -->
-    <string name="sync_rename_and_create_backup_dialog_text">W kopiach zapasowych istnieje już katalog o tej samej nazwie. Zmień nazwę nowego katalog, aby kontynuować tworzenie kopii zapasowej. Nazwa folderu nie ulegnie zmianie na urządzeniu.</string>
+    <string name="sync_rename_and_create_backup_dialog_text">W kopiach zapasowych istnieje już folder o tej samej nazwie. Zmień nazwę nowego folderu, aby kontynuować tworzenie kopii zapasowej. Nazwa folderu nie ulegnie zmianie na urządzeniu.</string>
     <!-- Rename and Create Backup Dialog hint text (input field description) -->
     <string name="sync_rename_and_create_backup_dialog_hint_text">Nazwa kopii zapasowej</string>
     <!-- The Error Message shown in the Rename and Create Backup Dialog when the user submits an empty backup name -->
@@ -1067,9 +1067,9 @@
     <!-- Title shown when a folder link has expired -->
     <string name="folder_link_expired_title">Link do katalogu, do którego próbujesz uzyskać dostęp, nie jest już dostępny</string>
     <!-- Title of the dialog shown when the user needs to verify administrator credentials -->
-    <string name="unverified_business_account_dialog_title">Zweryfikuj uprawnienia administratora, aby kontynuować</string>
+    <string name="unverified_business_account_dialog_title">Zweryfikuj dane uwierzytelniające administratora, aby kontynuować</string>
     <!-- Description of the dialog explaining the need to verify administrator credentials -->
-    <string name="unverified_business_account_dialog_description">Musisz zweryfikować uprawnienia administratora konta Biznes, aby kontynuować. Zaloguj się do swojego konta w przeglądarce internetowej na komputerze stacjonarnym i dokończ weryfikację uprawnień.</string>
+    <string name="unverified_business_account_dialog_description">Aby kontynuować, musisz zweryfikować dane uwierzytelniające administratora konta Biznes. Zaloguj się na swoje konto w przeglądarce na komputerze i dokończ weryfikację danych uwierzytelniających.</string>
     <!-- Title shown when a file link is unavailable (general case) -->
     <string name="file_link_unavailable_title">Link do pliku, do którego próbujesz uzyskać dostęp, jest niedostępny</string>
     <!-- Bullet point shown when a file link is unavailable because the link has been disabled -->
@@ -1268,7 +1268,7 @@
     <!-- Alert always allow button before download a big file for preview -->
     <string name="alert_larger_file_preview_always_allow_button">Zawsze zezwalaj na podglądy</string>
     <!-- The camera uploads notification content to reminder there is no network connection-->
-    <string name="camera_uploads_notification_content_no_network_connection">Czekanie na Wi-Fi lub dane mobilne</string>
+    <string name="camera_uploads_notification_content_no_network_connection">Oczekiwanie na Wi-Fi lub dane mobilne</string>
     <!-- Settings title  for sync power options -->
     <string name="settings_sync_power_settings_title">Opcje zasilania</string>
     <!-- Sync always label for sync power options -->
@@ -1439,7 +1439,7 @@
     <!--  when Rename all items action is selected , title of the apply to all dialog  -->
     <string name="sync_resolve_rename_all_items_title">Zmień nazwę wszystkich elementów?</string>
     <!-- when Merge folders action is selected , title of the apply to all dialog  -->
-    <string name="sync_stalled_issue_merge_folders_title">Scalić katalogi i zmienić nazwy plików?</string>
+    <string name="sync_stalled_issue_merge_folders_title">Scalić foldery i zmienić nazwy plików?</string>
     <!-- when Choose the local file action is selected , title of the apply to all dialog -->
     <string name="sync_stalled_issue_choose_local_file_title">Wybierz plik lokalny?</string>
     <!-- when Choose the file stored in MEGA action is selected , title of the apply to all dialog -->
@@ -2595,7 +2595,7 @@
     <string name="last_seen_long_time_ago">[A]Ostatnio widziany [/A]dawno temu</string>
     <string name="last_seen_general">[A]Ostatnio widziany [/A]%1$s %2$s</string>
     <string name="name_collision_choose_folder_header">Wybierz folder, który chcesz zachować</string>
-    <string name="name_collision_folder_warning_upload_and_rename">Folder, który przesyłasz, zostanie przemianowany na:</string>
+    <string name="name_collision_folder_warning_upload_and_rename">Nazwa przesyłanego folderu zostanie zmieniona na:</string>
     <string name="google_sign_in">Zaloguj się przez Google</string>
     <string name="google_sign_in_failed">Logowanie za pomocą Google nie powiodło się. Spróbuj ponownie.</string>
     <string name="google_sign_in_email_exists">Masz już konto z tym adresem e-mail. Zaloguj się za pomocą swojego hasła.</string>
@@ -2725,9 +2725,9 @@
     <string name="document_scanner_download_dialog_download_button">Pobierz</string>
     <string name="document_scanner_download_dialog_title">Pobierz skaner dokumentów</string>
     <string name="document_scanner_download_dialog_message">Nowy skaner dokumentów wymaga jednorazowego pobrania o rozmiarze %1$d MB, zanim będzie można go użyć.</string>
-    <string name="document_scanner_download_dialog_mobile_data_title">Pobrać przy użyciu danych komórkowych?</string>
+    <string name="document_scanner_download_dialog_mobile_data_title">Pobrać przy użyciu danych mobilnych?</string>
     <string name="document_scanner_download_dialog_mobile_data_message">Nowy skaner dokumentów wymaga jednorazowego pobrania o wielkości %1$d MB. Mogą obowiązywać opłaty za dane mobilne.</string>
-    <string name="document_scanner_download_dialog_download_over_mobile_data_button">Pobieraj przez sieć komórkową</string>
+    <string name="document_scanner_download_dialog_download_over_mobile_data_button">Pobierz przy użyciu danych mobilnych</string>
     <string name="document_scanner_download_dialog_use_old_scanner_button">Użyj starego skanera</string>
     <string name="park_account_screen_title">Zaparkuj konto</string>
     <string name="park_account_screen_acknowledge">Potwierdzam, że zaczynam nowe, puste konto i że utracę wszystkie dane z mojego obecnego konta, chyba że przypomnę sobie hasło lub odnajdę wyeksportowany klucz odzyskiwania.</string>
@@ -3550,7 +3550,7 @@
     <string name="text_editor_format_italic">Kursywa</string>
     <string name="text_editor_format_underline">Podkreślenie</string>
     <string name="text_editor_format_strikethrough">Przekreślenie</string>
-    <string name="text_editor_format_checklist">Lista</string>
+    <string name="text_editor_format_checklist">Lista kontrolna</string>
     <string name="text_editor_format_bulleted_list">Lista punktowana</string>
     <string name="text_editor_format_numbered_list">Lista numerowana</string>
     <string name="text_editor_format_quote">Cytat</string>
@@ -3574,11 +3574,11 @@
     <string name="do_not_upload">Nie wgrywaj</string>
     <string name="do_not_copy">Nie kopiuj</string>
     <string name="do_not_move">Nie przenoś</string>
-    <string name="warning_upload_and_rename">Plik, który wgrywasz zostanie zapisany jako:</string>
-    <string name="upload_and_rename">Wgraj i zmień nazwę</string>
-    <string name="warning_copy_and_rename">Plik, który kopiujesz zostanie zmieniony na:</string>
+    <string name="warning_upload_and_rename">Nazwa przesyłanego pliku zostanie zmieniona na:</string>
+    <string name="upload_and_rename">Prześlij i zmień nazwę</string>
+    <string name="warning_copy_and_rename">Nazwa kopiowanego pliku zostanie zmieniona na:</string>
     <string name="copy_and_rename">Skopiuj i zmień nazwę</string>
-    <string name="warning_move_and_rename">Plik, który przenosisz zostanie zmieniony na:</string>
+    <string name="warning_move_and_rename">Nazwa przenoszonego pliku zostanie zmieniona na:</string>
     <string name="move_and_rename">Przenieś i zmień nazwę</string>
     <string name="warning_upload_and_replace">Aktualna wersja zostanie zastąpiona wersją wgrywanego pliku.</string>
     <string name="upload_and_replace">Wgraj i podmień</string>
@@ -3631,14 +3631,14 @@
     <string name="name_collision_option_replace_file_subtitle">Istniejący plik został nadpisany</string>
     <string name="name_collision_option_replace_file_versioning_subtitle">Istniejący plik został zapisany jako poprzednia wersja</string>
     <string name="name_collision_option_keep_both_files">Zachowaj oba pliki</string>
-    <string name="name_collision_option_keep_both_files_subtitle">Nowy plik został przemianowany na „%1$s”</string>
-    <string name="name_collision_option_keep_both_files_move_subtitle">Przeniesiony plik został przemianowany na \“%1$s\“</string>
+    <string name="name_collision_option_keep_both_files_subtitle">Nowy plik otrzyma nazwę „%1$s”</string>
+    <string name="name_collision_option_keep_both_files_move_subtitle">Przeniesiony plik otrzyma nazwę „%1$s”</string>
     <string name="name_collision_option_skip_file">Pomiń ten plik</string>
     <string name="name_collision_option_skip_file_subtitle">Istniejący plik nie został zmieniony</string>
     <string name="name_collision_option_merge_folders">Połącz foldery</string>
     <string name="name_collision_option_merge_folders_subtitle">Elementy z obu folderów są łączone w jedną całość</string>
     <string name="name_collision_option_keep_both_folders">Zachowaj obie foldery</string>
-    <string name="name_collision_option_keep_both_folders_subtitle">Nowy folder został przemianowany na „%1$s”</string>
+    <string name="name_collision_option_keep_both_folders_subtitle">Nowy folder otrzyma nazwę „%1$s”</string>
     <string name="name_collision_option_skip_folder_subtitle">Istniejący folder nie został zmieniony</string>
     <string name="name_collision_import_button">Importuj</string>
     <plurals name="name_collision_apply_to_all">
@@ -3793,9 +3793,9 @@
     </plurals>
     <string name="home_widget_pinned_section_header">Przypięte elementy</string>
     <string name="home_widget_pinned_empty_state">Przypnij najczęściej używane pliki i foldery</string>
-    <string name="edit_profile_recovery_key_title">Klucz zapasowy</string>
+    <string name="edit_profile_recovery_key_title">Klucz odzyskiwania</string>
     <string name="edit_profile_recovery_key_description">Czy pamiętasz swoje hasło?\nMEGA nie może zresetować Twojego hasła, jeśli je zapomnisz.</string>
-    <string name="edit_profile_back_up_recovery_key_button">Kopia klucza</string>
+    <string name="edit_profile_back_up_recovery_key_button">Zapisz klucz odzyskiwania</string>
     <string name="edit_profile_logout_warning_offline">Kiedy się wylogujesz, pliki z sekcji lokalne zostaną usunięte z Twojego urządzenia.</string>
     <string name="edit_profile_logout_warning_transfers">Po wylogowaniu trwające przelewy zostaną anulowane.</string>
     <string name="edit_profile_logout_warning_offline_and_transfers">Po wylogowaniu pliki z sekcji lokalne zostaną usunięte z Twojego urządzenia, a trwające transfery zostaną anulowane.</string>
@@ -3951,10 +3951,10 @@
         <item quantity="many">Przesyłanie %1$d elementów do MEGA</item>
         <item quantity="other">Przesyłanie %1$d elementów do MEGA</item>
     </plurals>
-    <string name="zip_browser_preview_error_title">Nie można wyświetlić podglądu tego pliku</string>
+    <string name="zip_browser_preview_error_title">Nie udało się wyświetlić podglądu tego pliku</string>
     <string name="zip_browser_preview_error_description">Wystąpił błąd podczas ładowania tego podglądu.</string>
     <string name="zip_browser_preview_damaged_dialog_title">Ten plik jest uszkodzony</string>
-    <string name="zip_browser_preview_damaged_dialog_message">„%1$s” jest uszkodzony i nie można go otworzyć. Jeśli ktoś inny wysłał Ci to archiwum ZIP, poproś tę osobę o przesłanie nowej kopii.</string>
+    <string name="zip_browser_preview_damaged_dialog_message">Plik „%1$s” jest uszkodzony i nie można go otworzyć. Jeśli ktoś inny wysłał Ci ten plik ZIP, poproś tę osobę o przesłanie nowej kopii.</string>
     <string name="zip_browser_preparing_preview">Przygotowywanie podglądu</string>
     <plurals name="zip_browser_preview_position">
         <item quantity="one">%1$d z %2$d</item>
@@ -4141,4 +4141,98 @@
     <string name="settings_calls_system_call_integration_body">Zarządzaj połączeniami MEGA z ekranu blokady, urządzeń Bluetooth lub samochodu. Zmiany zaczną obowiązywać od następnego połączenia.</string>
     <string name="settings_section_header_file_versions">Wersje plików</string>
     <string name="settings_section_header_storage">Powierzchnia</string>
+    <string name="zip_browser_extract_all_progress_title">Rozpakowywanie „%1$s”</string>
+    <string name="zip_browser_extract_all_done_title">Rozpakowano „%1$s”</string>
+    <string name="zip_browser_extract_all_stopped_title">Nie udało się rozpakować „%1$s”</string>
+    <string name="settings_section_header_account">Konto</string>
+    <string name="settings_section_header_general">Ogólne</string>
+    <string name="settings_section_header_support">Wsparcie</string>
+    <string name="settings_section_header_sign_in">Logowanie</string>
+    <string name="settings_section_header_recovery">Odzyskiwanie</string>
+    <string name="settings_section_header_app_lock">Blokada aplikacji</string>
+    <string name="settings_section_header_cookies_and_ads">Pliki cookie i reklamy</string>
+    <string name="settings_section_header_folder_view">Widok folderów</string>
+    <string name="settings_section_header_unsupported_files">Nieobsługiwane pliki</string>
+    <string name="settings_section_header_downloads">Pobieranie</string>
+    <string name="settings_section_header_mobile_data">Dane mobilne</string>
+    <string name="settings_section_header_legal">Informacje prawne</string>
+    <string name="settings_section_header_version">Wersja</string>
+    <string name="settings_section_header_theme">Motyw</string>
+    <string name="settings_section_header_home_and_navigation">Ekran główny i nawigacja</string>
+    <string name="text_editor_rtf_not_valid_warning">Ten plik nie jest prawidłowym dokumentem RTF. Zostanie otwarty jako zwykły tekst.</string>
+    <string name="text_editor_rtf_image_not_supported">Obraz nieobsługiwany</string>
+    <string name="video_player_more_options_snapshot_option">Zrób zdjęcie</string>
+    <string name="video_player_more_options_subtitle_option">Napisy</string>
+    <string name="batch_rename_partial_failure_message">%1$s, %2$s</string>
+    <plurals name="batch_rename_success_message">
+        <item quantity="one">Zmieniono nazwę %1$d elementu</item>
+        <item quantity="few">Zmieniono nazwy %1$d elementów</item>
+        <item quantity="many">Zmieniono nazwy %1$d elementów</item>
+        <item quantity="other">Zmieniono nazwy %1$d elementów</item>
+    </plurals>
+    <plurals name="batch_rename_failed_count">
+        <item quantity="one">%1$d element z błędem</item>
+        <item quantity="few">%1$d elementy z błędem</item>
+        <item quantity="many">%1$d elementów z błędem</item>
+        <item quantity="other">%1$d elementów z błędem</item>
+    </plurals>
+    <string name="zip_browser_action_extract_all">Rozpakuj wszystko</string>
+    <string name="zip_browser_extract_all_to_device">Rozpakuj na urządzenie</string>
+    <string name="zip_browser_extract_all_to_cloud_drive">Rozpakuj na dysk w chmurze</string>
+    <string name="zip_browser_extract_all_started">Rozpakowywanie plików w tle. Możesz opuścić ten ekran.</string>
+    <string name="zip_browser_extract_all_view_files">Wyświetl pliki</string>
+    <string name="zip_browser_extract_all_view_files_unavailable">Brak aplikacji, która może otworzyć ten folder. Rozpakowane pliki zostały zapisane w wybranym folderze.</string>
+    <plurals name="zip_browser_extract_all_sheet_subtitle">
+        <item quantity="one">%1$d element &#8226; %2$s</item>
+        <item quantity="few">%1$d elementy &#8226; %2$s</item>
+        <item quantity="many">%1$d elementów &#8226; %2$s</item>
+        <item quantity="other">%1$d elementów &#8226; %2$s</item>
+    </plurals>
+    <string name="video_player_queue_previous_header">Poprzedni</string>
+    <string name="video_player_queue_now_playing_header">Teraz odtwarza</string>
+    <string name="video_player_queue_now_playing_paused_header">Odtwarzanie (wstrzymane)</string>
+    <string name="video_player_queue_next_header">Dalej</string>
+    <string name="batch_rename_mode_replace_text">Zamień tekst</string>
+    <string name="batch_rename_mode_add_text">Dodaj tekst</string>
+    <string name="batch_rename_find_label">Znajdź</string>
+    <string name="batch_rename_replace_with_label">Zamień na</string>
+    <string name="batch_rename_replace_with_placeholder">Pozostaw puste, aby usunąć</string>
+    <string name="batch_rename_add_text_label">Tekst</string>
+    <string name="batch_rename_add_text_placeholder">Tekst do dodania</string>
+    <string name="batch_rename_position_after_name">Po nazwie</string>
+    <string name="batch_rename_position_before_name">Przed nazwą</string>
+    <string name="batch_rename_position_label">Położenie</string>
+    <string name="batch_rename_example">Przykład: %1$s</string>
+    <plurals name="batch_rename_dialog_title">
+        <item quantity="one">Zmień nazwę %1$d elementu</item>
+        <item quantity="few">Zmień nazwy %1$d elementów</item>
+        <item quantity="many">Zmień nazwy %1$d elementów</item>
+        <item quantity="other">Zmień nazwy %1$d elementów</item>
+    </plurals>
+    <plurals name="batch_rename_file_extension_change_warning">
+        <item quantity="one">Ten plik może się nie otworzyć, jeśli zmienisz jego rozszerzenie.</item>
+        <item quantity="few">Te pliki mogą się nie otworzyć, jeśli zmienisz ich rozszerzenia.</item>
+        <item quantity="many">Te pliki mogą się nie otworzyć, jeśli zmienisz ich rozszerzenia.</item>
+        <item quantity="other">Te pliki mogą się nie otworzyć, jeśli zmienisz ich rozszerzenia.</item>
+    </plurals>
+    <string name="video_player_queue_select_title">Wybrane ścieżki</string>
+    <string name="settings_security_and_privacy_title">Bezpieczeństwo i prywatność</string>
+    <string name="camera_uploads_battery_optimised_banner_description">Przesyłanie z kamery jest opóźnione, ponieważ urządzenie ogranicza działanie MEGA w tle. Wyłącz optymalizację baterii dla MEGA. Na urządzeniach Samsung usuń też MEGA z listy Bateria → Limity użycia w tle → Uśpione aplikacje.</string>
+    <string name="camera_uploads_background_restricted_banner_description">Przesyłanie z kamery jest opóźnione, ponieważ MEGA nie może działać w tle. W Informacjach o aplikacji zezwól MEGA na działanie w tle. Na urządzeniach Samsung usuń też MEGA z listy Bateria → Limity użycia w tle → Uśpione aplikacje.</string>
+    <string name="camera_uploads_background_restriction_banner_action">Otwórz ustawienia</string>
+    <string name="settings_appearance">Wygląd</string>
+    <string name="name_collision_file_details_existing_file">Istniejący plik</string>
+    <string name="name_collision_file_details_new_file">Nowy plik</string>
+    <string name="settings_files_and_media_title">Pliki i multimedia</string>
+    <string name="settings_data_and_storage_title">Dane i pamięć</string>
+    <string name="invite_contacts_add_recipient_action">Dodaj odbiorcę</string>
+    <string name="chat_location_picker_edit_title">Edytuj lokalizację</string>
+    <string name="settings_help_and_feedback_title">Pomoc i opinie</string>
+    <string name="file_info_audio_title_label">Tytuł</string>
+    <string name="file_info_audio_artist_label">Wykonawca</string>
+    <string name="file_info_audio_album_label">Album</string>
+    <string name="settings_about_privacy_policy">Polityka Prywatności</string>
+    <string name="settings_about_cookie_policy">Polityka “ciasteczek”</string>
+    <string name="settings_about_terms_of_service">Regulamin serwisu</string>
+    <string name="settings_about_code_link_title">Zobacz kod źródłowy</string>
 </resources>

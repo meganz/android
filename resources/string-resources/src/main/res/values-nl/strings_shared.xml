@@ -3482,7 +3482,7 @@
     <string name="zip_browser_error_unsupported_format_title">Dit archiefformaat wordt niet ondersteund</string>
     <string name="zip_browser_error_unsupported_format_description">Alleen ZIP-archieven kunnen hier worden geopend. Gebruik een andere applicatie om dit bestand te openen.</string>
     <string name="zip_browser_error_insufficient_storage_title">Onvoldoende ruimte</string>
-    <string name="zip_browser_error_insufficient_storage_description">Maak ruimte vrij op uw apparaat en open vervolgens het zip-bestand opnieuw</string>
+    <string name="zip_browser_error_insufficient_storage_description">Maak ruimte vrij op je apparaat en open vervolgens het ZIP-bestand opnieuw</string>
     <string name="zip_browser_error_offline_title">Kan ZIP-bestand niet laden</string>
     <string name="zip_browser_error_offline_description">Controleer uw internetverbinding en probeer het opnieuw</string>
     <string name="zip_browser_error_damaged_title">Kan ZIP-bestand niet openen</string>
@@ -3631,7 +3631,7 @@
     <string name="zip_browser_preview_error_title">Kan dit bestand niet weergeven</string>
     <string name="zip_browser_preview_error_description">Er is iets misgegaan bij het laden van dit voorbeeld.</string>
     <string name="zip_browser_preview_damaged_dialog_title">Dit bestand is beschadigd</string>
-    <string name="zip_browser_preview_damaged_dialog_message">“%1$s” is beschadigd en kan niet worden geopend. Als iemand anders u dit zip-bestand heeft gestuurd, vraag diegene dan om een nieuw exemplaar te sturen.</string>
+    <string name="zip_browser_preview_damaged_dialog_message">“%1$s” is beschadigd en kan niet worden geopend. Als iemand anders u dit Zip-bestand heeft gestuurd, vraag diegene dan om een nieuw exemplaar te sturen.</string>
     <string name="zip_browser_preparing_preview">Voorbeeld voorbereiden</string>
     <plurals name="zip_browser_preview_position">
         <item quantity="one">%1$d van %2$d</item>
@@ -3728,4 +3728,139 @@
     <string name="switch_account_free_limit_remove_dialog_description">U wordt uit dit account uitgelogd en het wordt verwijderd uit de accountkiezer. U kunt het op elk gewenst moment weer toevoegen door opnieuw in te loggen.</string>
     <string name="settings_section_header_file_versions">Bestandsversies</string>
     <string name="settings_section_header_storage">Opslag</string>
+    <string name="zip_browser_extract_all_failed_names_one">“%1$s”</string>
+    <string name="zip_browser_extract_all_failed_names_two">“%1$s” en “%2$s”</string>
+    <string name="zip_browser_extract_all_reason_damaged">%1$s is mogelijk beschadigd.</string>
+    <string name="zip_browser_extract_all_reason_not_saved">%1$s kon niet worden opgeslagen.</string>
+    <string name="zip_browser_extract_all_reason_other">%1$s kon niet worden uitgepakt.</string>
+    <string name="zip_browser_extract_all_stopped_no_space">Er is onvoldoende ruimte op uw apparaat om dit ZIP-bestand uit te pakken.</string>
+    <string name="zip_browser_extract_all_stopped_upload">De bestanden konden niet naar uw clouddrive worden geüpload. Probeer het opnieuw.</string>
+    <string name="zip_browser_extract_all_stopped_unreadable">Dit ZIP-bestand kon niet worden gelezen.</string>
+    <plurals name="zip_browser_extract_all_progress_device">
+        <item quantity="one">%1$d van %2$d item &#8226; Opslaan op apparaat</item>
+        <item quantity="other">%1$d van %2$d items &#8226; Opslaan op apparaat</item>
+    </plurals>
+    <plurals name="zip_browser_extract_all_progress_cloud_drive">
+        <item quantity="one">%1$d van %2$d item &#8226; Opslaan in Cloud-schijf</item>
+        <item quantity="other">%1$d van %2$d items &#8226; Opslaan in Cloud-schijf</item>
+    </plurals>
+    <plurals name="zip_browser_extract_all_done_device">
+        <item quantity="one">%1$d item opgeslagen op uw apparaat</item>
+        <item quantity="other">%1$d items opgeslagen op uw apparaat</item>
+    </plurals>
+    <plurals name="zip_browser_extract_all_done_cloud_drive">
+        <item quantity="one">%1$d item wordt geüpload naar Cloud schijf</item>
+        <item quantity="other">%1$d items worden geüpload naar Cloud schijf</item>
+    </plurals>
+    <plurals name="zip_browser_extract_all_failed_title">
+        <item quantity="one">%1$d item is niet uitgepakt</item>
+        <item quantity="other">%1$d items zijn niet uitgepakt</item>
+    </plurals>
+    <plurals name="zip_browser_extract_all_failed_body_device">
+        <item quantity="one">%1$d van de %2$d items is opgeslagen op uw apparaat.</item>
+        <item quantity="other">%1$d van de %2$d items zijn opgeslagen op uw apparaat.</item>
+    </plurals>
+    <plurals name="zip_browser_extract_all_failed_body_cloud_drive">
+        <item quantity="one">%1$d van de %2$d items wordt geüpload naar Cloud schijf.</item>
+        <item quantity="other">%1$d van de %2$d items worden geüpload naar Cloud schijf.</item>
+    </plurals>
+    <plurals name="zip_browser_extract_all_failed_names_more">
+        <item quantity="one">“%1$s”, “%2$s” en nog %3$d andere</item>
+        <item quantity="other">“%1$s”, “%2$s” en nog %3$d andere</item>
+    </plurals>
+    <plurals name="zip_browser_extract_all_reason_password">
+        <item quantity="one">%1$s is met een wachtwoord beveiligd.</item>
+        <item quantity="other">%1$s zijn met een wachtwoord beveiligd.</item>
+    </plurals>
+    <plurals name="zip_browser_extract_all_reason_unsafe">
+        <item quantity="one">%1$s is overgeslagen om uw apparaat veilig te houden.</item>
+        <item quantity="other">%1$s zijn overgeslagen om uw apparaat veilig te houden.</item>
+    </plurals>
+    <string name="settings_calls_system_call_integration_title">Gebruik systeem oproep controles</string>
+    <string name="settings_calls_system_call_integration_body">Beheer MEGA-gesprekken vanaf uw vergrendelscherm, via Bluetooth-apparaten of in de auto. Wijzigingen worden doorgevoerd bij je volgende gesprek.</string>
+    <string name="zip_browser_extract_all_progress_title">Extraheren van “%1$s”</string>
+    <string name="zip_browser_extract_all_done_title">“%1$s” uitgepakt</string>
+    <string name="zip_browser_extract_all_stopped_title">Kon “%1$s” niet uitpakken</string>
+    <string name="settings_section_header_account">Account</string>
+    <string name="settings_section_header_general">Algemeen</string>
+    <string name="settings_section_header_support">Ondersteuning</string>
+    <string name="settings_section_header_sign_in">Log-in</string>
+    <string name="settings_section_header_recovery">Herstel</string>
+    <string name="settings_section_header_app_lock">App-vergrendeling</string>
+    <string name="settings_section_header_cookies_and_ads">Cookies en advertenties</string>
+    <string name="settings_section_header_folder_view">Mapweergave</string>
+    <string name="settings_section_header_unsupported_files">Niet-ondersteunde bestanden</string>
+    <string name="settings_section_header_downloads">Downloads</string>
+    <string name="settings_section_header_mobile_data">Mobiele data</string>
+    <string name="settings_section_header_legal">Juridisch</string>
+    <string name="settings_section_header_version">Versie</string>
+    <string name="settings_section_header_theme">Thema</string>
+    <string name="settings_section_header_home_and_navigation">Startpagina en navigatie</string>
+    <string name="text_editor_rtf_not_valid_warning">Dit bestand is geen geldig RTF-document. Het wordt geopend als platte tekst.</string>
+    <string name="text_editor_rtf_image_not_supported">Afbeelding wordt niet ondersteund</string>
+    <string name="video_player_more_options_snapshot_option">Vastleggen</string>
+    <string name="video_player_more_options_subtitle_option">Ondertiteling</string>
+    <string name="video_player_queue_previous_header">Vorige</string>
+    <string name="video_player_queue_now_playing_header">Nu afspelen</string>
+    <string name="video_player_queue_now_playing_paused_header">Nu afspelen (gepauzeerd)</string>
+    <string name="video_player_queue_next_header">Volgende</string>
+    <string name="batch_rename_partial_failure_message">%1$s, %2$s</string>
+    <plurals name="batch_rename_success_message">
+        <item quantity="one">%1$d item hernoemd</item>
+        <item quantity="other">%1$d items hernoemd</item>
+    </plurals>
+    <plurals name="batch_rename_failed_count">
+        <item quantity="one">%1$d item is mislukt</item>
+        <item quantity="other">%1$d items zijn mislukt</item>
+    </plurals>
+    <string name="zip_browser_action_extract_all">Alles uitpakken</string>
+    <string name="zip_browser_extract_all_to_device">Uitpakken naar apparaat</string>
+    <string name="zip_browser_extract_all_to_cloud_drive">Uitpakken naar cloudschijf</string>
+    <string name="zip_browser_extract_all_started">Bestanden worden op de achtergrond uitgepakt. U kunt dit scherm verlaten.</string>
+    <string name="zip_browser_extract_all_view_files">Bestanden weergeven</string>
+    <string name="zip_browser_extract_all_view_files_unavailable">Er is geen app beschikbaar om deze map te openen. Uw uitgepakte bestanden zijn opgeslagen in de map die u heeft geselecteerd.</string>
+    <plurals name="zip_browser_extract_all_sheet_subtitle">
+        <item quantity="one">%1$d item &#8226; %2$s</item>
+        <item quantity="other">%1$d artikelen &#8226; %2$s</item>
+    </plurals>
+    <string name="batch_rename_mode_replace_text">Tekst vervangen</string>
+    <string name="batch_rename_mode_add_text">Tekst toevoegen</string>
+    <string name="batch_rename_find_label">Zoek</string>
+    <string name="batch_rename_replace_with_label">Vervang met</string>
+    <string name="batch_rename_replace_with_placeholder">Laat leeg om te verwijderen</string>
+    <string name="batch_rename_add_text_label">Tekst</string>
+    <string name="batch_rename_add_text_placeholder">Tekst om toe te voegen</string>
+    <string name="batch_rename_position_after_name">Na de naam</string>
+    <string name="batch_rename_position_before_name">Voor de naam</string>
+    <string name="batch_rename_position_label">Waar</string>
+    <string name="batch_rename_example">Voorbeeld:%1$s</string>
+    <plurals name="batch_rename_dialog_title">
+        <item quantity="one">Hernoem het %1$d-item</item>
+        <item quantity="other">Hernoem %1$d items</item>
+    </plurals>
+    <plurals name="batch_rename_file_extension_change_warning">
+        <item quantity="one">Dit bestand opent mogelijk niet als u de bestandsextensie wijzigt.</item>
+        <item quantity="other">Deze bestanden openen mogelijk niet als u de bestandsextensies wijzigt.</item>
+    </plurals>
+    <string name="video_player_queue_select_title">Selecteer nummers</string>
+    <string name="settings_security_and_privacy_title">Beveiliging en privacy</string>
+    <string name="camera_uploads_battery_optimised_banner_description">Het uploaden van foto\’s en video\’s vanaf uw camera loopt vertraging op omdat uw apparaat MEGA op de achtergrond beperkt. Schakel batterijoptimalisatie voor MEGA uit. Verwijder MEGA op Samsung-apparaten bovendien uit de lijst via Batterij → Limieten voor achtergrondgebruik → Sluimerende apps.</string>
+    <string name="camera_uploads_background_restricted_banner_description">Het uploaden van camera-opnamen loopt vertraging op omdat MEGA niet op de achtergrond kan draaien. Sta achtergrondgebruik voor MEGA toe via \’App-info\’. Verwijder MEGA op Samsung-apparaten bovendien uit de lijst onder \’Batterij\’ → \’Limieten voor achtergrondgebruik\’ → \’Sluimerende apps\’.</string>
+    <string name="camera_uploads_background_restriction_banner_action">Instellingen openen</string>
+    <string name="settings_appearance">Weergave</string>
+    <string name="name_collision_file_details_existing_file">Bestaand bestand</string>
+    <string name="name_collision_file_details_new_file">Nieuw bestand</string>
+    <string name="settings_files_and_media_title">Bestanden en media</string>
+    <string name="settings_data_and_storage_title">Gegevens en opslag</string>
+    <string name="invite_contacts_add_recipient_action">Ontvanger toevoegen</string>
+    <string name="chat_location_picker_edit_title">Locatie bewerken</string>
+    <string name="settings_help_and_feedback_title">Hulp en feedback</string>
+    <string name="file_info_audio_title_label">Titel</string>
+    <string name="file_info_audio_artist_label">Artiest</string>
+    <string name="file_info_audio_album_label">Album</string>
+    <string name="device_center_bottom_sheet_item_show_folders">Mappen weergeven</string>
+    <string name="settings_about_privacy_policy">Privacybeleid</string>
+    <string name="settings_about_cookie_policy">Cookiebeleid</string>
+    <string name="settings_about_terms_of_service">Algemene Voorwaarden</string>
+    <string name="settings_about_code_link_title">Broncode weergeven</string>
 </resources>

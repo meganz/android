@@ -3463,4 +3463,89 @@
     <string name="settings_section_advanced">高级</string>
     <string name="settings_section_header_file_versions">文件版本</string>
     <string name="settings_section_header_storage">存储空间</string>
+    <string name="video_player_more_options_snapshot_option">拍照</string>
+    <string name="video_player_more_options_subtitle_option">字幕</string>
+    <string name="video_player_queue_previous_header">上一个</string>
+    <string name="video_player_queue_now_playing_header">正在播放</string>
+    <string name="video_player_queue_now_playing_paused_header">正在播放（已暂停）</string>
+    <string name="video_player_queue_next_header">下一首</string>
+    <string name="video_player_queue_select_title">选择曲目</string>
+    <string name="timeline_tab_enable_camera_uploads_description">开启相机上传，以便自动将您的照片和视频备份到 MEGA 云盘。</string>
+    <string name="sync_list_empty_state_title">还没有同步或备份</string>
+    <string name="sync_list_empty_state_message">在您的设备与 MEGA 之间同步文件夹，或将它们备份到云端，以在云端保留一份副本</string>
+    <string name="settings_customise_navigation_too_many_items_title">项目过多</string>
+    <plurals name="settings_customise_navigation_too_many_items_body">
+        <item quantity="other">您最多可以启用 %1$d 项。取消 %2$d 项以保存更改。</item>
+    </plurals>
+    <string name="error_meta_message_invalid">此消息无法显示</string>
+    <string name="chat_chatroom_first_message_header_mega_info_text">MEGA 通过零知识加密保护您的通信，提供以下安全保障：</string>
+    <string name="mega_confidentiality_empty_screen">只有发送者和指定的收件人才能阅读每条消息。</string>
+    <string name="chat_chatroom_first_message_header_authenticity_info_text">消息来自所示的发送者，且在传输过程中未被篡改。</string>
+    <string name="chat_shared_files_item_subtitle">%1$s · %2$s</string>
+    <string name="import_success_error">无法将文件添加到云盘</string>
+    <string name="file_already_exists">文件已离线可用</string>
+    <plurals name="chat_shared_files_remove_confirmation">
+        <item quantity="other">删除 %1$d 条消息？</item>
+    </plurals>
+    <plurals name="messages_forwarded_partial_error">
+        <item quantity="other">无法转发 %1$d 条消息</item>
+    </plurals>
+    <plurals name="messages_forwarded_error_not_available">
+        <item quantity="other">无法转发消息。文件不再可用</item>
+    </plurals>
+    <plurals name="share_to_mega_upload_started_to_folder">
+        <item quantity="other">正在将 %1$d 项上传到“%2$s”</item>
+    </plurals>
+    <plurals name="share_to_mega_upload_started">
+        <item quantity="other">正在将 %1$d 个项目上传到 MEGA</item>
+    </plurals>
+    <string name="zip_browser_preview_error_title">无法预览此文件</string>
+    <string name="zip_browser_preview_error_description">加载此预览时出现问题。</string>
+    <string name="zip_browser_preview_damaged_dialog_title">此文件已损坏</string>
+    <string name="zip_browser_preview_damaged_dialog_message">“%1$s”已损坏，无法打开。如果是其他人把这个 ZIP 文件发给你，请让他们重新发送一份。</string>
+    <string name="zip_browser_preparing_preview">正在准备预览</string>
+    <plurals name="zip_browser_preview_position">
+        <item quantity="other">%1$d（共%2$d）</item>
+    </plurals>
+    <string name="zip_browser_error_entry_failed_title">无法打开此文件</string>
+    <string name="zip_browser_error_unreadable_name">无法打开此文件，因为名称无法读取</string>
+    <string name="zip_browser_extract_stopped_offline">提取已停止，因为您处于离线状态。请检查您的互联网连接，然后再试一次。</string>
+    <plurals name="zip_browser_downloaded_items">
+        <item quantity="other">已将 %1$d 项下载至 “%2$s”</item>
+    </plurals>
+    <plurals name="zip_browser_items_not_extracted">
+        <item quantity="other">%1$d 项无法提取</item>
+    </plurals>
+    <string name="zip_browser_opening_entry">正在打开 %1$s</string>
+    <string name="audio_player_double_tap_seek_label">%1$+d 秒</string>
+    <string name="switch_account_menu_button">切换账号</string>
+    <string name="system_call_display_name">MEGA 通话</string>
+    <string name="non_format_call_ended_message">通话已结束。时长：%1$s</string>
+    <string name="non_format_group_call_ended_message">群组通话已结束。时长：%1$s</string>
+    <string name="non_format_group_call_ended_no_duration_message">群组通话已结束</string>
+    <string name="non_format_call_rejected_messages">通话被拒绝</string>
+    <string name="non_format_call_not_answered_messages">通话未应答</string>
+    <string name="non_format_call_failed_messages">通话失败</string>
+    <string name="non_format_call_cancelled_messages">通话被取消</string>
+    <string name="non_format_chat_chat_room_message_updated_scheduled_meeting">%1$s 更新了会议安排</string>
+    <plurals name="non_format_plural_call_ended_messages_minutes">
+        <item quantity="other">%1$d 分钟</item>
+    </plurals>
+    <plurals name="non_format_plural_call_ended_messages_seconds">
+        <item quantity="other">%1$d 秒</item>
+    </plurals>
+    <string name="pdf_viewer_text_copied_snackbar">文本已复制到剪贴板</string>
+    <string name="non_format_message_joined_public_chat_autoinvitation">%1$s 已加入群聊</string>
+    <string name="notifications_file_request_added_files_and_folders">已添加 %1$s 和 %2$s</string>
+    <string name="settings_appearance">外观</string>
+    <string name="notifications_file_request_section">文件请求</string>
+    <string name="notifications_link_activity_message">%1$s, %2$s</string>
+    <string name="notifications_link_activity_section">链接活动</string>
+    <plurals name="notifications_file_request_added_files">
+        <item quantity="other">已添加 %d 个文件</item>
+    </plurals>
+    <string name="settings_about_privacy_policy">隐私政策</string>
+    <string name="settings_about_cookie_policy">Cookie政策</string>
+    <string name="settings_about_terms_of_service">服务条款</string>
+    <string name="settings_about_code_link_title">查看源代码</string>
 </resources>

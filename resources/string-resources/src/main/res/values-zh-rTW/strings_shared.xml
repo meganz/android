@@ -1207,9 +1207,9 @@
     <!-- The camera uploads notification title to reminder the camera uploads paused-->
     <string name="camera_uploads_notification_title_paused_warning">相機上傳已暫停</string>
     <!-- The camera uploads notification content to reminder there is no wifi connection-->
-    <string name="camera_uploads_notification_content_no_wifi_connection">連線WiFi或允許行動數據</string>
+    <string name="camera_uploads_notification_content_no_wifi_connection">連線Wi-Fi或允許行動數據連線</string>
     <!-- The camera uploads notification action text to allow mobile data-->
-    <string name="camera_uploads_notification_action_allow_mobile_data">使用行動數據網路</string>
+    <string name="camera_uploads_notification_action_allow_mobile_data">使用行動數據連線</string>
     <!-- Alert title before download a big file for preview. -->
     <string name="alert_larger_file_preview_title">無法預覽</string>
     <!-- Alert confirm button before download a big file for preview -->
@@ -1217,7 +1217,7 @@
     <!-- Alert always allow button before download a big file for preview -->
     <string name="alert_larger_file_preview_always_allow_button">始終允許預覽</string>
     <!-- The camera uploads notification content to reminder there is no network connection-->
-    <string name="camera_uploads_notification_content_no_network_connection">等待WiFi或行動網路連線中</string>
+    <string name="camera_uploads_notification_content_no_network_connection">等待Wi-Fi或行動數據連線中</string>
     <!-- Settings title  for sync power options -->
     <string name="settings_sync_power_settings_title">電源選項</string>
     <!-- Sync always label for sync power options -->
@@ -1677,7 +1677,7 @@
     <!-- The description of camera uploads network requirement not met paused warning banner -->
     <string name="camera_update_network_requirement_not_met_banner_description">已暫停相機上傳，請連線Wi-Fi或開啟行動數據連線</string>
     <!-- The button text of camera uploads network requirement not met paused warning banner -->
-    <string name="camera_update_network_requirement_not_met_banner_button_text">使用行動數據網路</string>
+    <string name="camera_update_network_requirement_not_met_banner_button_text">使用行動數據連線</string>
     <!-- campaign name for Black Friday deal -->
     <string name="campaign_name_black_friday">黑色星期五優惠：%1$d%%折扣</string>
     <!-- campaign name for Cyber Monday deal -->
@@ -2450,9 +2450,9 @@
     </plurals>
     <string name="document_scanner_download_dialog_title">下載文件掃描器</string>
     <string name="document_scanner_download_dialog_message">使用全新的文件掃描器前，需要一次性下載%1$d MB的檔案。</string>
-    <string name="document_scanner_download_dialog_mobile_data_title">使用行動數據下載？</string>
-    <string name="document_scanner_download_dialog_mobile_data_message">全新的文件掃描器需要一次性下載%1$d MB的檔案。可能產生行動數據費用。</string>
-    <string name="document_scanner_download_dialog_download_over_mobile_data_button">使用行動數據下載</string>
+    <string name="document_scanner_download_dialog_mobile_data_title">使用行動數據連線下載？</string>
+    <string name="document_scanner_download_dialog_mobile_data_message">全新的文件掃描器需要一次性下載%1$d MB的檔案。可能產生行動數據連線費用。</string>
+    <string name="document_scanner_download_dialog_download_over_mobile_data_button">使用行動數據連線下載</string>
     <string name="document_scanner_download_dialog_use_old_scanner_button">使用舊的掃描器</string>
     <string name="park_account_screen_title">封存帳戶</string>
     <string name="park_account_screen_acknowledge">我瞭解我正開始啟用一個全新的空白帳戶，且除非我記起密碼或找到匯出的還原金鑰，否則我將失去目前帳戶中的所有資料。</string>
@@ -3338,7 +3338,7 @@
     <string name="zip_browser_error_offline_title">無法載入ZIP檔案</string>
     <string name="zip_browser_error_offline_description">請檢查您的網路連線，然後重試</string>
     <string name="zip_browser_error_damaged_title">無法開啟ZIP檔案</string>
-    <string name="zip_browser_error_damaged_description">「%1$s」已損壞或不完整</string>
+    <string name="zip_browser_error_damaged_description">「%1$s」已毀損或不完整</string>
     <string name="zip_browser_not_enough_space_title">空間不足</string>
     <string name="zip_browser_not_enough_space_message">請在您裝置上釋放至少%1$s的空間以開啟「%2$s」</string>
     <string name="sync_card_status_updating_percent">正在更新 · %1$d</string>
@@ -3356,7 +3356,7 @@
     <string name="sync_progress_menu_sync_settings">同步設定</string>
     <string name="node_sort_option_custom_order_label">自訂順序</string>
     <string name="sync_progress_banner_paused_by_user">此同步已暫停</string>
-    <string name="sync_progress_banner_paused_no_wifi">同步已暫停。請連線至Wi-Fi或允許使用行動數據。</string>
+    <string name="sync_progress_banner_paused_no_wifi">同步已暫停。請連線至Wi-Fi或允許使用行動數據連線。</string>
     <string name="sync_progress_banner_storage_full">您的儲存空間已滿，已暫停上傳</string>
     <string name="sync_progress_banner_not_charging">同步已暫停，直到您的裝置開始充電</string>
     <plurals name="sync_progress_preparing_title">
@@ -3493,4 +3493,162 @@
     <string name="settings_section_advanced">進階</string>
     <string name="settings_section_header_file_versions">檔案版本</string>
     <string name="settings_section_header_storage">儲存空間</string>
+    <string name="settings_calls_system_call_integration_body">從您的鎖定畫面、藍牙裝置或車載系統管理MEGA通話。變更將於下次通話時生效。</string>
+    <string name="settings_calls_system_call_integration_title">使用系統通話控制</string>
+    <plurals name="zip_browser_extract_all_reason_unsafe">
+        <item quantity="other">為維護您的裝置安全，已跳過%1$s。</item>
+    </plurals>
+    <plurals name="zip_browser_extract_all_reason_password">
+        <item quantity="other">%1$s設有密碼保護。</item>
+    </plurals>
+    <string name="zip_browser_extract_all_stopped_unreadable">無法讀取此ZIP檔。</string>
+    <plurals name="zip_browser_extract_all_failed_names_more">
+        <item quantity="other">「%1$s」、「%2$s」以及另外%3$d個檔案</item>
+    </plurals>
+    <plurals name="zip_browser_extract_all_failed_body_device">
+        <item quantity="other">已將%1$d/%2$d個檔案儲存到您的裝置。</item>
+    </plurals>
+    <plurals name="zip_browser_extract_all_failed_title">
+        <item quantity="other">%1$d個檔案未被解壓縮</item>
+    </plurals>
+    <plurals name="zip_browser_extract_all_done_cloud_drive">
+        <item quantity="other">正在將%1$d個檔案上傳到雲端硬碟</item>
+    </plurals>
+    <plurals name="zip_browser_extract_all_done_device">
+        <item quantity="other">已將%1$d個項目儲存到您的裝置</item>
+    </plurals>
+    <plurals name="zip_browser_extract_all_progress_cloud_drive">
+        <item quantity="other">%1$d/%2$d個檔案 &#8226; 正在儲存到雲端硬碟</item>
+    </plurals>
+    <plurals name="zip_browser_extract_all_progress_device">
+        <item quantity="other">%1$d/%2$d個檔案 &#8226; 正在儲存到裝置</item>
+    </plurals>
+    <string name="zip_browser_extract_all_stopped_upload">檔案無法上傳到您的雲端硬碟。請重試。</string>
+    <string name="zip_browser_extract_all_stopped_no_space">您的裝置沒有足夠的空間解壓縮此ZIP檔案。</string>
+    <string name="zip_browser_extract_all_reason_other">無法解壓縮%1$s。</string>
+    <string name="zip_browser_extract_all_reason_not_saved">無法儲存%1$s。</string>
+    <string name="zip_browser_extract_all_reason_damaged">%1$s可能已毀損。</string>
+    <string name="zip_browser_extract_all_failed_names_two">「%1$s」和「%2$s」</string>
+    <string name="zip_browser_extract_all_failed_names_one">「%1$s」</string>
+    <string name="switch_account_free_limit_remove_dialog_description">您將從此帳戶登出，且帳戶將從切換器中移除。您隨時可以透過再次登入重新加回帳戶。</string>
+    <string name="switch_account_free_limit_dialog_remove_other_free_account_button">移除其它免費帳戶</string>
+    <string name="switch_account_free_limit_remove_dialog_title">要移除 %1$s 嗎？</string>
+    <string name="switch_account_free_limit_log_out_dialog_description">您將切換回 %1$s，且目前的帳戶將從帳戶切換清單中移除。</string>
+    <string name="switch_account_free_limit_log_out_dialog_title">從 %1$s 登出？</string>
+    <string name="switch_account_free_limit_dialog_log_out_button">登出此帳戶</string>
+    <string name="switch_account_free_limit_expired_dialog_description">您的Pro方案已過期，因此您現在有兩個免費帳戶。帳戶切換器僅允許保留一個免費帳戶。請續訂方案，或移除一個免費帳戶以繼續使用切換功能。</string>
+    <string name="switch_account_free_limit_expired_dialog_title">Pro方案已過期</string>
+    <string name="remove_account_dialog_title">移除帳戶</string>
+    <string name="switch_account_free_limit_dialog_description">若要使用此帳戶，您的另一個免費帳戶將從切換器中移除。若要同時保留兩個帳戶，請將此帳戶升級為Pro方案。</string>
+    <string name="switch_account_free_limit_dialog_title">帳戶切換器中僅允許保留一個免費帳戶</string>
+    <string name="remove_account_dialog_description">這僅會將該帳戶從此裝置中移除。您隨時可重新登入。</string>
+    <plurals name="notifications_file_request_added_folders">
+        <item quantity="other">已新增%d個資料夾</item>
+    </plurals>
+    <plurals name="notifications_file_request_added_files">
+        <item quantity="other">已新增%d個檔案</item>
+    </plurals>
+    <plurals name="notifications_link_activity_views">
+        <item quantity="other">%d次瀏覽</item>
+    </plurals>
+    <plurals name="notifications_link_activity_downloads">
+        <item quantity="other">%d次下載</item>
+    </plurals>
+    <string name="notifications_link_activity_section">連結活動紀錄</string>
+    <string name="notifications_link_activity_message">%1$s，%2$s</string>
+    <string name="notifications_file_request_section">檔案請求</string>
+    <string name="notifications_file_request_added_files_and_folders">已新增%1$s與%2$s</string>
+    <string name="video_player_more_options_snapshot_option">拍攝</string>
+    <string name="video_player_more_options_subtitle_option">字幕</string>
+    <string name="video_player_queue_previous_header">已播放</string>
+    <string name="video_player_queue_now_playing_header">正在播放</string>
+    <string name="video_player_queue_now_playing_paused_header">正在播放（暫停）</string>
+    <string name="video_player_queue_next_header">接下來播放</string>
+    <string name="video_player_queue_select_title">選擇曲目</string>
+    <string name="settings_security_and_privacy_title">安全性與隱私</string>
+    <plurals name="batch_rename_file_extension_change_warning">
+        <item quantity="other">若您變更這些檔案的副檔名，它們可能無法開啟。</item>
+    </plurals>
+    <plurals name="batch_rename_dialog_title">
+        <item quantity="other">重新命名%1$d個項目</item>
+    </plurals>
+    <string name="batch_rename_example">例：%1$s</string>
+    <string name="batch_rename_position_label">插入位置</string>
+    <string name="batch_rename_position_before_name">檔名前面</string>
+    <string name="batch_rename_position_after_name">檔名後面</string>
+    <string name="batch_rename_add_text_placeholder">要新增的文字</string>
+    <string name="batch_rename_add_text_label">文字</string>
+    <string name="batch_rename_replace_with_placeholder">如欲刪除請留空</string>
+    <string name="batch_rename_replace_with_label">取代為</string>
+    <string name="batch_rename_find_label">尋找</string>
+    <string name="batch_rename_mode_add_text">新增文字</string>
+    <string name="batch_rename_mode_replace_text">取代文字</string>
+    <string name="settings_appearance">外觀</string>
+    <string name="chat_shared_files_item_subtitle">%1$s · %2$s</string>
+    <string name="import_success_error">無法將檔案新增到雲端硬碟</string>
+    <string name="file_already_exists">檔案已可離線使用</string>
+    <plurals name="chat_shared_files_remove_confirmation">
+        <item quantity="other">要刪除%1$d個訊息？</item>
+    </plurals>
+    <plurals name="messages_forwarded_partial_error">
+        <item quantity="other">無法轉寄%1$d個訊息</item>
+    </plurals>
+    <plurals name="messages_forwarded_error_not_available">
+        <item quantity="other">無法轉寄訊息。檔案已不存在</item>
+    </plurals>
+    <plurals name="share_to_mega_upload_started_to_folder">
+        <item quantity="other">正在上傳%1$d個項目到「%2$s」</item>
+    </plurals>
+    <plurals name="share_to_mega_upload_started">
+        <item quantity="other">正在上傳%1$d個項目到MEGA</item>
+    </plurals>
+    <string name="zip_browser_preview_error_title">無法預覽此檔案</string>
+    <string name="zip_browser_preview_error_description">載入此預覽時發生錯誤。</string>
+    <string name="zip_browser_preview_damaged_dialog_title">這個檔案已毀損</string>
+    <string name="zip_browser_preview_damaged_dialog_message">「%1$s」已毀損且無法開啟。若該zip檔為他人所傳送，請聯絡對方重新傳送一份。</string>
+    <string name="zip_browser_preparing_preview">預覽準備中</string>
+    <plurals name="zip_browser_preview_position">
+        <item quantity="other">第%1$d個，共%2$d個</item>
+    </plurals>
+    <string name="zip_browser_error_entry_failed_title">無法開啟此檔案</string>
+    <string name="zip_browser_error_unreadable_name">這個檔案無法開啟，因為無法讀取檔名</string>
+    <string name="zip_browser_extract_stopped_offline">解壓縮已停止，因為您已離線。請檢查網路連線並重試。</string>
+    <plurals name="zip_browser_downloaded_items">
+        <item quantity="other">已將%1$d個項目下載到「%2$s」</item>
+    </plurals>
+    <plurals name="zip_browser_items_not_extracted">
+        <item quantity="other">無法解壓縮%1$d個項目</item>
+    </plurals>
+    <string name="non_format_message_joined_public_chat_autoinvitation">%1$s已加入群組對話</string>
+    <plurals name="zip_browser_extract_all_failed_body_cloud_drive">
+        <item quantity="other">正在將%1$d/%2$d個項目上傳到雲端硬碟。</item>
+    </plurals>
+    <string name="zip_browser_extract_all_progress_title">正在解壓縮「%1$s」</string>
+    <string name="zip_browser_extract_all_done_title">已解壓縮「%1$s」</string>
+    <string name="zip_browser_extract_all_stopped_title">無法解壓縮「%1$s」</string>
+    <string name="settings_section_header_account">帳戶</string>
+    <string name="settings_section_header_general">一般</string>
+    <string name="settings_section_header_support">支援</string>
+    <string name="settings_section_header_sign_in">登入</string>
+    <string name="settings_section_header_recovery">還原</string>
+    <string name="settings_section_header_app_lock">應用程式鎖定</string>
+    <string name="settings_section_header_cookies_and_ads">Cookies和廣告</string>
+    <string name="settings_section_header_folder_view">資料夾檢視</string>
+    <string name="settings_section_header_unsupported_files">不支援的檔案</string>
+    <string name="settings_section_header_downloads">下載</string>
+    <string name="settings_section_header_mobile_data">行動數據連線</string>
+    <string name="settings_section_header_version">版本</string>
+    <string name="settings_section_header_legal">法律資訊</string>
+    <string name="settings_section_header_theme">主題</string>
+    <string name="settings_section_header_home_and_navigation">主畫面與導覽</string>
+    <string name="text_editor_rtf_not_valid_warning">此檔案不是有效的RTF文件。會以純文字格式開啟。</string>
+    <string name="text_editor_rtf_image_not_supported">不支援的圖片格式</string>
+    <string name="batch_rename_partial_failure_message">%1$s，%2$s</string>
+    <plurals name="batch_rename_success_message">
+        <item quantity="other">已重新命名%1$d個項目</item>
+    </plurals>
+    <string name="settings_about_privacy_policy">私隱權政策</string>
+    <string name="settings_about_cookie_policy">Cookie政策</string>
+    <string name="settings_about_terms_of_service">服務條款</string>
+    <string name="settings_about_code_link_title">檢視來源碼</string>
 </resources>

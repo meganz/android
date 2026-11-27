@@ -45,7 +45,7 @@
     <!-- Sync when stalled issues, message of the conflict -->
     <string name="sync_resolve_rename_all_items">Zmień nazwę wszystkich elementów</string>
     <!-- Sync to resolve conflict Merge folders -->
-    <string name="sync_stalled_issue_merge_folders">Scalić katalogi i zmienić nazwy plików</string>
+    <string name="sync_stalled_issue_merge_folders">Scal foldery i zmień nazwy plików</string>
     <!-- Sync to resolve conflict Choose local file -->
     <string name="sync_stalled_issue_choose_local_file">Wybierz plik lokalny</string>
     <!-- Sync to resolve conflict Choose remote file -->
@@ -83,7 +83,7 @@
     <!-- Sync Run -->
     <string name="sync_card_run_sync">Wznów</string>
     <!-- Sync dialog for sync over Wi-Fi or mobile data -->
-    <string name="sync_dialog_message_wifi_or_mobile_data">Wi-Fi lub komórkowa transmisja danych</string>
+    <string name="sync_dialog_message_wifi_or_mobile_data">Wi-Fi lub dane mobilne</string>
     <!-- Sync dialog for sync only over Wi-Fi -->
     <string name="sync_dialog_message_wifi_only">Tylko Wi-Fi</string>
     <!-- Sync empty state message -->

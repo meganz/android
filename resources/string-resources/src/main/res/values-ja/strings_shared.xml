@@ -3468,7 +3468,7 @@
         <item quantity="other">MEGAに%1$d件の項目をアップロード中</item>
     </plurals>
     <string name="join_meeting">ミーティングに参加</string>
-    <string name="zip_browser_preview_error_title">このファイルをプレビューできません</string>
+    <string name="zip_browser_preview_error_title">このファイルをプレビューできませんでした</string>
     <string name="zip_browser_preview_error_description">プレビューの読み込み中にエラーが発生しました。</string>
     <string name="zip_browser_preview_damaged_dialog_title">このファイルは破損しています</string>
     <string name="zip_browser_preview_damaged_dialog_message">「%1$s」は破損しているため開けません。誰かからこのZIPファイルを受け取った場合は、送信者に新しいコピーを送ってもらってください。</string>
@@ -3616,4 +3616,66 @@
     <string name="settings_section_header_version">バージョン</string>
     <string name="settings_section_header_theme">テーマ</string>
     <string name="settings_section_header_home_and_navigation">ホームとナビゲーション</string>
+    <string name="text_editor_rtf_not_valid_warning">このファイルは有効なRTF文書ではありません。プレーンテキストとして開きます。</string>
+    <string name="text_editor_rtf_image_not_supported">画像には対応していません</string>
+    <string name="video_player_more_options_snapshot_option">キャプチャ</string>
+    <string name="video_player_more_options_subtitle_option">字幕</string>
+    <string name="batch_rename_partial_failure_message">%1$s、%2$s</string>
+    <plurals name="batch_rename_success_message">
+        <item quantity="other">%1$d件の項目の名前を変更しました</item>
+    </plurals>
+    <plurals name="batch_rename_failed_count">
+        <item quantity="other">%1$d件の項目の名前を変更できませんでした</item>
+    </plurals>
+    <string name="zip_browser_action_extract_all">すべて解凍</string>
+    <string name="zip_browser_extract_all_to_device">端末に解凍</string>
+    <string name="zip_browser_extract_all_to_cloud_drive">クラウドドライブに解凍</string>
+    <string name="zip_browser_extract_all_started">バックグラウンドでファイルを解凍しています。この画面を離れても問題ありません。</string>
+    <string name="zip_browser_extract_all_view_files">ファイルを表示</string>
+    <string name="zip_browser_extract_all_view_files_unavailable">このフォルダを開くアプリがありません。解凍したファイルは、選択したフォルダに保存されています。</string>
+    <plurals name="zip_browser_extract_all_sheet_subtitle">
+        <item quantity="other">%1$d件 &#8226; %2$s</item>
+    </plurals>
+    <string name="video_player_queue_previous_header">前</string>
+    <string name="video_player_queue_now_playing_header">再生中</string>
+    <string name="video_player_queue_now_playing_paused_header">再生中（一時停止しました）</string>
+    <string name="video_player_queue_next_header">次</string>
+    <string name="batch_rename_mode_replace_text">テキストを置換</string>
+    <string name="batch_rename_mode_add_text">テキストを追加</string>
+    <string name="batch_rename_find_label">検索</string>
+    <string name="batch_rename_replace_with_label">置換後のテキスト</string>
+    <string name="batch_rename_replace_with_placeholder">空欄にすると削除</string>
+    <string name="batch_rename_add_text_label">テキスト</string>
+    <string name="batch_rename_add_text_placeholder">追加するテキスト</string>
+    <string name="batch_rename_position_after_name">名前の後</string>
+    <string name="batch_rename_position_before_name">名前の前</string>
+    <string name="batch_rename_position_label">追加位置</string>
+    <string name="batch_rename_example">例：%1$s</string>
+    <plurals name="batch_rename_dialog_title">
+        <item quantity="other">%1$d件の項目名を変更</item>
+    </plurals>
+    <plurals name="batch_rename_file_extension_change_warning">
+        <item quantity="other">拡張子を変更すると、このファイルが開けなくなる可能性があります。</item>
+    </plurals>
+    <string name="video_player_queue_select_title">トラックを選択</string>
+    <string name="settings_security_and_privacy_title">セキュリティとプライバシー</string>
+    <string name="camera_uploads_battery_optimised_banner_description">デバイスのバックグラウンドでの動作が制限されているため、カメラアップロードが遅れています。MEGAのバッテリー最適化をオフにしてください。Samsung製デバイスでは、［バッテリー］→［バックグラウンドでの使用制限］→［スリープ中のアプリ］からもMEGAを削除してください。</string>
+    <string name="camera_uploads_background_restricted_banner_description">MEGAがバックグラウンドで動作できないため、カメラアップロードが遅れています。［アプリ情報］でMEGAのバックグラウンドでの使用を許可してください。Samsung製デバイスでは、［バッテリー］→［バックグラウンドでの使用制限］→［スリープ中のアプリ］からもMEGAを削除してください。</string>
+    <string name="camera_uploads_background_restriction_banner_action">設定を開く</string>
+    <string name="name_collision_file_details_existing_file">既存のファイル</string>
+    <string name="name_collision_file_details_new_file">新しいファイル</string>
+    <string name="settings_files_and_media_title">ファイルとメディア</string>
+    <string name="settings_data_and_storage_title">データとストレージ</string>
+    <string name="settings_appearance">外観</string>
+    <string name="invite_contacts_add_recipient_action">受信者を追加</string>
+    <string name="chat_location_picker_edit_title">位置情報を編集</string>
+    <string name="settings_help_and_feedback_title">ヘルプとフィードバック</string>
+    <string name="file_info_audio_title_label">タイトル</string>
+    <string name="file_info_audio_artist_label">アーティスト</string>
+    <string name="file_info_audio_album_label">アルバム</string>
+    <string name="device_center_bottom_sheet_item_show_folders">フォルダを表示</string>
+    <string name="settings_about_privacy_policy">プライバシーポリシー</string>
+    <string name="settings_about_cookie_policy">クッキーポリシー</string>
+    <string name="settings_about_terms_of_service">ご利用規約</string>
+    <string name="settings_about_code_link_title">ソースコードを表示</string>
 </resources>

@@ -3019,7 +3019,7 @@
         <item quantity="one">%1$d saat</item>
         <item quantity="other">%1$d saat</item>
     </plurals>
-    <string name="media_timeline_sort_option_date_taken">Çekim tarihi</string>
+    <string name="media_timeline_sort_option_date_taken">Çekim zamanı</string>
     <plurals name="remove_link_dialog_description">
         <item quantity="one">Bu bağlantıya sahip olan herkes artık dosyaya veya klasöre erişemeyecek</item>
         <item quantity="other">Bu bağlantılara sahip olan herkes artık dosyalara veya klasörlere erişemeyecek</item>
@@ -3485,7 +3485,7 @@
     <string name="zip_browser_error_unsupported_format_title">Bu arşiv formatı desteklenmiyor</string>
     <string name="zip_browser_error_unsupported_format_description">Burada yalnızca ZIP arşivleri açılabilir. Bu dosyayı açmak için başka bir uygulama kullanın.</string>
     <string name="zip_browser_error_insufficient_storage_title">Yeterli alan yok</string>
-    <string name="zip_browser_error_insufficient_storage_description">Cihazında yer açtıktan sonra zip dosyasını tekrardan açın</string>
+    <string name="zip_browser_error_insufficient_storage_description">Cihazında yer açtıktan sonra ZIP dosyasını tekrardan açın</string>
     <string name="zip_browser_error_offline_title">ZIP dosyası yüklenemedi</string>
     <string name="zip_browser_error_offline_description">İnternet bağlantınızı kontrol edip tekrar deneyin</string>
     <string name="zip_browser_error_damaged_title">ZIP dosyası açılamadı</string>
@@ -3502,7 +3502,7 @@
         <item quantity="one">%1$d öğe senkronize edilemiyor</item>
         <item quantity="other">%1$d öğe senkronize edilemiyor</item>
     </plurals>
-    <string name="home_widget_pinned_section_header">Sabitlenenler</string>
+    <string name="home_widget_pinned_section_header">Sabitlenen öğeler</string>
     <string name="home_widget_pinned_empty_state">En çok kullandığınız dosya ve klasörleri sabitleyin</string>
     <string name="sync_progress_menu_clear_completed">Tamamlananları temizle</string>
     <string name="sync_progress_menu_sync_settings">Senkronizasyon ayarları</string>
@@ -3631,7 +3631,7 @@
         <item quantity="one">%1$d öğe MEGA’ya yükleniyor</item>
         <item quantity="other">%1$d öğe MEGA’ya yükleniyor</item>
     </plurals>
-    <string name="zip_browser_preview_error_title">Bu dosyanın ön izlemesi yapılamıyor</string>
+    <string name="zip_browser_preview_error_title">Bu dosyanın ön izlemesi yapılamadı</string>
     <string name="zip_browser_preview_error_description">Bu ön izleme yüklenirken bir sorun oluştu.</string>
     <string name="zip_browser_preview_damaged_dialog_title">Bu dosya hasarlı</string>
     <string name="zip_browser_preview_damaged_dialog_message">“%1$s” hasarlı ve açılamıyor. Bu ZIP dosyasını size başka biri gönderdiyse, yeni bir kopya göndermesini isteyin.</string>
@@ -3799,4 +3799,71 @@
     <string name="settings_section_header_version">Sürüm</string>
     <string name="settings_section_header_theme">Tema</string>
     <string name="settings_section_header_home_and_navigation">Ana ekran ve gezinti</string>
+    <string name="text_editor_rtf_not_valid_warning">Bu dosya geçerli bir RTF belgesi değil. Düz metin olarak açılıyor.</string>
+    <string name="text_editor_rtf_image_not_supported">Desteklenmeyen resim</string>
+    <string name="video_player_more_options_snapshot_option">Yakala</string>
+    <string name="video_player_more_options_subtitle_option">Altyazı</string>
+    <string name="batch_rename_partial_failure_message">%1$s, %2$s</string>
+    <plurals name="batch_rename_success_message">
+        <item quantity="one">%1$d öğe yeniden adlandırıldı</item>
+        <item quantity="other">%1$d öğe yeniden adlandırıldı</item>
+    </plurals>
+    <plurals name="batch_rename_failed_count">
+        <item quantity="one">%1$d tanesi başarısız oldu</item>
+        <item quantity="other">%1$d tanesi başarısız oldu</item>
+    </plurals>
+    <string name="zip_browser_action_extract_all">Tümünü çıkart</string>
+    <string name="zip_browser_extract_all_to_device">Cihaza çıkart</string>
+    <string name="zip_browser_extract_all_to_cloud_drive">Bulut depolamaya çıkart</string>
+    <string name="zip_browser_extract_all_started">Dosyalar arka planda çıkartılıyor. Bu ekrandan ayrılabilirsiniz.</string>
+    <string name="zip_browser_extract_all_view_files">Dosyaları görüntüle</string>
+    <string name="zip_browser_extract_all_view_files_unavailable">Bu klasörü açabilecek bir uygulama yok. Dışa aktarılan dosyalarınız seçtiğiniz klasöre kaydedildi.</string>
+    <plurals name="zip_browser_extract_all_sheet_subtitle">
+        <item quantity="one">%1$d öğe &#8226; %2$s</item>
+        <item quantity="other">%1$d öğe &#8226; %2$s</item>
+    </plurals>
+    <string name="video_player_queue_previous_header">Önceki</string>
+    <string name="video_player_queue_now_playing_header">Şu anda çalıyor</string>
+    <string name="video_player_queue_now_playing_paused_header">Şu anda çalıyor (duraklatıldı)</string>
+    <string name="video_player_queue_next_header">Sonraki</string>
+    <string name="batch_rename_mode_replace_text">Metni değiştir</string>
+    <string name="batch_rename_mode_add_text">Metin ekle</string>
+    <string name="batch_rename_find_label">Bul</string>
+    <string name="batch_rename_replace_with_label">Şununla değiştir</string>
+    <string name="batch_rename_replace_with_placeholder">Kaldırmak için boş bırakın</string>
+    <string name="batch_rename_add_text_label">Metin</string>
+    <string name="batch_rename_add_text_placeholder">Eklenecek metin</string>
+    <string name="batch_rename_position_after_name">Addan sonra</string>
+    <string name="batch_rename_position_before_name">Addan önce</string>
+    <string name="batch_rename_position_label">Nereye</string>
+    <string name="batch_rename_example">Örneğin: %1$s</string>
+    <plurals name="batch_rename_dialog_title">
+        <item quantity="one">%1$d öğeyi adlandır</item>
+        <item quantity="other">%1$d öğeyi adlandır</item>
+    </plurals>
+    <plurals name="batch_rename_file_extension_change_warning">
+        <item quantity="one">Uzantısını değiştirirseniz bu dosya açılmayabilir.</item>
+        <item quantity="other">Uzantılarını değiştirirseniz bu dosyalar açılmayabilir.</item>
+    </plurals>
+    <string name="video_player_queue_select_title">Parçaları seç</string>
+    <string name="settings_appearance">Görünüm</string>
+    <string name="settings_security_and_privacy_title">Güvenlik ve gizlilik</string>
+    <string name="camera_uploads_battery_optimised_banner_description">Cihazınız MEGA’yı arka planda sınırlandırdığı için kamera yüklemeleri gecikiyor. MEGA için pil optimizasyonunu kapatın. Samsung cihazlarda ayrıca MEGA’yı Pil → Arka plan kullanım sınırları → Uyku modundaki uygulamalar bölümünden kaldırın.</string>
+    <string name="camera_uploads_background_restricted_banner_description">MEGA arka planda çalışamadığı için kamera yüklemeleri gecikiyor. Uygulama bilgileri bölümünden MEGA’nın arka plan kullanımına izin verin. Samsung cihazlarda ayrıca MEGA’yı Pil → Arka plan kullanım sınırları → Uyku modundaki uygulamalar bölümünden kaldırın.</string>
+    <string name="camera_uploads_background_restriction_banner_action">Ayarları aç</string>
+    <string name="name_collision_file_details_existing_file">Mevcut dosya</string>
+    <string name="name_collision_file_details_new_file">Yeni dosya</string>
+    <string name="settings_files_and_media_title">Dosyalar ve medya</string>
+    <string name="settings_data_and_storage_title">Veri ve depolama</string>
+    <string name="invite_contacts_add_recipient_action">Alıcı ekle</string>
+    <string name="chat_location_picker_edit_title">Konumu düzenle</string>
+    <string name="settings_help_and_feedback_title">Yardım ve geri bildirim</string>
+    <string name="file_info_audio_title_label">Başlık</string>
+    <string name="file_info_audio_artist_label">Sanatçı</string>
+    <string name="file_info_audio_album_label">Albüm</string>
+    <string name="device_center_bottom_sheet_item_show_folders">Klasörleri göster</string>
+    <string name="settings_about_privacy_policy">Gizlilik Politikası</string>
+    <string name="settings_about_cookie_policy">Çerez Politikası</string>
+    <string name="settings_about_terms_of_service">Hizmet Şartları</string>
+    <string name="settings_about_code_link_title">Kaynak kodunu görüntüle</string>
 </resources>

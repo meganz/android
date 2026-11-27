@@ -1003,9 +1003,9 @@
     <!-- Possible state of a transfer. When the transfer is retrying -->
     <string name="transfer_retrying">재시도 중</string>
     <!-- Text of the notification shown when the upload service is running: e.g. Uploading files: 1 of 10 -->
-    <string name="upload_service_notification">파일 업로드 중: %2$d 중 %1$d</string>
+    <string name="upload_service_notification">파일 업로드 중: %2$d개 중 %1$d번째</string>
     <!-- Text of the notification shown when the upload service is paused: e.g. Uploading files: 1 of 10 (paused)-->
-    <string name="upload_service_notification_paused">파일 업로드 중: %2$d 중 %1$d(일시정지됨)</string>
+    <string name="upload_service_notification_paused">파일 업로드 중: %2$d개 중 %1$d번째 (일시정지됨)</string>
     <!-- Text of the notification shown when the upload service has finished, Plural -->
     <plurals name="upload_service_final_notification">
         <item quantity="other">파일 %1$d개 업로드됨</item>
@@ -1037,9 +1037,9 @@
         <item quantity="other">파일 %1$d개가 다운로드 되지 않음</item>
     </plurals>
     <!-- Text of the notification shown when the download service is running -->
-    <string name="download_service_notification">파일 다운로드 중: %2$d 중 %1$d</string>
+    <string name="download_service_notification">파일 다운로드 중: %2$d개 중 %1$d번째</string>
     <!-- Text of the notification shown when the download service is paused -->
-    <string name="download_service_notification_paused">파일 다운로드 중: %2$d 중 %1$d(일시정지됨)</string>
+    <string name="download_service_notification_paused">파일 다운로드 중: %2$d개 중 %1$d번째 (일시정지됨)</string>
     <!-- Title of the alert when the transfer quota is exceeded. -->
     <string name="title_depleted_transfer_overquota">전송 할당량 부족</string>
     <!-- Text of the alert when the transfer quota is depleted. The placeholder indicates the time left for the transfer quota to be reset. For instance: 30m 45s -->
@@ -1765,7 +1765,7 @@
     <!-- Label to explain the read only participant permission in the options panel of the group info screen -->
     <string name="subtitle_read_only_permissions">읽기 전용</string>
     <!-- Label shown the total space and the used space in an account -->
-    <string name="used_space">[A]%1$s [/A][B]중 %2$s 사용됨[/B]</string>
+    <string name="used_space">[A]%1$s[/A] [B]중 %2$s 이용됨[/B]</string>
     <!-- Text of the alert dialog when the user is changing the API URL to staging -->
     <string name="staging_api_url_text">테스트 서버로 변경하시겠습니까? 당신의 계정이 복구할 수 없는 문제를 겪을 수 있습니다.</string>
     <!-- Title of the confirmation dialog to open the camera app and lose the relay of the local camera on the in progress call -->
@@ -2111,7 +2111,7 @@
     <!-- Text of the dialog to change a public chat to private (enable encryption key rotation) -->
     <string name="context_make_private_chat_warning_text">암호화 키 순환은 약간 더 안전하지만, 대화 링크를 만들 수 없고 새 참여자들이 지난 메시지를 볼 수 없게 됩니다.</string>
     <!-- Label that indicates the steps of a wizard -->
-    <string name="wizard_steps_indicator">%2$d 중 %1$d</string>
+    <string name="wizard_steps_indicator">%2$d단계 중 %1$d번째</string>
     <!-- Hint of the Search view -->
     <string name="hint_action_search">검색&#8230;</string>
     <!-- Notification button which is displayed to answer an incoming call if the call screen is not displayed for some reason. -->

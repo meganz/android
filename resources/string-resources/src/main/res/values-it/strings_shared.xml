@@ -3193,7 +3193,7 @@
     <string name="subscription_quota_transfer_low_subtitle">La tua banda di trasferimento potrebbe essere quasi esaurita. Di conseguenza, i download o gli stream potrebbero essere interrotti. Effettua l’upgrade del tuo piano per ottenere più banda di trasferimento.</string>
     <string name="subscription_quota_transfer_low_pro_subtitle">Effettua l’upgrade del tuo piano per ottenere più banda di trasferimento.</string>
     <string name="subscription_quota_transfer_low_highest_plan_subtitle">Gestisci il tuo piano su [A]mega.io[/A] per ottenere più banda di trasferimento</string>
-    <string name="new_text_file_rich_text_formatting_label">Formattazione RTF</string>
+    <string name="new_text_file_rich_text_formatting_label">Formattazione avanzata del testo</string>
     <string name="meetings_list_header_today">Oggi</string>
     <string name="meetings_list_past_header">Meeting passati</string>
     <string name="meetings_list_upcoming_meeting_label">Meeting in arrivo</string>
@@ -3402,7 +3402,7 @@
     <string name="text_editor_text_style_heading">Intestazione %1$d</string>
     <string name="text_editor_menu_option_selected">Selezionato</string>
     <string name="text_editor_edit_mode_menu">Modalità di modifica del testo</string>
-    <string name="text_editor_edit_mode_plain_text">Testo normale</string>
+    <string name="text_editor_edit_mode_plain_text">Testo semplice</string>
     <string name="text_editor_edit_mode_rich_text">Testo formattato</string>
     <string name="text_editor_link_dialog_title">Aggiungi link</string>
     <string name="text_editor_link_dialog_text_label">Testo</string>
@@ -3759,4 +3759,275 @@
     <string name="settings_section_advanced">Avanzato</string>
     <string name="settings_section_header_file_versions">Versioni dei file</string>
     <string name="settings_section_header_storage">Archivio</string>
+    <string name="video_player_more_options_snapshot_option">Scatta</string>
+    <string name="video_player_more_options_subtitle_option">Sottotitoli</string>
+    <string name="settings_customise_navigation_too_many_items_title">Troppi oggetti</string>
+    <plurals name="settings_customise_navigation_too_many_items_body">
+        <item quantity="one">Puoi avere fino a %1$d oggetto. Disabilitane %2$d per salvare.</item>
+        <item quantity="many">Puoi avere fino a %1$d di oggetti. Disabilitane %2$d per salvare.</item>
+        <item quantity="other">Puoi avere fino a %1$d oggetti. Disabilitane %2$d per salvare.</item>
+    </plurals>
+    <string name="error_meta_message_invalid">Questo messaggio non può essere mostrato</string>
+    <string name="chat_chatroom_first_message_header_mega_info_text">MEGA protegge le tue comunicazioni con la criptazione a conoscenza zero, fornendo le seguenti rassicurazioni sulla sicurezza:</string>
+    <string name="mega_confidentiality_empty_screen">Solo il mittente e i destinatari previsti possono leggere ogni messaggio.</string>
+    <string name="chat_chatroom_first_message_header_authenticity_info_text">I messaggi provengono dal mittente mostrato e non sono stati modificati durante il transito.</string>
+    <string name="chat_shared_files_item_subtitle">%1$s · %2$s</string>
+    <string name="import_success_error">Impossibile aggiungere file sul Cloud drive</string>
+    <string name="file_already_exists">File già disponibile offline</string>
+    <plurals name="chat_shared_files_remove_confirmation">
+        <item quantity="one">Rimuovere messaggio?</item>
+        <item quantity="many">Rimuovere %1$d di messaggi?</item>
+        <item quantity="other">Rimuovere %1$d messaggi?</item>
+    </plurals>
+    <plurals name="messages_forwarded_partial_error">
+        <item quantity="one">Impossibile inoltrare %1$d messaggio</item>
+        <item quantity="many">Impossibile inoltrare %1$d di messaggi</item>
+        <item quantity="other">Impossibile inoltrare %1$d messaggi</item>
+    </plurals>
+    <plurals name="messages_forwarded_error_not_available">
+        <item quantity="one">Impossibile inoltrare il messaggio. Il file non è più disponibile.</item>
+        <item quantity="many">Impossibile inoltrare i messaggi. I file non sono più disponibili.</item>
+        <item quantity="other">Impossibile inoltrare i messaggi. I file non sono più disponibili.</item>
+    </plurals>
+    <plurals name="share_to_mega_upload_started_to_folder">
+        <item quantity="one">Caricamento di %1$d oggetto su “%2$s”</item>
+        <item quantity="many">Caricamento di %1$d di oggetti su “%2$s”</item>
+        <item quantity="other">Caricamento di %1$d oggetti su “%2$s”</item>
+    </plurals>
+    <plurals name="share_to_mega_upload_started">
+        <item quantity="one">Caricamento di %1$d oggetto su MEGA</item>
+        <item quantity="many">Caricamento di %1$d di oggetti su MEGA</item>
+        <item quantity="other">Caricamento di %1$d oggetti su MEGA</item>
+    </plurals>
+    <string name="zip_browser_preview_error_title">Impossibile mostrare un\’anteprima di questo file</string>
+    <string name="zip_browser_preview_error_description">Qualcosa è andato storto durante il caricamento di questa anteprima.</string>
+    <string name="zip_browser_preview_damaged_dialog_title">Questo file è danneggiato</string>
+    <string name="zip_browser_preview_damaged_dialog_message">“%1$s” è danneggiato e non è possibile aprirlo. Se un\’altra persona ti ha inviato questo file ZIP, chiedi di farti inviare una nuova copia.</string>
+    <string name="zip_browser_preparing_preview">Preparazione dell\’anteprima</string>
+    <plurals name="zip_browser_preview_position">
+        <item quantity="one">%1$d su %2$d</item>
+        <item quantity="many">%1$d su %2$d</item>
+        <item quantity="other">%1$d su %2$d</item>
+    </plurals>
+    <string name="zip_browser_error_entry_failed_title">Impossibile aprire questo file</string>
+    <string name="zip_browser_error_unreadable_name">Impossibile aprire questo file perché il suo nome non può essere letto</string>
+    <string name="zip_browser_extract_stopped_offline">L\’estrazione è stata fermata perché sei offline. Controlla la tua connessione internet e riprova.</string>
+    <plurals name="zip_browser_downloaded_items">
+        <item quantity="one">%1$d oggetto scaricato da “%2$s”</item>
+        <item quantity="many">%1$d di oggetti scaricati a “%2$s”</item>
+        <item quantity="other">%1$d oggetti scaricati a “%2$s”</item>
+    </plurals>
+    <plurals name="zip_browser_items_not_extracted">
+        <item quantity="one">Impossibile estrarre %1$d oggetto</item>
+        <item quantity="many">Impossibile estrarre %1$d di oggetti</item>
+        <item quantity="other">Impossibile estrarre %1$d oggetti</item>
+    </plurals>
+    <string name="zip_browser_opening_entry">Apertura di %1$s</string>
+    <string name="audio_player_double_tap_seek_label">%1$+ds</string>
+    <string name="switch_account_menu_button">Cambia account</string>
+    <string name="system_call_display_name">Chiamata MEGA</string>
+    <string name="non_format_call_ended_message">Chiamata terminata. Durata: %1$s</string>
+    <string name="non_format_group_call_ended_message">Chiamata di gruppo terminata. Durata: %1$s</string>
+    <string name="non_format_group_call_ended_no_duration_message">Chiamata di gruppo terminata</string>
+    <string name="non_format_call_rejected_messages">La chiamata è stata rifiutata</string>
+    <string name="non_format_call_not_answered_messages">La chiamata non ha ricevuto risposta</string>
+    <string name="non_format_call_failed_messages">La chiamata è fallita</string>
+    <string name="non_format_call_cancelled_messages">La chiamata è stata annullata</string>
+    <string name="non_format_chat_chat_room_message_updated_scheduled_meeting">%1$s ha aggiornato il meeting</string>
+    <plurals name="non_format_plural_call_ended_messages_minutes">
+        <item quantity="one">%1$d minuto</item>
+        <item quantity="many">%1$d di minuti</item>
+        <item quantity="other">%1$d minuti</item>
+    </plurals>
+    <plurals name="non_format_plural_call_ended_messages_seconds">
+        <item quantity="one">%1$d secondo</item>
+        <item quantity="many">%1$d di secondi</item>
+        <item quantity="other">%1$d secondi</item>
+    </plurals>
+    <string name="pdf_viewer_text_copied_snackbar">Testo copiato negli appunti</string>
+    <string name="non_format_message_joined_public_chat_autoinvitation">%1$s adesso fa parte della chat di gruppo</string>
+    <string name="notifications_file_request_added_files_and_folders">Aggiunto %1$s e %2$s</string>
+    <string name="notifications_file_request_section">Richiesta di file</string>
+    <string name="notifications_link_activity_message">%1$s, %2$s</string>
+    <string name="notifications_link_activity_section">Attività del link</string>
+    <plurals name="notifications_file_request_added_files">
+        <item quantity="one">%d file aggiunto</item>
+        <item quantity="many">%d di file aggiunti</item>
+        <item quantity="other">%d file aggiunti</item>
+    </plurals>
+    <plurals name="notifications_file_request_added_folders">
+        <item quantity="one">%d cartella aggiunta</item>
+        <item quantity="many">%d di cartelle aggiunte</item>
+        <item quantity="other">%d cartelle aggiunte</item>
+    </plurals>
+    <plurals name="notifications_link_activity_downloads">
+        <item quantity="one">%d download</item>
+        <item quantity="many">%d di download</item>
+        <item quantity="other">%d download</item>
+    </plurals>
+    <plurals name="notifications_link_activity_views">
+        <item quantity="one">%d visualizzazione</item>
+        <item quantity="many">%d di visualizzazioni</item>
+        <item quantity="other">%d visualizzazioni</item>
+    </plurals>
+    <string name="remove_account_dialog_title">Rimuovi account</string>
+    <string name="remove_account_dialog_description">Questa azione rimuove solamente l\’account da questo dispositivo. Potrai effettuare nuovamente il login in qualsiasi momento.</string>
+    <string name="switch_account_free_limit_dialog_title">Solo un account gratuito alla volta può essere nella lista di account disponibili</string>
+    <string name="switch_account_free_limit_dialog_description">Per utilizzare questo account, l\’altro account gratuito presente nella tua lista sarà rimosso. Per mantenerli entrambi, effettua l\’upgrade dell\’account corrente a Pro.</string>
+    <string name="switch_account_free_limit_expired_dialog_title">Piano Pro scaduto</string>
+    <string name="switch_account_free_limit_expired_dialog_description">Il tuo piano Pro è scaduto, quindi ora possiedi due account gratuiti. La lista di account ne permette solo uno. Rinnova, oppure rimuovi un account gratuito per mantenere la lista.</string>
+    <string name="switch_account_free_limit_dialog_remove_other_free_account_button">Rimuovi l\’altro account gratuito</string>
+    <string name="switch_account_free_limit_dialog_log_out_button">Esci da questo account</string>
+    <string name="switch_account_free_limit_log_out_dialog_title">Uscire da %1$s?</string>
+    <string name="switch_account_free_limit_log_out_dialog_description">Tornerai su %1$s, e il tuo account corrente sarà rimosso dalla lista.</string>
+    <string name="switch_account_free_limit_remove_dialog_title">Rimuovere %1$s?</string>
+    <string name="switch_account_free_limit_remove_dialog_description">Effettuerai il logout da questo account e sarà rimosso dalla lista. Potrai aggiungerlo in qualsiasi momento effettuando nuovamente il login.</string>
+    <string name="zip_browser_extract_all_failed_names_one">“%1$s”</string>
+    <string name="zip_browser_extract_all_failed_names_two">“%1$s” e “%2$s”</string>
+    <string name="zip_browser_extract_all_reason_damaged">%1$s potrebbe essere danneggiato.</string>
+    <string name="zip_browser_extract_all_reason_not_saved">Impossibile salvare %1$s.</string>
+    <string name="zip_browser_extract_all_reason_other">Impossibile estrarre %1$s.</string>
+    <string name="zip_browser_extract_all_stopped_no_space">Non c\’è abbastanza spazio disponibile sul tuo dispositivo per estrarre questo file ZIP.</string>
+    <string name="zip_browser_extract_all_stopped_upload">Impossibile caricare i file sul tuo Cloud drive. Riprova.</string>
+    <string name="zip_browser_extract_all_stopped_unreadable">Impossibile leggere questo file ZIP.</string>
+    <plurals name="zip_browser_extract_all_progress_device">
+        <item quantity="one">%1$d su %2$d oggetto &#8226; Salvataggio sul dispositivo in corso</item>
+        <item quantity="many">%1$d su %2$d di oggetti &#8226; Salvataggio sul dispositivo in corso</item>
+        <item quantity="other">%1$d su %2$d oggetti &#8226; Salvataggio sul dispositivo in corso</item>
+    </plurals>
+    <plurals name="zip_browser_extract_all_progress_cloud_drive">
+        <item quantity="one">%1$d su %2$d oggetto &#8226; Salvataggio sul Cloud drive in corso</item>
+        <item quantity="many">%1$d su %2$d di oggetti &#8226; Salvataggio sul Cloud drive in corso</item>
+        <item quantity="other">%1$d su %2$d oggetti &#8226; Salvataggio sul Cloud drive in corso</item>
+    </plurals>
+    <plurals name="zip_browser_extract_all_done_device">
+        <item quantity="one">%1$d oggetto salvato sul tuo dispositivo</item>
+        <item quantity="many">%1$d di oggetti salvati sul tuo dispositivo</item>
+        <item quantity="other">%1$d oggetti salvati sul tuo dispositivo</item>
+    </plurals>
+    <plurals name="zip_browser_extract_all_done_cloud_drive">
+        <item quantity="one">%1$d oggetto sta venendo caricato sul Cloud drive</item>
+        <item quantity="many">%1$d di oggetti stanno venendo caricati sul Cloud drive</item>
+        <item quantity="other">%1$d oggetti stanno venendo caricati sul Cloud drive</item>
+    </plurals>
+    <plurals name="zip_browser_extract_all_failed_title">
+        <item quantity="one">Impossibile estrarre %1$d oggetto</item>
+        <item quantity="many">Impossibile estrarre %1$d di oggetti</item>
+        <item quantity="other">Impossibile estrarre %1$d oggetti</item>
+    </plurals>
+    <plurals name="zip_browser_extract_all_failed_body_device">
+        <item quantity="one">%1$d oggetto su %2$d è stato salvato sul tuo dispositivo.</item>
+        <item quantity="many">%1$d di oggetti su %2$d sono stati salvati sul tuo dispositivo.</item>
+        <item quantity="other">%1$d oggetti su %2$d sono stati salvati sul tuo dispositivo.</item>
+    </plurals>
+    <plurals name="zip_browser_extract_all_failed_body_cloud_drive">
+        <item quantity="one">%1$d oggetto su %2$d sta venendo caricato sul Cloud drive.</item>
+        <item quantity="many">%1$d di oggetti su %2$d stanno venendo caricati sul Cloud drive.</item>
+        <item quantity="other">%1$d oggetti su %2$d stanno venendo caricati sul Cloud drive.</item>
+    </plurals>
+    <plurals name="zip_browser_extract_all_failed_names_more">
+        <item quantity="one">“%1$s”, “%2$s”, e %3$d altro</item>
+        <item quantity="many">“%1$s”, “%2$s”, e altri %3$d</item>
+        <item quantity="other">“%1$s”, “%2$s”, e altri %3$d</item>
+    </plurals>
+    <plurals name="zip_browser_extract_all_reason_password">
+        <item quantity="one">%1$s è protetto fa password.</item>
+        <item quantity="many">%1$s di file sono protetti da password.</item>
+        <item quantity="other">%1$s file sono protetti da password.</item>
+    </plurals>
+    <plurals name="zip_browser_extract_all_reason_unsafe">
+        <item quantity="one">%1$s è stato saltato per tenere il tuo dispositivo sicuro.</item>
+        <item quantity="many">%1$s di file sono stati saltati per tenere il tuo dispositivo al sicuro.</item>
+        <item quantity="other">%1$s file sono stati saltati per tenere il tuo dispositivo al sicuro.</item>
+    </plurals>
+    <string name="settings_calls_system_call_integration_title">Utilizza i controlli di sistema della chiamata</string>
+    <string name="settings_calls_system_call_integration_body">Gestisci le chiamate MEGA dalla tua schermata di blocco, dispositivi Bluetooth, o dall\’auto. I cambiamenti avranno effetto dalla tua prossima chiamata.</string>
+    <string name="zip_browser_extract_all_progress_title">Estrazione di “%1$s” in corso</string>
+    <string name="zip_browser_extract_all_done_title">“%1$s” estratto</string>
+    <string name="zip_browser_extract_all_stopped_title">Impossibile estrarre “%1$s”</string>
+    <string name="settings_section_header_account">Account</string>
+    <string name="settings_section_header_general">Generale</string>
+    <string name="settings_section_header_support">Supporto</string>
+    <string name="settings_section_header_sign_in">Accedi</string>
+    <string name="settings_section_header_recovery">Recupero</string>
+    <string name="settings_section_header_app_lock">Blocco dell\’app</string>
+    <string name="settings_section_header_cookies_and_ads">Cookie e pubblicità</string>
+    <string name="settings_section_header_folder_view">Visualizzazione della cartella</string>
+    <string name="settings_section_header_unsupported_files">File non supportati</string>
+    <string name="settings_section_header_downloads">Download</string>
+    <string name="settings_section_header_mobile_data">Connessione dati</string>
+    <string name="settings_section_header_legal">Legale</string>
+    <string name="settings_section_header_version">Versione</string>
+    <string name="settings_section_header_theme">Tema</string>
+    <string name="settings_section_header_home_and_navigation">Home e navigazione</string>
+    <string name="text_editor_rtf_not_valid_warning">Questo file non è un documento RTF valido. Apre un file di testo vuoto.</string>
+    <string name="text_editor_rtf_image_not_supported">Immagine non supportata</string>
+    <string name="batch_rename_partial_failure_message">%1$s, %2$s</string>
+    <plurals name="batch_rename_success_message">
+        <item quantity="one">%1$d oggetto rinominato</item>
+        <item quantity="many">%1$d di oggetti rinominati</item>
+        <item quantity="other">%1$d oggetti rinominati</item>
+    </plurals>
+    <plurals name="batch_rename_failed_count">
+        <item quantity="one">%1$d oggetto fallito</item>
+        <item quantity="many">%1$d di oggetti falliti</item>
+        <item quantity="other">%1$d oggetti falliti</item>
+    </plurals>
+    <string name="zip_browser_action_extract_all">Estrai tutto</string>
+    <string name="zip_browser_extract_all_to_device">Estrai sul dispositivo</string>
+    <string name="zip_browser_extract_all_to_cloud_drive">Estrai sul Cloud drive</string>
+    <string name="zip_browser_extract_all_started">Estrazione dei file in corso in background. Puoi lasciare questa schermata.</string>
+    <string name="zip_browser_extract_all_view_files">Visualizza file</string>
+    <string name="zip_browser_extract_all_view_files_unavailable">Nessuna app è disponibile per aprire questa cartella. I tuoi file estratti sono salvati nella cartella che hai selezionato.</string>
+    <plurals name="zip_browser_extract_all_sheet_subtitle">
+        <item quantity="one">%1$d oggetto &#8226; %2$s</item>
+        <item quantity="many">%1$d di oggetti &#8226; %2$s</item>
+        <item quantity="other">%1$d oggetti &#8226; %2$s</item>
+    </plurals>
+    <string name="video_player_queue_previous_header">Precedente</string>
+    <string name="video_player_queue_now_playing_header">Adesso in riproduzione</string>
+    <string name="video_player_queue_now_playing_paused_header">Adesso in riproduzione (in pausa)</string>
+    <string name="video_player_queue_next_header">Avanti</string>
+    <string name="video_player_queue_select_title">Seleziona tracce</string>
+    <string name="batch_rename_mode_replace_text">Sostituisci testo</string>
+    <string name="batch_rename_mode_add_text">Aggiungi testo</string>
+    <string name="batch_rename_find_label">Trova</string>
+    <string name="batch_rename_replace_with_label">Sostituisci con</string>
+    <string name="batch_rename_replace_with_placeholder">Lascia vuoto per rimuovere</string>
+    <string name="batch_rename_add_text_label">Testo</string>
+    <string name="batch_rename_add_text_placeholder">Testo da aggiungere</string>
+    <string name="batch_rename_position_after_name">Dopo il nome</string>
+    <string name="batch_rename_position_before_name">Prima del nome</string>
+    <string name="batch_rename_position_label">Dove</string>
+    <string name="batch_rename_example">Esempio: %1$s</string>
+    <plurals name="batch_rename_dialog_title">
+        <item quantity="one">Rinomina %1$d oggetto</item>
+        <item quantity="many">Rinomina %1$d di oggetti</item>
+        <item quantity="other">Rinomina %1$d oggetti</item>
+    </plurals>
+    <plurals name="batch_rename_file_extension_change_warning">
+        <item quantity="one">Questo file potrebbe non aprirsi se ne cambi l\’estensione.</item>
+        <item quantity="many">Questi file potrebbero non aprirsi se ne cambi l\’estensione.</item>
+        <item quantity="other">Questi file potrebbero non aprirsi se ne cambi l\’estensione.</item>
+    </plurals>
+    <string name="settings_security_and_privacy_title">Sicurezza e privacy</string>
+    <string name="settings_appearance">Apparenza</string>
+    <string name="settings_about_privacy_policy">Politica sulla privacy</string>
+    <string name="settings_about_cookie_policy">Politica dei Cookie</string>
+    <string name="settings_about_terms_of_service">Termini di Servizio</string>
+    <string name="settings_about_code_link_title">Vedi codice sorgente</string>
+    <string name="camera_uploads_battery_optimised_banner_description">I Caricamenti da fotocamera sono stati ritardati perché il tuo dispositivo limita il funzionamento di MEGA in background. Disattiva l\’ottimizzazione della batteria per MEGA. Sui dispositivi Samsung, rimuovi anche MEGA da Batteria → Limiti di utilizzo in background → App in sospensione.</string>
+    <string name="camera_uploads_background_restricted_banner_description">I Caricamenti da fotocamera sono stati ritardati perché MEGA non può rimanere attiva in background. Nelle info dell\’app, permetti l\’utilizzo in background di MEGA. Sui dispositivi Samsung, rimuovi anche MEGA da Batteria → Limiti di utilizzo in background → App in sospensione.</string>
+    <string name="camera_uploads_background_restriction_banner_action">Apri Impostazioni</string>
+    <string name="name_collision_file_details_existing_file">File esistente</string>
+    <string name="name_collision_file_details_new_file">Nuovo file</string>
+    <string name="settings_files_and_media_title">File e multimedia</string>
+    <string name="settings_data_and_storage_title">Dati e archivio</string>
+    <string name="invite_contacts_add_recipient_action">Aggiungi destinatario</string>
+    <string name="chat_location_picker_edit_title">Modifica posizione</string>
+    <string name="settings_help_and_feedback_title">Aiuto e feedback</string>
+    <string name="file_info_audio_title_label">Titolo</string>
+    <string name="file_info_audio_artist_label">Artista</string>
+    <string name="file_info_audio_album_label">Album</string>
+    <string name="device_center_bottom_sheet_item_show_folders">Mostra cartelle</string>
 </resources>

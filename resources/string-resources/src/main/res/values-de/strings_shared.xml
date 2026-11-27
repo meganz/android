@@ -3720,4 +3720,115 @@
     <string name="zip_browser_extract_all_stopped_title">„%1$s“ konnte nicht entpackt werden</string>
     <string name="settings_section_header_file_versions">Dateiversionen</string>
     <string name="settings_section_header_storage">Speicher</string>
+    <string name="video_player_more_options_snapshot_option">Foto machen</string>
+    <string name="video_player_more_options_subtitle_option">Untertitel</string>
+    <string name="batch_rename_partial_failure_message">%1$s, %2$s</string>
+    <string name="zip_browser_extract_all_failed_names_one">„%1$s“</string>
+    <string name="zip_browser_extract_all_failed_names_two">„%1$s“ und „%2$s“</string>
+    <string name="zip_browser_extract_all_reason_damaged">%1$s ist möglicherweise beschädigt.</string>
+    <string name="zip_browser_extract_all_reason_not_saved">%1$s konnte nicht gespeichert werden.</string>
+    <string name="zip_browser_extract_all_reason_other">%1$s konnte nicht entpackt werden.</string>
+    <string name="zip_browser_extract_all_stopped_no_space">Auf Ihrem Gerät ist nicht genug Speicherplatz vorhanden, um diese ZIP-Datei zu entpacken.</string>
+    <string name="zip_browser_extract_all_stopped_upload">Die Dateien konnten nicht in Ihr Cloud Drive hochgeladen werden. Bitte versuchen Sie es erneut.</string>
+    <string name="zip_browser_extract_all_stopped_unreadable">Diese ZIP-Datei konnte nicht gelesen werden.</string>
+    <plurals name="zip_browser_extract_all_progress_device">
+        <item quantity="one">%1$d von %2$d Element wird auf dem Gerät gespeichert</item>
+        <item quantity="other">%1$d von %2$d Elementen werden auf dem Gerät gespeichert</item>
+    </plurals>
+    <plurals name="zip_browser_extract_all_progress_cloud_drive">
+        <item quantity="one">%1$d von %2$d Element wird im Cloud Drive gespeichert</item>
+        <item quantity="other">%1$d von %2$d Elementen werden im Cloud Drive gespeichert</item>
+    </plurals>
+    <plurals name="zip_browser_extract_all_done_device">
+        <item quantity="one">%1$d Element wurde auf Ihrem Gerät gespeichert</item>
+        <item quantity="other">%1$d Elemente wurden auf Ihrem Gerät gespeichert</item>
+    </plurals>
+    <plurals name="zip_browser_extract_all_done_cloud_drive">
+        <item quantity="one">%1$d Element wird in das Cloud Drive hochgeladen</item>
+        <item quantity="other">%1$d Elemente werden in das Cloud Drive hochgeladen</item>
+    </plurals>
+    <plurals name="zip_browser_extract_all_failed_title">
+        <item quantity="one">%1$d Element konnte nicht entpackt werden</item>
+        <item quantity="other">%1$d Elemente konnten nicht entpackt werden</item>
+    </plurals>
+    <plurals name="zip_browser_extract_all_failed_body_device">
+        <item quantity="one">%1$d von %2$d Elementen wurde auf Ihrem Gerät gespeichert.</item>
+        <item quantity="other">%1$d von %2$d Elementen wurden auf Ihrem Gerät gespeichert.</item>
+    </plurals>
+    <plurals name="zip_browser_extract_all_failed_body_cloud_drive">
+        <item quantity="one">%1$d von %2$d Elementen wird in das Cloud Drive hochgeladen.</item>
+        <item quantity="other">%1$d von %2$d Elementen werden in das Cloud Drive hochgeladen.</item>
+    </plurals>
+    <plurals name="zip_browser_extract_all_failed_names_more">
+        <item quantity="one">„%1$s“, „%2$s“ und %3$d weitere</item>
+        <item quantity="other">„%1$s“, „%2$s“ und %3$d weitere</item>
+    </plurals>
+    <plurals name="zip_browser_extract_all_reason_password">
+        <item quantity="one">%1$s ist passwortgeschützt.</item>
+        <item quantity="other">%1$s sind passwortgeschützt.</item>
+    </plurals>
+    <plurals name="zip_browser_extract_all_reason_unsafe">
+        <item quantity="one">%1$s wurde zum Schutz Ihres Geräts übersprungen.</item>
+        <item quantity="other">%1$s wurden zum Schutz Ihres Geräts übersprungen.</item>
+    </plurals>
+    <string name="settings_section_header_account">Account</string>
+    <string name="settings_section_header_general">Allgemein</string>
+    <string name="settings_section_header_support">Support</string>
+    <string name="settings_section_header_sign_in">Anmeldung</string>
+    <string name="settings_section_header_recovery">Wiederherstellung</string>
+    <string name="settings_section_header_app_lock">App-Sperre</string>
+    <string name="settings_section_header_cookies_and_ads">Cookies und Werbung</string>
+    <string name="settings_section_header_folder_view">Ordneransicht</string>
+    <string name="settings_section_header_unsupported_files">Nicht unterstützte Dateien</string>
+    <string name="settings_section_header_downloads">Downloads</string>
+    <string name="settings_section_header_mobile_data">Mobile Daten</string>
+    <string name="settings_section_header_legal">Rechtliches</string>
+    <string name="settings_section_header_version">Version</string>
+    <string name="settings_section_header_theme">Design</string>
+    <string name="settings_section_header_home_and_navigation">Startseite und Navigation</string>
+    <string name="text_editor_rtf_not_valid_warning">Diese Datei ist kein gültiges RTF-Dokument. Sie wird als reiner Text geöffnet.</string>
+    <string name="text_editor_rtf_image_not_supported">Bildformat nicht unterstützt</string>
+    <plurals name="batch_rename_success_message">
+        <item quantity="one">%1$d Element umbenannt</item>
+        <item quantity="other">%1$d Elemente umbenannt</item>
+    </plurals>
+    <plurals name="batch_rename_failed_count">
+        <item quantity="one">%1$d Element fehlgeschlagen</item>
+        <item quantity="other">%1$d Elemente fehlgeschlagen</item>
+    </plurals>
+    <string name="zip_browser_action_extract_all">Alle entpacken</string>
+    <string name="zip_browser_extract_all_to_device">Auf Gerät entpacken</string>
+    <plurals name="zip_browser_extract_all_sheet_subtitle">
+        <item quantity="one">%1$d Element &#8226; %2$s</item>
+        <item quantity="other">%1$d Elemente &#8226; %2$s</item>
+    </plurals>
+    <string name="zip_browser_extract_all_to_cloud_drive">In Cloud Drive entpacken</string>
+    <string name="zip_browser_extract_all_view_files">Dateien ansehen</string>
+    <string name="zip_browser_extract_all_started">Dateien werden im Hintergrund entpackt. Sie können diese Ansicht schließen.</string>
+    <string name="zip_browser_extract_all_view_files_unavailable">Keine App zum Öffnen dieses Ordners verfügbar. Die entpackten Dateien wurden im ausgewählten Ordner gespeichert.</string>
+    <string name="batch_rename_position_after_name">Nach dem Namen</string>
+    <string name="batch_rename_position_label">Wo</string>
+    <plurals name="batch_rename_dialog_title">
+        <item quantity="one">%1$d Element umbenennen</item>
+        <item quantity="other">%1$d Elemente umbenennen</item>
+    </plurals>
+    <string name="batch_rename_example">Beispiel: %1$s</string>
+    <string name="batch_rename_mode_add_text">Text hinzufügen</string>
+    <string name="batch_rename_add_text_label">Text</string>
+    <string name="batch_rename_add_text_placeholder">Einzufügender Text</string>
+    <string name="batch_rename_mode_replace_text">Text ersetzen</string>
+    <string name="batch_rename_find_label">Suchen</string>
+    <string name="batch_rename_replace_with_label">Ersetzen durch</string>
+    <string name="batch_rename_position_before_name">Vor dem Namen</string>
+    <string name="batch_rename_replace_with_placeholder">Zum Entfernen leer lassen</string>
+    <string name="video_player_queue_previous_header">Vorherige</string>
+    <string name="video_player_queue_now_playing_header">Wiedergabe</string>
+    <string name="video_player_queue_now_playing_paused_header">Wiedergabe (pausiert)</string>
+    <string name="video_player_queue_next_header">Nächste</string>
+    <string name="video_player_queue_select_title">Titel auswählen</string>
+    <string name="settings_appearance">Darstellung</string>
+    <string name="settings_about_cookie_policy">Cookie-Richtlinien</string>
+    <string name="settings_about_privacy_policy">Datenschutzerklärung</string>
+    <string name="settings_about_terms_of_service">Nutzungsbedingungen</string>
+    <string name="settings_about_code_link_title">Quellcode ansehen</string>
 </resources>

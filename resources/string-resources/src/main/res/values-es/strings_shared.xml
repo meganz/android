@@ -1229,7 +1229,7 @@
     <!-- Label for transfer it -->
     <string name="general_section_transfer_it">Transfer.it</string>
     <!-- Label for Menu -->
-    <string name="general_menu">Menu</string>
+    <string name="general_menu">Menú</string>
     <!-- Connection type option in Sync Settings Screen -->
     <string name="settings_sync_connection_type_title">Tipo de conexión</string>
     <!-- The camera uploads notification title to reminder the camera uploads paused-->
@@ -3809,4 +3809,17 @@
     <string name="settings_calls_system_call_integration_body">Gestiona las llamadas de MEGA desde la pantalla de bloqueo, tus dispositivos Bluetooth o tu vehículo. Los cambios se aplicarán a partir de tu próxima llamada.</string>
     <string name="settings_section_header_file_versions">Versiones de archivos</string>
     <string name="settings_section_header_storage">Almacenamiento</string>
+    <string name="video_player_more_options_snapshot_option">Capturar</string>
+    <string name="video_player_more_options_subtitle_option">Subtítulos</string>
+    <string name="batch_rename_add_text_label">Texto</string>
+    <string name="video_player_queue_previous_header">Anterior</string>
+    <string name="video_player_queue_now_playing_header">Reproduciendo</string>
+    <string name="video_player_queue_now_playing_paused_header">Reproduciendo (en pausa)</string>
+    <string name="video_player_queue_next_header">Siguiente</string>
+    <string name="video_player_queue_select_title">Seleccionar pistas</string>
+    <string name="settings_appearance">Apariencia</string>
+    <string name="settings_about_cookie_policy">Política de Cookies</string>
+    <string name="settings_about_privacy_policy">Política de privacidad</string>
+    <string name="settings_about_terms_of_service">Términos de servicio</string>
+    <string name="settings_about_code_link_title">Ver código fuente</string>
 </resources>
