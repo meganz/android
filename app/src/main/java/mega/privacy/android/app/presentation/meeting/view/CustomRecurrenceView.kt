@@ -20,6 +20,11 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.text.input.InputTransformation
+import androidx.compose.foundation.text.input.TextFieldBuffer
+import androidx.compose.foundation.text.input.TextFieldState
+import androidx.compose.foundation.text.input.rememberTextFieldState
+import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
 import androidx.compose.material.AppBarDefaults
 import androidx.compose.material.ContentAlpha
 import androidx.compose.material.Icon
@@ -37,6 +42,7 @@ import androidx.compose.material.icons.filled.ArrowBack
 import androidx.compose.material.rememberScaffoldState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
@@ -57,6 +63,7 @@ import de.palm.composestateevents.consumed
 import mega.privacy.android.app.R
 import mega.privacy.android.app.presentation.extensions.meeting.DropdownType
 import mega.privacy.android.app.presentation.extensions.meeting.InitialLetterStringId
+import mega.privacy.android.app.presentation.extensions.meeting.MaximumValue
 import mega.privacy.android.app.presentation.extensions.meeting.StringId
 import mega.privacy.android.app.presentation.meeting.model.CreateScheduledMeetingState
 import mega.privacy.android.app.presentation.meeting.model.CustomRecurrenceState
@@ -309,11 +316,17 @@ private fun OccursEverySection(
         )
 
         Row {
+            val maximumInterval = dropdownOccurrenceType?.MaximumValue ?: Int.MAX_VALUE
             TextFieldChip(
-                onTextChange = onIntervalChanged,
+                state = rememberChipTextFieldState(
+                    value = if (interval == -1) "" else interval.toString(),
+                    onValueChange = onIntervalChanged,
+                ),
+                inputTransformation = remember(maximumInterval) {
+                    NumberRangeInputTransformation(maximumInterval)
+                },
                 modifier = modifier
                     .padding(end = 5.dp),
-                text = if (interval == -1) "" else interval.toString(),
                 isDisabled = isWeekdaysSelected,
                 onFocusChange = onFocusChanged
             )
@@ -517,9 +530,16 @@ private fun OccursMonthlySection(
                                             contentAlignment = Alignment.Center,
                                         ) {
                                             TextFieldChip(
-                                                onTextChange = onMonthDayChanged,
+                                                state = rememberChipTextFieldState(
+                                                    value = monthDayOptionSelected,
+                                                    onValueChange = onMonthDayChanged,
+                                                ),
+                                                inputTransformation = remember {
+                                                    NumberRangeInputTransformation(
+                                                        MAXIMUM_DAYS_IN_MONTH
+                                                    )
+                                                },
                                                 modifier = modifier.padding(start = 5.dp),
-                                                text = monthDayOptionSelected,
                                                 isDisabled = item != monthlyOptionSelected,
                                                 onFocusChange = {
                                                     if (item != monthlyOptionSelected) {
@@ -732,11 +752,15 @@ private fun EndsSection(
                                             contentAlignment = Alignment.CenterStart,
                                         ) {
                                             TextFieldChip(
-                                                onTextChange = {},
+                                                state = rememberChipTextFieldState(
+                                                    value = getScheduledMeetingEndRecurrenceText(
+                                                        date
+                                                    ),
+                                                    onValueChange = {},
+                                                ),
                                                 modifier = modifier.clickable {
                                                     onDateClicked()
                                                 },
-                                                text = getScheduledMeetingEndRecurrenceText(date),
                                                 isDisabled = item != endsOptionSelected,
                                                 readOnly = true,
                                                 isSmall = false,
@@ -753,6 +777,52 @@ private fun EndsSection(
                     )
                 }
             }
+        }
+    }
+}
+
+/**
+ * Creates the [TextFieldState] of a chip whose text is owned by the ViewModel.
+ *
+ * [onValueChange] is called when the user edits the text. When [value] changes in the ViewModel,
+ * the text of the state is set to [value]. Both effects compare with the last text that one of
+ * them saw, so that an old [value] does not overwrite text that the user entered after it.
+ */
+@Composable
+internal fun rememberChipTextFieldState(
+    value: String,
+    onValueChange: (String) -> Unit,
+): TextFieldState {
+    val state = rememberTextFieldState(value)
+    val lastText = remember { arrayOf(value) }
+    val currentOnValueChange by rememberUpdatedState(onValueChange)
+    LaunchedEffect(value) {
+        if (value != lastText[0]) {
+            lastText[0] = value
+            state.setTextAndPlaceCursorAtEnd(value)
+        }
+    }
+    val text = state.text.toString()
+    LaunchedEffect(text) {
+        if (text != lastText[0]) {
+            lastText[0] = text
+            currentOnValueChange(text)
+        }
+    }
+    return state
+}
+
+/**
+ * Accepts an empty text or a number from 1 to [maximumValue] without a leading zero, so that the
+ * chip never shows a text that differs from the value that the ViewModel keeps.
+ */
+internal class NumberRangeInputTransformation(private val maximumValue: Int) : InputTransformation {
+    override fun TextFieldBuffer.transformInput() {
+        val text = asCharSequence()
+        if (text.isEmpty()) return
+        val number = if (text.all { it.isDigit() }) text.toString().toIntOrNull() else null
+        if (number == null || text[0] == '0' || number > maximumValue) {
+            revertAllChanges()
         }
     }
 }
@@ -797,3 +867,4 @@ internal const val TEST_TAG_OCCURS_DAILY = "testTagOccursDaily"
 internal const val TEST_TAG_OCCURS_EVERY = "testTagOccursEvery"
 internal const val TEST_TAG_ACCEPT_ICON = "testTagTextAcceptIcon"
 internal const val TEST_TAG_BACK_ICON = "testTagBackIcon"
+private const val MAXIMUM_DAYS_IN_MONTH = 31

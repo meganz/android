@@ -13,6 +13,9 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.text.input.TextFieldDecorator
+import androidx.compose.foundation.text.input.TextFieldLineLimits
+import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.foundation.text.selection.LocalTextSelectionColors
 import androidx.compose.material.DropdownMenu
 import androidx.compose.material.DropdownMenuItem
@@ -38,7 +41,7 @@ import androidx.compose.ui.unit.dp
 import mega.privacy.android.legacy.core.ui.customTextSelectionColors
 import mega.privacy.android.shared.original.core.ui.preview.CombinedThemePreviews
 import mega.privacy.android.shared.original.core.ui.preview.TextFieldProvider
-import mega.privacy.android.shared.original.core.ui.preview.TextFieldState
+import mega.privacy.android.shared.original.core.ui.preview.TextFieldState as PreviewTextFieldState
 import mega.privacy.android.shared.original.core.ui.theme.OriginalTheme
 import mega.privacy.android.shared.original.core.ui.theme.extensions.grey_alpha_038_white_alpha_038
 import mega.privacy.android.shared.original.core.ui.theme.extensions.textColorSecondary
@@ -81,9 +84,10 @@ fun <T> DropdownMenuChip(
     CompositionLocalProvider(LocalTextSelectionColors provides customTextSelectionColors) {
         Box {
             initialSelectedOption?.let { optionSelected ->
+                val description = optionDescriptionMapper(optionSelected)
+                val state = remember(description) { TextFieldState(description) }
                 BasicTextField(
-                    value = optionDescriptionMapper(optionSelected),
-                    onValueChange = {},
+                    state = state,
                     modifier = modifier
                         .border(
                             width = 1.dp,
@@ -96,38 +100,38 @@ fun <T> DropdownMenuChip(
                         .testTag(TEST_TAG_DROPDOWN_MENU_CHIP),
                     enabled = false,
                     readOnly = true,
-                    singleLine = true,
-                    visualTransformation = VisualTransformation.None,
+                    lineLimits = TextFieldLineLimits.SingleLine,
                     textStyle = MaterialTheme.typography.button.copy(color = if (isDisabled) MaterialTheme.colors.grey_alpha_038_white_alpha_038 else MaterialTheme.colors.onPrimary),
-                ) {
-                    TextFieldDefaults.TextFieldDecorationBox(
-                        value = optionDescriptionMapper(optionSelected),
-                        innerTextField = it,
-                        singleLine = true,
-                        enabled = true,
-                        visualTransformation = VisualTransformation.None,
-                        trailingIcon = {
-                            iconId?.let { id ->
-                                Icon(
-                                    imageVector = ImageVector.vectorResource(id = id),
-                                    contentDescription = "Arrow",
-                                    modifier = Modifier
-                                        .clickable { expanded = !expanded }
-                                        .width(9.dp)
-                                        .height(9.dp),
-                                    tint = if (isDisabled) MaterialTheme.colors.grey_alpha_038_white_alpha_038 else MaterialTheme.colors.onPrimary
-                                )
-                            }
-                        },
-                        interactionSource = interactionSource,
-                        contentPadding = PaddingValues(
-                            start = 12.dp,
-                            end = 0.dp,
-                            top = 6.dp,
-                            bottom = 6.dp
+                    decorator = TextFieldDecorator { innerTextField ->
+                        TextFieldDefaults.TextFieldDecorationBox(
+                            value = description,
+                            innerTextField = innerTextField,
+                            singleLine = true,
+                            enabled = true,
+                            visualTransformation = VisualTransformation.None,
+                            trailingIcon = {
+                                iconId?.let { id ->
+                                    Icon(
+                                        imageVector = ImageVector.vectorResource(id = id),
+                                        contentDescription = "Arrow",
+                                        modifier = Modifier
+                                            .clickable { expanded = !expanded }
+                                            .width(9.dp)
+                                            .height(9.dp),
+                                        tint = if (isDisabled) MaterialTheme.colors.grey_alpha_038_white_alpha_038 else MaterialTheme.colors.onPrimary
+                                    )
+                                }
+                            },
+                            interactionSource = interactionSource,
+                            contentPadding = PaddingValues(
+                                start = 12.dp,
+                                end = 0.dp,
+                                top = 6.dp,
+                                bottom = 6.dp
+                            )
                         )
-                    )
-                }
+                    },
+                )
 
                 DropdownMenu(
                     expanded = expanded,
@@ -161,7 +165,7 @@ fun <T> DropdownMenuChip(
 @CombinedThemePreviews
 @Composable
 private fun PreviewDropdownMenuChip(
-    @PreviewParameter(TextFieldProvider::class) state: TextFieldState,
+    @PreviewParameter(TextFieldProvider::class) state: PreviewTextFieldState,
 ) {
     OriginalTheme(isDark = isSystemInDarkTheme()) {
         DropdownMenuChip(

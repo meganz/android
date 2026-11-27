@@ -11,8 +11,12 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
-import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.text.input.InputTransformation
+import androidx.compose.foundation.text.input.TextFieldDecorator
+import androidx.compose.foundation.text.input.TextFieldState
+import androidx.compose.foundation.text.input.TextFieldLineLimits
+import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.foundation.text.selection.LocalTextSelectionColors
 import androidx.compose.material.MaterialTheme
 import androidx.compose.runtime.Composable
@@ -30,7 +34,6 @@ import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
-import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.PreviewParameter
 import androidx.compose.ui.unit.dp
@@ -39,7 +42,7 @@ import mega.privacy.android.legacy.core.ui.customTextSelectionColors
 import mega.privacy.android.shared.original.core.ui.model.KeyboardState
 import mega.privacy.android.shared.original.core.ui.preview.CombinedThemePreviews
 import mega.privacy.android.shared.original.core.ui.preview.TextFieldProvider
-import mega.privacy.android.shared.original.core.ui.preview.TextFieldState
+import mega.privacy.android.shared.original.core.ui.preview.TextFieldState as PreviewTextFieldState
 import mega.privacy.android.shared.original.core.ui.theme.OriginalTheme
 import mega.privacy.android.shared.original.core.ui.theme.extensions.grey_alpha_038_white_alpha_038
 import mega.privacy.android.shared.original.core.ui.theme.extensions.textColorSecondary
@@ -47,23 +50,23 @@ import mega.privacy.android.shared.original.core.ui.theme.extensions.textColorSe
 /**
  * Text field Chip
  *
- * @param text              The text in TextButton
- * @param onTextChange      Lambda to receive clicks on this button
+ * @param state             The state of the text in the chip
  * @param onFocusChange     Detects when is focus
  * @param modifier          [Modifier]
  * @param isDisabled        True, if it's disabled. False, if not
  * @param readOnly          True if it is not a edit text view.
  * @param isSmall           True it's small box. False if not.
+ * @param inputTransformation Rejects or changes the text that the user enters
  */
 @Composable
 fun TextFieldChip(
-    text: String,
-    onTextChange: (String) -> Unit,
+    state: TextFieldState,
     onFocusChange: () -> Unit,
     modifier: Modifier = Modifier,
     isDisabled: Boolean = false,
     readOnly: Boolean = false,
     isSmall: Boolean = true,
+    inputTransformation: InputTransformation? = null,
 ) = Box {
 
     var isFocused by remember { mutableStateOf(true) }
@@ -80,8 +83,7 @@ fun TextFieldChip(
 
     CompositionLocalProvider(LocalTextSelectionColors provides customTextSelectionColors) {
         BasicTextField(
-            value = text,
-            onValueChange = onTextChange,
+            state = state,
             readOnly = readOnly,
             modifier = modifier
                 .focusRequester(focusRequester)
@@ -95,8 +97,8 @@ fun TextFieldChip(
                 }
                 .testTag(TEST_TAG_TEXT_FIELD_CHIP),
             cursorBrush = SolidColor(MaterialTheme.colors.secondary),
-            singleLine = true,
-            visualTransformation = VisualTransformation.None,
+            inputTransformation = inputTransformation,
+            lineLimits = TextFieldLineLimits.SingleLine,
             textStyle = MaterialTheme.typography.button.copy(
                 textAlign = TextAlign.Center,
                 color =
@@ -109,11 +111,8 @@ fun TextFieldChip(
                 keyboardType = KeyboardType.Number,
                 imeAction = ImeAction.Done,
             ),
-            keyboardActions = KeyboardActions(
-                onDone = {
-                    focusManager.clearFocus()
-                }),
-            decorationBox = { innerTextField ->
+            onKeyboardAction = { focusManager.clearFocus() },
+            decorator = TextFieldDecorator { innerTextField ->
                 Box(
                     modifier = if (isSmall) modifier
                         .width(IntrinsicSize.Min)
@@ -146,14 +145,11 @@ fun TextFieldChip(
 @CombinedThemePreviews
 @Composable
 private fun PreviewTextFieldChip(
-    @PreviewParameter(TextFieldProvider::class) state: TextFieldState,
+    @PreviewParameter(TextFieldProvider::class) state: PreviewTextFieldState,
 ) {
     OriginalTheme(isDark = isSystemInDarkTheme()) {
-        var text by remember { mutableStateOf("8 Sep 2022") }
-
         TextFieldChip(
-            onTextChange = { text = it },
-            text = text,
+            state = rememberTextFieldState("8 Sep 2022"),
             modifier = Modifier,
             isDisabled = true,
             isSmall = false,
