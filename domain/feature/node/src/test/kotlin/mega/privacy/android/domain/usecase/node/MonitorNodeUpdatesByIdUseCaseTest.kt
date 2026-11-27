@@ -6,6 +6,7 @@ import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.test.runTest
+import mega.privacy.android.domain.entity.node.FileNode
 import mega.privacy.android.domain.entity.node.FolderNode
 import mega.privacy.android.domain.entity.node.NodeChanges
 import mega.privacy.android.domain.entity.node.NodeId
@@ -27,6 +28,8 @@ import org.junit.jupiter.api.TestInstance
 import org.mockito.kotlin.doReturn
 import org.mockito.kotlin.mock
 import org.mockito.kotlin.reset
+import org.mockito.kotlin.times
+import org.mockito.kotlin.verifyBlocking
 import org.mockito.kotlin.whenever
 import org.mockito.kotlin.wheneverBlocking
 
@@ -102,6 +105,98 @@ class MonitorNodeUpdatesByIdUseCaseTest {
             underTest(nodeId).test {
                 assertThat(awaitItem()).isEqualTo(NodeChanges.Attributes)
                 cancelAndConsumeRemainingEvents()
+            }
+        }
+
+    @Test
+    fun `test that invoke emits Attributes when an older version of a file in the folder is removed`() =
+        runTest {
+            val folderId = NodeId(1L)
+            val fileId = NodeId(2L)
+            val olderVersion = mock<FileNode> {
+                on { id } doReturn NodeId(3L)
+                on { parentId } doReturn fileId
+            }
+            whenever(nodeRepository.monitorNodeUpdates()).thenReturn(
+                flowOf(NodeUpdate(mapOf(olderVersion to listOf(NodeChanges.Remove))))
+            )
+            wheneverBlocking { nodeRepository.getParentNodeId(fileId) }.thenReturn(folderId)
+            whenever(monitorRefreshSessionUseCase()).thenReturn(emptyFlow())
+            whenever(monitorContactNameUpdatesUseCase(updateContactCache = true))
+                .thenReturn(emptyFlow())
+
+            underTest(folderId).test {
+                assertThat(awaitItem()).isEqualTo(NodeChanges.Attributes)
+                cancelAndConsumeRemainingEvents()
+            }
+        }
+
+    @Test
+    fun `test that invoke ignores a removed older version of a file in another folder`() =
+        runTest {
+            val folderId = NodeId(1L)
+            val fileId = NodeId(2L)
+            val olderVersion = mock<FileNode> {
+                on { id } doReturn NodeId(3L)
+                on { parentId } doReturn fileId
+            }
+            whenever(nodeRepository.monitorNodeUpdates()).thenReturn(
+                flowOf(NodeUpdate(mapOf(olderVersion to listOf(NodeChanges.Remove))))
+            )
+            wheneverBlocking { nodeRepository.getParentNodeId(fileId) }.thenReturn(NodeId(9L))
+            whenever(monitorRefreshSessionUseCase()).thenReturn(emptyFlow())
+            whenever(monitorContactNameUpdatesUseCase(updateContactCache = true))
+                .thenReturn(emptyFlow())
+
+            underTest(folderId).test {
+                awaitComplete()
+            }
+        }
+
+    @Test
+    fun `test that invoke looks up the parent of removed files once when they share a parent`() =
+        runTest {
+            val folderId = NodeId(1L)
+            val fileId = NodeId(2L)
+            val olderVersions = (3L..5L).map { versionId ->
+                mock<FileNode> {
+                    on { id } doReturn NodeId(versionId)
+                    on { parentId } doReturn fileId
+                }
+            }
+            whenever(nodeRepository.monitorNodeUpdates()).thenReturn(
+                flowOf(NodeUpdate(olderVersions.associateWith { listOf(NodeChanges.Remove) }))
+            )
+            wheneverBlocking { nodeRepository.getParentNodeId(fileId) }.thenReturn(NodeId(9L))
+            whenever(monitorRefreshSessionUseCase()).thenReturn(emptyFlow())
+            whenever(monitorContactNameUpdatesUseCase(updateContactCache = true))
+                .thenReturn(emptyFlow())
+
+            underTest(folderId).test {
+                awaitComplete()
+            }
+            verifyBlocking(nodeRepository, times(1)) { getParentNodeId(fileId) }
+        }
+
+    @Test
+    fun `test that invoke ignores an older version of a file in the folder when it is not removed`() =
+        runTest {
+            val folderId = NodeId(1L)
+            val fileId = NodeId(2L)
+            val olderVersion = mock<FileNode> {
+                on { id } doReturn NodeId(3L)
+                on { parentId } doReturn fileId
+            }
+            whenever(nodeRepository.monitorNodeUpdates()).thenReturn(
+                flowOf(NodeUpdate(mapOf(olderVersion to listOf(NodeChanges.Attributes))))
+            )
+            wheneverBlocking { nodeRepository.getParentNodeId(fileId) }.thenReturn(folderId)
+            whenever(monitorRefreshSessionUseCase()).thenReturn(emptyFlow())
+            whenever(monitorContactNameUpdatesUseCase(updateContactCache = true))
+                .thenReturn(emptyFlow())
+
+            underTest(folderId).test {
+                awaitComplete()
             }
         }
 

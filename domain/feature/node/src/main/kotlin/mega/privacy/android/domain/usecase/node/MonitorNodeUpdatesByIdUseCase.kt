@@ -12,6 +12,7 @@ import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.merge
+import mega.privacy.android.domain.entity.node.FileNode
 import mega.privacy.android.domain.entity.node.FolderNode
 import mega.privacy.android.domain.entity.node.Node
 import mega.privacy.android.domain.entity.node.NodeChanges
@@ -98,7 +99,7 @@ class MonitorNodeUpdatesByIdUseCase @Inject constructor(
                             || node.id == effectiveNodeId
                             || update.isChangesInOutgoingShares(node, nodeSourceType)
                             || isChangesInLinks(nodeSourceType, effectiveNodeId)
-                }
+                } || update.isVersionRemovedInFolder(effectiveNodeId)
             }
             .map {
                 val isNodeRemoved = it.changes.keys.any { node ->
@@ -124,6 +125,21 @@ class MonitorNodeUpdatesByIdUseCase @Inject constructor(
                 if (isNodeRemoved) NodeChanges.Remove else NodeChanges.Attributes
             }
     }
+
+    /**
+     * An older version of a file is a child of the newer version, not of the folder. When older
+     * versions are removed, the SDK reports only the removed versions, so the folder must be
+     * refreshed for the file to show that it has no versions. Each parent is looked up only once,
+     * because a bulk removal can report thousands of files that share a small number of parents.
+     */
+    private suspend fun NodeUpdate.isVersionRemovedInFolder(folderId: NodeId): Boolean =
+        changes
+            .filter { (node, nodeChanges) ->
+                node is FileNode && NodeChanges.Remove in nodeChanges && node.parentId != folderId
+            }
+            .keys
+            .mapTo(mutableSetOf()) { it.parentId }
+            .any { nodeRepository.getParentNodeId(it) == folderId }
 
     /**
      * Check if there are changes in root directory of outgoing shares
