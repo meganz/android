@@ -1,30 +1,24 @@
 package mega.privacy.android.app.presentation.imagepreview.slideshow.view
 
 import android.view.TextureView
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.ime
-import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.layout.wrapContentSize
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.PagerState
 import androidx.compose.foundation.pager.rememberPagerState
-import androidx.compose.material.BottomAppBar
 import androidx.compose.material.CircularProgressIndicator
-import androidx.compose.material.ContentAlpha
-import androidx.compose.material.Icon
-import androidx.compose.material.IconButton
 import androidx.compose.material.MaterialTheme
 import androidx.compose.material.rememberScaffoldState
 import androidx.compose.runtime.Composable
@@ -32,6 +26,7 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
@@ -43,7 +38,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.graphics.vector.rememberVectorPainter
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
@@ -58,6 +52,7 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import coil3.request.ImageRequest
 import de.palm.composestateevents.EventEffect
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.filter
@@ -75,20 +70,21 @@ import mega.privacy.android.app.presentation.imagepreview.slideshow.SlideshowSec
 import mega.privacy.android.app.presentation.imagepreview.slideshow.SlideshowSettingsRoute
 import mega.privacy.android.app.presentation.imagepreview.slideshow.SlideshowViewModel
 import mega.privacy.android.app.presentation.imagepreview.slideshow.model.ImageResultStatus
+import mega.privacy.android.app.presentation.imagepreview.slideshow.model.SlideshowMenuAction.MuteVideoSoundMenuAction
 import mega.privacy.android.app.presentation.imagepreview.slideshow.model.SlideshowMenuAction.SettingOptionsMenuAction
 import mega.privacy.android.app.presentation.imagepreview.slideshow.model.SlideshowMenuAction.SettingTutorialMenuAction
+import mega.privacy.android.app.presentation.imagepreview.slideshow.model.SlideshowMenuAction.UnmuteVideoSoundMenuAction
 import mega.privacy.android.app.presentation.imagepreview.slideshow.model.SlideshowState
 import mega.privacy.android.app.presentation.imagepreview.slideshow.video.SlideshowVideoPlaybackState
 import mega.privacy.android.app.presentation.imagepreview.slideshow.video.isVideo
 import mega.privacy.android.domain.entity.imageviewer.ImageResult
 import mega.privacy.android.domain.entity.node.ImageNode
 import mega.privacy.android.domain.entity.node.NodeId
-import mega.privacy.android.icon.pack.IconPack
+import mega.privacy.android.feature.mediaplayer.videoplayer.presentation.VideoPlayerPlayPauseButton
 import mega.privacy.android.shared.original.core.ui.controls.appbar.AppBarType
 import mega.privacy.android.shared.original.core.ui.controls.appbar.MegaAppBar
 import mega.privacy.android.shared.original.core.ui.controls.layouts.MegaScaffold
 import mega.privacy.android.shared.original.core.ui.controls.layouts.navigationBarsLandscapePadding
-import mega.privacy.android.shared.original.core.ui.theme.extensions.black_white
 import mega.privacy.android.shared.original.core.ui.theme.extensions.white_alpha_070_grey_alpha_070
 import mega.privacy.mobile.analytics.event.SlideShowScreenEvent
 import mega.privacy.mobile.analytics.event.SlideshowTutorialMenuItemEvent
@@ -109,6 +105,22 @@ fun SlideshowScreen(
     if (viewState.isInitialized && imageNodes.isEmpty()) {
         LaunchedEffect(Unit) {
             onClickBack()
+        }
+    }
+
+    var controlsHideTimerKey by remember { mutableIntStateOf(0) }
+
+    LaunchedEffect(viewState.isInitialized, viewState.isPlaying) {
+        // The play button is one of the controls, so a paused slideshow must show the controls.
+        if (viewState.isInitialized && !viewState.isPlaying) {
+            inFullScreenMode = false
+        }
+    }
+
+    LaunchedEffect(viewState.isPlaying, inFullScreenMode, controlsHideTimerKey) {
+        if (viewState.isPlaying && !inFullScreenMode) {
+            delay(CONTROLS_HIDE_DELAY_MILLIS)
+            inFullScreenMode = true
         }
     }
 
@@ -156,6 +168,27 @@ fun SlideshowScreen(
             )
         }
 
+        val startSlideshow: () -> Unit = {
+            coroutineScope.launch {
+                resetZoom(
+                    pagerState = pagerState,
+                    viewState = viewState,
+                    zoomableStateMap = zoomableStateMap
+                )
+                viewModel.updateIsPlaying(isPlaying = true)
+            }
+        }
+        val playOrPauseSlideshow: () -> Unit = {
+            if (viewState.isPlaying) {
+                viewModel.updateIsPlaying(isPlaying = false)
+            } else {
+                startSlideshow()
+            }
+        }
+        val isVideoSoundVisible = remember(imageNodes, viewState.includeVideos) {
+            viewState.includeVideos && imageNodes.any { it.isVideo }
+        }
+
         MegaScaffold(
             scaffoldState = scaffoldState,
             contentWindowInsets = WindowInsets.ime,
@@ -165,8 +198,18 @@ fun SlideshowScreen(
                     .background(Color.Black)
                     .padding(paddingValues),
                 topBar = {
-                    if (!inFullScreenMode) {
+                    AnimatedVisibility(
+                        visible = !inFullScreenMode,
+                        enter = fadeIn(),
+                        exit = fadeOut(),
+                    ) {
                         SlideshowTopBar(
+                            isVideoSoundVisible = isVideoSoundVisible,
+                            isVideoSoundEnabled = viewState.isVideoSoundEnabled,
+                            onToggleVideoSound = {
+                                viewModel.toggleVideoSound()
+                                controlsHideTimerKey++
+                            },
                             onClickBack = onClickBack,
                             onClickSettingMenu = {
                                 onNavigate(SlideshowSettingsRoute)
@@ -188,41 +231,16 @@ fun SlideshowScreen(
                         )
                     }
                 },
-                bottomBar = {
-                    if (!inFullScreenMode) {
-                        SlideshowBottomBar(
-                            isPlaying = viewState.isPlaying,
-                            isVideoSoundVisible = viewState.includeVideos,
-                            isVideoSoundEnabled = viewState.isVideoSoundEnabled,
-                            isCurrentItemVideo = imageNodes
-                                .getOrNull(pagerState.currentPage)?.isVideo == true,
-                            onToggleVideoSound = viewModel::toggleVideoSound,
-                            onPlayOrPauseSlideshow = {
-                                if (viewState.isPlaying) {
-                                    viewModel.updateIsPlaying(isPlaying = false)
-                                } else {
-                                    coroutineScope.launch {
-                                        resetZoom(
-                                            pagerState = pagerState,
-                                            viewState = viewState,
-                                            zoomableStateMap = zoomableStateMap
-                                        )
-                                        inFullScreenMode = true
-                                        viewModel.updateIsPlaying(isPlaying = true)
-                                    }
-                                }
-                            },
-                        )
-                    }
-                },
                 pagerState = pagerState,
                 imageNodes = imageNodes,
                 isPlaying = viewState.isPlaying,
+                isPlayPauseButtonVisible = !inFullScreenMode,
+                onPlayOrPauseSlideshow = playOrPauseSlideshow,
                 downloadImage = viewModel::monitorImageResult,
                 getImagePath = viewModel::getHighestResolutionImagePath,
                 getErrorImagePath = viewModel::getFallbackImagePath,
                 onTapImage = {
-                    inFullScreenMode = !inFullScreenMode
+                    inFullScreenMode = viewState.isPlaying && !inFullScreenMode
                 },
                 onImageZooming = { viewModel.updateIsPlaying(false) },
                 onCacheImageState = { node, zoomState ->
@@ -314,72 +332,10 @@ private suspend fun resetZoom(
 }
 
 @Composable
-internal fun SlideshowBottomBar(
-    isPlaying: Boolean,
+internal fun SlideshowTopBar(
     isVideoSoundVisible: Boolean,
     isVideoSoundEnabled: Boolean,
-    isCurrentItemVideo: Boolean,
     onToggleVideoSound: () -> Unit,
-    onPlayOrPauseSlideshow: () -> Unit,
-) {
-    Box(
-        modifier = Modifier.background(MaterialTheme.colors.white_alpha_070_grey_alpha_070)
-    ) {
-        BottomAppBar(
-            backgroundColor = Color.Transparent,
-            elevation = 0.dp,
-            modifier = Modifier.windowInsetsPadding(WindowInsets.navigationBars),
-        ) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.Center,
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                if (isVideoSoundVisible) {
-                    IconButton(
-                        onClick = onToggleVideoSound,
-                        enabled = isCurrentItemVideo,
-                        modifier = Modifier.testTag(SLIDESHOW_VIDEO_SOUND_BUTTON_TAG),
-                    ) {
-                        Icon(
-                            painter = rememberVectorPainter(
-                                if (isVideoSoundEnabled) {
-                                    IconPack.Medium.Thin.Outline.VolumeMax
-                                } else {
-                                    IconPack.Medium.Thin.Outline.VolumeOff
-                                }
-                            ),
-                            contentDescription = stringResource(
-                                if (isVideoSoundEnabled) string.general_mute else string.general_unmute
-                            ),
-                            tint = MaterialTheme.colors.black_white.copy(
-                                alpha = if (isCurrentItemVideo) {
-                                    ContentAlpha.high
-                                } else {
-                                    ContentAlpha.disabled
-                                }
-                            ),
-                            modifier = Modifier.size(26.dp)
-                        )
-                    }
-                }
-                IconButton(onClick = onPlayOrPauseSlideshow) {
-                    Icon(
-                        painter = rememberVectorPainter(
-                            if (isPlaying) IconPack.Medium.Thin.Outline.Pause else IconPack.Medium.Thin.Outline.Play
-                        ),
-                        contentDescription = null,
-                        tint = MaterialTheme.colors.black_white,
-                        modifier = Modifier.size(26.dp)
-                    )
-                }
-            }
-        }
-    }
-}
-
-@Composable
-private fun SlideshowTopBar(
     onClickBack: () -> Unit,
     onClickSettingMenu: () -> Unit,
     onClickTutorialMenu: () -> Unit,
@@ -396,12 +352,18 @@ private fun SlideshowTopBar(
             onNavigationPressed = {
                 onClickBack()
             },
-            actions = listOf(
+            actions = listOfNotNull(
+                when {
+                    !isVideoSoundVisible -> null
+                    isVideoSoundEnabled -> MuteVideoSoundMenuAction
+                    else -> UnmuteVideoSoundMenuAction
+                },
                 SettingOptionsMenuAction,
                 SettingTutorialMenuAction
             ),
             onActionPressed = {
                 when (it) {
+                    MuteVideoSoundMenuAction, UnmuteVideoSoundMenuAction -> onToggleVideoSound()
                     SettingOptionsMenuAction -> onClickSettingMenu()
                     SettingTutorialMenuAction -> onClickTutorialMenu()
                 }
@@ -414,10 +376,11 @@ private fun SlideshowTopBar(
 @Composable
 private fun SlideShowContent(
     topBar: @Composable () -> Unit,
-    bottomBar: @Composable () -> Unit,
     pagerState: PagerState,
     imageNodes: List<ImageNode>,
     isPlaying: Boolean,
+    isPlayPauseButtonVisible: Boolean,
+    onPlayOrPauseSlideshow: () -> Unit,
     downloadImage: suspend (ImageNode) -> Flow<ImageResult>,
     getImagePath: suspend (ImageResult?) -> String?,
     getErrorImagePath: suspend (ImageResult?) -> String?,
@@ -529,18 +492,25 @@ private fun SlideShowContent(
             }
         }
 
+        AnimatedVisibility(
+            visible = isPlayPauseButtonVisible,
+            modifier = Modifier.align(Alignment.Center),
+            enter = fadeIn(),
+            exit = fadeOut(),
+        ) {
+            VideoPlayerPlayPauseButton(
+                isPlaying = isPlaying,
+                isLoading = false,
+                onClick = onPlayOrPauseSlideshow,
+                modifier = Modifier.testTag(SLIDESHOW_PLAY_PAUSE_BUTTON_TAG),
+            )
+        }
+
         Box(
             modifier = Modifier
                 .wrapContentSize()
                 .align(Alignment.TopCenter),
             content = { topBar() },
-        )
-
-        Box(
-            modifier = Modifier
-                .wrapContentSize()
-                .align(Alignment.BottomCenter),
-            content = { bottomBar() },
         )
     }
 }
@@ -605,4 +575,5 @@ private fun Modifier.slideshowPageTransition(pagerState: PagerState, index: Int)
         )
     }
 
-internal const val SLIDESHOW_VIDEO_SOUND_BUTTON_TAG = "slideshow:button_video_sound"
+internal const val SLIDESHOW_PLAY_PAUSE_BUTTON_TAG = "slideshow:button_play_pause"
+private const val CONTROLS_HIDE_DELAY_MILLIS = 3_000L

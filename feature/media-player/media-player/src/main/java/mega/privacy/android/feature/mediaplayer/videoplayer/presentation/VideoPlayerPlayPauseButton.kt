@@ -22,7 +22,7 @@ import mega.privacy.android.icon.pack.IconPack
  * in `.ref/video-player-feature-inventory.md` 6.13.
  */
 @Composable
-internal fun VideoPlayerPlayPauseButton(
+fun VideoPlayerPlayPauseButton(
     isPlaying: Boolean,
     isLoading: Boolean,
     onClick: () -> Unit,

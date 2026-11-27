@@ -14,6 +14,7 @@ import mega.privacy.android.app.presentation.imagepreview.fetcher.AlbumContentIm
 import mega.privacy.android.app.presentation.imagepreview.fetcher.TimelineImageNodeFetcher
 import mega.privacy.android.app.presentation.imagepreview.model.ImagePreviewFetcherSource
 import mega.privacy.android.app.presentation.imagepreview.model.ImagePreviewMenuSource
+import mega.privacy.android.app.presentation.imagepreview.slideshow.SlideshowActivity
 import mega.privacy.android.app.presentation.permissions.view.CameraBackupPermissionsScreen
 import mega.privacy.android.app.presentation.photos.albums.add.AddToAlbumActivity
 import mega.privacy.android.app.presentation.photos.albums.model.AlbumType
@@ -25,6 +26,7 @@ import mega.privacy.android.navigation.contract.NavigationHandler
 import mega.privacy.android.navigation.contract.transparent.transparentMetadata
 import mega.privacy.android.navigation.destination.AlbumContentPreviewNavKey
 import mega.privacy.android.navigation.destination.AlbumImportPreviewNavKey
+import mega.privacy.android.navigation.destination.AlbumImportSlideshowNavKey
 import mega.privacy.android.navigation.destination.CameraBackupPermissionsNavKey
 import mega.privacy.android.navigation.destination.LegacyAddToAlbumActivityNavKey
 import mega.privacy.android.navigation.destination.LegacySettingsCameraUploadsActivityNavKey
@@ -98,6 +100,36 @@ fun EntryProviderScope<NavKey>.legacyAlbumImportPreview(
             context.startActivity(intent)
 
             // Immediately pop this destination from the back stack
+            removeDestination()
+        }
+    }
+}
+
+/**
+ * Registers the destination that starts the slideshow of an album link.
+ * Launches [SlideshowActivity] and immediately pops the destination, so that the album link
+ * screen shows when the user closes the slideshow.
+ *
+ * @param removeDestination Callback to pop this destination from the back stack.
+ */
+fun EntryProviderScope<NavKey>.legacyAlbumImportSlideshow(
+    removeDestination: () -> Unit,
+) {
+    entry<AlbumImportSlideshowNavKey>(
+        metadata = transparentMetadata()
+    ) { args ->
+        val context = LocalContext.current
+
+        LaunchedEffect(Unit) {
+            context.startActivity(
+                SlideshowActivity.createAutoplayIntent(
+                    context = context,
+                    imageSource = ImagePreviewFetcherSource.ALBUM_SHARING,
+                    menuOptionsSource = ImagePreviewMenuSource.ALBUM_SHARING,
+                    autoplay = args.autoplay,
+                    publicLinkUrl = args.albumLink,
+                )
+            )
             removeDestination()
         }
     }

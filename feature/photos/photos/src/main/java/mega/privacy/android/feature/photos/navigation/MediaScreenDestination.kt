@@ -9,7 +9,10 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalResources
@@ -71,6 +74,7 @@ import mega.privacy.android.navigation.destination.AlbumGetLinkNavKey
 import mega.privacy.android.navigation.destination.AlbumGetMultipleLinksNavKey
 import mega.privacy.android.navigation.destination.AlbumImportNavKey
 import mega.privacy.android.navigation.destination.AlbumImportPreviewNavKey
+import mega.privacy.android.navigation.destination.AlbumImportSlideshowNavKey
 import mega.privacy.android.navigation.destination.ShareLinkNavKey
 import mega.privacy.android.navigation.destination.CameraUploadsProgressNavKey
 import mega.privacy.android.navigation.destination.CloudDriveMediaDiscoveryNavKey
@@ -504,7 +508,7 @@ fun EntryProviderScope<NavKey>.albumImports(
         val context = LocalContext.current
         val albumImportViewModel: AlbumImportViewModel =
             hiltViewModel<AlbumImportViewModel, AlbumImportViewModel.Factory> {
-                it.create(args.link)
+                it.create(albumLink = args.link, autoplay = args.autoplay)
             }
         val uiState by albumImportViewModel.stateFlow.collectAsStateWithLifecycle()
 
@@ -517,6 +521,18 @@ fun EntryProviderScope<NavKey>.albumImports(
         LaunchedEffect(importAlbumResult) {
             importAlbumResult?.let {
                 albumImportViewModel.importAlbum(it)
+            }
+        }
+
+        var isAutoplayStarted by rememberSaveable { mutableStateOf(false) }
+        val autoplay = args.autoplay
+        val isSlideshowAvailable = uiState.isAutoplaySlideshowAvailable
+        LaunchedEffect(isSlideshowAvailable) {
+            if (autoplay != null && isSlideshowAvailable && !isAutoplayStarted) {
+                isAutoplayStarted = true
+                navigationHandler.navigate(
+                    AlbumImportSlideshowNavKey(albumLink = args.link, autoplay = autoplay)
+                )
             }
         }
 

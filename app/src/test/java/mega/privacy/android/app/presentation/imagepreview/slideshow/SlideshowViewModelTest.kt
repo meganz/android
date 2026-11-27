@@ -66,6 +66,10 @@ import org.mockito.kotlin.times
 import org.mockito.kotlin.verify
 import org.mockito.kotlin.whenever
 import kotlin.time.Duration.Companion.milliseconds
+import org.junit.jupiter.params.provider.CsvSource
+import org.junit.jupiter.params.ParameterizedTest
+import mega.privacy.android.domain.usecase.node.GetNodeIdFromBase64UseCase
+import mega.privacy.android.domain.usecase.slideshow.GetSlideshowAutoplayOptionsUseCase
 
 @ExtendWith(CoroutineMainDispatcherExtension::class)
 @TestInstance(TestInstance.Lifecycle.PER_CLASS)
@@ -96,8 +100,15 @@ class SlideshowViewModelTest {
         mock()
     private val isSlideshowVideoPreloadLimitedUseCase: IsSlideshowVideoPreloadLimitedUseCase =
         mock()
+    private val getNodeIdFromBase64UseCase: GetNodeIdFromBase64UseCase = mock()
     private val videoPlayer: SlideshowVideoPlayer = mock()
     private val videoState = MutableStateFlow(SlideshowVideoPlaybackState())
+
+    @BeforeEach
+    fun resetAutoplay() {
+        reset(getNodeIdFromBase64UseCase)
+        stubAutoplay(null)
+    }
 
     @BeforeEach
     fun resetHiddenNodeMocks() {
@@ -142,8 +153,102 @@ class SlideshowViewModelTest {
         monitorSlideshowVideoSoundSettingUseCase = monitorSlideshowVideoSoundSettingUseCase,
         saveSlideshowVideoSoundSettingUseCase = saveSlideshowVideoSoundSettingUseCase,
         isSlideshowVideoPreloadLimitedUseCase = isSlideshowVideoPreloadLimitedUseCase,
+        getSlideshowAutoplayOptionsUseCase = GetSlideshowAutoplayOptionsUseCase(),
+        getNodeIdFromBase64UseCase = getNodeIdFromBase64UseCase,
         videoPlayer = videoPlayer,
     )
+
+    @Test
+    fun `test that the link options replace the saved settings when the slideshow has an autoplay value`() =
+        runTest {
+            val newest = imageNode(id = 1L, modificationTime = 200L)
+            val oldest = imageNode(id = 2L, modificationTime = 100L)
+            stubHiddenNodeSlideshow(listOf(newest, oldest))
+            whenever(monitorSlideshowSpeedSettingUseCase()) doReturn flowOf(SlideshowSpeed.Slow)
+            whenever(monitorSlideshowRepeatSettingUseCase()) doReturn flowOf(true)
+            stubAutoplay("fast,norepeat")
+
+            val underTest = initViewModel()
+            advanceUntilIdle()
+
+            with(underTest.state.value) {
+                assertThat(order).isEqualTo(SlideshowOrder.Oldest)
+                assertThat(speed).isEqualTo(SlideshowSpeed.Fast)
+                assertThat(repeat).isFalse()
+                assertThat(imageNodes).containsExactly(oldest, newest).inOrder()
+                assertThat(currentImageNode).isEqualTo(oldest)
+                assertThat(isPlaying).isFalse()
+            }
+        }
+
+    @Test
+    fun `test that the slideshow plays on open when the autoplay value has autostart`() = runTest {
+        stubHiddenNodeSlideshow(listOf(imageNode(id = 1L, modificationTime = 100L)))
+        stubAutoplay("autostart")
+
+        val underTest = initViewModel()
+        advanceUntilIdle()
+
+        assertThat(underTest.state.value.isPlaying).isTrue()
+    }
+
+    @Test
+    fun `test that the first slide is the startat node when the autoplay value has startat`() =
+        runTest {
+            val first = imageNode(id = 1L, modificationTime = 100L)
+            val startAt = imageNode(id = 2L, modificationTime = 200L)
+            stubHiddenNodeSlideshow(listOf(first, startAt))
+            stubAutoplay("startat=AAAAAAAA")
+            getNodeIdFromBase64UseCase.stub {
+                onBlocking { invoke("AAAAAAAA") } doReturn NodeId(2L)
+            }
+
+            val underTest = initViewModel()
+            advanceUntilIdle()
+
+            assertThat(underTest.state.value.currentImageNode).isEqualTo(startAt)
+            assertThat(underTest.state.value.currentImageNodeIndex).isEqualTo(1)
+        }
+
+    @ParameterizedTest(name = "autoplay: {0}, videos included: {1}")
+    @CsvSource("playvideo, true", "1, false")
+    fun `test that the autoplay value decides whether videos are included`(
+        autoplay: String,
+        expected: Boolean,
+    ) = runTest {
+        val image = imageNode(id = 1L, modificationTime = 100L)
+        val video = videoNode(id = 2L, modificationTime = 200L)
+        stubHiddenNodeSlideshow(listOf(image, video))
+        stubVideos(isFeatureEnabled = true, videosSetting = flowOf(!expected))
+        stubAutoplay(autoplay)
+
+        val underTest = initViewModel()
+        advanceUntilIdle()
+
+        assertThat(underTest.state.value.includeVideos).isEqualTo(expected)
+    }
+
+    @Test
+    fun `test that a setting the user changes during the slideshow replaces the link option`() =
+        runTest {
+            stubHiddenNodeSlideshow(listOf(imageNode(id = 1L, modificationTime = 100L)))
+            val speedSetting = MutableStateFlow<SlideshowSpeed?>(SlideshowSpeed.Normal)
+            whenever(monitorSlideshowSpeedSettingUseCase()) doReturn speedSetting
+            stubAutoplay("fast")
+
+            val underTest = initViewModel()
+            advanceUntilIdle()
+            assertThat(underTest.state.value.speed).isEqualTo(SlideshowSpeed.Fast)
+
+            speedSetting.value = SlideshowSpeed.Slow
+            advanceUntilIdle()
+
+            assertThat(underTest.state.value.speed).isEqualTo(SlideshowSpeed.Slow)
+        }
+
+    private fun stubAutoplay(autoplay: String?) {
+        whenever(savedStateHandle.get<String>(SLIDESHOW_AUTOPLAY)).thenReturn(autoplay)
+    }
 
     @Test
     fun `test that duplicate image nodes are deduplicated in state`() = runTest {

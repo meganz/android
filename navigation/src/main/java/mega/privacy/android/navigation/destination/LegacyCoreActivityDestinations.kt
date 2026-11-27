@@ -424,6 +424,19 @@ data class AlbumImportPreviewNavKey(
         "AlbumImportPreviewNavKey(photoId=$photoId, hasLink=${albumLink != null})"
 }
 
+/**
+ * Starts the slideshow of an album link.
+ *
+ * @property autoplay the value of the `autoplay` parameter of the album link
+ */
+@Serializable
+data class AlbumImportSlideshowNavKey(
+    val albumLink: String?,
+    val autoplay: String,
+) : NoSessionNavKey.Optional {
+    override fun toString() = "AlbumImportSlideshowNavKey(hasLink=${albumLink != null})"
+}
+
 @Serializable
 data class LegacyAlbumCoverSelectionNavKey(val albumId: Long) : NavKey {
     companion object Companion {

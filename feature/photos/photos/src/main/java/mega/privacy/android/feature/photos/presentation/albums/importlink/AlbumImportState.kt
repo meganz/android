@@ -33,4 +33,5 @@ data class AlbumImportState(
     val storageState: StorageState = StorageState.Unknown,
     val addToCloudDriveFinishedEvent: StateEvent = consumed,
     val isCloudExplorerAvailable: Boolean = false,
+    val isAutoplaySlideshowAvailable: Boolean = false,
 )

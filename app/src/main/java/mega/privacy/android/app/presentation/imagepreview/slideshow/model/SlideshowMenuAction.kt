@@ -26,8 +26,25 @@ sealed interface SlideshowMenuAction : MenuAction {
         override val orderInCategory = 99
     }
 
+    object MuteVideoSoundMenuAction : MenuActionString(
+        icon = IconPack.Medium.Thin.Outline.VolumeMax,
+        descriptionRes = R.string.general_mute,
+        testTag = TEST_TAG_VIDEO_SOUND_ACTION,
+    ), SlideshowMenuAction {
+        override val orderInCategory = 98
+    }
+
+    object UnmuteVideoSoundMenuAction : MenuActionString(
+        icon = IconPack.Medium.Thin.Outline.VolumeOff,
+        descriptionRes = R.string.general_unmute,
+        testTag = TEST_TAG_VIDEO_SOUND_ACTION,
+    ), SlideshowMenuAction {
+        override val orderInCategory = 98
+    }
+
     companion object {
         const val TEST_TAG_SETTING_OPTIONS_ACTION = "slideshow_view:action_setting_options"
         const val TEST_TAG_SETTING_TUTORIAL_INFO_ACTION = "slideshow_view:action_tutorial_options"
+        const val TEST_TAG_VIDEO_SOUND_ACTION = "slideshow_view:action_video_sound"
     }
 }

@@ -20,6 +20,7 @@ import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOf
@@ -45,6 +46,7 @@ import mega.privacy.android.domain.entity.VideoFileTypeInfo
 import mega.privacy.android.domain.entity.imageviewer.ImageResult
 import mega.privacy.android.domain.entity.node.ImageNode
 import mega.privacy.android.domain.entity.node.NodeId
+import mega.privacy.android.domain.entity.slideshow.SlideshowAutoplayOptions
 import mega.privacy.android.domain.entity.slideshow.SlideshowOrder
 import mega.privacy.android.domain.entity.slideshow.SlideshowSpeed
 import mega.privacy.android.domain.featuretoggle.ApiFeatures
@@ -59,8 +61,10 @@ import mega.privacy.android.domain.usecase.file.CheckFileUriUseCase
 import mega.privacy.android.domain.usecase.imagepreview.ClearImageResultUseCase
 import mega.privacy.android.domain.usecase.imagepreview.GetImageFromFileUseCase
 import mega.privacy.android.domain.usecase.imagepreview.MonitorImageResultUseCase
+import mega.privacy.android.domain.usecase.node.GetNodeIdFromBase64UseCase
 import mega.privacy.android.domain.usecase.node.hiddennode.MonitorHiddenNodesEnabledUseCase
 import mega.privacy.android.domain.usecase.setting.MonitorShowHiddenItemsUseCase
+import mega.privacy.android.domain.usecase.slideshow.GetSlideshowAutoplayOptionsUseCase
 import mega.privacy.android.domain.usecase.slideshow.IsSlideshowVideoPreloadLimitedUseCase
 import mega.privacy.android.domain.usecase.slideshow.MonitorSecureSlideshowTutorialShownUseCase
 import mega.privacy.android.domain.usecase.slideshow.SetSecureSlideshowTutorialShownUseCase
@@ -89,6 +93,8 @@ class SlideshowViewModel @Inject constructor(
     private val monitorSlideshowVideoSoundSettingUseCase: MonitorSlideshowVideoSoundSettingUseCase,
     private val saveSlideshowVideoSoundSettingUseCase: SaveSlideshowVideoSoundSettingUseCase,
     private val isSlideshowVideoPreloadLimitedUseCase: IsSlideshowVideoPreloadLimitedUseCase,
+    private val getSlideshowAutoplayOptionsUseCase: GetSlideshowAutoplayOptionsUseCase,
+    private val getNodeIdFromBase64UseCase: GetNodeIdFromBase64UseCase,
     private val videoPlayer: SlideshowVideoPlayer,
 ) : ViewModel() {
     private val imagePreviewFetcherSource: ImagePreviewFetcherSource
@@ -107,6 +113,17 @@ class SlideshowViewModel @Inject constructor(
 
     private val currentImageNodeIdValue: Long
         get() = savedStateHandle[PARAMS_CURRENT_IMAGE_NODE_ID_VALUE] ?: 0L
+
+    /**
+     * The options of the link that started the slideshow, or null when the user started it.
+     * Each option replaces the saved setting until the user changes that setting.
+     */
+    private val autoplayOptions: SlideshowAutoplayOptions? =
+        savedStateHandle.get<String>(SLIDESHOW_AUTOPLAY)?.let { autoplay ->
+            runCatching { getSlideshowAutoplayOptionsUseCase(autoplay) }
+                .onFailure { Timber.e(it) }
+                .getOrNull()
+        }
 
     /**
      * Slideshow ViewState
@@ -168,6 +185,7 @@ class SlideshowViewModel @Inject constructor(
         val params = loadParams()
         val orderFlow = monitorSlideshowOrderSettingUseCase()
             .map { it ?: SlideshowOrder.Shuffle }
+            .startingWith(autoplayOptions?.order)
             .distinctUntilChanged()
 
         combine(
@@ -183,7 +201,12 @@ class SlideshowViewModel @Inject constructor(
             }.distinctBy { it.id }
 
             val (currentImageNodeIndex, currentImageNode) = findCurrentImageNode(
-                sortedItems
+                imageNodes = sortedItems,
+                autoplayStartNodeId = if (_state.value.isInitialized) {
+                    null
+                } else {
+                    autoplayStartNodeId(sortedItems, settingOrder)
+                },
             )
             val finalItems = if (settingOrder == SlideshowOrder.Shuffle) {
                 sortedItems.shuffleStartingWithIndex(currentImageNodeIndex)
@@ -191,7 +214,7 @@ class SlideshowViewModel @Inject constructor(
                 sortedItems
             }
             val isPlaying = if (!_state.value.isInitialized) {
-                true
+                autoplayOptions?.isAutoStart ?: true
             } else {
                 _state.value.isPlaying
             }
@@ -221,6 +244,7 @@ class SlideshowViewModel @Inject constructor(
      */
     private fun monitorIncludeVideos(): Flow<Boolean> = monitorSlideshowVideosSettingUseCase()
         .map { it ?: true }
+        .startingWith(autoplayOptions?.isVideoIncluded)
         .distinctUntilChanged()
         // Read the videos setting first, so that a user who turned the videos setting off does
         // not wait for the feature flag before the first slide shows.
@@ -314,11 +338,39 @@ class SlideshowViewModel @Inject constructor(
     }
 
 
-    private fun findCurrentImageNode(imageNodes: List<ImageNode>): Pair<Int, ImageNode?> {
+    /**
+     * Finds the node that the link options select as the first slide.
+     *
+     * @return null when the slideshow has no link options, or when the options select no node.
+     * The first slide is then the first node in the slideshow order.
+     */
+    private suspend fun autoplayStartNodeId(
+        imageNodes: List<ImageNode>,
+        order: SlideshowOrder,
+    ): NodeId? {
+        val options = autoplayOptions ?: return null
+        val startNodeId = options.startHandle?.let { handle ->
+            runCatching { getNodeIdFromBase64UseCase(handle) }
+                .onFailure { Timber.e(it) }
+                .getOrNull()
+        }?.takeIf { nodeId -> imageNodes.any { it.id == nodeId } }
+        return when {
+            startNodeId != null -> startNodeId
+            options.isRandomStart || order == SlideshowOrder.Shuffle ->
+                imageNodes.randomOrNull()?.id
+
+            else -> imageNodes.firstOrNull()?.id
+        }
+    }
+
+    private fun findCurrentImageNode(
+        imageNodes: List<ImageNode>,
+        autoplayStartNodeId: NodeId?,
+    ): Pair<Int, ImageNode?> {
         val currentImageNodeIdValue = if (_state.value.isInitialized) {
             _state.value.currentImageNode?.id?.longValue ?: currentImageNodeIdValue
         } else {
-            currentImageNodeIdValue
+            autoplayStartNodeId?.longValue ?: currentImageNodeIdValue
         }
         val index = imageNodes.indexOfFirst { currentImageNodeIdValue == it.id.longValue }
 
@@ -367,6 +419,7 @@ class SlideshowViewModel @Inject constructor(
     }
 
     private fun monitorSpeedSetting() = monitorSlideshowSpeedSettingUseCase()
+        .startingWith(autoplayOptions?.speed)
         .distinctUntilChanged().onEach { speed ->
             _state.update {
                 it.copy(speed = speed ?: SlideshowSpeed.Normal)
@@ -374,11 +427,19 @@ class SlideshowViewModel @Inject constructor(
         }.launchIn(viewModelScope)
 
     private fun monitorRepeatSetting() = monitorSlideshowRepeatSettingUseCase()
+        .startingWith(autoplayOptions?.isRepeat)
         .distinctUntilChanged().onEach { isRepeat ->
             _state.update {
                 it.copy(repeat = isRepeat ?: false)
             }
         }.launchIn(viewModelScope)
+
+    /**
+     * Replaces the first value of a setting flow with [linkValue]. The first value is the saved
+     * setting, and the next values are changes that the user makes during the slideshow.
+     */
+    private fun <T> Flow<T>.startingWith(linkValue: T?): Flow<T> =
+        if (linkValue == null) this else drop(1).onStart { emit(linkValue) }
 
     private fun monitorVideoSoundSetting() = monitorSlideshowVideoSoundSettingUseCase()
         .map { it ?: true }
@@ -635,6 +696,7 @@ class SlideshowViewModel @Inject constructor(
     )
 }
 
+internal const val SLIDESHOW_AUTOPLAY = "slideshow_autoplay"
 private const val NO_PAGE = -1
 private const val VIDEO_LOOKAHEAD_SLIDES = 3
 private const val VIDEO_LOOKAHEAD_SLIDES_LIMITED = 1

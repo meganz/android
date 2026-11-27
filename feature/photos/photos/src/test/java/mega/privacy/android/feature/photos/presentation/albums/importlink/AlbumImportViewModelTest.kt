@@ -61,6 +61,11 @@ import org.mockito.kotlin.verify
 import org.mockito.kotlin.verifyNoInteractions
 import org.mockito.kotlin.whenever
 import java.time.LocalDateTime
+import org.junit.jupiter.params.provider.CsvSource
+import org.junit.jupiter.params.ParameterizedTest
+import mega.privacy.android.domain.entity.VideoFileTypeInfo
+import mega.privacy.android.domain.featuretoggle.ApiFeatures
+import mega.privacy.android.domain.usecase.slideshow.GetSlideshowAutoplayOptionsUseCase
 
 private const val INVALID_CHARACTERS = "\" * / : < > ? \\ |"
 
@@ -99,7 +104,7 @@ class AlbumImportViewModelTest {
         initUnderTest()
     }
 
-    private fun initUnderTest(albumLink: String? = null) {
+    private fun initUnderTest(albumLink: String? = null, autoplay: String? = null) {
         underTest = AlbumImportViewModel(
             photoUiStateMapper = mockPhotoUiStateMapper,
             hasCredentialsUseCase = mockHasCredentialsUseCase,
@@ -119,7 +124,9 @@ class AlbumImportViewModelTest {
             monitorFetchNodesFinishUseCase = mockMonitorFetchNodesFinishUseCase,
             context = mockContext,
             defaultDispatcher = testDispatcher,
+            getSlideshowAutoplayOptionsUseCase = GetSlideshowAutoplayOptionsUseCase(),
             albumLink = albumLink,
+            autoplay = autoplay,
         )
     }
 
@@ -714,6 +721,47 @@ class AlbumImportViewModelTest {
             assertThat(finalState.openFileNodeEvent).isInstanceOf(StateEventWithContentConsumed::class.java)
             cancelAndIgnoreRemainingEvents()
         }
+    }
+
+    @ParameterizedTest(name = "autoplay: {0}, video feature: {1}, has image: {2}, supported video: {3}, available: {4}")
+    @CsvSource(
+        "1, false, true, true, true",
+        "1, true, false, true, false",
+        "playvideo, true, false, true, true",
+        "playvideo, false, false, true, false",
+        "playvideo, true, false, false, false",
+        ", true, true, true, false",
+    )
+    fun `test that the autoplay slideshow is available only when the album has a slide to show`(
+        autoplay: String?,
+        isVideoFeatureEnabled: Boolean,
+        hasImage: Boolean,
+        isVideoSupported: Boolean,
+        expected: Boolean,
+    ) = runTest {
+        val albumLink = "https://mega.app/collection/handle#key"
+        val videoType = mock<VideoFileTypeInfo> {
+            on { isSupported } doReturn isVideoSupported
+        }
+        val video = mock<PhotoUiState.Video> {
+            on { modificationTime } doReturn LocalDateTime.now()
+            on { fileTypeInfo } doReturn videoType
+        }
+        val photos = listOfNotNull(video, createPhotoUiState(id = 1L).takeIf { hasImage })
+        whenever(mockHasCredentialsUseCase()).thenReturn(false)
+        whenever(mockGetPublicAlbumUseCase(albumLink = AlbumLink(albumLink)))
+            .thenReturn(mock<UserAlbum>() to listOf())
+        whenever(mockGetPublicAlbumPhotoUseCase(albumPhotoIds = listOf()))
+            .thenReturn(photos.map { mock<Photo.Image>() })
+        whenever(mockPhotoUiStateMapper(any())).thenReturn(photos.first(), *photos.drop(1).toTypedArray())
+        whenever(mockGetFeatureFlagValueUseCase(ApiFeatures.SlideshowVideoPlayback))
+            .thenReturn(isVideoFeatureEnabled)
+
+        initUnderTest(albumLink = albumLink, autoplay = autoplay)
+        testScheduler.advanceUntilIdle()
+
+        assertThat(underTest.stateFlow.value.photos).hasSize(photos.size)
+        assertThat(underTest.stateFlow.value.isAutoplaySlideshowAvailable).isEqualTo(expected)
     }
 
     private suspend fun stubSelectedTypedNode(): TypedNode {

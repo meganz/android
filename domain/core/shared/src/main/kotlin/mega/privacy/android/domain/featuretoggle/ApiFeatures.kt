@@ -208,6 +208,15 @@ enum class ApiFeatures(
     ),
 
     /**
+     * Opens an album link with the autoplay parameter in the app and starts the slideshow
+     */
+    SlideshowAutoplayAlbumLink(
+        experimentName = "aalap",
+        description = "Open autoplay album links in the app and start the slideshow",
+        defaultValue = false,
+    ),
+
+    /**
      * Enables Picture in Picture (PIP) in Video Player
      */
     VideoPlayerPictureInPicture(

@@ -36,6 +36,7 @@ import mega.privacy.android.domain.entity.photos.AlbumPhotoIds
 import mega.privacy.android.domain.entity.photos.Photo
 import mega.privacy.android.domain.entity.transfer.event.TransferTriggerEvent
 import mega.privacy.android.domain.qualifier.DefaultDispatcher
+import mega.privacy.android.domain.featuretoggle.ApiFeatures
 import mega.privacy.android.domain.usecase.GetUserAlbums
 import mega.privacy.android.domain.usecase.HasCredentialsUseCase
 import mega.privacy.android.domain.usecase.RootNodeExistsUseCase
@@ -53,6 +54,7 @@ import mega.privacy.android.domain.usecase.photos.GetPublicAlbumPhotoUseCase
 import mega.privacy.android.domain.usecase.photos.GetPublicAlbumUseCase
 import mega.privacy.android.domain.usecase.photos.ImportPublicAlbumUseCase
 import mega.privacy.android.domain.usecase.photos.IsAlbumLinkValidUseCase
+import mega.privacy.android.domain.usecase.slideshow.GetSlideshowAutoplayOptionsUseCase
 import mega.privacy.android.feature.photos.mapper.PhotoUiStateMapper
 import mega.privacy.android.feature.photos.model.PhotoUiState
 import mega.privacy.android.feature_flags.AppFeatures
@@ -83,7 +85,9 @@ class AlbumImportViewModel @AssistedInject constructor(
     private val monitorFetchNodesFinishUseCase: MonitorFetchNodesFinishUseCase,
     @ApplicationContext private val context: Context,
     @DefaultDispatcher private val defaultDispatcher: CoroutineDispatcher,
-    @Assisted private val albumLink: String?,
+    private val getSlideshowAutoplayOptionsUseCase: GetSlideshowAutoplayOptionsUseCase,
+    @Assisted(ALBUM_LINK) private val albumLink: String?,
+    @Assisted(AUTOPLAY) private val autoplay: String?,
 ) : ViewModel() {
     private val state = MutableStateFlow(value = AlbumImportState())
     val stateFlow = state.asStateFlow()
@@ -250,12 +254,14 @@ class AlbumImportViewModel @AssistedInject constructor(
         val openedPhoto = state.value.folderSubHandle?.let { subHandle ->
             sortedPhotosUiState.firstOrNull { it.base64Id == subHandle }
         }
+        val isAutoplaySlideshowAvailable = hasAutoplaySlide(sortedPhotosUiState)
 
         state.update {
             it.copy(
                 link = link,
                 album = album,
                 photos = sortedPhotosUiState,
+                isAutoplaySlideshowAvailable = isAutoplaySlideshowAvailable,
                 openFileNodeEvent = if (openedPhoto != null) {
                     triggered(openedPhoto)
                 } else {
@@ -263,6 +269,22 @@ class AlbumImportViewModel @AssistedInject constructor(
                 },
             )
         }
+    }
+
+    /**
+     * Checks whether the slideshow that the `autoplay` parameter of the link starts would show
+     * at least one slide. An image is always a slide. A video is a slide only when the link
+     * includes videos, the slideshow plays videos, and the player supports the format.
+     */
+    private suspend fun hasAutoplaySlide(photos: List<PhotoUiState>): Boolean {
+        val autoplay = autoplay ?: return false
+        if (photos.any { it is PhotoUiState.Image }) return true
+        val isVideoIncluded = runCatching {
+            getSlideshowAutoplayOptionsUseCase(autoplay).isVideoIncluded &&
+                    getFeatureFlagValueUseCase(ApiFeatures.SlideshowVideoPlayback)
+        }.onFailure { Timber.e(it) }.getOrDefault(false)
+        return isVideoIncluded &&
+                photos.any { it is PhotoUiState.Video && it.fileTypeInfo.isSupported }
     }
 
     private fun loadUserAlbums() = getUserAlbums()
@@ -674,10 +696,14 @@ class AlbumImportViewModel @AssistedInject constructor(
 
     @AssistedFactory
     interface Factory {
-        fun create(albumLink: String?): AlbumImportViewModel
+        fun create(
+            @Assisted(ALBUM_LINK) albumLink: String?,
+            @Assisted(AUTOPLAY) autoplay: String?,
+        ): AlbumImportViewModel
     }
 
     companion object {
         const val ALBUM_LINK = "album_link"
+        private const val AUTOPLAY = "autoplay"
     }
 }

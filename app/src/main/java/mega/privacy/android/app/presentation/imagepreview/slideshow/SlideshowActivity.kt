@@ -28,6 +28,9 @@ import com.google.accompanist.systemuicontroller.rememberSystemUiController
 import dagger.hilt.android.AndroidEntryPoint
 import mega.privacy.android.analytics.Analytics
 import mega.privacy.android.app.BaseActivity
+import mega.privacy.android.app.presentation.imagepreview.ImagePreviewViewModel
+import mega.privacy.android.app.presentation.imagepreview.model.ImagePreviewFetcherSource
+import mega.privacy.android.app.presentation.imagepreview.model.ImagePreviewMenuSource
 import mega.privacy.android.app.presentation.imagepreview.slideshow.view.SecureSlideshowTutorialBottomSheet
 import mega.privacy.android.app.presentation.imagepreview.slideshow.view.SlideshowScreen
 import mega.privacy.android.app.presentation.imagepreview.slideshow.view.SlideshowSettingScreen
@@ -175,6 +178,26 @@ class SlideshowActivity : BaseActivity() {
         slideshowViewModel.clearImageResultCache()
         unregisterReceiver(screenReceiver)
         super.onDestroy()
+    }
+
+    companion object {
+        /**
+         * Creates the intent of a slideshow that a link with the `autoplay` parameter starts.
+         *
+         * @param autoplay the value of the `autoplay` parameter of the link
+         */
+        fun createAutoplayIntent(
+            context: Context,
+            imageSource: ImagePreviewFetcherSource,
+            menuOptionsSource: ImagePreviewMenuSource,
+            autoplay: String,
+            publicLinkUrl: String?,
+        ): Intent = Intent(context, SlideshowActivity::class.java).apply {
+            putExtra(ImagePreviewViewModel.IMAGE_NODE_FETCHER_SOURCE, imageSource)
+            putExtra(ImagePreviewViewModel.IMAGE_PREVIEW_MENU_OPTIONS, menuOptionsSource)
+            putExtra(ImagePreviewViewModel.IMAGE_PREVIEW_PUBLIC_LINK_URL, publicLinkUrl)
+            putExtra(SLIDESHOW_AUTOPLAY, autoplay)
+        }
     }
 }
 

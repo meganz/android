@@ -93,7 +93,7 @@ fun AlbumImportScreen(
     modifier: Modifier = Modifier,
     albumImportViewModel: AlbumImportViewModel =
         hiltViewModel<AlbumImportViewModel, AlbumImportViewModel.Factory> {
-            it.create(null)
+            it.create(albumLink = null, autoplay = null)
         },
     showOverDiskQuotaPaywallWarning: () -> Unit = {},
 ) {

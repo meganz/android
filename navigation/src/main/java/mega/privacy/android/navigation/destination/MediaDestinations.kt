@@ -83,9 +83,18 @@ data class SelectVideosForPlaylistNavKey(
     }
 }
 
+/**
+ * @property link the album link. It does not contain the `autoplay` parameter.
+ * @property autoplay the value of the `autoplay` parameter of the link, or null when the link has
+ * none. When it is not null, the album link screen starts the slideshow after the album loads.
+ */
 @Serializable
-data class AlbumImportNavKey(val link: String?) : NoSessionNavKey.Optional {
-    override fun toString() = "AlbumImportNavKey(hasLink=${link != null})"
+data class AlbumImportNavKey(
+    val link: String?,
+    val autoplay: String? = null,
+) : NoSessionNavKey.Optional {
+    override fun toString() =
+        "AlbumImportNavKey(hasLink=${link != null}, hasAutoplay=${autoplay != null})"
 }
 
 @Serializable

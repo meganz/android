@@ -147,6 +147,7 @@ class LegacyCoreActivityFeatureGraph(
             videoSectionLegacyDestination(navigationHandler::back)
             legacyAlbumContentPreview(navigationHandler::back)
             legacyAlbumImportPreview(navigationHandler::back)
+            legacyAlbumImportSlideshow(navigationHandler::back)
             legacyMediaTimelinePhotoPreview(navigationHandler::back)
             legacyAddToAlbumActivityNavKey(navigationHandler::returnResult)
             legacyMeetingScreen(
