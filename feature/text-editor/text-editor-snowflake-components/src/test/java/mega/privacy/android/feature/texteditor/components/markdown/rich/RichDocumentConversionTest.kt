@@ -39,6 +39,28 @@ internal class RichDocumentConversionTest {
     }
 
     @Test
+    fun `test that convert keeps YAML front matter as raw source`() {
+        val document = toModel.convert("---\ntitle: a note\ntags: [x]\n---\n\nbody")
+
+        assertThat(document.blocks.first())
+            .isEqualTo(RichBlock.RawSource("---\ntitle: a note\ntags: [x]\n---"))
+    }
+
+    @Test
+    fun `test that front matter round-trips byte-identically`() {
+        val source = "---\ntitle: a note\ntags: [x]\n---\n\nbody"
+
+        assertThat(roundTrip(source)).isEqualTo(source)
+    }
+
+    @Test
+    fun `test that a thematic break is not read as front matter`() {
+        val document = toModel.convert("---\n\nbody\n\n---")
+
+        assertThat(document.blocks.first()).isEqualTo(RichBlock.ThematicBreak)
+    }
+
+    @Test
     fun `test that convert maps balanced underline tags to an underline span`() {
         val document = toModel.convert("a <u>under</u> b")
 
@@ -240,10 +262,63 @@ internal class RichDocumentConversionTest {
 
         val markdown = toMarkdown.convert(document)
 
-        assertThat(markdown).isEqualTo("""2\*3 \[not a link\] \`tick\`""")
+        assertThat(markdown).isEqualTo("""2*3 [not a link] \`tick\`""")
         val reparsed = toModel.convert(markdown).blocks.single() as RichBlock.Paragraph
         assertThat(reparsed.text.text).isEqualTo("2*3 [not a link] `tick`")
         assertThat(reparsed.text.spans).isEmpty()
+    }
+
+    @Test
+    fun `test that convert leaves syntax of other Markdown dialects alone`() {
+        listOf(
+            "[[a wiki link]]",
+            "![[an embed.png]]",
+            "See [[Some Note|the alias]] here",
+            "==a highlight==",
+            "#a-tag and #another/tag",
+            "%%a comment%%",
+            "snake_case_name stays whole",
+            "2*3 is not emphasis",
+        ).forEach { line ->
+            val document = RichDocument(listOf(RichBlock.Paragraph(RichText(line))))
+
+            assertThat(toMarkdown.convert(document)).isEqualTo(line)
+            assertStable(line)
+        }
+    }
+
+    @Test
+    fun `test that convert still escapes brackets when a link could form`() {
+        val document = RichDocument(
+            listOf(RichBlock.Paragraph(RichText("[a](b) is typed text"))),
+        )
+
+        val markdown = toMarkdown.convert(document)
+
+        assertThat(markdown).isEqualTo("""\[a\](b) is typed text""")
+        val reparsed = toModel.convert(markdown).blocks.single() as RichBlock.Paragraph
+        assertThat(reparsed.text.text).isEqualTo("[a](b) is typed text")
+        assertThat(reparsed.text.spans).isEmpty()
+    }
+
+    @Test
+    fun `test that convert still escapes emphasis, a heading and a bullet`() {
+        listOf(
+            "*not* emphasis" to """\*not\* emphasis""",
+            "_not_ emphasis" to """\_not\_ emphasis""",
+            "# not a heading" to """\# not a heading""",
+            "- not a list item" to """\- not a list item""",
+            "1. not a list item" to """1\. not a list item""",
+            "> not a quote" to """\> not a quote""",
+        ).forEach { (text, expected) ->
+            val document = RichDocument(listOf(RichBlock.Paragraph(RichText(text))))
+
+            assertThat(toMarkdown.convert(document)).isEqualTo(expected)
+            val reparsed = toModel.convert(toMarkdown.convert(document))
+                .blocks.single() as RichBlock.Paragraph
+            assertThat(reparsed.text.text).isEqualTo(text)
+            assertThat(reparsed.text.spans).isEmpty()
+        }
     }
 
     @Test

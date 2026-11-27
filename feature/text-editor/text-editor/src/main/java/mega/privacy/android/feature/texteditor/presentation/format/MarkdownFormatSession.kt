@@ -3,9 +3,10 @@ package mega.privacy.android.feature.texteditor.presentation.format
 import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.ui.text.TextRange
 import mega.privacy.android.feature.texteditor.components.markdown.MarkdownFormatAction
+import mega.privacy.android.feature.texteditor.components.markdown.rich.MarkdownSourcePatcher
 import mega.privacy.android.feature.texteditor.components.markdown.rich.MarkdownToRichDocumentConverter
 import mega.privacy.android.feature.texteditor.components.markdown.rich.RichDocumentState
-import mega.privacy.android.feature.texteditor.components.markdown.rich.RichDocumentToMarkdownConverter
+import mega.privacy.android.feature.texteditor.components.markdown.rich.RichSourcedDocument
 import mega.privacy.android.feature.texteditor.components.markdown.rich.RichSpanStyle
 import mega.privacy.android.feature.texteditor.components.markdown.rich.RichTextBlockEditState
 import mega.privacy.android.feature.texteditor.components.markdown.rich.RichTextBlockState
@@ -28,11 +29,11 @@ internal class MarkdownFormatSession(
     private val canEditRichText: () -> Boolean,
     private val sourceChunk: () -> TextFieldState,
     private val toModel: MarkdownToRichDocumentConverter,
-    private val toMarkdown: RichDocumentToMarkdownConverter,
+    private val patcher: MarkdownSourcePatcher,
 ) : DocumentFormatSession {
 
-    /** Canonical serialization captured when rich mode opened; dirty = export differs from it. */
-    private var baselineMarkdown: String? = null
+    /** The raw source rich mode opened, with the span each construct was parsed from. */
+    private var origin: RichSourcedDocument? = null
 
     private val richDocument: RichDocumentState?
         get() = state.current?.richDocument
@@ -98,35 +99,36 @@ internal class MarkdownFormatSession(
      */
     fun ensureRichDocumentState() {
         if (richDocument != null) return
-        val source = sourceChunk().text.toString()
-        val document = toModel.convert(source)
-        baselineMarkdown = toMarkdown.convert(document)
-        state.update { it.copy(richDocument = RichDocumentState(document)) }
+        val parsed = toModel.convertWithSource(sourceChunk().text.toString())
+        origin = parsed
+        state.update { it.copy(richDocument = RichDocumentState(parsed.document)) }
     }
 
     /**
-     * Dirty is export-vs-export: an untouched document serializes back to the baseline, so
-     * merely opening rich text mode never rewrites the user's file formatting.
+     * An untouched document writes back to the bytes it was read from, so merely opening rich
+     * text mode never rewrites the user's file.
      */
     override fun hasChanges(): Boolean {
         val rich = richDocument ?: return false
-        return toMarkdown.convert(rich.toDocument()) != baselineMarkdown
+        val from = origin ?: return false
+        return patcher.patch(rich.toDocument(), from) != from.source
     }
 
-    /** Serializes rich edits into the raw source (chunk 0) only when something changed. */
+    /** Writes the edited constructs back into the raw source (chunk 0), and nothing else. */
     override fun flush() {
         val rich = richDocument ?: return
-        if (!hasChanges()) return
-        val serialized = toMarkdown.convert(rich.toDocument())
+        val from = origin ?: return
+        val written = patcher.patch(rich.toDocument(), from)
+        if (written == from.source) return
         sourceChunk().edit {
-            replace(0, length, serialized)
+            replace(0, length, written)
         }
-        baselineMarkdown = serialized
+        origin = toModel.convertWithSource(written)
     }
 
     override fun onEditEnded() {
         state.update { it.copy(richDocument = null) }
-        baselineMarkdown = null
+        origin = null
     }
 
     override fun reset() = onEditEnded()

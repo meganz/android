@@ -66,15 +66,17 @@ import mega.privacy.android.domain.usecase.node.IsNodeInBackupsUseCase
 import mega.privacy.android.domain.usecase.node.MonitorNodeUpdatesUseCase
 import mega.privacy.android.domain.usecase.node.chat.GetChatFileUseCase
 import mega.privacy.android.domain.usecase.node.publiclink.MapTypedNodeToPublicLinkUseCase
+import mega.privacy.android.domain.usecase.texteditor.GetRichTextEditModePreferenceUseCase
 import mega.privacy.android.domain.usecase.texteditor.GetShowLineNumbersPreferenceUseCase
 import mega.privacy.android.domain.usecase.texteditor.GetTextContentForFileLinkUseCase
 import mega.privacy.android.domain.usecase.texteditor.GetTextContentForFolderLinkUseCase
 import mega.privacy.android.domain.usecase.texteditor.GetTextContentForTextEditorUseCase
 import mega.privacy.android.domain.usecase.texteditor.SaveTextContentForTextEditorUseCase
+import mega.privacy.android.domain.usecase.texteditor.SetRichTextEditModePreferenceUseCase
 import mega.privacy.android.domain.usecase.texteditor.SetShowLineNumbersPreferenceUseCase
 import mega.privacy.android.feature.texteditor.components.markdown.MarkdownFormatAction
 import mega.privacy.android.feature.texteditor.components.markdown.rich.MarkdownToRichDocumentConverter
-import mega.privacy.android.feature.texteditor.components.markdown.rich.RichDocumentToMarkdownConverter
+import mega.privacy.android.feature.texteditor.components.markdown.rich.MarkdownSourcePatcher
 import mega.privacy.android.feature.texteditor.presentation.format.CsvFormatSession
 import mega.privacy.android.feature.texteditor.presentation.format.DocumentFormatSession
 import mega.privacy.android.feature.texteditor.presentation.format.MarkdownFormatSession
@@ -83,6 +85,7 @@ import mega.privacy.android.feature.texteditor.presentation.format.PlainFormatSe
 import mega.privacy.android.feature.texteditor.presentation.format.RtfFormatSession
 import mega.privacy.android.feature.texteditor.presentation.model.CsvEditMode
 import mega.privacy.android.feature.texteditor.presentation.model.FormatState
+import mega.privacy.android.feature.texteditor.presentation.model.MarkdownEditMode
 import mega.privacy.android.feature.texteditor.presentation.model.INVALID_NODE_HANDLE
 import mega.privacy.android.feature.texteditor.presentation.model.TextEditorBottomBarAction
 import mega.privacy.android.feature.texteditor.presentation.model.TextEditorComposeUiState
@@ -165,6 +168,8 @@ class TextEditorComposeViewModel @AssistedInject constructor(
     private val saveTextContentForTextEditorUseCase: SaveTextContentForTextEditorUseCase,
     private val getShowLineNumbersPreferenceUseCase: GetShowLineNumbersPreferenceUseCase,
     private val setShowLineNumbersPreferenceUseCase: SetShowLineNumbersPreferenceUseCase,
+    private val getRichTextEditModePreferenceUseCase: GetRichTextEditModePreferenceUseCase,
+    private val setRichTextEditModePreferenceUseCase: SetRichTextEditModePreferenceUseCase,
     private val getNodeByIdUseCase: GetNodeByIdUseCase,
     private val getNodeAccessUseCase: GetNodeAccessUseCase,
     private val isNodeInBackupsUseCase: IsNodeInBackupsUseCase,
@@ -187,7 +192,7 @@ class TextEditorComposeViewModel @AssistedInject constructor(
     private val snackbarEventQueue: SnackbarEventQueue,
     private val getFeatureFlagValueUseCase: GetFeatureFlagValueUseCase,
     private val richToModelConverter: MarkdownToRichDocumentConverter,
-    private val richToMarkdownConverter: RichDocumentToMarkdownConverter,
+    private val markdownSourcePatcher: MarkdownSourcePatcher,
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(
@@ -283,6 +288,12 @@ class TextEditorComposeViewModel @AssistedInject constructor(
     private var formatSession: DocumentFormatSession = PlainFormatSession
 
     private var isWysiwygEnabled = false
+
+    /** The Markdown edit mode the user picked last; a new edit session opens in it. */
+    private var prefersRichText = true
+
+    /** The user picked a mode here, so the stored one must not arrive late and replace it. */
+    private var hasPickedEditMode = false
     private var isCsvEnabled = false
     private var isRtfEnabled = false
 
@@ -307,7 +318,10 @@ class TextEditorComposeViewModel @AssistedInject constructor(
 
             isMarkdownFileName(name) ->
                 (current as? FormatState.Markdown)?.copy(isWysiwygEnabled = isWysiwygEnabled)
-                    ?: FormatState.Markdown(isWysiwygEnabled = isWysiwygEnabled)
+                    ?: FormatState.Markdown(
+                        isWysiwygEnabled = isWysiwygEnabled,
+                        editMode = preferredMarkdownEditMode(),
+                    )
 
             else -> FormatState.Plain
         }
@@ -329,7 +343,7 @@ class TextEditorComposeViewModel @AssistedInject constructor(
                     canEditRichText = { _uiState.value.isWysiwygCapable },
                     sourceChunk = { getOrCreateChunkState(0) },
                     toModel = richToModelConverter,
-                    toMarkdown = richToMarkdownConverter,
+                    patcher = markdownSourcePatcher,
                 )
 
                 is FormatState.Rtf -> RtfFormatSession(
@@ -361,6 +375,12 @@ class TextEditorComposeViewModel @AssistedInject constructor(
         viewModelScope.launch {
             val saved = runCatching { getShowLineNumbersPreferenceUseCase() }.getOrDefault(false)
             _uiState.update { it.copy(showLineNumbers = saved) }
+        }
+        viewModelScope.launch {
+            val stored = runCatching { getRichTextEditModePreferenceUseCase() }.getOrDefault(true)
+            if (hasPickedEditMode) return@launch
+            prefersRichText = stored
+            applyPreferredMarkdownEditMode()
         }
         monitorNodeRename()
         if (args.mode != TextEditorMode.Create) {
@@ -604,12 +624,46 @@ class TextEditorComposeViewModel @AssistedInject constructor(
 
     fun toggleMarkdownEditMode() {
         markdownSession?.toggleEditMode()
+        persistMarkdownEditMode()
     }
 
     /** Picks an edit mode directly, as the top bar's plain/rich menu does. */
     fun setRichTextMode(isRichText: Boolean) {
         if (_uiState.value.isSaving) return
         markdownSession?.setRichTextMode(isRichText)
+        persistMarkdownEditMode()
+    }
+
+    private fun preferredMarkdownEditMode(): MarkdownEditMode =
+        if (prefersRichText) MarkdownEditMode.RichText else MarkdownEditMode.Markdown
+
+    /**
+     * Opens the current Markdown file in the remembered mode. The preference is read in the
+     * background, so it can arrive after the format state was built with the default.
+     */
+    private fun applyPreferredMarkdownEditMode() {
+        val preferred = preferredMarkdownEditMode()
+        _uiState.update { state ->
+            val markdown = state.formatState as? FormatState.Markdown ?: return@update state
+            if (markdown.editMode == preferred || markdown.richDocument != null) {
+                state
+            } else {
+                state.copy(formatState = markdown.copy(editMode = preferred))
+            }
+        }
+    }
+
+    /** Remembers the mode the user picked, so the next edit session opens in it. */
+    private fun persistMarkdownEditMode() {
+        val markdown = _uiState.value.formatState as? FormatState.Markdown ?: return
+        val isRichText = markdown.editMode == MarkdownEditMode.RichText
+        hasPickedEditMode = true
+        if (isRichText == prefersRichText) return
+        prefersRichText = isRichText
+        viewModelScope.launch {
+            runCatching { setRichTextEditModePreferenceUseCase(isRichText) }
+                .onFailure { Timber.e(it, "Failed to persist the Markdown edit mode preference") }
+        }
     }
 
     /** Switches a CSV file's Edit mode between the table and the plain text. */

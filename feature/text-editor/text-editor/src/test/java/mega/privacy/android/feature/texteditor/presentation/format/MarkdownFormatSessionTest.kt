@@ -4,6 +4,7 @@ import androidx.compose.foundation.text.input.TextFieldState
 import com.google.common.truth.Truth.assertThat
 import kotlinx.coroutines.flow.MutableStateFlow
 import mega.privacy.android.domain.entity.texteditor.TextEditorMode
+import mega.privacy.android.feature.texteditor.components.markdown.rich.MarkdownSourcePatcher
 import mega.privacy.android.feature.texteditor.components.markdown.rich.MarkdownToRichDocumentConverter
 import mega.privacy.android.feature.texteditor.components.markdown.rich.RichDocumentToMarkdownConverter
 import mega.privacy.android.feature.texteditor.components.markdown.rich.RichTextBlockEditState
@@ -35,7 +36,7 @@ class MarkdownFormatSessionTest {
             canEditRichText = { uiState.value.isWysiwygCapable },
             sourceChunk = { chunk },
             toModel = MarkdownToRichDocumentConverter(),
-            toMarkdown = RichDocumentToMarkdownConverter(),
+            patcher = MarkdownSourcePatcher(RichDocumentToMarkdownConverter()),
         )
     }
 
@@ -78,6 +79,20 @@ class MarkdownFormatSessionTest {
 
         assertThat(chunk.text.toString()).isEqualTo("# Title more\n\nbody")
         assertThat(underTest.hasChanges()).isFalse()
+    }
+
+    @Test
+    fun `test that flush rewrites only the edited block of a file in another dialect`() {
+        chunk.edit { replace(0, length, OBSIDIAN_SOURCE) }
+        underTest.ensureRichDocumentState()
+        val blocks = markdown.richDocument!!.blocks
+        val target = blocks[blocks.lastIndex] as RichTextBlockEditState
+        target.text.textFieldState.edit { append(" and more") }
+
+        underTest.flush()
+
+        assertThat(chunk.text.toString())
+            .isEqualTo(OBSIDIAN_SOURCE.replace("last line", "last line and more"))
     }
 
     @Test
@@ -126,5 +141,20 @@ class MarkdownFormatSessionTest {
 
     private companion object {
         const val SOURCE = "# Title\n\nbody"
+
+        /** Front matter, wiki links and non-default markers: none of it may be rewritten. */
+        val OBSIDIAN_SOURCE = listOf(
+            "---",
+            "title: a note",
+            "---",
+            "",
+            "Text with [[a wiki link]] and #tag.",
+            "",
+            "* one",
+            "* two",
+            "",
+            "last line",
+            "",
+        ).joinToString("\n")
     }
 }

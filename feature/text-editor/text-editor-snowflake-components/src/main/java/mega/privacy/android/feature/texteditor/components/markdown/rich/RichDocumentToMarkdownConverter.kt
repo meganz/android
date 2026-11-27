@@ -12,7 +12,36 @@ import javax.inject.Inject
  */
 class RichDocumentToMarkdownConverter @Inject constructor() {
 
-    fun convert(document: RichDocument): String {
+    /** Re-parses the output to check that the lighter escaping did not change the meaning. */
+    private val verifier by lazy { MarkdownToRichDocumentConverter() }
+
+    /**
+     * Serializes [document], escaping only the characters that would otherwise be read back as
+     * markup. Text that does need the heavier escaping, such as `[a](b)` typed as plain words,
+     * is caught by re-parsing both forms and comparing them.
+     */
+    fun convert(document: RichDocument): String = convert(document, MarkdownStyle.Default)
+
+    /**
+     * Serializes [document] in [style], the spelling the source it came from used. A style that
+     * does not survive a re-parse, such as a nested item indented less than its marker is wide,
+     * falls back to the default spelling.
+     */
+    internal fun convert(document: RichDocument, style: MarkdownStyle): String {
+        val styled = renderVerified(document, style)
+        if (style == MarkdownStyle.Default) return styled
+        val default = renderVerified(document, MarkdownStyle.Default)
+        return if (verifier.convert(styled) == verifier.convert(default)) styled else default
+    }
+
+    private fun renderVerified(document: RichDocument, style: MarkdownStyle): String {
+        val minimal = render(document, EscapeMode.Minimal, style)
+        val full = render(document, EscapeMode.Full, style)
+        if (minimal == full) return minimal
+        return if (verifier.convert(minimal) == verifier.convert(full)) minimal else full
+    }
+
+    private fun render(document: RichDocument, mode: EscapeMode, style: MarkdownStyle): String {
         val parts = StringBuilder()
         var previous: RichBlock? = null
         var orderedCounters = mutableMapOf<Int, Int>()
@@ -24,7 +53,7 @@ class RichDocumentToMarkdownConverter @Inject constructor() {
             if (block !is RichBlock.ListItem || before !is RichBlock.ListItem) {
                 orderedCounters = mutableMapOf()
             }
-            parts.append(serializeBlock(block, orderedCounters))
+            parts.append(serializeBlock(block, orderedCounters, mode, style))
             previous = block
         }
         return parts.toString()
@@ -37,16 +66,24 @@ class RichDocumentToMarkdownConverter @Inject constructor() {
         else -> "\n\n"
     }
 
-    private fun serializeBlock(block: RichBlock, orderedCounters: MutableMap<Int, Int>): String =
+    private fun serializeBlock(
+        block: RichBlock,
+        orderedCounters: MutableMap<Int, Int>,
+        mode: EscapeMode,
+        style: MarkdownStyle,
+    ): String =
         when (block) {
-            is RichBlock.Paragraph -> serializeInline(block.text, escapeLineStarts = true)
+            is RichBlock.Paragraph -> serializeInline(block.text, escapeLineStarts = true, mode, style)
 
-            is RichBlock.Heading ->
-                "#".repeat(block.level.coerceIn(1, 6)) + " " +
-                        serializeInline(singleLine(block.text), escapeLineStarts = false)
+            is RichBlock.Heading -> {
+                val text = serializeInline(singleLine(block.text), escapeLineStarts = false, mode, style)
+                val underline = setextUnderline(block.level, style)
+                if (underline != null) text + "\n" + underline.repeat(text.length.coerceAtLeast(1))
+                else "#".repeat(block.level.coerceIn(1, 6)) + " " + text
+            }
 
             is RichBlock.ListItem -> {
-                val indent = "    ".repeat(block.indent.coerceAtLeast(0))
+                val indent = " ".repeat(style.indentWidth * block.indent.coerceAtLeast(0))
                 // Deeper indents reset when a shallower item appears; same-level items count up.
                 orderedCounters.keys.filter { it > block.indent }.forEach(orderedCounters::remove)
                 val marker = if (block.ordered) {
@@ -57,10 +94,10 @@ class RichDocumentToMarkdownConverter @Inject constructor() {
                     val runStart = block.startNumber?.minus(1)
                     val number = (orderedCounters[block.indent] ?: runStart ?: 0) + 1
                     orderedCounters[block.indent] = number
-                    "$number. "
+                    "$number${style.orderedDelimiter} "
                 } else {
                     orderedCounters.remove(block.indent)
-                    "- "
+                    "${style.bullet} "
                 }
                 val task = when (block.checked) {
                     null -> ""
@@ -68,18 +105,19 @@ class RichDocumentToMarkdownConverter @Inject constructor() {
                     false -> "[ ] "
                 }
                 indent + marker + task +
-                        serializeInline(singleLine(block.text), escapeLineStarts = false)
+                        serializeInline(singleLine(block.text), escapeLineStarts = false, mode, style)
             }
 
             is RichBlock.Quote -> {
                 val prefix = "> ".repeat(block.depth.coerceAtLeast(1))
-                serializeInline(block.text, escapeLineStarts = false)
+                serializeInline(block.text, escapeLineStarts = false, mode, style)
                     .split('\n')
                     .joinToString("\n") { prefix + it }
             }
 
             is RichBlock.CodeBlock -> {
-                val fence = "`".repeat(maxOf(3, longestBacktickRun(block.code) + 1))
+                val fence = style.fence.toString()
+                    .repeat(maxOf(3, longestRunOf(block.code, style.fence) + 1))
                 fence + block.language.orEmpty() + "\n" + block.code + "\n" + fence
             }
 
@@ -87,13 +125,17 @@ class RichDocumentToMarkdownConverter @Inject constructor() {
 
             is RichBlock.RawSource -> block.source
 
-            is RichBlock.Table -> serializeTable(block)
+            is RichBlock.Table -> serializeTable(block, mode, style)
         }
 
-    private fun serializeTable(table: RichBlock.Table): String {
+    private fun serializeTable(
+        table: RichBlock.Table,
+        mode: EscapeMode,
+        style: MarkdownStyle,
+    ): String {
         // GFM requires pipes inside cells escaped everywhere, code spans included.
         fun cell(text: RichText): String =
-            serializeInline(singleLine(text), escapeLineStarts = false).replace("|", "\\|")
+            serializeInline(singleLine(text), escapeLineStarts = false, mode, style).replace("|", "\\|")
 
         fun line(cells: List<RichText>): String =
             cells.joinToString(" | ", prefix = "| ", postfix = " |") { cell(it) }
@@ -128,14 +170,20 @@ class RichDocumentToMarkdownConverter @Inject constructor() {
      * nested (they mirror the AST); partially overlapping spans from future editing are split
      * at the outer span's end.
      */
-    private fun serializeInline(text: RichText, escapeLineStarts: Boolean): String {
+    private fun serializeInline(
+        text: RichText,
+        escapeLineStarts: Boolean,
+        mode: EscapeMode,
+        style: MarkdownStyle,
+    ): String {
         val out = StringBuilder()
         val spans = trimUnderlineNewlines(text.text, text.spans)
             .sortedWith(SpanOrder)
             .toMutableList()
-        serializeRange(text.text, spans, 0, text.text.length, out)
+        val escapes = InlineEscapes(mode, text.text)
+        serializeRange(text.text, spans, 0, text.text.length, out, escapes, style)
         val result = out.toString()
-        return if (escapeLineStarts) escapeBlockMarkers(result) else result
+        return if (escapeLineStarts) escapeBlockMarkers(result, mode) else result
     }
 
     /**
@@ -163,6 +211,8 @@ class RichDocumentToMarkdownConverter @Inject constructor() {
         from: Int,
         until: Int,
         out: StringBuilder,
+        escapes: InlineEscapes,
+        style: MarkdownStyle,
     ) {
         var cursor = from
         var i = 0
@@ -173,7 +223,7 @@ class RichDocumentToMarkdownConverter @Inject constructor() {
                 continue
             }
             val end = span.end.coerceAtMost(until)
-            out.append(escapeInline(text.substring(cursor, span.start)))
+            out.append(escapeInline(text, cursor, span.start, escapes))
             val children = mutableListOf<RichSpan>()
             var j = i + 1
             var firstTail = -1
@@ -190,31 +240,31 @@ class RichDocumentToMarkdownConverter @Inject constructor() {
                 }
                 j++
             }
-            when (val style = span.style) {
-                RichSpanStyle.Bold -> wrap(out, "**") {
-                    serializeRange(text, children, span.start, end, out)
+            when (val spanStyle = span.style) {
+                RichSpanStyle.Bold -> wrap(out, style.strong) {
+                    serializeRange(text, children, span.start, end, out, escapes, style)
                 }
 
-                RichSpanStyle.Italic -> wrap(out, "*") {
-                    serializeRange(text, children, span.start, end, out)
+                RichSpanStyle.Italic -> wrap(out, style.emphasis) {
+                    serializeRange(text, children, span.start, end, out, escapes, style)
                 }
 
                 RichSpanStyle.Underline -> {
                     out.append("<u>")
-                    serializeRange(text, children, span.start, end, out)
+                    serializeRange(text, children, span.start, end, out, escapes, style)
                     out.append("</u>")
                 }
 
                 RichSpanStyle.Strikethrough -> wrap(out, "~~") {
-                    serializeRange(text, children, span.start, end, out)
+                    serializeRange(text, children, span.start, end, out, escapes, style)
                 }
 
                 RichSpanStyle.Code -> out.append(codeSpan(text.substring(span.start, end)))
 
                 is RichSpanStyle.Link -> {
                     out.append('[')
-                    serializeRange(text, children, span.start, end, out)
-                    out.append("](").append(linkDestination(style.url)).append(')')
+                    serializeRange(text, children, span.start, end, out, escapes, style)
+                    out.append("](").append(linkDestination(spanStyle.url)).append(')')
                 }
             }
             cursor = end
@@ -222,7 +272,7 @@ class RichDocumentToMarkdownConverter @Inject constructor() {
             // skipped by the start-before-cursor guard above.
             i = if (firstTail != -1) firstTail else j
         }
-        out.append(escapeInline(text.substring(cursor, until)))
+        out.append(escapeInline(text, cursor, until, escapes))
     }
 
     private inline fun wrap(out: StringBuilder, delimiter: String, content: () -> Unit) {
@@ -232,7 +282,7 @@ class RichDocumentToMarkdownConverter @Inject constructor() {
     }
 
     private fun codeSpan(content: String): String {
-        val ticks = "`".repeat(longestBacktickRun(content) + 1)
+        val ticks = "`".repeat(longestRunOf(content, '`') + 1)
         val needsPadding = content.startsWith("`") || content.endsWith("`") || content.isEmpty()
         return if (needsPadding) "$ticks $content $ticks" else "$ticks$content$ticks"
     }
@@ -241,54 +291,95 @@ class RichDocumentToMarkdownConverter @Inject constructor() {
     private fun linkDestination(url: String): String =
         if (url.any { it == ' ' || it == '(' || it == ')' }) "<$url>" else url
 
-    private fun longestBacktickRun(text: String): Int {
+    private fun longestRunOf(text: String, character: Char): Int {
         var longest = 0
         var run = 0
         text.forEach { c ->
-            run = if (c == '`') run + 1 else 0
+            run = if (c == character) run + 1 else 0
             if (run > longest) longest = run
         }
         return longest
     }
 
+    /** The underline character for a setext heading, or null when it must stay an ATX one. */
+    private fun setextUnderline(level: Int, style: MarkdownStyle): String? = when {
+        !style.setextHeadings -> null
+        level == 1 -> "="
+        level == 2 -> "-"
+        else -> null
+    }
+
     /** Backslash-escapes inline specials so plain text survives a re-parse unchanged. */
-    private fun escapeInline(text: String): String {
-        val out = StringBuilder(text.length)
-        text.forEach { c ->
-            if (c in INLINE_SPECIALS) out.append('\\')
+    private fun escapeInline(
+        text: String,
+        from: Int,
+        until: Int,
+        escapes: InlineEscapes,
+    ): String {
+        val out = StringBuilder(until - from)
+        for (index in from until until) {
+            val c = text[index]
+            if (escapes.needsEscape(text, index, c)) out.append('\\')
             out.append(c)
         }
         return out.toString()
     }
 
     /** Escapes characters that would start a block construct at the beginning of a line. */
-    private fun escapeBlockMarkers(text: String): String =
-        text.split('\n').joinToString("\n") { line ->
-            val first = line.firstOrNull { !it.isWhitespace() }
+    private fun escapeBlockMarkers(text: String, mode: EscapeMode): String =
+        text.split('\n').mapIndexed { lineIndex, line ->
             val index = line.indexOfFirst { !it.isWhitespace() }
-            when {
-                first == null -> line
-                first in LINE_START_SPECIALS ->
-                    line.substring(0, index) + "\\" + line.substring(index)
-
-                first.isDigit() -> {
-                    val digitsEnd = (index until line.length).firstOrNull {
-                        !line[it].isDigit()
-                    } ?: line.length
-                    if (digitsEnd < line.length && (line[digitsEnd] == '.' || line[digitsEnd] == ')')) {
-                        line.substring(0, digitsEnd) + "\\" + line.substring(digitsEnd)
-                    } else {
-                        line
-                    }
-                }
-
-                else -> line
+            if (index == -1) return@mapIndexed line
+            val at = when (mode) {
+                EscapeMode.Full -> fullMarkerEscape(line, index)
+                EscapeMode.Minimal -> minimalMarkerEscape(line, index, lineIndex)
             }
-        }
+            if (at == -1) line else line.substring(0, at) + "\\" + line.substring(at)
+        }.joinToString("\n")
+
+    /** Index the backslash goes before, or -1. Escapes every character that can start a block. */
+    private fun fullMarkerEscape(line: String, index: Int): Int = when {
+        line[index] in LINE_START_SPECIALS -> index
+        line[index].isDigit() -> orderedMarkerEnd(line, index).takeIf {
+            it != -1 && (line[it] == '.' || line[it] == ')')
+        } ?: -1
+
+        else -> -1
+    }
+
+    /** Index the backslash goes before, or -1. Escapes only what CommonMark reads as a block. */
+    private fun minimalMarkerEscape(line: String, index: Int, lineIndex: Int): Int = when {
+        line[index] == '>' -> index
+        line[index] == '#' -> index.takeIf { isAtxHeading(line, index) } ?: -1
+        line[index] in BULLET_MARKERS -> index.takeIf { isBulletMarker(line, index) } ?: -1
+        // An all `=` line underlines the line before it, which turns it into a heading.
+        line[index] == '=' && lineIndex > 0 && line.trim().all { it == '=' } -> index
+        line[index].isDigit() -> orderedMarkerEnd(line, index).takeIf {
+            it != -1 && (line[it] == '.' || line[it] == ')') && endsMarker(line, it + 1)
+        } ?: -1
+
+        else -> -1
+    }
+
+    /** Up to 6 hashes followed by a space or the line end; `#tag` is not a heading. */
+    private fun isAtxHeading(line: String, index: Int): Boolean {
+        val hashes = line.drop(index).takeWhile { it == '#' }.length
+        return hashes <= 6 && endsMarker(line, index + hashes)
+    }
+
+    /** A bullet needs a space after it; a lone marker ends the line, as in an empty item. */
+    private fun isBulletMarker(line: String, index: Int): Boolean = endsMarker(line, index + 1)
+
+    /** Index just past the run of digits at [index], or -1 when the run reaches the line end. */
+    private fun orderedMarkerEnd(line: String, index: Int): Int =
+        (index until line.length).firstOrNull { !line[it].isDigit() } ?: -1
+
+    private fun endsMarker(line: String, index: Int): Boolean =
+        index >= line.length || line[index] == ' ' || line[index] == '\t'
 
     private companion object {
-        val INLINE_SPECIALS = setOf('\\', '`', '*', '_', '~', '[', ']', '<')
         val LINE_START_SPECIALS = setOf('#', '>', '-', '+', '=')
+        val BULLET_MARKERS = setOf('-', '+', '*')
 
         /** Outer-first ordering: earlier start wins, wider span wins on ties. */
         // The style rank breaks ties between spans covering the exact same range, so their
@@ -309,4 +400,32 @@ class RichDocumentToMarkdownConverter @Inject constructor() {
             RichSpanStyle.Code -> 5
         }
     }
+}
+
+/** How much of the plain text is backslash-escaped on the way out. */
+private enum class EscapeMode { Minimal, Full }
+
+/**
+ * Which inline specials one block's plain text must escape. The decision is per block, because
+ * a character is only markup in company: a bracket needs a destination after the closing one,
+ * and an asterisk needs a second asterisk to emphasize anything.
+ */
+private class InlineEscapes(mode: EscapeMode, text: String) {
+    private val escapeAll = mode == EscapeMode.Full
+    private val brackets = escapeAll || text.contains("](") || text.contains("][")
+    private val asterisks = escapeAll || text.count { it == '*' } > 1
+    private val underscores = escapeAll || text.count { it == '_' } > 1
+
+    fun needsEscape(text: String, index: Int, character: Char): Boolean = when (character) {
+        '\\', '`', '<', '~' -> true
+        '[', ']' -> brackets
+        '*' -> asterisks
+        // An underscore between two word characters never emphasizes, so snake_case survives.
+        '_' -> underscores && (escapeAll || !isIntraWord(text, index))
+        else -> false
+    }
+
+    private fun isIntraWord(text: String, index: Int): Boolean =
+        text.getOrNull(index - 1)?.isLetterOrDigit() == true &&
+                text.getOrNull(index + 1)?.isLetterOrDigit() == true
 }

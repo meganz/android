@@ -59,6 +59,29 @@ class MarkdownPreviewTest {
     }
 
     @Test
+    fun `test that front matter is left out of the preview`() {
+        setContent("---\ntitle: a note\ntags: [x]\n---\n\nbody")
+
+        assertTextDisplayed("body")
+        composeRule.onAllNodes(hasText("title", substring = true)).assertCountEquals(0)
+    }
+
+    @Test
+    fun `test that the body is kept when front matter closes with the document end delimiter`() {
+        setContent("---\ntitle: a note\n...\nbody")
+
+        assertTextDisplayed("body")
+        composeRule.onAllNodes(hasText("title", substring = true)).assertCountEquals(0)
+    }
+
+    @Test
+    fun `test that a thematic break at the start keeps the content after it`() {
+        setContent("---\n\nbody\n\n---")
+
+        assertTextDisplayed("body")
+    }
+
+    @Test
     fun `test that soft line breaks render as line breaks like the rich editor`() {
         setContent("first line\nsecond line")
 

@@ -38,6 +38,31 @@ class MarkdownPreviewScreenshotTest {
         Use `inline code` and ~~strike~~ with a [link](https://mega.io).
     """.trimIndent()
 
+    /** Metadata the reader leaves out; CommonMark reads it as a rule and a heading. */
+    private val frontMatterContent = """
+        ---
+        title: Trip notes
+        tags: [travel]
+        ---
+
+        # Trip notes
+
+        The keys above stay in the file and out of the reader.
+    """.trimIndent()
+
+    @PreviewTest
+    @CombinedThemePreviews
+    @Composable
+    fun PreviewFrontMatterIsLeftOut() {
+        AndroidThemeForPreviews {
+            val blocks = remember { parseTopLevelBlocks(frontMatterContent) }
+            val colors = rememberMarkdownColors()
+            Column {
+                blocks.forEach { MarkdownBlock(it, colors) }
+            }
+        }
+    }
+
     @PreviewTest
     @CombinedThemePreviews
     @Composable

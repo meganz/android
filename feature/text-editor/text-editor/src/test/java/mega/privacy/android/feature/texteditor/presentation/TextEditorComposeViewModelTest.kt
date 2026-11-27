@@ -70,11 +70,13 @@ import mega.privacy.android.domain.usecase.node.IsNodeInBackupsUseCase
 import mega.privacy.android.domain.usecase.node.MonitorNodeUpdatesUseCase
 import mega.privacy.android.domain.usecase.node.chat.GetChatFileUseCase
 import mega.privacy.android.domain.usecase.node.publiclink.MapTypedNodeToPublicLinkUseCase
+import mega.privacy.android.domain.usecase.texteditor.GetRichTextEditModePreferenceUseCase
 import mega.privacy.android.domain.usecase.texteditor.GetShowLineNumbersPreferenceUseCase
 import mega.privacy.android.domain.usecase.texteditor.GetTextContentForFileLinkUseCase
 import mega.privacy.android.domain.usecase.texteditor.GetTextContentForFolderLinkUseCase
 import mega.privacy.android.domain.usecase.texteditor.GetTextContentForTextEditorUseCase
 import mega.privacy.android.domain.usecase.texteditor.SaveTextContentForTextEditorUseCase
+import mega.privacy.android.domain.usecase.texteditor.SetRichTextEditModePreferenceUseCase
 import mega.privacy.android.domain.usecase.texteditor.SetShowLineNumbersPreferenceUseCase
 import mega.privacy.android.feature.texteditor.components.csv.CellRef
 import mega.privacy.android.feature.texteditor.components.csv.CsvDiagnostic
@@ -82,6 +84,7 @@ import mega.privacy.android.feature.texteditor.components.csv.CsvDocumentState
 import mega.privacy.android.feature.texteditor.components.markdown.MarkdownFormatAction
 import mega.privacy.android.feature.texteditor.components.markdown.rich.MarkdownToRichDocumentConverter
 import mega.privacy.android.feature.texteditor.components.markdown.rich.RichBlockKind
+import mega.privacy.android.feature.texteditor.components.markdown.rich.MarkdownSourcePatcher
 import mega.privacy.android.feature.texteditor.components.markdown.rich.RichDocumentToMarkdownConverter
 import mega.privacy.android.feature.texteditor.components.markdown.rich.RichSpan
 import mega.privacy.android.feature.texteditor.components.markdown.rich.RichSpanStyle
@@ -139,6 +142,10 @@ internal class TextEditorComposeViewModelTest {
     private val mapTypedNodeToPublicLinkUseCase: MapTypedNodeToPublicLinkUseCase = mock()
     private val getShowLineNumbersPreferenceUseCase: GetShowLineNumbersPreferenceUseCase = mock()
     private val setShowLineNumbersPreferenceUseCase: SetShowLineNumbersPreferenceUseCase = mock()
+    private val getRichTextEditModePreferenceUseCase:
+            GetRichTextEditModePreferenceUseCase = mock()
+    private val setRichTextEditModePreferenceUseCase:
+            SetRichTextEditModePreferenceUseCase = mock()
     private val saveTextEditorScrollUseCase: SaveTextEditorScrollUseCase = mock()
     private val getTextEditorScrollUseCase: GetTextEditorScrollUseCase = mock()
     private val saveRecentlyUsedItemUseCase: SaveRecentlyUsedItemUseCase = mock()
@@ -189,6 +196,8 @@ internal class TextEditorComposeViewModelTest {
             mapTypedNodeToPublicLinkUseCase,
             getShowLineNumbersPreferenceUseCase,
             setShowLineNumbersPreferenceUseCase,
+            getRichTextEditModePreferenceUseCase,
+            setRichTextEditModePreferenceUseCase,
             saveTextEditorScrollUseCase,
             getTextEditorScrollUseCase,
             saveRecentlyUsedItemUseCase,
@@ -207,6 +216,7 @@ internal class TextEditorComposeViewModelTest {
             whenever(isNodeInBackupsUseCase(any())).thenReturn(false)
             whenever(getFeatureFlagValueUseCase(any())).thenReturn(true)
             whenever(getNodeVersionsByHandleUseCase(any())).thenReturn(emptyList())
+            whenever(getRichTextEditModePreferenceUseCase()).thenReturn(true)
         }
         whenever(monitorNodeUpdatesUseCase()).thenReturn(flowOf())
         whenever(monitorConnectivityUseCase()).thenReturn(flowOf(true))
@@ -253,6 +263,8 @@ internal class TextEditorComposeViewModelTest {
             saveTextContentForTextEditorUseCase = saveTextContentForTextEditorUseCase,
             getShowLineNumbersPreferenceUseCase = getShowLineNumbersPreferenceUseCase,
             setShowLineNumbersPreferenceUseCase = setShowLineNumbersPreferenceUseCase,
+            getRichTextEditModePreferenceUseCase = getRichTextEditModePreferenceUseCase,
+            setRichTextEditModePreferenceUseCase = setRichTextEditModePreferenceUseCase,
             getNodeByIdUseCase = getNodeByIdUseCase,
             getNodeAccessUseCase = getNodeAccessUseCase,
             isNodeInBackupsUseCase = isNodeInBackupsUseCase,
@@ -275,7 +287,7 @@ internal class TextEditorComposeViewModelTest {
             snackbarEventQueue = snackbarEventQueue,
             getFeatureFlagValueUseCase = getFeatureFlagValueUseCase,
             richToModelConverter = MarkdownToRichDocumentConverter(),
-            richToMarkdownConverter = RichDocumentToMarkdownConverter(),
+            markdownSourcePatcher = MarkdownSourcePatcher(RichDocumentToMarkdownConverter()),
         )
     }
 
@@ -717,6 +729,40 @@ internal class TextEditorComposeViewModelTest {
         underTest.setRichTextMode(true)
         assertThat(underTest.markdownFormat.editMode).isEqualTo(MarkdownEditMode.RichText)
         assertThat(state.text.toString()).isEqualTo("body")
+    }
+
+    @Test
+    fun `test that the editor opens Markdown in the remembered plain text mode`() = runTest {
+        whenever(getRichTextEditModePreferenceUseCase()).thenReturn(false)
+        stubLoad(listOf("body"))
+        initUnderTest(nodeHandle = 1L, mode = TextEditorMode.View, fileName = "notes.md")
+        advanceUntilIdle()
+
+        assertThat(underTest.markdownFormat.editMode).isEqualTo(MarkdownEditMode.Markdown)
+    }
+
+    @Test
+    fun `test that a mode picked before the stored one arrives is kept`() = runTest {
+        val stored = CompletableDeferred<Boolean>()
+        whenever(getRichTextEditModePreferenceUseCase()).doSuspendableAnswer { stored.await() }
+        enterEditModeWith("body")
+
+        underTest.setRichTextMode(false)
+        stored.complete(true)
+        advanceUntilIdle()
+
+        assertThat(underTest.markdownFormat.editMode).isEqualTo(MarkdownEditMode.Markdown)
+        verify(setRichTextEditModePreferenceUseCase).invoke(false)
+    }
+
+    @Test
+    fun `test that the mode the user picks is remembered`() = runTest {
+        enterEditModeWith("body")
+
+        underTest.setRichTextMode(false)
+        advanceUntilIdle()
+
+        verify(setRichTextEditModePreferenceUseCase).invoke(false)
     }
 
     @Test

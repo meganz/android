@@ -1,5 +1,6 @@
 package mega.privacy.android.feature.texteditor.components.markdown.rich
 
+import mega.privacy.android.feature.texteditor.components.markdown.frontMatterLength
 import org.commonmark.ext.gfm.strikethrough.Strikethrough
 import org.commonmark.ext.gfm.strikethrough.StrikethroughExtension
 import org.commonmark.ext.gfm.tables.TableBlock
@@ -50,16 +51,49 @@ class MarkdownToRichDocumentConverter @Inject constructor() {
         .includeSourceSpans(IncludeSourceSpans.BLOCKS)
         .build()
 
-    fun convert(markdown: String): RichDocument {
-        if (markdown.isBlank()) return RichDocument.Empty
-        val document = parser.parse(markdown)
+    fun convert(markdown: String): RichDocument = convertWithSource(markdown).document
+
+    /**
+     * Converts [markdown] and records which source each top-level construct came from, so the
+     * editor can write back only the constructs the user changed.
+     */
+    fun convertWithSource(markdown: String): RichSourcedDocument {
+        if (markdown.isBlank()) return RichSourcedDocument(markdown, RichDocument.Empty)
+        val frontMatter = frontMatterLength(markdown)
+        val body = markdown.substring(frontMatter)
+        val document = parser.parse(body)
         val blocks = mutableListOf<RichBlock>()
+        val groups = mutableListOf<RichSourceGroup>()
+        if (frontMatter > 0) {
+            blocks += RichBlock.RawSource(markdown.substring(0, frontMatter))
+            groups += RichSourceGroup(blocks.toList(), start = 0, end = frontMatter)
+        }
         var node = document.firstChild
         while (node != null) {
-            convertBlock(node, markdown, quoteDepth = 0, listIndent = 0, out = blocks)
+            val from = blocks.size
+            convertBlock(node, body, quoteDepth = 0, listIndent = 0, out = blocks)
+            val span = node.sourceRange()
+            if (blocks.size > from && span != null) {
+                groups += RichSourceGroup(
+                    blocks = blocks.subList(from, blocks.size).toList(),
+                    start = frontMatter + span.first,
+                    end = frontMatter + span.second,
+                )
+            }
             node = node.next
         }
-        return if (blocks.isEmpty()) RichDocument.Empty else RichDocument(blocks)
+        return RichSourcedDocument(
+            source = markdown,
+            document = if (blocks.isEmpty()) RichDocument.Empty else RichDocument(blocks),
+            groups = groups,
+        )
+    }
+
+    /** First to last source offset of a parsed block, or null when it records no span. */
+    private fun Node.sourceRange(): Pair<Int, Int>? {
+        val first = sourceSpans.firstOrNull() ?: return null
+        val last = sourceSpans.last()
+        return first.inputIndex to last.inputIndex + last.length
     }
 
     private fun convertBlock(

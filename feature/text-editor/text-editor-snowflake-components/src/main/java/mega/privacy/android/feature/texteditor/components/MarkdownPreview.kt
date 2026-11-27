@@ -10,6 +10,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import mega.privacy.android.feature.texteditor.components.markdown.frontMatterLength
 import org.commonmark.ext.gfm.strikethrough.StrikethroughExtension
 import org.commonmark.ext.gfm.tables.TablesExtension
 import org.commonmark.ext.task.list.items.TaskListItemsExtension
@@ -44,11 +45,13 @@ fun MarkdownPreview(
     val blocks by produceState<List<Node>?>(initialValue = null, content) {
         value = withContext(Dispatchers.Default) { parseTopLevelBlocks(content) }
     }
+    // The body is parsed on its own, so its line numbers start again at the front matter.
+    val firstBodyLine = remember(content) { frontMatterLineCount(content) }
     CompositionLocalProvider(LocalMarkdownScrollStates provides blockScrollStates) {
         DocumentPreviewScaffold(
             blocks = blocks,
             charCount = content.length,
-            startLine = { it.startLine() },
+            startLine = { it.startLine() + firstBodyLine },
             lazyListState = lazyListState,
             textColor = colors.text,
             modifier = modifier,
@@ -77,9 +80,15 @@ private val markdownParser: Parser by lazy {
 /** 0-based source line index of a block's first source span (0 if unavailable). */
 private fun Node.startLine(): Int = sourceSpans.firstOrNull()?.lineIndex ?: 0
 
-/** Parses [content] and returns its top-level block nodes (document children). */
+/**
+ * Parses [content] and returns its top-level block nodes (document children).
+ *
+ * Front matter is file metadata, not content, so only the body is parsed. Filtering the nodes
+ * of the whole document instead would drop real content, because CommonMark can read the
+ * metadata and the text under it as one block.
+ */
 internal fun parseTopLevelBlocks(content: String): List<Node> {
-    val document = markdownParser.parse(content)
+    val document = markdownParser.parse(content.substring(frontMatterLength(content)))
     return buildList {
         var node = document.firstChild
         while (node != null) {
@@ -87,4 +96,11 @@ internal fun parseTopLevelBlocks(content: String): List<Node> {
             node = node.next
         }
     }
+}
+
+/** Lines of front matter that [parseTopLevelBlocks] left out, which source lines count again. */
+internal fun frontMatterLineCount(content: String): Int {
+    val length = frontMatterLength(content)
+    if (length == 0) return 0
+    return content.substring(0, length).count { it == '\n' } + 1
 }
