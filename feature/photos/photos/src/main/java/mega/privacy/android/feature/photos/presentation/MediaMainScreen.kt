@@ -114,6 +114,7 @@ import mega.privacy.android.navigation.extensions.rememberMegaResultContract
 import mega.privacy.android.shared.resources.R as sharedResR
 import mega.privacy.mobile.analytics.event.VideoPlaylistCreationButtonPressedEvent
 import kotlin.reflect.KClass
+import kotlin.time.Duration.Companion.milliseconds
 
 @SuppressLint("ComposeViewModelForwarding")
 @Composable
@@ -363,6 +364,7 @@ fun MediaMainRoute(
         onCurrentVideosSearchQueryRequest = videosTabViewModel::getCurrentSearchQuery,
         updateSelectionModeAvailableActions = nodeOptionsActionViewModel::updateSelectionModeAvailableActions,
         onSelectAllVideos = videosTabViewModel::selectAllVideos,
+        onVideosTabSelected = videosTabViewModel::initialize,
         onClearVideosSelection = videosTabViewModel::clearSelection,
         onSelectAllPlaylists = videoPlaylistsTabViewModel::selectAllVideos,
         onClearPlaylistsSelection = videoPlaylistsTabViewModel::clearSelection,
@@ -422,6 +424,7 @@ fun MediaMainScreen(
     onSelectAllPlaylists: () -> Unit,
     onClearPlaylistsSelection: () -> Unit,
     onTimelineFilterVisibilityChange: (shouldShow: Boolean) -> Unit,
+    onVideosTabSelected: () -> Unit = {},
     viewModel: MediaMainViewModel = hiltViewModel(),
     albumsTabViewModel: AlbumsTabViewModel = hiltViewModel(),
     videoPlaylistsTabViewModel: VideoPlaylistsTabViewModel = hiltViewModel(),
@@ -484,6 +487,14 @@ fun MediaMainScreen(
 
     LaunchedEffect(currentTabIndex) {
         if (currentTabIndex == MediaScreen.Albums.ordinal) albumsTabViewModel.initialize()
+        if (currentTabIndex == MediaScreen.Videos.ordinal) {
+            // A tap on a tab animates the pager across every tab between the old and the new tab,
+            // and currentTabIndex changes to each page that the animation passes. The delay
+            // ignores those pages, because this effect is cancelled when currentTabIndex changes
+            // again before the delay ends.
+            delay(VIDEOS_TAB_SELECTION_SETTLE_DELAY)
+            onVideosTabSelected()
+        }
     }
 
     LaunchedEffect(playlistsSelectionUiState) {
@@ -1076,3 +1087,9 @@ private fun PhotosMainScreenPreview() {
 
 internal const val MEDIA_ALBUMS_FAB_TAG = "media_screen_albums_tab:add_content_fab"
 internal const val MEDIA_TIME_PERIOD_SELECTOR_TAG = "media_screen_timeline_tab:time_period_selector"
+
+/**
+ * The time that the Videos tab must stay selected before the tab loads its videos. The delay must
+ * be longer than the time that the pager animation stays on each tab that the animation passes.
+ */
+private val VIDEOS_TAB_SELECTION_SETTLE_DELAY = 500.milliseconds

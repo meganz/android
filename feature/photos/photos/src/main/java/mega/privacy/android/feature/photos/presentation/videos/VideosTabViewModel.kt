@@ -8,6 +8,7 @@ import de.palm.composestateevents.StateEventWithContent
 import de.palm.composestateevents.consumed
 import de.palm.composestateevents.triggered
 import jakarta.inject.Inject
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.flow.Flow
@@ -17,11 +18,13 @@ import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.emitAll
 import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.mapLatest
 import kotlinx.coroutines.flow.merge
@@ -36,6 +39,7 @@ import mega.privacy.android.domain.entity.VideoFileTypeInfo
 import mega.privacy.android.domain.entity.node.FileNode
 import mega.privacy.android.domain.entity.node.FileNodeContent
 import mega.privacy.android.domain.featuretoggle.ApiFeatures
+import mega.privacy.android.domain.qualifier.DefaultDispatcher
 import mega.privacy.android.domain.usecase.featureflag.GetFeatureFlagValueUseCase
 import mega.privacy.android.domain.usecase.network.IsOfflineModeEnabledUseCase
 import mega.privacy.android.domain.entity.node.NodeSourceType
@@ -79,10 +83,12 @@ class VideosTabViewModel @Inject constructor(
     private val getFileTypeInfoByNameUseCase: GetFileTypeInfoByNameUseCase,
     private val nodeSourceUiPolicyRegistry: NodeSourceUiPolicyRegistry,
     private val isOfflineModeEnabledUseCase: IsOfflineModeEnabledUseCase,
+    @DefaultDispatcher private val defaultDispatcher: CoroutineDispatcher,
 ) : ViewModel() {
     private val queryFlow = MutableStateFlow<String?>(null)
-    private val selectedVideoIdsFlow = MutableStateFlow<List<Long>>(emptyList())
+    private val selectedVideoIdsFlow = MutableStateFlow<Set<Long>>(emptySet())
     private val videoCountFlow = MutableStateFlow<Int?>(null)
+    private val isLoadRequested = MutableStateFlow(false)
 
     internal val selectionUiState: StateFlow<VideosTabUiState.Selection> =
         combine(selectedVideoIdsFlow, videoCountFlow) { ids, videoCount ->
@@ -141,16 +147,29 @@ class VideosTabViewModel @Inject constructor(
             .catch { Timber.d(it) }
     ).onStart { emit(Unit) }
 
-    private fun getVideoListFlow(): Flow<Pair<List<TypedVideoNode>, String?>> =
-        combinedTriggerFlow().flatMapLatest {
-            queryFlow.mapLatest { query ->
-                getAllVideosUseCase(
-                    searchQuery = query.orEmpty(),
-                    tag = query?.removePrefix("#"),
-                    description = query
-                ) to query
+    /**
+     * Allows the video load to start. The Media pager also composes the tab next to the selected
+     * tab, so the load must wait until the Videos tab is selected. On a large account, the load
+     * searches every video and holds the SDK lock, which delays the loads of the other tabs.
+     */
+    internal fun initialize() {
+        isLoadRequested.value = true
+    }
+
+    private fun getVideoListFlow(): Flow<Pair<List<TypedVideoNode>, String?>> = flow {
+        isLoadRequested.first { it }
+        emitAll(
+            combinedTriggerFlow().flatMapLatest {
+                queryFlow.mapLatest { query ->
+                    getAllVideosUseCase(
+                        searchQuery = query.orEmpty(),
+                        tag = query?.removePrefix("#"),
+                        description = query
+                    ) to query
+                }
             }
-        }
+        )
+    }
 
     private fun getShowHiddenItemsFlow(): Flow<Boolean> = combine(
         monitorHiddenNodesEnabledUseCase().catch { Timber.e(it) },
@@ -159,29 +178,46 @@ class VideosTabViewModel @Inject constructor(
         isShowHiddenItems || !isHiddenNodesEnabled
     }
 
+    /**
+     * Returns the videos mapped to [VideoUiEntity]. The flow does not depend on
+     * [selectedVideoIdsFlow] or on [sortOrder], so that a selection change, or the first value of
+     * [sortOrder], does not map every video again. [getAllVideosUseCase] returns the list already
+     * sorted, and a sort order change loads the list again through [combinedTriggerFlow].
+     */
+    private fun getVideoEntitiesFlow(): Flow<VideoEntities> = combine(
+        getVideoListFlow(),
+        getShowHiddenItemsFlow(),
+        flow { emit(getSyncUploadsFolderIdsUseCase()) },
+    ) { (videoList, query), showHiddenItems, syncUploadsFolderIds ->
+        val videoNodes = videoList.filterNonSensitiveItems(showHiddenItems)
+        VideoEntities(
+            videoNodes = videoNodes,
+            uiEntities = videoNodes.map { videoUiEntityMapper(it, syncUploadsFolderIds) },
+            query = query,
+            showHiddenItems = showHiddenItems,
+        )
+    }
+
     internal val uiState: StateFlow<VideosTabUiState> by lazy(LazyThreadSafetyMode.NONE) {
         combine(
-            getVideoListFlow(),
+            getVideoEntitiesFlow(),
             sortOrder,
-            getShowHiddenItemsFlow(),
-            flow { emit(getSyncUploadsFolderIdsUseCase()) },
             selectedVideoIdsFlow,
-        ) { (videoList, query), sortOrder, showHiddenItems, syncUploadsFolderIds, selectedItems ->
-            val videoNodes = videoList
-                .filterNonSensitiveItems(showHiddenItems)
-            val uiEntities = videoNodes.map { videoUiEntityMapper(it, syncUploadsFolderIds) }
-                .map { it.copy(isSelected = it.id.longValue in selectedItems) }
-            val sortOrderPair = nodeSortConfigurationUiMapper(sortOrder)
-
+        ) { videoEntities, sortOrder, selectedIds ->
             VideosTabUiState.Data(
-                allVideoEntities = uiEntities,
-                query = query,
-                selectedSortConfiguration = sortOrderPair,
+                allVideoEntities = videoEntities.uiEntities,
+                query = videoEntities.query,
+                selectedSortConfiguration = nodeSortConfigurationUiMapper(sortOrder),
                 sortOptions = nodeSourceUiPolicyRegistry[NodeSourceType.VIDEOS].sortOptions,
-                showHiddenItems = showHiddenItems,
-                selectedTypedNodes = videoNodes.filter { it.id.longValue in selectedItems }
+                showHiddenItems = videoEntities.showHiddenItems,
+                selectedVideoIds = selectedIds,
+                selectedTypedNodes = if (selectedIds.isEmpty()) {
+                    emptyList()
+                } else {
+                    videoEntities.videoNodes.filter { it.id.longValue in selectedIds }
+                },
             )
-        }.onStart {
+        }.flowOn(defaultDispatcher).onStart {
             // The list never arrives without a connection, which would leave the screen on
             // the skeleton. The guard keeps a loaded list, because asUiStateFlow restarts this
             // flow when the user returns to the screen.
@@ -295,13 +331,15 @@ class VideosTabViewModel @Inject constructor(
 
     internal fun selectAllVideos() {
         val state = uiState.value as? VideosTabUiState.Data ?: return
-        val allIds = state.allVideoEntities.map { it.id.longValue }
+        val allIds = state.allVideoEntities.mapTo(HashSet(state.allVideoEntities.size)) {
+            it.id.longValue
+        }
         videoCountFlow.value = state.allVideoEntities.size
         selectedVideoIdsFlow.update { allIds }
     }
 
     internal fun clearSelection() {
-        selectedVideoIdsFlow.update { emptyList() }
+        selectedVideoIdsFlow.update { emptySet() }
     }
 
     /**
@@ -320,6 +358,13 @@ class VideosTabViewModel @Inject constructor(
             (uiState.value as? VideosTabUiState.Data)?.allVideoEntities?.size ?: current
         }
     }
+
+    private data class VideoEntities(
+        val videoNodes: List<TypedVideoNode>,
+        val uiEntities: List<VideoUiEntity>,
+        val query: String?,
+        val showHiddenItems: Boolean,
+    )
 
     private companion object {
         private const val REFRESH_DEBOUNCE_MS = 300L

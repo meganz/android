@@ -9,6 +9,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.filterIsInstance
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.test.advanceUntilIdle
+import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import mega.privacy.android.shared.nodes.mapper.NodeSortConfigurationUiMapper
@@ -124,6 +125,7 @@ class VideosTabViewModelTest {
             getFileTypeInfoByNameUseCase = getFileTypeInfoByNameUseCase,
             nodeSourceUiPolicyRegistry = nodeSourceUiPolicyRegistry,
             isOfflineModeEnabledUseCase = isOfflineModeEnabledUseCase,
+            defaultDispatcher = UnconfinedTestDispatcher(),
         )
     }
 
@@ -155,6 +157,54 @@ class VideosTabViewModelTest {
         advanceUntilIdle()
 
         verifyNoInteractions(getAllVideosUseCase)
+    }
+
+    @Test
+    fun `test that uiState does not load the videos when initialize is not invoked`() = runTest {
+        stubInitialValues(isVideosTabSelected = false)
+
+        underTest.uiState.test {
+            assertThat(awaitItem()).isInstanceOf(VideosTabUiState.Loading::class.java)
+            advanceUntilIdle()
+            expectNoEvents()
+            cancelAndIgnoreRemainingEvents()
+        }
+
+        verifyNoInteractions(getAllVideosUseCase)
+    }
+
+    @Test
+    fun `test that uiState loads the videos when initialize is invoked`() = runTest {
+        stubInitialValues(isVideosTabSelected = false)
+
+        underTest.uiState.filterIsInstance<VideosTabUiState.Data>().test {
+            underTest.initialize()
+            assertThat(awaitItem().allVideoEntities).hasSize(2)
+            cancelAndIgnoreRemainingEvents()
+        }
+    }
+
+    @Test
+    fun `test that onItemLongClicked does not map the videos again`() = runTest {
+        val video1 = createVideoUiEntity(handle = 1L)
+        val video2 = createVideoUiEntity(handle = 2L)
+        stubInitialValues(
+            nodesAndEntities = mapOf(
+                createTypedVideoNode(video1) to video1,
+                createTypedVideoNode(video2) to video2
+            )
+        )
+
+        underTest.uiState.filterIsInstance<VideosTabUiState.Data>().test {
+            awaitItem()
+            verify(videoUiEntityMapper, times(2)).invoke(any(), anyOrNull())
+
+            underTest.onItemLongClicked(video1)
+            assertThat(awaitItem().selectedVideoIds).containsExactly(video1.id.longValue)
+            cancelAndIgnoreRemainingEvents()
+        }
+
+        verify(videoUiEntityMapper, times(2)).invoke(any(), anyOrNull())
     }
 
     @ParameterizedTest(name = "offline mode: {0}")
@@ -957,6 +1007,7 @@ class VideosTabViewModelTest {
             mock<TypedVideoNode>() to expectedVideo,
             mock<TypedVideoNode>() to expectedVideo
         ),
+        isVideosTabSelected: Boolean = true,
     ) {
         whenever(monitorNodeUpdatesUseCase()).thenReturn(
             flow {
@@ -1007,6 +1058,7 @@ class VideosTabViewModelTest {
         )
         // Set up default syncUploadsFolderIds for all tests
         whenever(getSyncUploadsFolderIdsUseCase()).thenReturn(syncUploadsFolderIds)
+        if (isVideosTabSelected) underTest.initialize()
     }
 
     private fun createVideoUiEntity(

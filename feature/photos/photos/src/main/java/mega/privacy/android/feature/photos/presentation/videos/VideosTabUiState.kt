@@ -18,6 +18,7 @@ sealed interface VideosTabUiState {
      * @property query the search query
      * @property selectedSortConfiguration the selected sort configuration
      * @property sortOptions the sort options that the sort bottom sheet shows
+     * @property selectedVideoIds the IDs of the selected videos
      * @property selectedTypedNodes the selected typed node list
      * @property showHiddenItems whether to show hidden items
      */
@@ -26,6 +27,7 @@ sealed interface VideosTabUiState {
         val query: String? = null,
         val selectedSortConfiguration: NodeSortConfiguration = NodeSortConfiguration.default,
         val sortOptions: List<NodeSortOption>,
+        val selectedVideoIds: Set<Long> = emptySet(),
         val selectedTypedNodes: List<TypedNode> = emptyList(),
         val showHiddenItems: Boolean = false,
     ) : VideosTabUiState {

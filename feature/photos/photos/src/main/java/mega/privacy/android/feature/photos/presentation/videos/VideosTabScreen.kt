@@ -10,6 +10,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
@@ -182,11 +183,16 @@ internal fun VideosTabScreen(
                         imagePainter = painterResource(id = iconPackR.drawable.ic_video_glass)
                     )
                 } else {
-                    val items = uiState.allVideoEntities.filter {
-                        selectedDurationFilterOption.checkDuration(
-                            it.duration
-                        )
-                    }.filter { it.locations.contains(selectedLocationFilterOption) }
+                    val items = remember(
+                        uiState.allVideoEntities,
+                        selectedDurationFilterOption,
+                        selectedLocationFilterOption,
+                    ) {
+                        uiState.allVideoEntities.filter {
+                            selectedDurationFilterOption.checkDuration(it.duration) &&
+                                    it.locations.contains(selectedLocationFilterOption)
+                        }
+                    }
 
                     FastScrollLazyColumn(
                         state = lazyListState,
@@ -220,7 +226,7 @@ internal fun VideosTabScreen(
                                 fileSize = formatFileSize(videoItem.size, LocalContext.current),
                                 duration = videoItem.durationString,
                                 isFavourite = videoItem.isFavourite,
-                                isSelected = videoItem.isSelected,
+                                isSelected = videoItem.id.longValue in uiState.selectedVideoIds,
                                 isSelectionMode = videosSelectionUiState.count > 0,
                                 isSharedWithPublicLink = videoItem.isSharedItems,
                                 labelView = {
