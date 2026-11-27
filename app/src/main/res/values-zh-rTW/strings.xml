@@ -415,7 +415,7 @@
     <!-- the options of how to upload, but in an array. needed for the settings, how to upload the camera images. only when Wi-Fi connected -->
     <string name="cam_sync_wifi">只在WiFi連線</string>
     <!-- the options of how to upload, but in an array. needed for the settings, how to upload the camera images. when Wi-Fi connected and using data plan -->
-    <string name="cam_sync_data">Wi-Fi或行動網路</string>
+    <string name="cam_sync_data">Wi-Fi或行動數據連線</string>
     <!-- title of the notification when camera upload is checking files -->
     <string name="settings_camera_notif_checking_title">正在確認要上傳的檔案</string>
     <!-- title of the notification when camera upload is initializing -->
@@ -1081,7 +1081,7 @@
     <!--  -->
     <string name="alert_user_is_not_contact">該使用者不是您的聯絡人</string>
     <!--  -->
-    <string name="camera_uploads_cellular_connection">使用行動數據</string>
+    <string name="camera_uploads_cellular_connection">使用行動數據連線</string>
     <!--  -->
     <string name="camera_uploads_upload_videos">上傳影片</string>
     <!-- Message when an user avatar has been changed successfully -->
@@ -1534,7 +1534,7 @@
     <string name="title_acceptance_contact_request_notification">新聯絡人</string>
     <!-- Notification title to show the number of incoming contact request, contact requests -->
     <plurals name="plural_number_contact_request_notification">
-        <item quantity="other">%1$d個待處理的聯絡人請求</item>
+        <item quantity="other">%1$d個待處理的聯絡人邀請</item>
     </plurals>
     <!-- title of the notification for a new incoming contact request -->
     <string name="title_new_contact_request_notification">新的聯絡人邀請</string>
@@ -1607,7 +1607,7 @@
     <!-- button’s text to open a full screen image -->
     <string name="preview_content">開啟</string>
     <!-- message shown when the user clicks on media file chat message, there is no network connection and the file is not been downloaded -->
-    <string name="no_network_connection_on_play_file">沒有網路連線。檔案尚未下載而且無法進行串流傳輸。</string>
+    <string name="no_network_connection_on_play_file">沒有網路連線。檔案尚未下載而且無法進行串流播放。</string>
     <!-- message shown when the user open a file, the file is not been opened due to unknown reason -->
     <string name="error_fail_to_open_file_general">無法開啟檔案。</string>
     <!-- message shown when the user open a file, there is no network connection and the file is not been downloaded -->
@@ -1857,11 +1857,11 @@
     <!-- Subtitle of the historic notification for a new shared folder -->
     <string name="notification_new_shared_folder">來自[A]%s[/A][B]新的共享資料夾[/B]。</string>
     <!-- Subtitle of the historic notification for a reminder new contact request -->
-    <string name="notification_reminder_contact_request">[A]提醒：[/A][B]%s[/B][C]向您發送一個聯絡人請求。[/C]</string>
+    <string name="notification_reminder_contact_request">[A]提醒：[/A][B]%s[/B][C]向您發送一個聯絡人邀請。[/C]</string>
     <!-- Title of the historic notification for a contact request cancelled -->
-    <string name="title_contact_request_notification_cancelled">聯絡人請求已取消</string>
+    <string name="title_contact_request_notification_cancelled">聯絡人邀請已取消</string>
     <!-- Subtitle of the historic notification for contact request cancelled -->
-    <string name="subtitle_contact_request_notification_cancelled">[A]%s[/A][B]取消了聯絡人請求。[/B]</string>
+    <string name="subtitle_contact_request_notification_cancelled">[A]%s[/A][B]取消了聯絡人邀請。[/B]</string>
     <!-- Title of the historic notification when an user deletes you as contact -->
     <string name="title_contact_notification_deleted">聯絡人已刪除</string>
     <!-- Subtitle of the historic notification when an user deletes you as contact -->
@@ -1893,9 +1893,9 @@
     <!-- Title of the historic notification for incoming contact requests -->
     <string name="title_incoming_contact_request">收到的邀請</string>
     <!-- Subtitle of the historic notification for contact request denied -->
-    <string name="subtitle_outgoing_contact_request_denied">[A]%s [/A][B]拒絕您的聯絡人請求。[/B]</string>
+    <string name="subtitle_outgoing_contact_request_denied">[A]%s [/A][B]拒絕您的聯絡人邀請。[/B]</string>
     <!-- Subtitle of the historic notification for contact request accepted -->
-    <string name="subtitle_outgoing_contact_request_accepted">[A]%s[/A][B]接受您的聯絡人請求。[/B]</string>
+    <string name="subtitle_outgoing_contact_request_accepted">[A]%s[/A][B]接受您的聯絡人邀請。[/B]</string>
     <!-- Subtitle of the historic notification for deleted shared folders (one or many) -->
     <string name="notification_deleted_shared_folder">存取[A]%s[/A][B]共享的資料夾權限[/B][B]已移除。[/B]</string>
     <!-- Subtitle of the historic notification when a contact leaves a shared folder -->
@@ -1903,11 +1903,11 @@
     <!-- Subtitle of the historic notification when a contact leaves a shared folder and the name of the folder is known -->
     <string name="notification_left_shared_folder_with_name">[A]%1$s[/A][B]已離開共享資料夾。[/B][A]%2$s.[/A]</string>
     <!-- Subtitle of the historic notification for incoming contact request ignored -->
-    <string name="subtitle_incoming_contact_request_ignored">來自[A]%s[/A][B]的聯絡人請求[/B][B]被忽略[/B]</string>
+    <string name="subtitle_incoming_contact_request_ignored">來自[A]%s[/A][B]的聯絡人邀請[/B][B]被忽略[/B]</string>
     <!-- Subtitle of the historic notification for incoming contact request accepted -->
-    <string name="subtitle_incoming_contact_request_accepted">來自[A]%s[/A][B]的聯絡人請求[/B][B]被接受[/B]</string>
+    <string name="subtitle_incoming_contact_request_accepted">來自[A]%s[/A][B]的聯絡人邀請[/B][B]被接受[/B]</string>
     <!-- Subtitle of the historic notification for incoming contact request declined -->
-    <string name="subtitle_incoming_contact_request_denied">來自[A]%s[/A][B]的聯絡人請求[/B][B]被拒絕[/B]</string>
+    <string name="subtitle_incoming_contact_request_denied">來自[A]%s[/A][B]的聯絡人邀請[/B][B]被拒絕[/B]</string>
     <!-- dialog option cancel in alert dialog -->
     <string name="button_cancel">取消</string>
     <!-- dialog option continue in alert dialog -->
@@ -2845,9 +2845,9 @@
     <!-- Action button to open a contact link.-->
     <string name="action_open_contact_link">開啟聯絡人連結</string>
     <!-- title for the settings to enable high resolution images when on mobile data -->
-    <string name="settings_mobile_data_resoluton_title">使用行動數據預覽高解析度圖片</string>
+    <string name="settings_mobile_data_resoluton_title">使用行動數據連線預覽高解析度圖片</string>
     <!-- summary for the settings to enable high resolution images when on mobile data -->
-    <string name="settings_mobile_data_resoluton_summary">允許預覽時使用行動數據載入高解析度圖片。如果停用，則只有在放大檢視時才會載入原始尺寸影像。</string>
+    <string name="settings_mobile_data_resoluton_summary">允許預覽時使用行動數據連線載入高解析度圖片。如果停用，則只有在放大檢視時才會載入原始尺寸影像。</string>
     <!-- If users want to delete the root backup folder, all backups underneath it are disabled. Warning dialog will show to confirm -->
     <string name="backup_remove_root_folder">您正在刪除您的備份資料夾。這將刪除您設定的所有備份。你確定要這麼做嗎？</string>
     <!-- The title of warning dialog for single folder deleting -->
@@ -2925,7 +2925,7 @@
     <!-- Label for the automatic option on setting to set up the quality of image files uploaded to the chat -->
     <string name="automatic_image_quality">自動的</string>
     <!-- Text for the automatic option on setting to set up the quality of image files uploaded to the chat -->
-    <string name="automatic_image_quality_text">使用行動數據網路時發送最佳化的圖片，但使用Wi-Fi時則發送原始大小的圖片。</string>
+    <string name="automatic_image_quality_text">使用行動數據連線時發送最佳化的圖片，但使用Wi-Fi時則發送原始大小的圖片。</string>
     <!-- Label for the high option on setting to set up the quality of image files uploaded to the chat -->
     <string name="high_image_quality">原始的</string>
     <!-- Text for the high option on setting to set up the quality of image files uploaded to the chat -->

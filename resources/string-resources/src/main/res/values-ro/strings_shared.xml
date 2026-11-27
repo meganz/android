@@ -3536,4 +3536,17 @@
     <string name="settings_section_advanced">Avansat</string>
     <string name="settings_section_header_file_versions">Versiunile fișierelor</string>
     <string name="settings_section_header_storage">Spațiu de stocare</string>
+    <string name="video_player_more_options_snapshot_option">Captura</string>
+    <string name="video_player_more_options_subtitle_option">Subtitrări</string>
+    <string name="text_editor_link_dialog_text_label">Text</string>
+    <string name="video_player_queue_previous_header">Anteriorul fișier audio</string>
+    <string name="video_player_queue_now_playing_header">Se redă acum</string>
+    <string name="video_player_queue_now_playing_paused_header">Se redă acum (pus pe pauză)</string>
+    <string name="video_player_queue_next_header">Înainte</string>
+    <string name="video_player_queue_select_title">Selectează piese</string>
+    <string name="settings_appearance">Înfățișare</string>
+    <string name="settings_about_privacy_policy">Politica de confidențialitate</string>
+    <string name="settings_about_cookie_policy">Politica privind cookie-urile</string>
+    <string name="settings_about_terms_of_service">Termenii de utilizare a serviciului</string>
+    <string name="settings_about_code_link_title">Vezi codul sursă</string>
 </resources>

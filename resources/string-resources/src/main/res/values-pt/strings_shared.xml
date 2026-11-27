@@ -1065,7 +1065,7 @@
     <!-- Bullet point shown when a file link is unavailable because the link has been disabled -->
     <string name="folder_link_unavailable_deleted">A pasta foi deletada</string>
     <!-- Tooltip description for transfer section play action -->
-    <string name="transfers_section_action_play">Play</string>
+    <string name="transfers_section_action_play">Reproduzir</string>
     <!-- Tooltip description for transfer section play action -->
     <string name="transfers_section_action_pause">Pausar</string>
     <!-- Possible state of a transfer. When the transfer was cancelled -->
@@ -2991,7 +2991,7 @@
     <string name="video_editor_crop_original">Original</string>
     <string name="video_editor_mute_button">Silenciar</string>
     <string name="video_editor_unmute_button">Não silenciar</string>
-    <string name="video_editor_play_button">Play</string>
+    <string name="video_editor_play_button">Reproduzir</string>
     <string name="video_editor_pause_button">Pausar</string>
     <string name="video_editor_muted_badge">Silenciado</string>
     <string name="video_editor_discard_cancel_button">Continuar editando</string>
@@ -3903,7 +3903,7 @@
     <string name="zip_browser_extract_all_reason_not_saved">Não foi possível salvar %1$s.</string>
     <string name="zip_browser_extract_all_reason_other">Não foi possível extrair %1$s.</string>
     <string name="zip_browser_extract_all_stopped_no_space">Não há espaço suficiente no seu dispositivo para extrair este arquivo ZIP.</string>
-    <string name="zip_browser_extract_all_stopped_upload">Não foi possível fazer o upload dos arquivos na Nuvem. Tente novamente.</string>
+    <string name="zip_browser_extract_all_stopped_upload">Não foi possível fazer o upload dos arquivos na sua Nuvem. Tente novamente.</string>
     <string name="zip_browser_extract_all_stopped_unreadable">Não foi possível ler este arquivo ZIP.</string>
     <plurals name="zip_browser_extract_all_progress_device">
         <item quantity="one">%1$d de %2$d item &#8226; Salvando no dispositivo</item>
@@ -3959,4 +3959,83 @@
     <string name="settings_calls_system_call_integration_body">Gerencie as chamadas do MEGA na tela de bloqueio, em dispositivos Bluetooth ou no carro. As alterações entrarão em vigor na próxima chamada.</string>
     <string name="settings_section_header_file_versions">Versões de arquivos</string>
     <string name="settings_section_header_storage">Armazenamento</string>
+    <string name="zip_browser_extract_all_progress_title">Extraindo “%1$s”</string>
+    <string name="zip_browser_extract_all_done_title">“%1$s” foi extraído</string>
+    <string name="zip_browser_extract_all_stopped_title">Não foi possível extrair “%1$s”</string>
+    <string name="settings_section_header_account">Conta</string>
+    <string name="settings_section_header_general">Geral</string>
+    <string name="settings_section_header_support">Suporte</string>
+    <string name="settings_section_header_sign_in">Login</string>
+    <string name="settings_section_header_recovery">Recuperação</string>
+    <string name="settings_section_header_app_lock">Bloqueio do aplicativo</string>
+    <string name="settings_section_header_cookies_and_ads">Cookies e anúncios</string>
+    <string name="settings_section_header_folder_view">Visualização de pastas</string>
+    <string name="settings_section_header_unsupported_files">Arquivos não suportados</string>
+    <string name="settings_section_header_downloads">Downloads</string>
+    <string name="settings_section_header_mobile_data">Dados móveis</string>
+    <string name="settings_section_header_legal">Legal</string>
+    <string name="settings_section_header_version">Versão</string>
+    <string name="settings_section_header_theme">Modo</string>
+    <string name="settings_section_header_home_and_navigation">Página inicial e navegação</string>
+    <string name="text_editor_rtf_not_valid_warning">Este arquivo não é um documento RTF válido. Ele será aberto como texto simples.</string>
+    <string name="text_editor_rtf_image_not_supported">Imagem não suportada</string>
+    <string name="video_player_more_options_snapshot_option">Capturar</string>
+    <string name="video_player_more_options_subtitle_option">Legendas</string>
+    <plurals name="batch_rename_success_message">
+        <item quantity="one">%1$d item foi renomeado</item>
+        <item quantity="many">%1$d de itens foram renomeados</item>
+        <item quantity="other">%1$d itens foram renomeados</item>
+    </plurals>
+    <plurals name="batch_rename_failed_count">
+        <item quantity="one">%1$d item falhou</item>
+        <item quantity="many">%1$d de itens falharam</item>
+        <item quantity="other">%1$d itens falharam</item>
+    </plurals>
+    <string name="batch_rename_partial_failure_message">%1$s, %2$s</string>
+    <string name="zip_browser_action_extract_all">Extrair todos</string>
+    <string name="zip_browser_extract_all_to_device">Extrair no dispositivo</string>
+    <string name="zip_browser_extract_all_to_cloud_drive">Extrair na Nuvem de arquivos</string>
+    <string name="zip_browser_extract_all_started">Extraindo arquivos em segundo plano. Você pode sair desta tela.</string>
+    <string name="zip_browser_extract_all_view_files">Ver arquivos</string>
+    <string name="zip_browser_extract_all_view_files_unavailable">Não há nenhum aplicativo disponível para abrir esta pasta. Os arquivos extraídos foram salvos na pasta que você selecionou.</string>
+    <plurals name="zip_browser_extract_all_sheet_subtitle">
+        <item quantity="one">%1$d item &#8226; %2$s</item>
+        <item quantity="many">%1$d de itens &#8226; %2$s</item>
+        <item quantity="other">%1$d itens &#8226; %2$s</item>
+    </plurals>
+    <string name="video_player_queue_previous_header">Anterior</string>
+    <string name="video_player_queue_now_playing_header">Reproduzindo agora</string>
+    <string name="video_player_queue_now_playing_paused_header">Reproduzindo agora (em pausa)</string>
+    <string name="video_player_queue_next_header">Seguinte</string>
+    <string name="batch_rename_mode_replace_text">Substituir texto</string>
+    <string name="batch_rename_mode_add_text">Adicionar texto</string>
+    <string name="batch_rename_find_label">Encontrar</string>
+    <string name="batch_rename_replace_with_label">Substituir por</string>
+    <string name="batch_rename_replace_with_placeholder">Deixe em branco para remover</string>
+    <string name="batch_rename_add_text_label">Texto</string>
+    <string name="batch_rename_add_text_placeholder">Texto a adicionar</string>
+    <string name="batch_rename_position_after_name">Depois do nome</string>
+    <string name="batch_rename_position_before_name">Antes do nome</string>
+    <string name="batch_rename_position_label">Onde</string>
+    <string name="batch_rename_example">Examplo: %1$s</string>
+    <plurals name="batch_rename_dialog_title">
+        <item quantity="one">Renomear %1$d item</item>
+        <item quantity="many">Renomear %1$d de itens</item>
+        <item quantity="other">Renomear %1$d itens</item>
+    </plurals>
+    <plurals name="batch_rename_file_extension_change_warning">
+        <item quantity="one">Este arquivo pode não abrir se você alterar a extensão.</item>
+        <item quantity="many">Estes arquivos podem não abrir se você alterar as extensões.</item>
+        <item quantity="other">Estes arquivos podem não abrir se você alterar as extensões.</item>
+    </plurals>
+    <string name="video_player_queue_select_title">Selecionar faixas</string>
+    <string name="settings_security_and_privacy_title">Segurança e privacidade</string>
+    <string name="camera_uploads_battery_optimised_banner_description">Os uploads da câmera estão demorando porque o seu dispositivo está limitando o MEGA em segundo plano. Desative a otimização de bateria para o MEGA. Em dispositivos Samsung, também remova o MEGA de Bateria → Limites de uso em segundo plano → Apps em repouso.</string>
+    <string name="camera_uploads_background_restricted_banner_description">Os uploads da câmera estão demorando porque o MEGA não pode trabalhar em segundo plano. Nas informações do aplicativo, permita o uso do MEGA em segundo plano. Em dispositivos Samsung, remova também o MEGA de Bateria → Limites de uso em segundo plano → Aplicativos em repouso.</string>
+    <string name="camera_uploads_background_restriction_banner_action">Acessar as configurações</string>
+    <string name="settings_appearance">Aparência</string>
+    <string name="settings_about_privacy_policy">Política de privacidade</string>
+    <string name="settings_about_cookie_policy">Política de cookies</string>
+    <string name="settings_about_terms_of_service">Termos de serviço</string>
+    <string name="settings_about_code_link_title">Ver o código-fonte</string>
 </resources>

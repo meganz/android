@@ -81,7 +81,7 @@
     <!-- Menu item to change from list view to grid view -->
     <string name="action_grid">Podgląd zdjęcia</string>
     <!-- Title of the preference Recovery key on Settings section -->
-    <string name="action_export_master_key">Kopia klucza</string>
+    <string name="action_export_master_key">Zapisz klucz odzyskiwania</string>
     <!-- Menu item to let the user cancel subscriptions -->
     <string name="action_cancel_subscriptions">Anuluj subskrypcję</string>
     <!-- success message when the subscription has been canceled correctly -->
@@ -427,7 +427,7 @@
     <!-- the options of how to upload, but in an array. needed for the settings, how to upload the camera images. only when Wi-Fi connected -->
     <string name="cam_sync_wifi">Tylko Wi-Fi</string>
     <!-- the options of how to upload, but in an array. needed for the settings, how to upload the camera images. when Wi-Fi connected and using data plan -->
-    <string name="cam_sync_data">Wi-Fi lub komórkowa transmisja danych</string>
+    <string name="cam_sync_data">Wi-Fi lub dane mobilne</string>
     <!-- title of the notification when camera upload is checking files -->
     <string name="settings_camera_notif_checking_title">Sprawdzanie plików do przesłania</string>
     <!-- title of the notification when camera upload is initializing -->
@@ -632,9 +632,9 @@
     <!-- Type of account info added to the feedback email sent to support -->
     <string name="my_account_prolite_feedback_email">Konto Pro&#160;Lite</string>
     <!--  -->
-    <string name="backup_title">Zapisz swój klucz</string>
+    <string name="backup_title">Zapisz swój klucz odzyskiwania</string>
     <!-- Subtitle of the screen to backup the master key -->
-    <string name="backup_subtitle">Twoje hasło odblokowuje klucz</string>
+    <string name="backup_subtitle">Twoje hasło odblokowuje klucz odzyskiwania</string>
     <!-- First paragraph of the screen to backup the master key -->
     <string name="backup_first_paragraph">Twoje dane są możliwe do odczytynia tylko w procesie deszyfrowania, do którego potrzebny jest Twój klucz, który jest zabezpieczony hasłem. Ozancza to, że jeżeli zapomnisz hasło, twój klucz nie będzie mógł być odszyfrowany i utracisz dostęp do plików.</string>
     <!-- Summary of the preference Recovery key on Settings section -->
@@ -656,7 +656,7 @@
     <!-- Button in the Login screen to reset the password -->
     <string name="forgot_pass">Zapomniałeś hasła?</string>
     <!-- Hint of the text when the user can write his master key -->
-    <string name="edit_text_insert_mk">Wprowadź swój klucz tutaj</string>
+    <string name="edit_text_insert_mk">Wprowadź tutaj swój klucz odzyskiwania</string>
     <!-- Hint of the text where the user can write his password -->
     <string name="edit_text_insert_pass">wpisz hasło tutaj</string>
     <!-- Text shown in the last alert dialog to confirm delete user account -->
@@ -680,7 +680,7 @@
     <!-- Title of the dialog to write the Recovery Key after opening the recovery link -->
     <string name="title_dialog_insert_MK">Reset hasła</string>
     <!-- Text of the dialog to write the Recovery Key after opening the recovery link -->
-    <string name="text_dialog_insert_MK">Wprowadź swój klucz poniżej</string>
+    <string name="text_dialog_insert_MK">Wprowadź poniżej swój klucz odzyskiwania</string>
     <!-- Text of the alert when the pass has been correctly changed -->
     <string name="pass_changed_alert">Twoje hasło zostało zmienione.</string>
     <!-- Title of the screen to write the new password after opening the recovery link -->
@@ -1150,7 +1150,7 @@
     <!--  -->
     <string name="alert_user_is_not_contact">Użytkownik nie jest Twoim kontaktem</string>
     <!--  -->
-    <string name="camera_uploads_cellular_connection">Używaj transferu z telefonu</string>
+    <string name="camera_uploads_cellular_connection">Używaj danych mobilnych</string>
     <!--  -->
     <string name="camera_uploads_upload_videos">Wgraj filmy</string>
     <!-- Message when an user avatar has been changed successfully -->
@@ -1583,7 +1583,7 @@
     <!-- Option that permits user logout -->
     <string name="proceed_to_logout">Wyloguj się</string>
     <!-- Title of the preference Recovery key on Settings section -->
-    <string name="recovery_key_bottom_sheet">Klucz zapasowy</string>
+    <string name="recovery_key_bottom_sheet">Klucz odzyskiwania</string>
     <!-- Option that permits user save on File System -->
     <string name="option_save_on_filesystem">Zapisz w systemie plików</string>
     <!-- Subtitle to show the number of unread messages on a chat, unread messages -->
@@ -1596,7 +1596,7 @@
     <!-- Title of the category Security options on Settings section -->
     <string name="settings_security_options_title">Bezpieczeństwo</string>
     <!-- Title of the preference Recovery key on Settings section -->
-    <string name="settings_recovery_key_title">Kopia klucza</string>
+    <string name="settings_recovery_key_title">Zapisz klucz odzyskiwania</string>
     <!-- Summary of the preference Recovery key on Settings section -->
     <string name="settings_recovery_key_summary">Zapisanie klucza i przechowywanie go w bezpiecznym miejscu, umożliwi w przeszłości ustawienie nowego hasła bez ryzyka utraty danych.</string>
     <!-- message when a temporary error on logging in is due to connectivity issues -->
@@ -2499,7 +2499,7 @@
     <!-- ”Verify user” dialog title -->
     <string name="authenticity_credentials_label">Poświadczenia autentyczności</string>
     <!-- Label title above your fingerprint credentials.  A credential in this case is a stored piece of information representing your identity -->
-    <string name="label_your_credentials">Twoje uprawnienia</string>
+    <string name="label_your_credentials">Twoje dane uwierzytelniające</string>
     <!-- Button to reset credentials -->
     <string name="action_reset">Zresetuj</string>
     <!-- Warning shown to the user when tries to approve/reset contact credentials and another request of this type is already running. -->
@@ -3202,9 +3202,9 @@
     <!-- Don’t upload action button for a name collision. -->
     <string name="do_not_upload">Nie wgrywaj</string>
     <!-- Informs about what is expected after choose the option upload and rename for a name collision. -->
-    <string name="warning_upload_and_rename">Plik, który wgrywasz zostanie zapisany jako:</string>
+    <string name="warning_upload_and_rename">Nazwa przesyłanego pliku zostanie zmieniona na:</string>
     <!-- Upload and rename action button for a name collision. -->
-    <string name="upload_and_rename">Wgraj i zmień nazwę</string>
+    <string name="upload_and_rename">Prześlij i zmień nazwę</string>
     <!-- Informs about what is expected after choose the option move and replace for a name collision if file versioning is disabled. -->
     <string name="warning_move_and_replace">Zamień plik w katalogu docelowym na plik, który przenosisz.</string>
     <!-- Move and replace action button for a name collision. -->
@@ -3212,7 +3212,7 @@
     <!-- Don’t move action button for a name collision. -->
     <string name="do_not_move">Nie przenoś</string>
     <!-- Informs about what is expected after choose the option move and rename for a name collision. -->
-    <string name="warning_move_and_rename">Plik, który przenosisz zostanie zmieniony na:</string>
+    <string name="warning_move_and_rename">Nazwa przenoszonego pliku zostanie zmieniona na:</string>
     <!-- Move and rename action button for a name collision. -->
     <string name="move_and_rename">Przenieś i zmień&#160;nazwę</string>
     <!-- Informs about what is expected after choose the option copy and replace for a name collision if file versioning is disabled. -->
@@ -3222,7 +3222,7 @@
     <!-- Don’t copy action button for a name collision. -->
     <string name="do_not_copy">Nie kopiuj</string>
     <!-- Informs about what is expected after choose the option copy and rename for a name collision. -->
-    <string name="warning_copy_and_rename">Plik, który kopiujesz zostanie zmieniony na:</string>
+    <string name="warning_copy_and_rename">Nazwa kopiowanego pliku zostanie zmieniona na:</string>
     <!-- Copy and rename action button for a name collision. -->
     <string name="copy_and_rename">Skopiuj i zmień nazwę</string>
     <!-- Informs about what is expected after choose the option copy and merge for a name collision. -->

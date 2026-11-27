@@ -4724,7 +4724,7 @@
     <!-- Title shown when there is not enough free storage on the device to extract a file out of an archive. -->
     <string name="zip_browser_error_insufficient_storage_title">Not enough space</string>
     <!-- Description shown when there is not enough free storage on the device to extract a file out of an archive. -->
-    <string name="zip_browser_error_insufficient_storage_description">Free up space on your device, then open the zip file again</string>
+    <string name="zip_browser_error_insufficient_storage_description">Free up space on your device, then open the ZIP file again</string>
     <!-- Title shown when the contents of a zip file stored in MEGA cannot be loaded, usually because the connection was lost. -->
     <string name="zip_browser_error_offline_title">Couldn’t load ZIP file</string>
     <!-- Description shown when the contents of a zip file stored in MEGA cannot be loaded. A Try again button is shown below it. -->
@@ -4993,13 +4993,13 @@
     <!-- Button that joins a meeting from a meeting link and opens the call -->
     <string name="join_meeting">Join meeting</string>
     <!-- Title shown on a zip file preview page when the file could not be loaded for a reason that retrying may fix. -->
-    <string name="zip_browser_preview_error_title">Can’t preview this file</string>
+    <string name="zip_browser_preview_error_title">Couldn’t preview this file</string>
     <!-- Description shown on a zip file preview page when the file could not be loaded for a reason that retrying may fix. -->
     <string name="zip_browser_preview_error_description">Something went wrong loading this preview.</string>
     <!-- Title of the dialog shown when a file inside a zip file is damaged and can’t be opened. -->
     <string name="zip_browser_preview_damaged_dialog_title">This file is damaged</string>
     <!-- Message of the dialog shown when a file inside a zip file is damaged. %1$s is the file name. -->
-    <string name="zip_browser_preview_damaged_dialog_message">“%1$s” is damaged and can’t be opened. If someone else sent you this zip file, ask them to send a new copy.</string>
+    <string name="zip_browser_preview_damaged_dialog_message">“%1$s” is damaged and can’t be opened. If someone else sent you this ZIP file, ask them to send a new copy.</string>
     <!-- Announced by a screen reader while an archive entry is being prepared for preview. -->
     <string name="zip_browser_preparing_preview">Preparing preview</string>
     <!-- Subtitle of the zip file preview showing which file is on screen among the files of the same type in the folder, for example “2 of 17”. %1$d is the position, %2$d is the total and drives the plural form. -->
@@ -5268,4 +5268,131 @@
     <string name="settings_section_header_theme">Theme</string>
     <!-- Header of the section on the Appearance settings screen that lists the settings of the Home screen (the screen opened by the Home icon in the bottom navigation bar) and the settings of the bottom navigation bar -->
     <string name="settings_section_header_home_and_navigation">Home and navigation</string>
+    <!-- Warning banner shown at the top of the text editor when the user opens a file that has the .rtf extension but whose content is not in the RTF (Rich Text Format) document format. The file opens as plain text instead of a formatted document. -->
+    <string name="text_editor_rtf_not_valid_warning">This file is not a valid RTF document. It opens as plain text.</string>
+    <!-- Placeholder text shown inside an RTF (Rich Text Format) document in the text editor, in the place of a picture whose image format the app cannot show -->
+    <string name="text_editor_rtf_image_not_supported">Image not supported</string>
+    <!-- Title for the capture option in the video player more options sheet. Tapping it saves the current video frame as an image. -->
+    <string name="video_player_more_options_snapshot_option">Capture</string>
+    <!-- Title for the subtitles option in the video player more options sheet. Tapping it opens the list of subtitle tracks for the video. -->
+    <string name="video_player_more_options_subtitle_option">Subtitles</string>
+    <!-- Batch rename: message when some items are not renamed. %1$s is the number of renamed items, already written out, for example "10 items renamed". %2$s is the number of items that are not renamed, already written out, for example "2 items failed" -->
+    <string name="batch_rename_partial_failure_message">%1$s, %2$s</string>
+    <!-- Batch rename: message after the items are renamed. It is also the first part of batch_rename_partial_failure_message. The placeholder and the quantity are the number of renamed items -->
+    <plurals name="batch_rename_success_message">
+        <item quantity="one">%1$d item renamed</item>
+        <item quantity="other">%1$d items renamed</item>
+    </plurals>
+    <!-- Batch rename: number of items that are not renamed. It is the second part of batch_rename_partial_failure_message. The placeholder and the quantity are the number of items that are not renamed -->
+    <plurals name="batch_rename_failed_count">
+        <item quantity="one">%1$d item failed</item>
+        <item quantity="other">%1$d items failed</item>
+    </plurals>
+    <!-- Overflow menu option at the top level of a zip file that takes every file out of the zip file at once. -->
+    <string name="zip_browser_action_extract_all">Extract all</string>
+    <!-- Option in the Extract all sheet that saves every file of the zip file into a folder on the device. -->
+    <string name="zip_browser_extract_all_to_device">Extract to device</string>
+    <!-- Option in the Extract all sheet that uploads every file of the zip file to a folder in the user’s Cloud drive. -->
+    <string name="zip_browser_extract_all_to_cloud_drive">Extract to Cloud drive</string>
+    <!-- Snackbar shown once extracting a whole zip file has started in the background. -->
+    <string name="zip_browser_extract_all_started">Extracting files in the background. You can leave this screen.</string>
+    <!-- Button in the dialog shown after extracting a zip file that opens the folder the files went to. -->
+    <string name="zip_browser_extract_all_view_files">View files</string>
+    <!-- Snackbar shown when no app on the device can open the folder the files of a zip file were saved to. -->
+    <string name="zip_browser_extract_all_view_files_unavailable">No app is available to open this folder. Your extracted files are saved in the folder you selected.</string>
+    <!-- Subtitle under the zip file name in the Extract all options sheet. %1$d is how many files the zip file holds and drives the plural form, %2$s is their total size including its unit (for example “13 MB”). -->
+    <plurals name="zip_browser_extract_all_sheet_subtitle">
+        <item quantity="one">%1$d item &#8226; %2$s</item>
+        <item quantity="other">%1$d items &#8226; %2$s</item>
+    </plurals>
+    <!-- Batch rename dialog: option of the mode selector that replaces text in the names -->
+    <string name="batch_rename_mode_replace_text">Replace text</string>
+    <!-- Batch rename dialog: option of the mode selector that adds text to the names -->
+    <string name="batch_rename_mode_add_text">Add text</string>
+    <!-- Batch rename dialog: label of the field with the text to find in the names -->
+    <string name="batch_rename_find_label">Find</string>
+    <!-- Batch rename dialog: label of the field with the text that replaces the found text -->
+    <string name="batch_rename_replace_with_label">Replace with</string>
+    <!-- Batch rename dialog: hint in the empty "Replace with" field. It tells the user that an empty field removes the found text from the names -->
+    <string name="batch_rename_replace_with_placeholder">Leave empty to remove</string>
+    <!-- Batch rename dialog: label of the field with the text to add to the names -->
+    <string name="batch_rename_add_text_label">Text</string>
+    <!-- Batch rename dialog: example text in the empty field with the text to add to the names -->
+    <string name="batch_rename_add_text_placeholder">Text to add</string>
+    <!-- Batch rename dialog: option that puts the text after the current name -->
+    <string name="batch_rename_position_after_name">After name</string>
+    <!-- Batch rename dialog: option that puts the text before the current name -->
+    <string name="batch_rename_position_before_name">Before name</string>
+    <!-- Batch rename dialog: label of the selector for where the text goes -->
+    <string name="batch_rename_position_label">Where</string>
+    <!-- Batch rename dialog: example of the new name of the first selected item. The placeholder is the new name -->
+    <string name="batch_rename_example">Example: %1$s</string>
+    <!-- Batch rename dialog: title. The placeholder is the number of selected files and folders -->
+    <plurals name="batch_rename_dialog_title">
+        <item quantity="one">Rename %1$d item</item>
+        <item quantity="other">Rename %1$d items</item>
+    </plurals>
+    <!-- Batch rename: text of the dialog that asks the user to confirm the rename when it changes the extension of one or more files. The quantity is the number of files whose extension changes -->
+    <plurals name="batch_rename_file_extension_change_warning">
+        <item quantity="one">This file might not open if you change its extension.</item>
+        <item quantity="other">These files might not open if you change their extensions.</item>
+    </plurals>
+    <!-- Header in the play queue of the video player, shown above the videos that have already played. -->
+    <string name="video_player_queue_previous_header">Previous</string>
+    <!-- Header in the play queue of the video player, shown above the video that is playing now. -->
+    <string name="video_player_queue_now_playing_header">Now playing</string>
+    <!-- Header in the play queue of the video player, shown above the current video while playback is paused. -->
+    <string name="video_player_queue_now_playing_paused_header">Now playing (paused)</string>
+    <!-- Header in the play queue of the video player, shown above the videos that will play after the current one. -->
+    <string name="video_player_queue_next_header">Next</string>
+    <!-- Title of the Security and privacy settings screen, and of the row on the Settings screen that opens it. The screen has the settings for the sign-in, the recovery key, the app lock, the cookies and the ads -->
+    <string name="settings_security_and_privacy_title">Security and privacy</string>
+    <!-- Title of the top bar of the play queue of the video player, shown after the user taps "Select" and before any video is selected. -->
+    <string name="video_player_queue_select_title">Select tracks</string>
+    <!-- Body of the banner on the Photos timeline shown when camera uploads keep running hours late because the system battery optimisation limits MEGA in the background. The action opens the battery optimisation list in the device settings. "Battery → Background usage limits → Sleeping apps" is the Samsung settings path; keep the arrows. -->
+    <string name="camera_uploads_battery_optimised_banner_description">Camera uploads are being delayed because your device limits MEGA in the background. Turn off battery optimisation for MEGA. On Samsung devices, also remove MEGA from Battery → Background usage limits → Sleeping apps.</string>
+    <!-- Body of the banner on the Photos timeline shown when camera uploads keep running hours late because background usage is restricted for MEGA. The action opens the MEGA app info screen in the device settings. "Battery → Background usage limits → Sleeping apps" is the Samsung settings path; keep the arrows. -->
+    <string name="camera_uploads_background_restricted_banner_description">Camera uploads are being delayed because MEGA can’t run in the background. In App info, allow background usage for MEGA. On Samsung devices, also remove MEGA from Battery → Background usage limits → Sleeping apps.</string>
+    <!-- Action of the banner on the Photos timeline that asks the user to let MEGA run in the background. Opens the device settings. -->
+    <string name="camera_uploads_background_restriction_banner_action">Open settings</string>
+    <!-- Title of the row, in the file details card of the duplicate items screen, that shows the size and last modified date of the file that is already at the destination. -->
+    <string name="name_collision_file_details_existing_file">Existing file</string>
+    <!-- Title of the row, in the file details card of the duplicate items screen, that shows the size and last modified date of the file being uploaded, copied, moved or imported. -->
+    <string name="name_collision_file_details_new_file">New file</string>
+    <!-- Title of the Files and media settings screen, and of the row on the Settings screen that opens it. The screen has the settings for the files in the cloud, for example the Rubbish bin, the file versions, the sorting and view mode of file lists and the audio files -->
+    <string name="settings_files_and_media_title">Files and media</string>
+    <!-- Title of the Data and storage settings screen, and of the row on the Settings screen that opens it. The screen has the settings for the data on this device and for the network, for example the download location, the transfer connections and the use of mobile data -->
+    <string name="settings_data_and_storage_title">Data and storage</string>
+    <!-- Title of the Appearance settings screen, and of the row on the Settings screen that opens it. The screen has the settings of the look of the app, for example the colour theme, the settings of the Home screen (the screen opened by the 'Home' icon in the bottom navigation bar) and the settings of the bottom navigation bar -->
+    <string name="settings_appearance">Appearance</string>
+    <!-- Invite contacts screen: accessibility label of the plus button next to the email or phone number field. The button adds the typed email address or phone number to the list of people to invite -->
+    <string name="invite_contacts_add_recipient_action">Add recipient</string>
+    <!-- Title of the top bar of the chat location picker when the user changes the location of a location message that was already sent. The picker shows a map where the user selects the new location. -->
+    <string name="chat_location_picker_edit_title">Edit location</string>
+    <!-- Title of the Help and feedback settings screen, and of the row on the Settings screen that opens it. The screen has the links to get help with the app and to give feedback, for example the Help Centre and Rate us -->
+    <string name="settings_help_and_feedback_title">Help and feedback</string>
+    <!-- Label for the file info screen row showing the title tag of an audio file, for example the song name stored in an MP3 file -->
+    <string name="file_info_audio_title_label">Title</string>
+    <!-- Label for the file info screen row showing the artist tag of an audio file -->
+    <string name="file_info_audio_artist_label">Artist</string>
+    <!-- Label for the file info screen row showing the album tag of an audio file -->
+    <string name="file_info_audio_album_label">Album</string>
+    <!-- The name of the Device Center Bottom Sheet item for this device. It opens the list of the folders of this device: synced folders, backed up folders, and backup folders that are not backed up any more -->
+    <string name="device_center_bottom_sheet_item_show_folders">Show folders</string>
+    <!-- Title of the row in the Legal section of the About settings screen that opens the MEGA Privacy Policy web page -->
+    <string name="settings_about_privacy_policy">Privacy Policy</string>
+    <!-- Title of the row in the Legal section of the About settings screen that opens the MEGA Cookie Policy web page -->
+    <string name="settings_about_cookie_policy">Cookie Policy</string>
+    <!-- Title of the row in the Legal section of the About settings screen that opens the MEGA Terms of Service web page -->
+    <string name="settings_about_terms_of_service">Terms of Service</string>
+    <!-- Title of the row in the Legal section of the About settings screen that opens the public source code of the app on GitHub -->
+    <string name="settings_about_code_link_title">View source code</string>
+    <!-- Subtitle of the Empty Rubbish bin row in the Rubbish bin section of the Files and media settings screen. It shows how much storage the items in the Rubbish bin use. Placeholder: the size with its unit, for example “1.2 GB” -->
+    <string name="settings_rubbish_bin_currently_using">Currently using %1$s</string>
+    <!-- Subtitle of a row of the Files and media settings screen while the app gets the value to show, for example the storage that the Rubbish bin uses -->
+    <string name="settings_value_calculating">Calculating</string>
+    <!-- Snackbar on the Change password screen when the user taps Change password before they tick the checkbox that says they understand that a lost password can cause the loss of their data. -->
+    <string name="settings_change_password_terms_not_accepted_message">You need to agree that you understand the danger of losing your password</string>
+    <!-- Snackbar shown after the user changed the password of the account on the Change password screen. -->
+    <string name="settings_change_password_success_message">Your password has been changed.</string>
 </resources>

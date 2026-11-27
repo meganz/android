@@ -2893,7 +2893,7 @@
     <string name="video_editor_crop_original">Исходное</string>
     <string name="video_editor_mute_button">Приглушить</string>
     <string name="video_editor_unmute_button">Включить звук</string>
-    <string name="video_editor_play_button">Проиграть</string>
+    <string name="video_editor_play_button">Воспроизвести</string>
     <string name="video_editor_pause_button">Пауза</string>
     <string name="video_editor_muted_badge">Приглушён</string>
     <string name="video_editor_discard_cancel_button">Продолжить редактирование</string>
@@ -3943,4 +3943,16 @@
     <string name="chat_chatroom_first_message_header_mega_info_text">MEGA защищает вашу переписку с помощью шифрования с нулевым разглашением, обеспечивая следующие гарантии безопасности:</string>
     <string name="settings_section_header_file_versions">Версии файлов</string>
     <string name="settings_section_header_storage">Хранилище</string>
+    <string name="video_player_more_options_snapshot_option">Cнимок</string>
+    <string name="video_player_more_options_subtitle_option">Субтитры</string>
+    <string name="video_player_queue_previous_header">Предыдущие</string>
+    <string name="video_player_queue_now_playing_header">Сейчас играет</string>
+    <string name="video_player_queue_now_playing_paused_header">Сейчас играет (пауза)</string>
+    <string name="video_player_queue_next_header">Далее</string>
+    <string name="video_player_queue_select_title">Выбор треков</string>
+    <string name="settings_appearance">Отображение</string>
+    <string name="settings_about_privacy_policy">Политика конфиденциальности</string>
+    <string name="settings_about_cookie_policy">Политика использования куки-файлов</string>
+    <string name="settings_about_terms_of_service">Условия использования</string>
+    <string name="settings_about_code_link_title">Исходный код</string>
 </resources>

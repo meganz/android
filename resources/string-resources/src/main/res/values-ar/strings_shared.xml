@@ -4263,4 +4263,66 @@
     <string name="zip_browser_extract_all_stopped_title">تعذّر استخراج ”%1$s“</string>
     <string name="settings_section_header_file_versions">النسخ المعدلة للملف</string>
     <string name="settings_section_header_storage">مساحة التخزين</string>
+    <string name="video_player_more_options_snapshot_option">التقاط</string>
+    <string name="video_player_more_options_subtitle_option">ملف ترجمة Subtitles</string>
+    <string name="chat_chatroom_first_message_header_mega_info_text">تحمي ميغا MEGA اتصالاتك من خلال تشفير المعرفة الصفرية مع تقديم الضمانات الأمنية التالية:</string>
+    <string name="mega_confidentiality_empty_screen">يمكن فقط للمرسل والمستلمون المقصدون قراءة كل رسالة.</string>
+    <string name="chat_chatroom_first_message_header_authenticity_info_text">الرسائل تأتي من المرسل الموضح ولم تتغير أثناء النقل.</string>
+    <string name="import_success_error">لم أستطع إضافة ملفات إلى السواقة السحابية</string>
+    <string name="file_already_exists">الملف متاح بالفعل دون اتصال بالانترنت</string>
+    <plurals name="messages_forwarded_partial_error">
+        <item quantity="zero">لم يتعذّر إرسال أي رسالة</item>
+        <item quantity="one">تعذّر إرسال %1$d رسالة</item>
+        <item quantity="two">تعذّر إرسال %1$d رسالتين</item>
+        <item quantity="few">تعذّر إرسال %1$d رسائل</item>
+        <item quantity="many">تعذّر إرسال %1$d رسالة</item>
+        <item quantity="other">تعذّر إرسال %1$d رسالة</item>
+    </plurals>
+    <plurals name="messages_forwarded_error_not_available">
+        <item quantity="zero">لم يتعذّر إعادة توجيه أي رسالة. لم يعد الملف متاحاً</item>
+        <item quantity="one">تعذّر إعادة توجيه الرسالة. لم يعد الملف متاحاً</item>
+        <item quantity="two">تعذّر إعادة توجيه الرسالتين. لم يعد الملف متاحاً</item>
+        <item quantity="few">تعذّر إعادة توجيه الرسائل. لم يعد الملف متاحاً</item>
+        <item quantity="many">تعذّر إعادة توجيه الرسائل. لم يعد الملف متاحاً</item>
+        <item quantity="other">تعذّر إعادة توجيه الرسائل. لم يعد الملف متاحاً</item>
+    </plurals>
+    <string name="zip_browser_action_extract_all">استخراج الكل</string>
+    <string name="zip_browser_extract_all_to_device">استخراج إلى الجهاز</string>
+    <plurals name="zip_browser_extract_all_sheet_subtitle">
+        <item quantity="zero">%1$d عنصر &#8226; %2$s</item>
+        <item quantity="one">%1$d عنصر &#8226; %2$s</item>
+        <item quantity="two">%1$d عنصران &#8226; %2$s</item>
+        <item quantity="few">%1$d عناصر &#8226; %2$s</item>
+        <item quantity="many">%1$d عنصر &#8226; %2$s</item>
+        <item quantity="other">%1$d عنصر &#8226; %2$s</item>
+    </plurals>
+    <string name="zip_browser_extract_all_to_cloud_drive">استخراج إلى التخزين السحابي</string>
+    <string name="zip_browser_extract_all_view_files">عرض الملفات</string>
+    <string name="zip_browser_extract_all_started">يتم استخراج الملفات في الخلفية. يمكنك مغادرة هذه الشاشة.</string>
+    <string name="zip_browser_extract_all_view_files_unavailable">لا يتوفر تطبيق لفتح هذا المجلد. تم حفظ الملفات المستخرجة في المجلد الذي حددته.</string>
+    <string name="batch_rename_add_text_label">نص</string>
+    <string name="video_player_queue_previous_header">السابق</string>
+    <string name="video_player_queue_now_playing_header">جاري الاستماع</string>
+    <string name="video_player_queue_now_playing_paused_header">جاري الاستماع (متوقف مؤقتاً)</string>
+    <string name="video_player_queue_next_header">التالي</string>
+    <string name="video_player_queue_select_title">اختر مسارات موسيقية</string>
+    <string name="zip_browser_preview_error_description">حدث خطأ أثناء تحميل العرض.</string>
+    <string name="settings_files_and_media_title">الملفات والوسائط</string>
+    <string name="settings_data_and_storage_title">البيانات والتخزين</string>
+    <string name="settings_appearance">المظهر</string>
+    <string name="zip_browser_preview_damaged_dialog_title">هذا الملف تالف</string>
+    <string name="zip_browser_preview_damaged_dialog_message">”%1$s“ تالف ولا يمكن فتحه. إذا أرسل لك شخص آخر هذا الملف المضغوط ZIP، فاطلب منه إرسال نسخة جديدة.</string>
+    <plurals name="zip_browser_preview_position">
+        <item quantity="zero">%1$d من %2$d</item>
+        <item quantity="one">%1$d من %2$d</item>
+        <item quantity="two">%1$d من %2$d</item>
+        <item quantity="few">%1$d من %2$d</item>
+        <item quantity="many">%1$d من %2$d</item>
+        <item quantity="other">%1$d من %2$d</item>
+    </plurals>
+    <string name="zip_browser_error_entry_failed_title">لا أستطيع فتح هذا الملف</string>
+    <string name="settings_about_cookie_policy">سياسة ملفات تعريف الارتباط Cookie</string>
+    <string name="settings_about_privacy_policy">سياسة الخصوصية</string>
+    <string name="settings_about_terms_of_service">شروط الخدمة</string>
+    <string name="settings_about_code_link_title">عرض الرماز المصدري</string>
 </resources>

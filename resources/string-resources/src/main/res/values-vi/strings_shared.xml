@@ -3528,4 +3528,97 @@
     <string name="switch_account_free_limit_dialog_title">Chỉ được có 1 tài&#160;khoản miễn&#160;phí trong bảng&#160;kê</string>
     <string name="settings_section_header_file_versions">Phiên bản lưu tệp tin</string>
     <string name="settings_section_header_storage">Lưu Trữ</string>
+    <string name="video_player_more_options_snapshot_option">Chụp</string>
+    <string name="video_player_more_options_subtitle_option">Tệp phụ đề</string>
+    <string name="video_player_queue_previous_header">Trước</string>
+    <string name="video_player_queue_now_playing_header">Hiện đang phát</string>
+    <string name="video_player_queue_now_playing_paused_header">Hiện đang phát (tạm dừng)</string>
+    <string name="video_player_queue_next_header">Tiếp</string>
+    <string name="zip_browser_extract_all_stopped_title">Đã không giải nén “%1$s” được</string>
+    <string name="settings_section_header_downloads">Các phiên tải&#160;xuống</string>
+    <string name="zip_browser_action_extract_all">Giải nén tất&#160;cả</string>
+    <string name="zip_browser_extract_all_to_cloud_drive">Giải nén lên Ổ&#160;Mây</string>
+    <string name="zip_browser_extract_all_to_device">Giải nén vào thiết&#160;bị</string>
+    <string name="zip_browser_extract_all_done_title">Đã giải nén \“%1$s\“</string>
+    <string name="zip_browser_extract_all_progress_title">Đang giải nén “%1$s”</string>
+    <string name="zip_browser_extract_all_started">Đang giải nén tệp tin trong nền. Bạn có thể rời khỏi trang này.</string>
+    <plurals name="zip_browser_extract_all_sheet_subtitle">
+        <item quantity="other">%1$d mục &#8226; %2$s</item>
+    </plurals>
+    <string name="settings_section_header_legal">Pháp&#160;lý</string>
+    <string name="settings_calls_system_call_integration_body">Quản&#160;lý các cuộc gọi MEGA từ màn&#160;hình khóa, thiết&#160;bị Bluetooth hoặc xe của&#160;bạn. Các thay&#160;đổi sẽ có hiệu&#160;lực khi cuộc gọi tiếp&#160;theo diễn ra.</string>
+    <string name="zip_browser_extract_all_view_files_unavailable">Không có ứng dụng nào để mở được thư&#160;mục này. Các tệp đã giải nén của&#160;bạn được lưu trong thư&#160;mục bạn đã chọn.</string>
+    <string name="batch_rename_partial_failure_message">%1$s, %2$s</string>
+    <string name="settings_section_header_support">Hỗ trợ</string>
+    <string name="batch_rename_add_text_label">Chữ</string>
+    <string name="settings_section_header_theme">Giao&#160;diện</string>
+    <string name="settings_calls_system_call_integration_title">Dùng điều&#160;khiển của hệ&#160;thống để gọi</string>
+    <string name="settings_section_header_version">Phiên bản</string>
+    <string name="zip_browser_extract_all_view_files">Xem tệp&#160;tin</string>
+    <string name="zip_browser_extract_all_reason_not_saved">Đã không lưu %1$s được.</string>
+    <string name="zip_browser_extract_all_reason_other">%1$s đã không giải nén được.</string>
+    <plurals name="zip_browser_extract_all_progress_device">
+        <item quantity="other">%1$d / %2$d mục &#8226; Đang lưu vào thiết&#160;bị</item>
+    </plurals>
+    <plurals name="zip_browser_extract_all_progress_cloud_drive">
+        <item quantity="other">%1$d / %2$d mục &#8226; Đang lưu vào Ổ&#160;Mây</item>
+    </plurals>
+    <string name="text_editor_rtf_not_valid_warning">Tệp này không&#160;phải là tài&#160;liệu RTF hợp&#160;lệ. Tệp sẽ mở dưới dạng văn&#160;bản đơn&#160;thuần.</string>
+    <string name="settings_section_header_account">Tài khoản</string>
+    <string name="batch_rename_mode_add_text">Thêm chữ vào tên</string>
+    <string name="batch_rename_position_label">Vào</string>
+    <string name="batch_rename_position_after_name">Sau tên</string>
+    <string name="zip_browser_extract_all_failed_names_two">“%1$s” và “%2$s”</string>
+    <string name="batch_rename_position_before_name">Trước tên</string>
+    <plurals name="zip_browser_extract_all_failed_names_more">
+        <item quantity="other">“%1$s”, “%2$s” và %3$d mục nữa</item>
+    </plurals>
+    <string name="settings_section_header_app_lock">Khóa ứng dụng</string>
+    <string name="settings_section_header_cookies_and_ads">Cookies và quảng&#160;cáo</string>
+    <string name="batch_rename_example">Ví&#160;dụ: %1$s</string>
+    <string name="batch_rename_find_label">Tìm</string>
+    <plurals name="batch_rename_success_message">
+        <item quantity="other">%1$d mục đã đổi tên</item>
+    </plurals>
+    <string name="zip_browser_extract_all_reason_damaged">%1$s có&#160;thể bị hỏng.</string>
+    <string name="zip_browser_extract_all_failed_names_one">“%1$s”</string>
+    <plurals name="batch_rename_dialog_title">
+        <item quantity="other">Đổi tên %1$d mục</item>
+    </plurals>
+    <string name="batch_rename_replace_with_label">Đổi thành</string>
+    <string name="settings_section_header_sign_in">Đăng&#160;nhập</string>
+    <string name="batch_rename_add_text_placeholder">Chữ cần thêm</string>
+    <string name="settings_section_header_general">Chung</string>
+    <plurals name="zip_browser_extract_all_reason_password">
+        <item quantity="other">%1$s được bảo&#160;vệ bằng mật&#160;khẩu.</item>
+    </plurals>
+    <plurals name="batch_rename_failed_count">
+        <item quantity="other">%1$d mục bị thất bại</item>
+    </plurals>
+    <plurals name="zip_browser_extract_all_done_cloud_drive">
+        <item quantity="other">%1$d mục đang được tải lên Ổ&#160;Mây</item>
+    </plurals>
+    <plurals name="zip_browser_extract_all_done_device">
+        <item quantity="other">%1$d mục đã được lưu vào thiết bị của bạn</item>
+    </plurals>
+    <plurals name="zip_browser_extract_all_failed_title">
+        <item quantity="other">%1$d mục đã chưa giải nén được</item>
+    </plurals>
+    <string name="batch_rename_replace_with_placeholder">Để trống để loại bỏ</string>
+    <string name="video_player_queue_select_title">Chọn âm thanh</string>
+    <string name="settings_appearance">Giao Diện</string>
+    <string name="settings_security_and_privacy_title">Bảo&#160;mật và riêng&#160;tư</string>
+    <string name="settings_data_and_storage_title">Dữ&#160;liệu và lưu trữ</string>
+    <string name="name_collision_file_details_existing_file">Tệp&#160;tin hiện&#160;có</string>
+    <string name="settings_section_header_home_and_navigation">Trang&#160;đầu và khay điều&#160;hướng</string>
+    <string name="text_editor_rtf_image_not_supported">Dạng ảnh không được hỗ&#160;trợ</string>
+    <string name="name_collision_file_details_new_file">Tệp mới</string>
+    <string name="camera_uploads_background_restriction_banner_action">Mở cài&#160;đặt</string>
+    <string name="zip_browser_extract_all_stopped_unreadable">Không đọc tệp ZIP này được.</string>
+    <string name="settings_about_privacy_policy">Chính&#160;Sách Quyền Riêng&#160;Tư</string>
+    <string name="settings_about_cookie_policy">Chính Sách Cookie</string>
+    <string name="settings_about_terms_of_service">Điều&#160;Khoản Dịch&#160;Vụ</string>
+    <string name="settings_about_code_link_title">Xem mã nguồn</string>
+    <string name="camera_uploads_battery_optimised_banner_description">Đăng&#160;tải camêra đang bị chậm&#160;trễ vì thiết&#160;bị của&#160;bạn giới&#160;hạn MEGA trong&#160;nền. Hãy tắt tối&#160;ưu hoá pin đối với MEGA. Với Samsung, bỏ MEGA ra khỏi Pin → Giới&#160;hạn sử&#160;dụng dưới&#160;nền → Ứng&#160;dụng nghỉ.</string>
+    <string name="camera_uploads_background_restricted_banner_description">Đăng&#160;tải camêra đang bị chậm&#160;trễ vì MEGA không chạy được trong&#160;nền. Đi tới Thông&#160;tin ứng&#160;dụng, và cho phép MEGA sử&#160;dụng trong&#160;nền. Với Samsung, bỏ MEGA ra khỏi Pin → Giới&#160;hạn sử&#160;dụng dưới&#160;nền → Ứng&#160;dụng nghỉ.</string>
 </resources>

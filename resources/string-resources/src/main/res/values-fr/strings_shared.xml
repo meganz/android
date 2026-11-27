@@ -3809,7 +3809,7 @@
     </plurals>
     <string name="zip_browser_preview_error_description">Un problème est survenu lors du chargement de cet aperçu.</string>
     <string name="zip_browser_preview_damaged_dialog_title">Ce fichier est endommagé</string>
-    <string name="zip_browser_preview_damaged_dialog_message">«&#160;%1$s&#160;» est endommagé et ne peut pas être ouvert. Si quelqu\’un d\’autre vous a envoyé ce fichier zip, demandez-lui d\’en envoyer une nouvelle copie.</string>
+    <string name="zip_browser_preview_damaged_dialog_message">« %1$s » est endommagé et ne peut pas être ouvert. Si quelqu\’un d\’autre vous a envoyé ce fichier zip, demandez-lui d\’en envoyer une nouvelle copie.</string>
     <string name="zip_browser_preparing_preview">Préparation de l’aperçu</string>
     <plurals name="zip_browser_preview_position">
         <item quantity="one">%1$d sur %2$d</item>
@@ -3896,4 +3896,29 @@
     <string name="zip_browser_extract_all_stopped_title">Impossible d\’extraire «&#160;%1$s&#160;»</string>
     <string name="settings_section_header_file_versions">Versions de fichiers</string>
     <string name="settings_section_header_storage">Espace de stockage</string>
+    <string name="video_player_more_options_snapshot_option">Prendre une photo</string>
+    <string name="video_player_more_options_subtitle_option">Sous-titres</string>
+    <string name="batch_rename_partial_failure_message">%1$s, %2$s</string>
+    <string name="zip_browser_action_extract_all">Tout extraire</string>
+    <string name="zip_browser_extract_all_to_device">Extraire vers l\’appareil</string>
+    <plurals name="zip_browser_extract_all_sheet_subtitle">
+        <item quantity="one">%1$d élément &#8226; %2$s</item>
+        <item quantity="many">%1$d éléments &#8226; %2$s</item>
+        <item quantity="other">%1$d éléments &#8226; %2$s</item>
+    </plurals>
+    <string name="zip_browser_extract_all_to_cloud_drive">Extraire vers le Disque Cloud</string>
+    <string name="zip_browser_extract_all_view_files">Voir les fichiers</string>
+    <string name="zip_browser_extract_all_started">Extraction des fichiers en arrière-plan. Vous pouvez quitter cet écran.</string>
+    <string name="zip_browser_extract_all_view_files_unavailable">Aucune app n\’est disponible pour ouvrir ce dossier. Vos fichiers extraits sont enregistrés dans le dossier que vous avez sélectionné.</string>
+    <string name="batch_rename_add_text_label">Texte</string>
+    <string name="video_player_queue_previous_header">Précédent</string>
+    <string name="video_player_queue_now_playing_header">Lecture en cours</string>
+    <string name="video_player_queue_now_playing_paused_header">Lecture en cours (en pause)</string>
+    <string name="video_player_queue_next_header">Suivant</string>
+    <string name="video_player_queue_select_title">Sélectionner des pièces</string>
+    <string name="settings_appearance">Apparence</string>
+    <string name="settings_about_terms_of_service">Conditions d\’utilisation</string>
+    <string name="settings_about_code_link_title">Visualiser le code source</string>
+    <string name="settings_about_privacy_policy">Politique de confidentialité</string>
+    <string name="settings_about_cookie_policy">Politique d’utilisation des Témoins</string>
 </resources>

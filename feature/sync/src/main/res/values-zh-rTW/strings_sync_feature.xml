@@ -71,7 +71,7 @@
     <!-- Sync Run -->
     <string name="sync_card_run_sync">恢復</string>
     <!-- Sync dialog for sync over Wi-Fi or mobile data -->
-    <string name="sync_dialog_message_wifi_or_mobile_data">Wi-Fi或行動網路</string>
+    <string name="sync_dialog_message_wifi_or_mobile_data">Wi-Fi或行動數據連線</string>
     <!-- Sync dialog for sync only over Wi-Fi -->
     <string name="sync_dialog_message_wifi_only">只在WiFi連線</string>
     <!-- Sync empty state message -->

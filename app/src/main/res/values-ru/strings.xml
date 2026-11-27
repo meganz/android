@@ -65,7 +65,7 @@
     <!-- Select country page title -->
     <string name="action_search_country">Выберите регион</string>
     <!-- Alternative text or description text for the “Play” button -->
-    <string name="action_play">Проиграть</string>
+    <string name="action_play">Воспроизвести</string>
     <!-- Search button -->
     <string name="action_pause">Пауза</string>
     <!-- Menu item -->
