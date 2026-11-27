@@ -12,6 +12,7 @@ import de.palm.composestateevents.consumed
 import de.palm.composestateevents.triggered
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.channels.Channel
@@ -29,6 +30,7 @@ import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import mega.privacy.android.core.coroutine.asUiStateFlow
 import mega.privacy.android.domain.entity.ImageFileTypeInfo
 import mega.privacy.android.domain.entity.SortOrder
@@ -44,6 +46,7 @@ import mega.privacy.android.domain.entity.zipbrowser.ZipArchiveException
 import mega.privacy.android.domain.entity.zipbrowser.ZipArchiveIndex
 import mega.privacy.android.domain.entity.zipbrowser.ZipBatchExtractionState
 import mega.privacy.android.domain.entity.zipbrowser.ZipBatchPasswordRequest
+import mega.privacy.android.domain.qualifier.DefaultDispatcher
 import mega.privacy.android.domain.usecase.SetCloudSortOrder
 import mega.privacy.android.domain.usecase.file.GetDocumentEntityUseCase
 import mega.privacy.android.domain.usecase.folderpreference.MonitorFolderSortOrderUseCase
@@ -117,6 +120,7 @@ internal class ZipBrowserViewModel @AssistedInject constructor(
     private val clearUnusedZipStagingFoldersUseCase: ClearUnusedZipStagingFoldersUseCase,
     private val zipArchivePasswords: ZipArchivePasswords,
     private val zipEntryPreviewSiblings: ZipEntryPreviewSiblings,
+    @DefaultDispatcher private val defaultDispatcher: CoroutineDispatcher,
     @Assisted private val args: Args,
 ) : ViewModel() {
 
@@ -802,8 +806,14 @@ internal class ZipBrowserViewModel @AssistedInject constructor(
             when {
                 indexResult == null -> ZipBrowserListState.Loading(title)
                 indexResult.isFailure -> indexResult.exceptionOrNull().toErrorState()
+                // `buildData` visits every entry of the archive, which is slow for a large archive.
+                // Only `buildData` runs on `defaultDispatcher`, because `archiveIndex()` and
+                // `displayPreferences()` write `index`, `viewType` and `sortOrder`, and the
+                // `ZipBrowserAction` handlers read those fields on the main thread.
                 else -> runCatching {
-                    buildData(indexResult.getOrThrow(), currentViewType, currentOrder)
+                    withContext(defaultDispatcher) {
+                        buildData(indexResult.getOrThrow(), currentViewType, currentOrder)
+                    }
                 }
                     .rethrowCancellation()
                     .getOrElse { throwable ->

@@ -6,11 +6,15 @@ import com.google.common.truth.Truth.assertThat
 import de.palm.composestateevents.StateEventWithContentTriggered
 import de.palm.composestateevents.consumed
 import de.palm.composestateevents.triggered
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.test.StandardTestDispatcher
+import kotlinx.coroutines.test.TestCoroutineScheduler
+import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.runTest
 import mega.privacy.android.core.test.extension.CoroutineMainDispatcherExtension
 import mega.privacy.android.domain.entity.SortOrder
@@ -214,6 +218,21 @@ class ZipBrowserViewModelTest {
                     .containsExactly("folder", "a.txt", "b.txt").inOrder()
             }
         }
+
+    @Test
+    fun `test that uiState builds the listing on the default dispatcher`() = runTest {
+        stubIndex(entry(0, "a.txt"))
+        val defaultDispatcher = StandardTestDispatcher(TestCoroutineScheduler())
+
+        createViewModel(defaultDispatcher = defaultDispatcher).uiState.test {
+            assertThat(awaitItem().listState).isInstanceOf(ZipBrowserListState.Loading::class.java)
+            expectNoEvents()
+
+            defaultDispatcher.scheduler.advanceUntilIdle()
+
+            assertThat(awaitData().items.map { it.node.name }).containsExactly("a.txt")
+        }
+    }
 
     @Test
     fun `test that uiState is Error with RemoteReadFailed when part of the archive cannot be read`() =
@@ -1675,7 +1694,10 @@ class ZipBrowserViewModelTest {
             .invoke(viewModel)
     }
 
-    private fun createViewModel(entryPath: String? = null) = ZipBrowserViewModel(
+    private fun createViewModel(
+        entryPath: String? = null,
+        defaultDispatcher: CoroutineDispatcher = UnconfinedTestDispatcher(),
+    ) = ZipBrowserViewModel(
         getZipArchiveIndexUseCase = getZipArchiveIndexUseCase,
         zipEntryNodeMapper = zipEntryNodeMapper,
         nodeViewItemMapper = nodeViewItemMapper,
@@ -1700,6 +1722,7 @@ class ZipBrowserViewModelTest {
         clearUnusedZipStagingFoldersUseCase = clearUnusedZipStagingFoldersUseCase,
         zipArchivePasswords = zipArchivePasswords,
         zipEntryPreviewSiblings = zipEntryPreviewSiblings,
+        defaultDispatcher = defaultDispatcher,
         args = ZipBrowserViewModel.Args(
             archivePath = ARCHIVE,
             entryPath = entryPath,
