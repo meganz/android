@@ -580,6 +580,7 @@ class PdfViewerScreenTest {
         composeTestRule
             .onNode(hasSetTextAction())
             .performTextInput("a")
+        composeTestRule.waitForIdle()
 
         verify(onPasswordInputChanged).invoke()
     }

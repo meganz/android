@@ -1,23 +1,22 @@
 package mega.privacy.android.shared.nodes.dialog.newfolder
 
+import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
-import androidx.compose.ui.text.input.TextFieldValue
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import de.palm.composestateevents.EventEffect
 import mega.android.core.ui.components.dialogs.BasicInputDialog
+import mega.privacy.android.core.sharedcomponents.text.TextChangeEffect
 import mega.privacy.android.domain.entity.node.NodeId
 import mega.privacy.android.domain.exception.DotNameException
 import mega.privacy.android.domain.exception.DoubleDotNameException
@@ -45,18 +44,10 @@ fun NewFolderNodeDialog(
 ) {
     val resources = LocalResources.current
     val dialogState by viewModel.uiState.collectAsStateWithLifecycle()
-    // Saves the input across configuration changes
-    var folderName by rememberSaveable(
-        stateSaver = TextFieldValue.Saver
-    ) {
-        mutableStateOf(
-            TextFieldValue(
-                "",
-                TextRange(0)
-            )
-        )
-    }
+    val state = rememberTextFieldState()
     var errorMessage by remember { mutableStateOf<String?>(null) }
+
+    TextChangeEffect(state) { errorMessage = null }
 
     EventEffect(
         event = dialogState.folderCreatedEvent,
@@ -93,16 +84,12 @@ fun NewFolderNodeDialog(
         title = stringResource(id = sharedR.string.general_new_folder),
         modifier = modifier.testTag(NEW_FOLDER_NODE_DIALOG_TAG),
         inputLabel = stringResource(id = sharedR.string.create_new_folder_dialog_hint_text),
-        inputValue = folderName,
-        onValueChange = { newValue ->
-            folderName = newValue
-            errorMessage = null
-        },
+        state = state,
         errorText = errorMessage,
         positiveButtonText = stringResource(id = sharedR.string.general_create_label),
         onPositiveButtonClicked = {
             viewModel.createFolder(
-                folderName = folderName.text,
+                folderName = state.text.toString(),
                 parentNodeId = parentNode,
             )
         },

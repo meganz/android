@@ -93,10 +93,12 @@ class NewTextFileNodeDialogTest {
         }
 
         composeTestRule.onNodeWithTag(NEW_TEXT_FILE_RICH_TEXT_CHECKBOX_TAG).performClick()
+        composeTestRule.waitForIdle()
         assertThat(fileNames.last()).isEqualTo(".md")
         composeTestRule.onNodeWithTag(NEW_TEXT_FILE_RICH_TEXT_CHECKBOX_TAG).assertIsOn()
 
         composeTestRule.onNodeWithTag(NEW_TEXT_FILE_RICH_TEXT_CHECKBOX_TAG).performClick()
+        composeTestRule.waitForIdle()
         assertThat(fileNames.last()).isEqualTo(".txt")
         composeTestRule.onNodeWithTag(NEW_TEXT_FILE_RICH_TEXT_CHECKBOX_TAG).assertIsOff()
     }

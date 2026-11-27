@@ -1,15 +1,11 @@
 package mega.privacy.android.feature.contact.info.view.dialog
 
+import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.TextRange
-import androidx.compose.ui.text.input.TextFieldValue
 import mega.android.core.ui.components.dialogs.BasicInputDialog
 import mega.android.core.ui.components.dialogs.MegaDialogProperties
 import mega.android.core.ui.preview.CombinedThemePreviews
@@ -38,14 +34,10 @@ internal fun NicknameDialog(
     onDismiss: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    var input by rememberSaveable(stateSaver = TextFieldValue.Saver) {
-        mutableStateOf(
-            TextFieldValue(
-                text = nickname.orEmpty(),
-                selection = TextRange(0, nickname.orEmpty().length),
-            )
-        )
-    }
+    val state = rememberTextFieldState(
+        initialText = nickname.orEmpty(),
+        initialSelection = TextRange(0, nickname.orEmpty().length),
+    )
     val isEditing = nickname != null
     BasicInputDialog(
         modifier = modifier.testTag(NICKNAME_DIALOG_TAG),
@@ -56,11 +48,10 @@ internal fun NicknameDialog(
                 sharedR.string.contact_info_set_nickname
             }
         ),
-        inputValue = input,
-        onValueChange = { input = it },
+        state = state,
         placeholder = stringResource(sharedR.string.contact_info_nickname_dialog_hint),
         positiveButtonText = stringResource(sharedR.string.contact_info_nickname_dialog_set_button),
-        onPositiveButtonClicked = { onConfirm(input.text) },
+        onPositiveButtonClicked = { onConfirm(state.text.toString()) },
         negativeButtonText = stringResource(
             if (isEditing) {
                 sharedR.string.general_remove
@@ -70,7 +61,7 @@ internal fun NicknameDialog(
         ),
         onNegativeButtonClicked = if (isEditing) onRemove else onDismiss,
         dialogProperties = MegaDialogProperties.default.copy(
-            isPositiveButtonEnabled = input.text.isNotBlank(),
+            isPositiveButtonEnabled = state.text.isNotBlank(),
         ),
         onDismiss = onDismiss,
     )

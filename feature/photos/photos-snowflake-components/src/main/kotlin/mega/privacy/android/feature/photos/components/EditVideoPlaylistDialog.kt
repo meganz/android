@@ -1,16 +1,14 @@
 package mega.privacy.android.feature.photos.components
 
+import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.input.KeyboardCapitalization
-import androidx.compose.ui.text.input.TextFieldValue
 import mega.android.core.ui.components.dialogs.BasicInputDialog
+import mega.privacy.android.core.sharedcomponents.text.TextChangeEffect
 import mega.privacy.android.shared.resources.R as sharedR
 
 @Composable
@@ -26,37 +24,30 @@ fun EditVideoPlaylistDialog(
     inputPlaceHolderText: () -> String = { "" },
     errorText: String? = null,
 ) {
-    var playlistInput by rememberSaveable(
+    val state = rememberSaveable(
         inputs = arrayOf(initialInputText),
-        stateSaver = TextFieldValue.Saver
+        saver = TextFieldState.Saver,
     ) {
-        mutableStateOf(
-            value = TextFieldValue(
-                initialInputText,
-                TextRange(0, initialInputText.length)
-            )
-        )
+        TextFieldState(initialInputText, TextRange(0, initialInputText.length))
     }
+    TextChangeEffect(state) { resetErrorMessage() }
+
     BasicInputDialog(
         modifier = modifier,
         title = title,
         positiveButtonText = positiveButtonText,
         negativeButtonText = stringResource(id = sharedR.string.general_dialog_cancel_button),
-        inputValue = playlistInput,
+        state = state,
         placeholder = inputPlaceHolderText(),
         onPositiveButtonClicked = {
             resetErrorMessage()
-            val finalTitle = playlistInput.text.trim().ifBlank { inputPlaceHolderText().trim() }
+            val finalTitle = state.text.toString().trim().ifBlank { inputPlaceHolderText().trim() }
             onConfirm(handle, finalTitle)
 
         },
         onNegativeButtonClicked = {
             resetErrorMessage()
             onDismiss()
-        },
-        onValueChange = {
-            resetErrorMessage()
-            playlistInput = it
         },
         onDismiss = {
             resetErrorMessage()

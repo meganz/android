@@ -19,6 +19,7 @@ dependencies {
     preBuiltSdkDependency(rootProject.extra)
 
     implementation(project(":core:formatter"))
+    implementation(project(":core:ui-components:shared-components"))
     lintChecks(project(":lint"))
 
     implementation(project(":core:navigation-contract"))

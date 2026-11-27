@@ -1,18 +1,16 @@
 package mega.privacy.android.core.sharedcomponents.dialog
 
+import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.input.KeyboardCapitalization
-import androidx.compose.ui.text.input.TextFieldValue
 import mega.android.core.ui.components.dialogs.BasicInputDialog
 import mega.android.core.ui.preview.CombinedThemePreviews
 import mega.android.core.ui.theme.AndroidThemeForPreviews
+import mega.privacy.android.core.sharedcomponents.text.TextChangeEffect
 import mega.privacy.android.shared.resources.R as sharedResR
 
 /**
@@ -30,37 +28,26 @@ fun EnterAlbumNameDialog(
     errorText: String? = null,
     defaultSuggestion: () -> String = { "" },
 ) {
-    // Saves the input across configuration changes
-    var albumName by rememberSaveable(
-        inputs = arrayOf(name),
-        stateSaver = TextFieldValue.Saver
-    ) {
-        mutableStateOf(
-            TextFieldValue(
-                name,
-                TextRange(name.length)
-            )
-        )
+    val state = rememberSaveable(name, saver = TextFieldState.Saver) {
+        TextFieldState(name, TextRange(name.length))
     }
+
+    TextChangeEffect(state) { resetErrorMessage() }
 
     BasicInputDialog(
         modifier = modifier,
         title = stringResource(sharedResR.string.media_add_new_album_dialog_title),
         positiveButtonText = positiveButtonText,
         negativeButtonText = stringResource(sharedResR.string.general_dialog_cancel_button),
-        inputValue = albumName,
+        state = state,
         onPositiveButtonClicked = {
             resetErrorMessage()
-            val finalName = albumName.text.trim().ifBlank { defaultSuggestion().trim() }
+            val finalName = state.text.toString().trim().ifBlank { defaultSuggestion().trim() }
             onConfirm(finalName)
         },
         onNegativeButtonClicked = {
             resetErrorMessage()
             onDismiss()
-        },
-        onValueChange = {
-            resetErrorMessage()
-            albumName = it
         },
         onDismiss = {
             resetErrorMessage()

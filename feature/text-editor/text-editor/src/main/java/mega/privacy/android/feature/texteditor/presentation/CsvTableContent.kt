@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.lazy.LazyListState
+import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -254,13 +255,12 @@ private fun CsvRenameColumnDialog(
     onRename: (String) -> Unit,
     onDismiss: () -> Unit,
 ) {
-    var text by rememberSaveable { mutableStateOf(name) }
+    val state = rememberTextFieldState(initialText = name)
     BasicInputDialog(
         title = CsvColumnNameTitle,
-        inputValue = text,
-        onValueChange = { text = it },
+        state = state,
         positiveButtonText = stringResource(sharedR.string.general_action_save),
-        onPositiveButtonClicked = { onRename(text) },
+        onPositiveButtonClicked = { onRename(state.text.toString()) },
         negativeButtonText = stringResource(sharedR.string.general_dialog_cancel_button),
         onNegativeButtonClicked = onDismiss,
         capitalization = KeyboardCapitalization.Sentences,

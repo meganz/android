@@ -1,10 +1,8 @@
 package mega.privacy.android.feature.sync.ui.renamebackup.model
 
+import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
@@ -14,6 +12,7 @@ import de.palm.composestateevents.EventEffect
 import mega.android.core.ui.components.dialogs.BasicInputDialog
 import mega.android.core.ui.preview.CombinedThemePreviews
 import mega.android.core.ui.theme.AndroidThemeForPreviews
+import mega.privacy.android.core.sharedcomponents.text.TextChangeEffect
 import mega.privacy.android.shared.resources.R as sharedR
 
 @Composable
@@ -57,17 +56,14 @@ internal fun RenameAndCreateBackupDialogBody(
     onDismiss: () -> Unit,
     onInputChange: () -> Unit,
 ) {
-    var backupInput by rememberSaveable { mutableStateOf(backupName) }
+    val state = rememberTextFieldState(initialText = backupName)
+    TextChangeEffect(state) { onInputChange() }
 
     BasicInputDialog(
         modifier = Modifier.testTag(RENAME_AND_CREATE_BACKUP_DIALOG_TAG),
         title = stringResource(sharedR.string.sync_rename_and_create_backup_dialog_title),
         description = stringResource(sharedR.string.sync_rename_and_create_backup_dialog_text),
-        inputValue = backupInput,
-        onValueChange = {
-            backupInput = it
-            onInputChange()
-        },
+        state = state,
         placeholder = stringResource(sharedR.string.sync_rename_and_create_backup_dialog_hint_text),
         errorText = uiState.errorMessage?.let { nonNullErrorMessage ->
             if (nonNullErrorMessage == sharedR.string.general_invalid_characters_defined) {
@@ -80,7 +76,7 @@ internal fun RenameAndCreateBackupDialogBody(
             }
         },
         positiveButtonText = stringResource(sharedR.string.context_rename),
-        onPositiveButtonClicked = { onConfirm(backupInput) },
+        onPositiveButtonClicked = { onConfirm(state.text.toString()) },
         negativeButtonText = stringResource(sharedR.string.general_dialog_cancel_button),
         onNegativeButtonClicked = onDismiss,
         onDismiss = onDismiss,

@@ -27,6 +27,7 @@ dependencies {
     implementation(project(":core:navigation-contract"))
     implementation(project(":core:coroutine"))
     implementation(project(":core:ui-components:node-components"))
+    implementation(project(":core:ui-components:shared-components"))
     implementation(project(":core:feature-flags"))
     implementation(project(":core:transfers"))
     testImplementation(project(":core-test"))

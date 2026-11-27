@@ -1,11 +1,8 @@
 package mega.privacy.android.feature.zipbrowser.presentation.preview.view
 
 import android.view.View
+import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.node.ModifierNodeElement
 import androidx.compose.ui.node.requireView
@@ -27,7 +24,7 @@ internal fun ZipPasswordDialog(
     modifier: Modifier = Modifier,
     isPasswordIncorrect: Boolean = false,
 ) {
-    var password by rememberSaveable { mutableStateOf("") }
+    val state = rememberTextFieldState()
 
     PasswordInputDialog(
         modifier = modifier
@@ -36,12 +33,11 @@ internal fun ZipPasswordDialog(
         title = stringResource(sharedR.string.zip_browser_password_dialog_title),
         description = stringResource(sharedR.string.zip_browser_password_dialog_message),
         positiveButtonText = stringResource(sharedR.string.general_ok_only),
-        onPositiveButtonClicked = { onPasswordEntered(password.toCharArray()) },
+        onPositiveButtonClicked = { onPasswordEntered(state.text.toString().toCharArray()) },
         negativeButtonText = stringResource(sharedR.string.general_dialog_cancel_button),
         onNegativeButtonClicked = onDismiss,
         onDismiss = onDismiss,
-        inputValue = password,
-        onValueChange = { password = it },
+        state = state,
         errorText = stringResource(sharedR.string.zip_browser_password_dialog_error_incorrect)
             .takeIf { isPasswordIncorrect },
     )

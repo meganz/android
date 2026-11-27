@@ -14,14 +14,12 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.wrapContentSize
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -30,8 +28,6 @@ import androidx.compose.ui.graphics.vector.rememberVectorPainter
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.TextRange
-import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
@@ -63,6 +59,7 @@ import mega.android.core.ui.theme.AppTheme
 import mega.android.core.ui.theme.values.IconColor
 import mega.android.core.ui.theme.values.TextColor
 import mega.privacy.android.analytics.Analytics
+import mega.privacy.android.core.sharedcomponents.text.TextChangeEffect
 import mega.privacy.android.domain.entity.StorageState
 import mega.privacy.android.domain.entity.photos.Album
 import mega.privacy.android.domain.entity.transfer.event.TransferTriggerEvent
@@ -445,9 +442,7 @@ private fun InputDecryptionKeyDialog(
     onDecrypt: (String) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    var inputText by rememberSaveable(stateSaver = TextFieldValue.Saver) {
-        mutableStateOf(TextFieldValue("", TextRange(0)))
-    }
+    val state = rememberTextFieldState()
 
     LaunchedEffect(Unit) {
         Analytics.tracker.trackEvent(AlbumImportInputDecryptionKeyDialogEvent)
@@ -457,14 +452,13 @@ private fun InputDecryptionKeyDialog(
         modifier = modifier,
         dialogProperties = MegaDialogProperties.default.copy(
             dismissOnBackPress = false,
-            isPositiveButtonEnabled = inputText.text.isNotBlank()
+            isPositiveButtonEnabled = state.text.isNotBlank()
         ),
         onDismiss = onDismiss,
         title = stringResource(id = sharedR.string.album_import_input_decryption_key_dialog_title),
-        inputValue = inputText,
-        onValueChange = { inputText = it },
+        state = state,
         positiveButtonText = stringResource(id = sharedResR.string.general_decrypt),
-        onPositiveButtonClicked = { onDecrypt(inputText.text.trim()) },
+        onPositiveButtonClicked = { onDecrypt(state.text.toString().trim()) },
         negativeButtonText = stringResource(id = sharedR.string.general_dialog_cancel_button),
         onNegativeButtonClicked = onDismiss
     )
@@ -479,15 +473,14 @@ private fun RenameAlbumDialog(
     onRename: (String) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    var inputText by rememberSaveable(stateSaver = TextFieldValue.Saver) {
-        mutableStateOf(TextFieldValue("", TextRange(0)))
-    }
+    val state = rememberTextFieldState()
+    TextChangeEffect(state) { onClearErrorMessage() }
 
     BasicInputDialog(
         modifier = modifier,
         dialogProperties = MegaDialogProperties.default.copy(
             dismissOnBackPress = true,
-            isPositiveButtonEnabled = inputText.text.isNotBlank()
+            isPositiveButtonEnabled = state.text.isNotBlank()
         ),
         onDismiss = onDismiss,
         title = stringResource(id = sharedR.string.album_import_rename_album_dialog_title),
@@ -495,14 +488,10 @@ private fun RenameAlbumDialog(
             id = sharedR.string.album_import_rename_album_dialog_description,
             album?.title.orEmpty(),
         ),
-        inputValue = inputText,
-        onValueChange = {
-            onClearErrorMessage()
-            inputText = it
-        },
+        state = state,
         errorText = errorMessage,
         positiveButtonText = stringResource(id = sharedR.string.context_rename),
-        onPositiveButtonClicked = { onRename(inputText.text.trim()) },
+        onPositiveButtonClicked = { onRename(state.text.toString().trim()) },
         negativeButtonText = stringResource(id = sharedR.string.general_dialog_cancel_button),
         onNegativeButtonClicked = onDismiss
     )

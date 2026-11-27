@@ -1,5 +1,6 @@
 package mega.privacy.android.feature.clouddrive.presentation.shares.links
 
+import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -14,6 +15,7 @@ import de.palm.composestateevents.EventEffect
 import mega.android.core.ui.components.dialogs.PasswordInputDialog
 import mega.android.core.ui.preview.CombinedThemePreviews
 import mega.android.core.ui.theme.AndroidThemeForPreviews
+import mega.privacy.android.core.sharedcomponents.text.TextChangeEffect
 import mega.privacy.android.shared.resources.R as sharedR
 
 /**
@@ -64,6 +66,11 @@ internal fun OpenPasswordLinkDialog(
     onDismiss: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    // Not saveable, because the caller does not keep the password across a configuration change.
+    val state = remember { TextFieldState(password) }
+
+    TextChangeEffect(state) { onValueChanged(it) }
+
     PasswordInputDialog(
         modifier = modifier.testTag(OPEN_PASSWORD_TAG),
         title = stringResource(sharedR.string.pdf_viewer_dialog_title_enter_password),
@@ -74,8 +81,7 @@ internal fun OpenPasswordLinkDialog(
         errorText = errorText,
         onNegativeButtonClicked = onDismiss,
         onDismiss = onDismiss,
-        inputValue = password,
-        onValueChange = onValueChanged
+        state = state,
     )
 }
 

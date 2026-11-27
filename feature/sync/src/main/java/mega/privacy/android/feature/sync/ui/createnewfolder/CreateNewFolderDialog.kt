@@ -1,10 +1,8 @@
 package mega.privacy.android.feature.sync.ui.createnewfolder
 
+import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
@@ -13,11 +11,12 @@ import androidx.compose.ui.tooling.preview.PreviewParameterProvider
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import de.palm.composestateevents.EventEffect
-import mega.privacy.android.domain.entity.node.Node
-import mega.privacy.android.feature.sync.ui.createnewfolder.model.CreateNewFolderState
 import mega.android.core.ui.components.dialogs.BasicInputDialog
 import mega.android.core.ui.preview.CombinedThemePreviews
 import mega.android.core.ui.theme.AndroidThemeForPreviews
+import mega.privacy.android.core.sharedcomponents.text.TextChangeEffect
+import mega.privacy.android.domain.entity.node.Node
+import mega.privacy.android.feature.sync.ui.createnewfolder.model.CreateNewFolderState
 import mega.privacy.android.shared.resources.R as sharedR
 
 @Composable
@@ -57,16 +56,13 @@ internal fun CreateNewFolderDialogBody(
     onCancel: () -> Unit,
     onInputChange: (String) -> Unit = {},
 ) {
-    var folderName by rememberSaveable { mutableStateOf("") }
+    val state = rememberTextFieldState()
+    TextChangeEffect(state) { onInputChange(it) }
 
     BasicInputDialog(
         modifier = Modifier.testTag(TEST_TAG_CREATE_NEW_FOLDER_DIALOG),
         title = stringResource(sharedR.string.general_new_folder),
-        inputValue = folderName,
-        onValueChange = {
-            folderName = it
-            onInputChange(it)
-        },
+        state = state,
         placeholder = stringResource(sharedR.string.create_new_folder_dialog_hint_text),
         errorText = uiState.errorMessage?.let { nonNullErrorMessage ->
             if (nonNullErrorMessage == sharedR.string.general_invalid_characters_defined) {
@@ -79,7 +75,7 @@ internal fun CreateNewFolderDialogBody(
             }
         },
         positiveButtonText = stringResource(sharedR.string.general_create_label),
-        onPositiveButtonClicked = { onConfirm(folderName) },
+        onPositiveButtonClicked = { onConfirm(state.text.toString()) },
         negativeButtonText = stringResource(sharedR.string.general_dialog_cancel_button),
         onNegativeButtonClicked = onCancel,
         onDismiss = onCancel,

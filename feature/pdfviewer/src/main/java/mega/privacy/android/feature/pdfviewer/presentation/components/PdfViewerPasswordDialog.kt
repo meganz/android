@@ -1,5 +1,6 @@
 package mega.privacy.android.feature.pdfviewer.presentation.components
 
+import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
@@ -7,6 +8,7 @@ import androidx.compose.ui.res.stringResource
 import mega.android.core.ui.components.dialogs.PasswordInputDialog
 import mega.android.core.ui.preview.CombinedThemePreviews
 import mega.android.core.ui.theme.AndroidThemeForPreviews
+import mega.privacy.android.core.sharedcomponents.text.TextChangeEffect
 import mega.privacy.android.shared.resources.R as sharedR
 
 /**
@@ -30,6 +32,9 @@ internal fun PdfViewerPasswordDialog(
     modifier: Modifier = Modifier,
     isAutoShowKeyboard: Boolean = true,
 ) {
+    val state = rememberTextFieldState(initialText = password)
+    TextChangeEffect(state) { onPasswordChange(it) }
+
     PasswordInputDialog(
         modifier = modifier.testTag(PDF_VIEWER_PASSWORD_DIALOG_TAG),
         title = stringResource(sharedR.string.pdf_viewer_dialog_title_enter_password),
@@ -39,8 +44,7 @@ internal fun PdfViewerPasswordDialog(
         negativeButtonText = stringResource(sharedR.string.general_dialog_cancel_button),
         onNegativeButtonClicked = onDismiss,
         onDismiss = onDismiss,
-        inputValue = password,
-        onValueChange = onPasswordChange,
+        state = state,
         errorText = errorText,
         isAutoShowKeyboard = isAutoShowKeyboard,
     )

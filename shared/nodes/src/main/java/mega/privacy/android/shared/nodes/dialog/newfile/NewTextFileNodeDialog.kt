@@ -5,13 +5,11 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.selection.toggleable
+import androidx.compose.foundation.text.input.TextFieldState
+import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
@@ -22,7 +20,6 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
-import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.unit.dp
 import de.palm.composestateevents.EventEffect
 import kotlinx.collections.immutable.persistentListOf
@@ -34,6 +31,7 @@ import mega.android.core.ui.components.dialogs.BasicInputDialog
 import mega.android.core.ui.components.inputfields.TextInputField
 import mega.android.core.ui.theme.values.TextColor
 import mega.privacy.android.analytics.Analytics
+import mega.privacy.android.core.sharedcomponents.text.TextChangeEffect
 import mega.privacy.android.domain.exception.DotNameException
 import mega.privacy.android.domain.exception.DoubleDotNameException
 import mega.privacy.android.domain.exception.EmptyNodeNameException
@@ -83,9 +81,9 @@ fun NewTextFileNodeDialog(
 ) {
     when (uiState) {
         is NewTextFileNodeDialogUiState.Data -> {
-            var fileNameInput by rememberSaveable(stateSaver = TextFieldValue.Saver) {
-                mutableStateOf(TextFieldValue(uiState.fileName, TextRange(0)))
-            }
+            val state = rememberTextFieldState(uiState.fileName, TextRange(0))
+
+            TextChangeEffect(state) { onFileNameChanged(it) }
 
             EventEffect(
                 event = uiState.validationSuccessEvent,
@@ -105,15 +103,10 @@ fun NewTextFileNodeDialog(
                 onConfirm(fileName)
             }
 
-            val onInputChanged: (TextFieldValue) -> Unit = { newValue ->
-                fileNameInput = newValue
-                onFileNameChanged(newValue.text)
-            }
             if (uiState.showRichTextOption) {
                 NewTextFileDialogWithRichTextOption(
                     title = title,
-                    fileNameInput = fileNameInput,
-                    onInputChanged = onInputChanged,
+                    state = state,
                     errorText = uiState.fileNameException?.text(),
                     validateFileName = validateFileName,
                     onDismiss = onDismiss,
@@ -123,8 +116,7 @@ fun NewTextFileNodeDialog(
                 BasicInputDialog(
                     title = title,
                     modifier = modifier.testTag(NEW_TEXT_FILE_NODE_DIALOG_TAG),
-                    inputValue = fileNameInput,
-                    onValueChange = onInputChanged,
+                    state = state,
                     isAutoShowKeyboard = true,
                     errorText = uiState.fileNameException?.text(),
                     positiveButtonText = stringResource(id = sharedR.string.general_create_label),
@@ -154,8 +146,7 @@ fun NewTextFileNodeDialog(
 @Composable
 private fun NewTextFileDialogWithRichTextOption(
     title: String,
-    fileNameInput: TextFieldValue,
-    onInputChanged: (TextFieldValue) -> Unit,
+    state: TextFieldState,
     errorText: String?,
     validateFileName: () -> Unit,
     onDismiss: () -> Unit,
@@ -182,18 +173,17 @@ private fun NewTextFileDialogWithRichTextOption(
                 runCatching { focusRequester.requestFocus() }
             }
             TextInputField(
+                state = state,
                 modifier = Modifier
                     .fillMaxWidth()
                     .focusRequester(focusRequester),
                 keyboardType = KeyboardType.Text,
-                textFieldValue = fileNameInput,
                 capitalization = KeyboardCapitalization.Sentences,
                 errorText = errorText,
-                onValueChanged = onInputChanged,
             )
             // Any Markdown extension counts, because the editor opens them all in rich text
             // mode. Checking the box writes the mainstream one.
-            val isRichText = isMarkdownFileName(fileNameInput.text.trim())
+            val isRichText = isMarkdownFileName(state.text.toString().trim())
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -201,17 +191,14 @@ private fun NewTextFileDialogWithRichTextOption(
                         value = isRichText,
                         role = Role.Checkbox,
                         onValueChange = { checked ->
-                            val newName = fileNameInput.text.withFileExtension(
+                            val newName = state.text.toString().withFileExtension(
                                 if (checked) RICH_TEXT_FILE_EXTENSION else DEFAULT_TEXT_FILE_EXTENSION,
                             )
-                            onInputChanged(
-                                TextFieldValue(
-                                    text = newName,
-                                    selection = TextRange(
-                                        fileNameInput.selection.start.coerceAtMost(newName.length),
-                                    ),
-                                ),
-                            )
+                            val cursor = state.selection.start.coerceAtMost(newName.length)
+                            state.edit {
+                                replace(0, length, newName)
+                                selection = TextRange(cursor)
+                            }
                         },
                     )
                     .padding(top = 16.dp)

@@ -1,6 +1,7 @@
 package mega.privacy.android.a11ytest.sweep
 
 import androidx.activity.ComponentActivity
+import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.tryPerformAccessibilityChecks
@@ -53,10 +54,9 @@ class DialogsAccessibilityTest {
         val sweep = composeTestRule.setSweepContent(reporters) {
             BasicInputDialog(
                 title = "Rename file",
-                onValueChange = {},
                 positiveButtonText = "Rename",
                 onPositiveButtonClicked = {},
-                inputValue = "Report.pdf",
+                state = rememberTextFieldState("Report.pdf"),
                 inputLabel = "File name",
                 negativeButtonText = "Cancel",
                 onNegativeButtonClicked = {},

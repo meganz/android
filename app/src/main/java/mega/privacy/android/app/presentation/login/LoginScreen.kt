@@ -5,6 +5,7 @@ import android.content.Intent
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.LocalActivity
 import androidx.activity.compose.LocalOnBackPressedDispatcherOwner
+import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -20,21 +21,22 @@ import androidx.compose.ui.res.stringResource
 import androidx.core.net.toUri
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import de.palm.composestateevents.EventEffect
-import mega.privacy.android.app.presentation.apiserver.view.NewChangeApiServerDialog
-import mega.privacy.android.feature.signin.external.ui.GoogleSignInButton
-import mega.privacy.android.feature.signin.external.ui.rememberGoogleSignInLauncher
 import mega.android.core.ui.components.dialogs.BasicDialog
 import mega.android.core.ui.components.dialogs.BasicInputDialog
 import mega.privacy.android.analytics.Analytics
 import mega.privacy.android.app.R
 import mega.privacy.android.app.constants.IntentConstants
 import mega.privacy.android.app.extensions.launchUrl
+import mega.privacy.android.app.presentation.apiserver.view.NewChangeApiServerDialog
 import mega.privacy.android.app.presentation.changepassword.ChangePasswordActivity
 import mega.privacy.android.app.presentation.login.model.LoginScreen
 import mega.privacy.android.app.utils.Constants
+import mega.privacy.android.core.sharedcomponents.text.TextChangeEffect
 import mega.privacy.android.domain.exception.MegaException
 import mega.privacy.android.feature.auth.presentation.login.view.NewLoginView
 import mega.privacy.android.feature.payment.presentation.billing.BillingViewModel
+import mega.privacy.android.feature.signin.external.ui.GoogleSignInButton
+import mega.privacy.android.feature.signin.external.ui.rememberGoogleSignInLauncher
 import mega.privacy.android.shared.resources.R as sharedR
 import mega.privacy.mobile.analytics.event.LoginScreenEvent
 import nz.mega.sdk.MegaError
@@ -63,10 +65,14 @@ fun LoginScreen(
     val keyboardController = LocalSoftwareKeyboardController.current
     var showIncorrectRkDialog by rememberSaveable { mutableStateOf(false) }
     var showChangeApiServerDialog by rememberSaveable { mutableStateOf(false) }
-    var recoveryKeyInput by rememberSaveable(uiState.recoveryKeyLink) { mutableStateOf("") }
+    val recoveryKeyState = rememberSaveable(uiState.recoveryKeyLink, saver = TextFieldState.Saver) {
+        TextFieldState()
+    }
     var recoveryKeyError by rememberSaveable(uiState.recoveryKeyLink) {
         mutableStateOf<String?>(null)
     }
+
+    TextChangeEffect(recoveryKeyState) { recoveryKeyError = null }
 
     EventEffect(uiState.checkRecoveryKeyEvent, viewModel::onCheckRecoveryKeyEventConsumed) {
         if (it.isSuccess) {
@@ -195,15 +201,11 @@ fun LoginScreen(
             title = stringResource(id = R.string.title_dialog_insert_MK),
             description = stringResource(id = R.string.text_dialog_insert_MK),
             inputLabel = stringResource(id = R.string.edit_text_insert_mk),
-            inputValue = recoveryKeyInput,
-            onValueChange = {
-                recoveryKeyInput = it
-                if (recoveryKeyError != null) recoveryKeyError = null
-            },
+            state = recoveryKeyState,
             errorText = recoveryKeyError,
             positiveButtonText = stringResource(id = sharedR.string.general_ok),
             onPositiveButtonClicked = {
-                val value = recoveryKeyInput.trim()
+                val value = recoveryKeyState.text.toString().trim()
                 if (value.isEmpty()) {
                     recoveryKeyError = context.getString(sharedR.string.general_invalid_string)
                 } else {

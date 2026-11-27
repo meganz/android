@@ -1,6 +1,7 @@
 package mega.privacy.android.core.nodecomponents.dialog.rename
 
 import androidx.annotation.StringRes
+import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -13,7 +14,6 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.input.KeyboardCapitalization
-import androidx.compose.ui.text.input.TextFieldValue
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import de.palm.composestateevents.EventEffect
@@ -26,6 +26,7 @@ import mega.privacy.android.core.nodecomponents.dialog.rename.RenameNodeDialogAc
 import mega.privacy.android.core.nodecomponents.dialog.rename.RenameNodeDialogAction.OnNodeNameChanged
 import mega.privacy.android.core.nodecomponents.dialog.rename.RenameNodeDialogAction.OnRenameConfirmed
 import mega.privacy.android.core.nodecomponents.dialog.rename.RenameNodeDialogAction.OnRenameValidationPassed
+import mega.privacy.android.core.sharedcomponents.text.TextChangeEffect
 import mega.privacy.android.domain.entity.node.NodeId
 import mega.privacy.android.shared.nodes.R as NodesR
 import mega.privacy.android.shared.resources.R as sharedR
@@ -168,27 +169,19 @@ private fun RenameNodeDialogBody(
     onInputChanged: () -> Unit,
     onRenameCancelled: () -> Unit,
 ) {
-    var inputValue by rememberSaveable(
-        inputs = arrayOf(nodeName),
-        stateSaver = TextFieldValue.Saver
-    ) {
+    val state = rememberSaveable(nodeName, saver = TextFieldState.Saver) {
         val dotIndex = nodeName.lastIndexOf('.')
         val cursorIndex = if (dotIndex != -1) dotIndex else nodeName.length
-        mutableStateOf(value = TextFieldValue(nodeName, TextRange(0, cursorIndex)))
+        TextFieldState(nodeName, TextRange(0, cursorIndex))
     }
+
+    TextChangeEffect(state) { onInputChanged() }
 
     BasicInputDialog(
         modifier = Modifier.testTag(RENAME_NODE_DIALOG_TAG),
         title = stringResource(id = sharedR.string.context_rename),
         positiveButtonText = stringResource(id = sharedR.string.context_rename),
         negativeButtonText = stringResource(id = sharedR.string.general_dialog_cancel_button),
-        onValueChange = {
-            val textChanged = it.text != inputValue.text
-            inputValue = it
-            if (textChanged) {
-                onInputChanged()
-            }
-        },
         errorText = errorMessage?.let { nonNullErrorMessage ->
             if (nonNullErrorMessage == sharedR.string.general_invalid_characters_defined) {
                 stringResource(nonNullErrorMessage, NODE_NAME_INVALID_CHARACTERS)
@@ -196,9 +189,9 @@ private fun RenameNodeDialogBody(
                 stringResource(nonNullErrorMessage)
             }
         },
-        inputValue = inputValue,
+        state = state,
         onPositiveButtonClicked = {
-            onRenameConfirmed(inputValue.text)
+            onRenameConfirmed(state.text.toString())
         },
         onNegativeButtonClicked = onRenameCancelled,
         isAutoShowKeyboard = true,

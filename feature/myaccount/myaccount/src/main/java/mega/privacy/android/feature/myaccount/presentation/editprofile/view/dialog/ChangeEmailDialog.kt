@@ -1,6 +1,7 @@
 package mega.privacy.android.feature.myaccount.presentation.editprofile.view.dialog
 
 import android.util.Patterns
+import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -12,10 +13,10 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
-import androidx.compose.ui.text.input.TextFieldValue
 import mega.android.core.ui.components.dialogs.BasicInputDialog
 import mega.android.core.ui.preview.CombinedThemePreviews
 import mega.android.core.ui.theme.AndroidThemeForPreviews
+import mega.privacy.android.core.sharedcomponents.text.TextChangeEffect
 import mega.privacy.android.shared.resources.R as sharedR
 
 /**
@@ -37,26 +38,27 @@ internal fun ChangeEmailDialog(
     onDismiss: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    var input by rememberSaveable(stateSaver = TextFieldValue.Saver) {
-        mutableStateOf(TextFieldValue(email, TextRange(0, email.length)))
-    }
+    val state = rememberTextFieldState(email, TextRange(0, email.length))
     var error by rememberSaveable { mutableStateOf<Int?>(null) }
+
+    TextChangeEffect(state) {
+        if (it.length > MAX_EMAIL_LENGTH) {
+            state.edit { replace(MAX_EMAIL_LENGTH, length, "") }
+        }
+        error = null
+    }
 
     BasicInputDialog(
         modifier = modifier.testTag(CHANGE_EMAIL_DIALOG_TAG),
         title = stringResource(sharedR.string.general_change_email_address),
-        inputValue = input,
-        onValueChange = {
-            input = it.copy(text = it.text.take(MAX_EMAIL_LENGTH))
-            error = null
-        },
+        state = state,
         inputLabel = stringResource(sharedR.string.email_text),
         errorText = error?.let { stringResource(it) },
         keyboardType = KeyboardType.Email,
         capitalization = KeyboardCapitalization.None,
         positiveButtonText = stringResource(sharedR.string.general_action_save),
         onPositiveButtonClicked = {
-            val newEmail = input.text
+            val newEmail = state.text.toString()
             error = when {
                 newEmail.isEmpty() -> sharedR.string.edit_profile_enter_email_error
                 newEmail == email -> sharedR.string.edit_profile_same_email_error

@@ -1,16 +1,13 @@
 package mega.privacy.android.feature.devicecenter.ui.renamedevice
 
 import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.TextRange
-import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.tooling.preview.PreviewParameter
 import androidx.compose.ui.tooling.preview.PreviewParameterProvider
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
@@ -18,6 +15,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import de.palm.composestateevents.EventEffect
 import mega.android.core.ui.components.dialogs.BasicInputDialog
 import mega.privacy.android.analytics.Analytics
+import mega.privacy.android.core.sharedcomponents.text.TextChangeEffect
 import mega.privacy.android.feature.devicecenter.R
 import mega.privacy.android.feature.devicecenter.ui.renamedevice.model.RenameDeviceState
 import mega.privacy.android.shared.original.core.ui.preview.CombinedThemePreviews
@@ -97,28 +95,24 @@ private fun RenameDeviceDialogBody(
     onRenameCancelled: () -> Unit,
     onInputChange: () -> Unit,
 ) {
-    // Saves the input across configuration changes
-    var initialInput by rememberSaveable(
+    val state = rememberSaveable(
         inputs = arrayOf(oldDeviceName),
-        stateSaver = TextFieldValue.Saver
+        saver = TextFieldState.Saver,
     ) {
-        mutableStateOf(TextFieldValue(oldDeviceName, TextRange(oldDeviceName.length)))
+        TextFieldState(oldDeviceName)
     }
+    TextChangeEffect(state) { onInputChange() }
 
     BasicInputDialog(
         modifier = Modifier.testTag(RENAME_DEVICE_DIALOG_TAG),
         title = stringResource(id = R.string.device_center_rename_device_dialog_title),
-        onValueChange = {
-            initialInput = it
-            onInputChange()
-        },
         positiveButtonText = stringResource(id = sharedR.string.context_rename),
         onPositiveButtonClicked = {
-            onRenameConfirmed(initialInput.text)
+            onRenameConfirmed(state.text.toString())
         },
         description = stringResource(id = R.string.device_center_rename_device_dialog_title),
         negativeButtonText = stringResource(id = sharedR.string.general_dialog_cancel_button),
-        inputValue = initialInput,
+        state = state,
         errorText = uiState.errorMessage?.let { nonNullErrorMessage ->
             if (nonNullErrorMessage == sharedR.string.general_invalid_characters_defined) {
                 stringResource(nonNullErrorMessage).replace(
