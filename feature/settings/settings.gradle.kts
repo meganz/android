@@ -21,6 +21,7 @@ dependencies {
     implementation(project(":core:analytics:analytics-tracker"))
     implementation(project(":core:navigation-contract"))
     implementation(project(":core:coroutine"))
+    implementation(project(":core:formatter"))
     implementation(project(":domain:core:shared"))
     implementation(project(":domain:feature:account"))
     implementation(project(":domain:feature:node"))

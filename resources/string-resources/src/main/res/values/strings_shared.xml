@@ -5387,6 +5387,10 @@
     <string name="chat_location_picker_edit_title">Edit location</string>
     <!-- The name of the Device Center Bottom Sheet item for this device. It opens the list of the folders of this device: synced folders, backed up folders, and backup folders that are not backed up any more -->
     <string name="device_center_bottom_sheet_item_show_folders">Show folders</string>
+    <!-- Subtitle of the Empty Rubbish bin row in the Rubbish bin section of the Files and media settings screen. It shows how much storage the items in the Rubbish bin use. Placeholder: the size with its unit, for example “1.2 GB” -->
+    <string name="settings_rubbish_bin_currently_using">Currently using %1$s</string>
+    <!-- Subtitle of a row of the Files and media settings screen while the app gets the value to show, for example the storage that the Rubbish bin uses -->
+    <string name="settings_value_calculating">Calculating</string>
     <!-- Snackbar on the Change password screen when the user taps Change password before they tick the checkbox that says they understand that a lost password can cause the loss of their data. -->
     <string name="settings_change_password_terms_not_accepted_message">You need to agree that you understand the danger of losing your password</string>
     <!-- Snackbar shown after the user changed the password of the account on the Change password screen. -->
