@@ -28,6 +28,7 @@ dependencies {
     implementation(project(":domain:core:transfer"))
     implementation(project(":domain:feature:account"))
     implementation(project(":domain:feature:contact"))
+    implementation(project(":domain:feature:node"))
     implementation(project(":data"))
     implementation(project(":resources:icon-pack"))
     implementation(project(":resources:string-resources"))
