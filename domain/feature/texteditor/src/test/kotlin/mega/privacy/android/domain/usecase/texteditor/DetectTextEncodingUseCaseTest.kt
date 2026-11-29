@@ -87,6 +87,69 @@ class DetectTextEncodingUseCaseTest {
     }
 
     @Test
+    fun `test that a sample cut in the middle of a chinese character is still read as GB18030`() {
+        val whole = "中文编码测试".toByteArray(charset("GB18030"))
+
+        val detected = underTest(whole.copyOf(whole.size - 1))
+
+        assertThat(detected.charsetName).isEqualTo("GB18030")
+    }
+
+    @Test
+    fun `test that latin-1 text that is not valid GB18030 is read as windows-1252`() {
+        val bytes = byteArrayOf(0x63, 0x61, 0x66, 0xE9.toByte(), 0x20, 0xF1.toByte(), 0x0A)
+
+        val detected = underTest(bytes)
+
+        assertThat(detected.charsetName).isEqualTo("windows-1252")
+        assertThat(String(bytes, charset(detected.charsetName))).isEqualTo("café ñ\n")
+    }
+
+    @Test
+    fun `test that latin-1 text with accents followed by letters is read as windows-1252`() {
+        val bytes = "Crème brûlée".toByteArray(charset("windows-1252"))
+
+        val detected = underTest(bytes)
+
+        assertThat(detected.charsetName).isEqualTo("windows-1252")
+        assertThat(String(bytes, charset(detected.charsetName))).isEqualTo("Crème brûlée")
+    }
+
+    @Test
+    fun `test that german text with umlauts inside words is read as windows-1252`() {
+        val bytes = "Müller aus Zürich\n".toByteArray(charset("windows-1252"))
+
+        val detected = underTest(bytes)
+
+        assertThat(detected.charsetName).isEqualTo("windows-1252")
+    }
+
+    @Test
+    fun `test that chinese text with a rare character is still read as GB18030`() {
+        val detected = underTest("丂中文编码测试\n".toByteArray(charset("GB18030")))
+
+        assertThat(detected.charsetName).isEqualTo("GB18030")
+    }
+
+    @Test
+    fun `test that windows-1252 punctuation is read as windows-1252`() {
+        val bytes = "“Prix” 5 €\n".toByteArray(charset("windows-1252"))
+
+        val detected = underTest(bytes)
+
+        assertThat(detected.charsetName).isEqualTo("windows-1252")
+    }
+
+    @Test
+    fun `test that a byte that windows-1252 does not define is read as ISO-8859-1`() {
+        val bytes = byteArrayOf(0x61, 0x81.toByte(), 0x20, 0xE9.toByte(), 0x20)
+
+        val detected = underTest(bytes)
+
+        assertThat(detected.charsetName).isEqualTo("ISO-8859-1")
+    }
+
+    @Test
     fun `test that an empty file is read as UTF-8`() {
         val detected = underTest(ByteArray(0))
 

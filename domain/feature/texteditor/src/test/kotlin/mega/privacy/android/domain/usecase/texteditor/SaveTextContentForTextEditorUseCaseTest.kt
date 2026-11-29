@@ -165,6 +165,42 @@ internal class SaveTextContentForTextEditorUseCaseTest {
     }
 
     @Test
+    fun `test that save keeps the given encoding when the encoding can hold the text`() = runTest {
+        val tempFile = stubEditSave("report.csv")
+        val western = TextEncoding("windows-1252")
+
+        underTest(
+            nodeHandle = 99L,
+            text = "café;€",
+            fileName = "report.csv",
+            mode = TextEditorMode.Edit,
+            encoding = western,
+        )
+
+        verify(fileSystemRepository).writeTextToPath(tempFile.absolutePath, "café;€", western)
+    }
+
+    @Test
+    fun `test that save writes UTF-8 with a byte order mark when the encoding cannot hold the text`() =
+        runTest {
+            val tempFile = stubEditSave("report.csv")
+
+            underTest(
+                nodeHandle = 99L,
+                text = "café 😀 中文",
+                fileName = "report.csv",
+                mode = TextEditorMode.Edit,
+                encoding = TextEncoding("windows-1252"),
+            )
+
+            verify(fileSystemRepository).writeTextToPath(
+                tempFile.absolutePath,
+                "café 😀 中文",
+                TextEncoding("UTF-8", 3),
+            )
+        }
+
+    @Test
     fun `test that save returns UploadRequired when mode is Create with folder as parent`() =
         runTest {
             val folderHandle = 5L
@@ -528,6 +564,17 @@ internal class SaveTextContentForTextEditorUseCaseTest {
             verify(getCacheFileUseCase).invoke(eq(TEXT_EDITOR_TEMP_FOLDER), eq("a\\b.txt"))
             verifyNoInteractions(getNodeNameCollisionRenameNameUseCase)
         }
+
+    private suspend fun stubEditSave(fileName: String): File {
+        val node = mock<TypedFileNode> {
+            on { id } doReturn NodeId(99L)
+            on { parentId } doReturn NodeId(100L)
+        }
+        val tempFile = File(tempDir, fileName)
+        whenever(getNodeByIdUseCase(NodeId(99L))).thenReturn(node)
+        whenever(getCacheFileUseCase(any(), any())).thenReturn(tempFile)
+        return tempFile
+    }
 
     private fun provideAccessWithoutVersioningRight() = Stream.of(
         Arguments.of(AccessPermission.READ),

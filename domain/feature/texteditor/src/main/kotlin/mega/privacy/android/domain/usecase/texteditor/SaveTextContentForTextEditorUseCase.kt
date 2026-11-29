@@ -19,6 +19,7 @@ import mega.privacy.android.domain.usecase.mediaplayer.videoplayer.GetNodeAccess
 import mega.privacy.android.domain.usecase.node.GetParentFolderIdUseCase
 import mega.privacy.android.domain.usecase.node.namecollision.GetNodeNameCollisionRenameNameUseCase
 import java.io.File
+import java.nio.charset.Charset
 import java.util.UUID
 import javax.inject.Inject
 
@@ -58,6 +59,7 @@ class SaveTextContentForTextEditorUseCase @Inject constructor(
      * @param fromHome Legacy parameter: when true (e.g. new file from Home), forwarded to upload handling. The Compose editor passes this from navigation args when applicable.
      * @param encoding the encoding the file was read with, so that other apps read the saved file
      *   the same way as the original. A new file is written in UTF-8 without a byte order mark.
+     *   Text that the encoding cannot hold is written in UTF-8 with a byte order mark.
      * @return [TextEditorSaveResult]. Throws on error; caller (e.g. ViewModel) should catch and map to UI state.
      */
     suspend operator fun invoke(
@@ -101,13 +103,33 @@ class SaveTextContentForTextEditorUseCase @Inject constructor(
             ) ?: throw IllegalStateException("Cannot get temp file")
             tempFile.parent?.let { fileSystemRepository.createDirectory(it) }
         }
-        fileSystemRepository.writeTextToPath(tempFile.absolutePath, text, encoding)
+        fileSystemRepository.writeTextToPath(
+            tempFile.absolutePath,
+            text,
+            encodingThatHolds(text, encoding),
+        )
         TextEditorSaveResult.UploadRequired(
             tempPath = tempFile.absolutePath,
             parentHandle = parentHandle,
             isEditMode = mode == TextEditorMode.Edit,
             fromHome = fromHome,
         )
+    }
+
+    /**
+     * A writer replaces a character that the charset cannot encode with `?` and reports no error,
+     * for example an emoji added to a windows-1252 file. UTF-8 encodes every character, and the
+     * byte order mark makes Windows apps such as Excel read the file as UTF-8. The check is skipped
+     * for a UTF charset, because it encodes every character and the check encodes the whole text
+     * again.
+     */
+    private fun encodingThatHolds(text: String, encoding: TextEncoding): TextEncoding {
+        val charset = Charset.forName(encoding.charsetName)
+        return when {
+            charset.name().startsWith("UTF-") -> encoding
+            charset.newEncoder().canEncode(text) -> encoding
+            else -> UTF8_WITH_BYTE_ORDER_MARK
+        }
     }
 
     /**
@@ -172,5 +194,6 @@ class SaveTextContentForTextEditorUseCase @Inject constructor(
 
     private companion object {
         const val DEFAULT_FILE_NAME = "untitled.txt"
+        val UTF8_WITH_BYTE_ORDER_MARK = TextEncoding("UTF-8", 3)
     }
 }
