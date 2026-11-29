@@ -110,8 +110,12 @@ internal class ZipSearchViewModel @AssistedInject constructor(
     private val entryOpenEventChannel =
         Channel<StateEventWithContent<ZipEntryOpenState>>(Channel.BUFFERED)
 
-    private val passwordPromptEventChannel =
-        Channel<StateEventWithContent<Boolean>>(Channel.BUFFERED)
+    /**
+     * The prompt is kept in a [MutableStateFlow], not sent as a one-time event, so that the screen
+     * shows it again when it comes back from the background after `uiState` stopped collecting its
+     * upstream flows. The prompt closes only when the user answers it.
+     */
+    private val passwordPrompt = MutableStateFlow<StateEventWithContent<Boolean>>(consumed())
 
     private val entryOptionsEventChannel =
         Channel<StateEventWithContent<ZipEntryTypedFileNode>>(Channel.BUFFERED)
@@ -124,7 +128,7 @@ internal class ZipSearchViewModel @AssistedInject constructor(
             extractingEntry,
             entryOpenEventChannel.receiveAsFlow().onStart { emit(consumed()) },
             combine(
-                passwordPromptEventChannel.receiveAsFlow().onStart { emit(consumed()) },
+                passwordPrompt,
                 entryOptionsEventChannel.receiveAsFlow().onStart { emit(consumed()) },
                 ::Pair,
             ),
@@ -270,9 +274,8 @@ internal class ZipSearchViewModel @AssistedInject constructor(
                     if (cause.isAboutThePassword) {
                         passwordProtectedEntries += file.entryPath
                         pendingAfterPassword = { openEntry(file) }
-                        passwordPromptEventChannel.send(
+                        passwordPrompt.value =
                             triggered(cause == ZipArchiveException.WrongPassword)
-                        )
                     } else {
                         Timber.e(throwable, "Could not take a search result out of the archive")
                         entryOpenEventChannel.send(
@@ -316,7 +319,7 @@ internal class ZipSearchViewModel @AssistedInject constructor(
             return
         }
         pendingAfterPassword = { openOptionsWithPassword(file) }
-        passwordPromptEventChannel.trySend(triggered(false))
+        passwordPrompt.value = triggered(false)
     }
 
     private fun openOptionsWithPassword(file: ZipEntryTypedFileNode) {
@@ -346,7 +349,7 @@ internal class ZipSearchViewModel @AssistedInject constructor(
                 entryOptionsEventChannel.send(triggered(file))
             } else {
                 pendingAfterPassword = { openOptionsWithPassword(file) }
-                passwordPromptEventChannel.send(triggered(true))
+                passwordPrompt.value = triggered(true)
             }
         }
     }
@@ -361,7 +364,7 @@ internal class ZipSearchViewModel @AssistedInject constructor(
 
     fun onPasswordEntered(password: CharArray) {
         sessionPassword = password
-        passwordPromptEventChannel.trySend(consumed())
+        passwordPrompt.value = consumed()
         pendingAfterPassword?.let { retry ->
             pendingAfterPassword = null
             retry()
@@ -373,7 +376,7 @@ internal class ZipSearchViewModel @AssistedInject constructor(
         // Otherwise the next locked entry would try it again and show "Incorrect password" before
         // the user types anything.
         sessionPassword = heldPassword
-        passwordPromptEventChannel.trySend(consumed())
+        passwordPrompt.value = consumed()
         pendingAfterPassword = null
     }
 

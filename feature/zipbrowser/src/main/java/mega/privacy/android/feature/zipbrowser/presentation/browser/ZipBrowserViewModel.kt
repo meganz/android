@@ -157,8 +157,13 @@ internal class ZipBrowserViewModel @AssistedInject constructor(
 
     private val folderPickerEventChannel = Channel<StateEvent>(Channel.BUFFERED)
 
-    private val passwordPromptEventChannel =
-        Channel<StateEventWithContent<Boolean>>(Channel.BUFFERED)
+    /**
+     * The prompt is kept in a [MutableStateFlow], not sent as a one-time event, so that the screen
+     * shows it again when it comes back from the background after `uiState` stopped collecting its
+     * upstream flows. The prompt closes only when the user answers it or when the batch that asked
+     * for the password ends.
+     */
+    private val passwordPrompt = MutableStateFlow<StateEventWithContent<Boolean>>(consumed())
 
     private val entryOptionsEventChannel =
         Channel<StateEventWithContent<TypedNode>>(Channel.BUFFERED)
@@ -181,7 +186,7 @@ internal class ZipBrowserViewModel @AssistedInject constructor(
                 ::Triple,
             ),
             combine(
-                passwordPromptEventChannel.receiveAsFlow().onStart { emit(consumed()) },
+                passwordPrompt,
                 entryOptionsEventChannel.receiveAsFlow().onStart { emit(consumed()) },
                 ::Pair,
             ),
@@ -286,7 +291,7 @@ internal class ZipBrowserViewModel @AssistedInject constructor(
     private val batchPasswordRequest = ZipBatchPasswordRequest { entryPath, cause ->
         val answer = CompletableDeferred<CharArray?>()
         pendingBatchPassword = answer
-        passwordPromptEventChannel.send(triggered(cause == ZipArchiveException.WrongPassword))
+        passwordPrompt.value = triggered(cause == ZipArchiveException.WrongPassword)
         try {
             answer.await().also { password ->
                 batchPasswordAnswer = password?.let { entryPath to it }
@@ -294,7 +299,7 @@ internal class ZipBrowserViewModel @AssistedInject constructor(
         } catch (cancellation: CancellationException) {
             if (pendingBatchPassword === answer) {
                 pendingBatchPassword = null
-                passwordPromptEventChannel.trySend(consumed())
+                passwordPrompt.value = consumed()
             }
             throw cancellation
         }
@@ -654,7 +659,7 @@ internal class ZipBrowserViewModel @AssistedInject constructor(
             return
         }
         pendingAfterPassword = { openOptionsWithPassword(node) }
-        passwordPromptEventChannel.trySend(triggered(false))
+        passwordPrompt.value = triggered(false)
     }
 
     private fun openOptionsWithPassword(node: TypedNode) {
@@ -698,7 +703,7 @@ internal class ZipBrowserViewModel @AssistedInject constructor(
 
     fun onPasswordEntered(password: CharArray) {
         sessionPassword = password
-        passwordPromptEventChannel.trySend(consumed())
+        passwordPrompt.value = consumed()
         pendingBatchPassword?.let { answer ->
             pendingBatchPassword = null
             answer.complete(password)
@@ -714,7 +719,7 @@ internal class ZipBrowserViewModel @AssistedInject constructor(
         // Otherwise the next locked entry would try it again and show "Incorrect password" before
         // the user types anything.
         sessionPassword = heldPassword
-        passwordPromptEventChannel.trySend(consumed())
+        passwordPrompt.value = consumed()
         pendingAfterPassword = null
         pendingBatchPassword?.let { answer ->
             pendingBatchPassword = null
@@ -728,7 +733,7 @@ internal class ZipBrowserViewModel @AssistedInject constructor(
      */
     private suspend fun askForPassword(cause: ZipArchiveException, retry: () -> Unit) {
         pendingAfterPassword = retry
-        passwordPromptEventChannel.send(triggered(cause == ZipArchiveException.WrongPassword))
+        passwordPrompt.value = triggered(cause == ZipArchiveException.WrongPassword)
     }
 
     private fun onPasswordAccepted(password: CharArray) {

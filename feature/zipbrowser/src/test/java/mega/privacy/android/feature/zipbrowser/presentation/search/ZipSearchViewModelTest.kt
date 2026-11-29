@@ -10,6 +10,7 @@ import de.palm.composestateevents.triggered
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
+import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runTest
 import mega.privacy.android.core.test.extension.CoroutineMainDispatcherExtension
 import mega.privacy.android.domain.entity.StaticImageFileTypeInfo
@@ -27,6 +28,7 @@ import mega.privacy.android.domain.usecase.zipbrowser.GetZipArchiveIndexUseCase
 import mega.privacy.android.domain.usecase.zipbrowser.ValidateZipPasswordUseCase
 import mega.privacy.android.feature.zipbrowser.model.ZipEntryOpenState
 import mega.privacy.android.feature.zipbrowser.password.ZipArchivePasswords
+import mega.privacy.android.feature.zipbrowser.presentation.PAST_UI_STATE_STOP_TIMEOUT
 import mega.privacy.android.feature.zipbrowser.presentation.preview.ZipEntryPreviewSiblings
 import mega.privacy.android.feature.zipbrowser.presentation.search.mapper.ZipDateFilterRangeMapper
 import mega.privacy.android.feature.zipbrowser.presentation.search.mapper.ZipEntryTypeFilterMapper
@@ -45,6 +47,7 @@ import org.junit.jupiter.api.extension.ExtendWith
 import org.mockito.kotlin.any
 import org.mockito.kotlin.anyOrNull
 import org.mockito.kotlin.argThat
+import org.mockito.kotlin.clearInvocations
 import org.mockito.kotlin.doAnswer
 import org.mockito.kotlin.doSuspendableAnswer
 import org.mockito.kotlin.eq
@@ -488,6 +491,26 @@ class ZipSearchViewModelTest {
                 assertThat(state.passwordPromptEvent.content()).isFalse()
                 assertThat(state.entryOptionsEvent)
                     .isInstanceOf(StateEventWithContentConsumed::class.java)
+            }
+        }
+
+    @Test
+    fun `test that onEntryMenuClicked keeps the password prompt when the screen comes back after the state stopped`() =
+        runTest {
+            stubIndex(entry(0, ENTRY, isEncrypted = true))
+            underTest.uiState.test {
+                underTest.onQueryChanged("plan")
+                awaitResults()
+                underTest.onEntryMenuClicked(fileNode())
+                awaitUntil { it.passwordPromptEvent is StateEventWithContentTriggered }
+            }
+
+            advanceTimeBy(PAST_UI_STATE_STOP_TIMEOUT)
+            clearInvocations(getZipArchiveIndexUseCase)
+
+            underTest.uiState.test {
+                assertThat(expectMostRecentItem().passwordPromptEvent).isEqualTo(triggered(false))
+                verify(getZipArchiveIndexUseCase).invoke(ARCHIVE)
             }
         }
 

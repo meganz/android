@@ -15,6 +15,7 @@ import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestCoroutineScheduler
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
+import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runTest
 import mega.privacy.android.core.test.extension.CoroutineMainDispatcherExtension
 import mega.privacy.android.domain.entity.SortOrder
@@ -59,6 +60,7 @@ import mega.privacy.android.feature.zipbrowser.model.ZipEntryOpenState
 import mega.privacy.android.feature.zipbrowser.model.ZipExtractAllInfo
 import mega.privacy.android.feature.zipbrowser.model.ZipNotEnoughSpace
 import mega.privacy.android.feature.zipbrowser.password.ZipArchivePasswords
+import mega.privacy.android.feature.zipbrowser.presentation.PAST_UI_STATE_STOP_TIMEOUT
 import mega.privacy.android.feature.zipbrowser.presentation.extractall.ZipExtractAllCoordinator
 import mega.privacy.android.feature.zipbrowser.presentation.extractall.ZipExtractAllScheduler
 import mega.privacy.android.feature.zipbrowser.presentation.extractall.model.ZipExtractAllDestination
@@ -84,6 +86,7 @@ import org.junit.jupiter.api.extension.ExtendWith
 import org.mockito.kotlin.any
 import org.mockito.kotlin.anyOrNull
 import org.mockito.kotlin.argThat
+import org.mockito.kotlin.clearInvocations
 import org.mockito.kotlin.doAnswer
 import org.mockito.kotlin.doReturn
 import org.mockito.kotlin.doSuspendableAnswer
@@ -670,6 +673,30 @@ class ZipBrowserViewModelTest {
             assertThat(expectMostRecentItem().passwordPromptEvent).isEqualTo(consumed())
         }
     }
+
+    @Test
+    fun `test that uploadSelection keeps the password prompt when the screen comes back after the state stopped`() =
+        runTest {
+            val passwords = stubLockedUploadBatch()
+            underTest.uiState.test {
+                underTest.uploadSelection(listOf("docs"))
+                assertThat(expectMostRecentItem().passwordPromptEvent).isEqualTo(triggered(false))
+            }
+
+            advanceTimeBy(PAST_UI_STATE_STOP_TIMEOUT)
+            clearInvocations(getZipArchiveIndexUseCase)
+
+            underTest.uiState.test {
+                assertThat(expectMostRecentItem().passwordPromptEvent).isEqualTo(triggered(false))
+                verify(getZipArchiveIndexUseCase).invoke(ARCHIVE)
+
+                underTest.onPasswordEntered(PASSWORD)
+
+                assertThat(expectMostRecentItem().batchFinishedEvent)
+                    .isInstanceOf(StateEventWithContentTriggered::class.java)
+            }
+            assertThat(passwords).containsExactly(PASSWORD)
+        }
 
     @Test
     fun `test that saveSelection extracts the locked entry when the password is entered`() =

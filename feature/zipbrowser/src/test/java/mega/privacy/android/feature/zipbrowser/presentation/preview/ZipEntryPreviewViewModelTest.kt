@@ -13,6 +13,7 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
+import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runTest
 import mega.privacy.android.core.test.extension.CoroutineMainDispatcherExtension
 import mega.privacy.android.domain.entity.StaticImageFileTypeInfo
@@ -26,6 +27,7 @@ import mega.privacy.android.domain.usecase.GetFileTypeInfoByNameUseCase
 import mega.privacy.android.domain.usecase.zipbrowser.ExtractZipEntryUseCase
 import mega.privacy.android.domain.usecase.zipbrowser.GetZipArchiveIndexUseCase
 import mega.privacy.android.feature.zipbrowser.password.ZipArchivePasswords
+import mega.privacy.android.feature.zipbrowser.presentation.PAST_UI_STATE_STOP_TIMEOUT
 import mega.privacy.android.feature.zipbrowser.presentation.preview.model.ZipPreviewPageState
 import mega.privacy.android.shared.nodes.mapper.ZipEntryNodeMapper
 import mega.privacy.android.navigation.destination.ZipEntryPreviewNavKey
@@ -214,6 +216,24 @@ class ZipEntryPreviewViewModelTest {
                 assertThat(state.passwordPromptEvent).isEqualTo(triggered)
                 assertThat((state.pages.getValue("a.jpg") as ZipPreviewPageState.Failed).cause)
                     .isEqualTo(ZipArchiveException.PasswordRequired)
+            }
+        }
+
+    @Test
+    fun `test that onPageSettled keeps the password prompt when the screen comes back after the state stopped`() =
+        runTest {
+            stubPasswordRequired("a.jpg")
+            underTest.uiState.test {
+                underTest.onPageSettled("a.jpg")
+                assertThat(expectMostRecentItem().passwordPromptEvent).isEqualTo(triggered)
+            }
+
+            advanceTimeBy(PAST_UI_STATE_STOP_TIMEOUT)
+            clearInvocations(getZipArchiveIndexUseCase)
+
+            underTest.uiState.test {
+                assertThat(expectMostRecentItem().passwordPromptEvent).isEqualTo(triggered)
+                verify(getZipArchiveIndexUseCase).invoke(ARCHIVE)
             }
         }
 

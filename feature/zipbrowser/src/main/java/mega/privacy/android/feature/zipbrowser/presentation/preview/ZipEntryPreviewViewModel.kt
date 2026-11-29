@@ -77,7 +77,12 @@ internal class ZipEntryPreviewViewModel @AssistedInject constructor(
     private val damagedEntryEventChannel =
         Channel<StateEventWithContent<String>>(Channel.BUFFERED)
 
-    private val passwordPromptEventChannel = Channel<StateEvent>(Channel.BUFFERED)
+    /**
+     * The prompt is kept in a [MutableStateFlow], not sent as a one-time event, so that the screen
+     * shows it again when it comes back from the background after `uiState` stopped collecting its
+     * upstream flows. The prompt closes only when the user answers it.
+     */
+    private val passwordPrompt = MutableStateFlow<StateEvent>(consumed)
 
     val uiState: StateFlow<ZipEntryPreviewUiState> by lazy(LazyThreadSafetyMode.NONE) {
         val initialState = ZipEntryPreviewUiState(
@@ -92,8 +97,7 @@ internal class ZipEntryPreviewViewModel @AssistedInject constructor(
             entryNodes(),
             damagedEntryEventChannel.receiveAsFlow()
                 .onStart { emit(consumed()) },
-            passwordPromptEventChannel.receiveAsFlow()
-                .onStart { emit(consumed) },
+            passwordPrompt,
         ) { pages, entryNodes, damagedEntryEvent, passwordPromptEvent ->
             initialState.copy(
                 pages = pages,
@@ -161,7 +165,7 @@ internal class ZipEntryPreviewViewModel @AssistedInject constructor(
     fun onPasswordEntered(password: CharArray) {
         sessionPassword = password
         isPasswordPromptDeclined = false
-        passwordPromptEventChannel.trySend(consumed)
+        passwordPrompt.value = consumed
         // A page still extracting was started with the old password. A cloud archive reads one
         // range at a time, so that page checks the old password only when its turn comes and fails.
         pages.value
@@ -172,7 +176,7 @@ internal class ZipEntryPreviewViewModel @AssistedInject constructor(
 
     fun onPasswordPromptDismissed() {
         isPasswordPromptDeclined = true
-        passwordPromptEventChannel.trySend(consumed)
+        passwordPrompt.value = consumed
     }
 
     fun onDamagedEntryEventConsumed() {
@@ -200,7 +204,7 @@ internal class ZipEntryPreviewViewModel @AssistedInject constructor(
     fun retry(entryPath: String) {
         if (pages.value[entryPath]?.needsPassword == true) {
             isPasswordPromptDeclined = false
-            passwordPromptEventChannel.trySend(triggered)
+            passwordPrompt.value = triggered
             return
         }
         restart(entryPath)
@@ -277,7 +281,7 @@ internal class ZipEntryPreviewViewModel @AssistedInject constructor(
     private fun askForPasswordIfNeeded(entryPath: String) {
         if (entryPath != settledEntryPath || isPasswordPromptDeclined) return
         if (pages.value[entryPath]?.needsPassword == true) {
-            passwordPromptEventChannel.trySend(triggered)
+            passwordPrompt.value = triggered
         }
     }
 
