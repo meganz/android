@@ -17,6 +17,10 @@ import kotlin.reflect.KClass
 
 /**
  * NavigationHandler implementation that wraps pending back stack functionality.
+ *
+ * @param onDialogsRemoved receives the dialogs that a logout removes from the back stack, because
+ * a dialog removed without being closed does not report to the dialog event queue that it is
+ * handled
  */
 class PendingBackStackNavigationHandler(
     private val backstack: PendingBackStack<NavKey>,
@@ -30,6 +34,7 @@ class PendingBackStackNavigationHandler(
     private val initialLoginDestination: NoSessionNavKey,
     private val fetchNodeProvider: FetchNodeProvider,
     private val navigationResultManager: NavigationResultManager,
+    private val onDialogsRemoved: (List<NavKey>) -> Unit = {},
 ) : NavigationHandler, NavigationResultsHandler by navigationResultManager {
 
     private var nestedNavigation: NestedNavigation? = null
@@ -279,6 +284,9 @@ class PendingBackStackNavigationHandler(
             }
         } else {
             replaceAuthRequiredDestinations(defaultLoginDestination)
+                .filterIsInstance<DialogNavKey>()
+                .takeIf { it.isNotEmpty() }
+                ?.let(onDialogsRemoved)
         }
         ensureNotEmpty()
     }
@@ -337,7 +345,12 @@ class PendingBackStackNavigationHandler(
 
     private fun replaceAuthRequiredDestinations(newDestination: NoSessionNavKey): List<NavKey> {
         Timber.d("PendingBackStackNavigationHandler::removeAuthRequiredDestinations")
-        val authRequiredDestinations = backstack.takeLastWhile { it !is NoSessionNavKey }
+        // Also remove `NoSessionNavKey.Optional` destinations above the first auth-required
+        // destination, because they were opened from that destination and must not stay above
+        // the login destinations.
+        val firstAuthRequiredIndex = backstack.indexOfFirst { it !is NoSessionNavKey }
+        val authRequiredDestinations =
+            if (firstAuthRequiredIndex == -1) emptyList() else backstack.drop(firstAuthRequiredIndex)
 
         repeat(authRequiredDestinations.size) {
             backstack.removeLastOrNull()

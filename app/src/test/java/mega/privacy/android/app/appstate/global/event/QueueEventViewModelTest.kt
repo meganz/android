@@ -1,5 +1,6 @@
 package mega.privacy.android.app.appstate.global.event
 
+import androidx.navigation3.runtime.NavKey
 import app.cash.turbine.test
 import com.google.common.truth.Truth.assertThat
 import de.palm.composestateevents.StateEventWithContentTriggered
@@ -111,5 +112,39 @@ class QueueEventViewModelTest {
             assertThat(cancelAndConsumeRemainingEvents()).isEmpty()
         }
     }
+
+    @Test
+    fun `test that dialogsRemoved emits the next event when the dialog of the current event is removed`() =
+        runTest {
+            combinedEventQueueImpl.emit(AppDialogEvent(FirstDialog))
+            combinedEventQueueImpl.emit(AppDialogEvent(SecondDialog))
+
+            underTest.navigationEvents.test {
+                assertThat(awaitItem()).isInstanceOf(StateEventWithContentTriggered::class.java)
+                underTest.eventDisplayed()
+                assertThat(awaitItem()).isEqualTo(consumed())
+                underTest.dialogsRemoved(listOf(FirstDialog))
+                val next = awaitItem() as StateEventWithContentTriggered<*>
+                assertThat(next.content).isEqualTo(AppDialogEvent(SecondDialog))
+            }
+        }
+
+    @Test
+    fun `test that dialogsRemoved does not emit the next event when another dialog is removed`() =
+        runTest {
+            combinedEventQueueImpl.emit(AppDialogEvent(FirstDialog))
+            combinedEventQueueImpl.emit(AppDialogEvent(SecondDialog))
+
+            underTest.navigationEvents.test {
+                assertThat(awaitItem()).isInstanceOf(StateEventWithContentTriggered::class.java)
+                underTest.eventDisplayed()
+                assertThat(awaitItem()).isEqualTo(consumed())
+                underTest.dialogsRemoved(listOf(SecondDialog))
+                assertThat(cancelAndConsumeRemainingEvents()).isEmpty()
+            }
+        }
+
+    private data object FirstDialog : NavKey
+    private data object SecondDialog : NavKey
 
 }

@@ -55,6 +55,7 @@ import mega.privacy.android.app.appstate.content.transfer.AppTransferViewModel
 import mega.privacy.android.app.appstate.content.transfer.TransferHandlerImpl
 import mega.privacy.android.app.appstate.global.GlobalStateViewModel
 import mega.privacy.android.app.appstate.global.call.ProvideAppShellLocals
+import mega.privacy.android.app.appstate.global.event.QueueEventViewModel
 import mega.privacy.android.app.appstate.global.model.GlobalState
 import mega.privacy.android.app.appstate.global.model.RootNodeState
 import mega.privacy.android.app.appstate.global.quota.TransferOverQuotaWarningEffect
@@ -252,6 +253,7 @@ class MegaActivity : FragmentActivity() {
             val appTransferViewModel = hiltViewModel<AppTransferViewModel>()
             val requestStatusProgressViewModel = hiltViewModel<RequestStatusProgressViewModel>()
             val loginViewModel = hiltViewModel<LoginViewModel>()
+            val queueEventViewModel = hiltViewModel<QueueEventViewModel>()
 
             val navGraphState by navGraphViewModel.state.collectAsStateWithLifecycle()
             val globalState by globalStateViewModel.state.collectAsStateWithLifecycle()
@@ -302,6 +304,7 @@ class MegaActivity : FragmentActivity() {
                         passcodeDestination = PasscodeNavKey,
                         fetchNodeProvider = fetchNodeProvider,
                         navigationResultManager = navigationResultManager,
+                        onDialogsRemoved = queueEventViewModel::dialogsRemoved,
                     )
                 }
 

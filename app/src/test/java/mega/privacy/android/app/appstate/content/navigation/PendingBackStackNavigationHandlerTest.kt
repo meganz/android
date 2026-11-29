@@ -37,6 +37,7 @@ class PendingBackStackNavigationHandlerTest {
 
     private data object OptionalNoSessionNavKey1 : NoSessionNavKey.Optional
     private data object OptionalNoSessionNavKey2 : NoSessionNavKey.Optional
+    private data object OptionalNoSessionDialog : NoSessionNavKey.Optional, DialogNavKey
 
 
     private data object NoNodeDestination1 : NoNodeNavKey
@@ -80,6 +81,7 @@ class PendingBackStackNavigationHandlerTest {
         hasRoot: Boolean = true,
         isPasscodeLocked: Boolean = false,
         isConnected: Boolean = true,
+        onDialogsRemoved: (List<NavKey>) -> Unit = {},
     ) =
         PendingBackStackNavigationHandler(
             backstack = backStack,
@@ -92,7 +94,8 @@ class PendingBackStackNavigationHandlerTest {
             isPasscodeLocked = isPasscodeLocked,
             passcodeDestination = PasscodeDestination,
             navigationResultManager = navigationResultManager,
-            isConnected = isConnected
+            isConnected = isConnected,
+            onDialogsRemoved = onDialogsRemoved,
         )
 
     @AfterEach
@@ -1393,6 +1396,89 @@ class PendingBackStackNavigationHandlerTest {
         underTest.onLoginChange(PendingBackStackNavigationHandler.AuthStatus.NotLoggedIn)
 
         assertThat(backStack.count { it == OptionalNoSessionNavKey1 }).isEqualTo(1)
+    }
+
+    @Test
+    fun `test that onLoginChange replaces the back stack with login destinations when an optional no-session destination is on top`() {
+        backStack.addAll(listOf(Destination1, OptionalNoSessionNavKey1))
+
+        underTest.onLoginChange(PendingBackStackNavigationHandler.AuthStatus.NotLoggedIn)
+
+        assertThat(backStack).containsExactly(InitialLoginDestination, DefaultLoginDestination)
+            .inOrder()
+    }
+
+    @Test
+    fun `test that onLoginChange shows a queued mandatory no-session destination over login when an optional no-session destination is on top`() {
+        backStack.addAll(listOf(Destination1, OptionalNoSessionNavKey1))
+        underTest.navigate(NoSessionDestination1)
+
+        underTest.onLoginChange(PendingBackStackNavigationHandler.AuthStatus.NotLoggedIn)
+
+        assertThat(backStack).containsExactly(
+            InitialLoginDestination,
+            DefaultLoginDestination,
+            NoSessionDestination1,
+        ).inOrder()
+    }
+
+    @Test
+    fun `test that init queues optional no-session destinations above auth-required destinations when initialised without a session`() {
+        val tempBackStack = PendingBackStack(
+            NavBackStack(NoSessionDestination1, Destination1, OptionalNoSessionNavKey1)
+        )
+
+        initHandler(
+            backStack = tempBackStack,
+            authStatus = PendingBackStackNavigationHandler.AuthStatus.NotLoggedIn,
+        )
+
+        assertThat(tempBackStack).containsExactly(NoSessionDestination1)
+        assertThat(tempBackStack.pending)
+            .containsExactly(Destination1, OptionalNoSessionNavKey1).inOrder()
+    }
+
+    @Test
+    fun `test that onRootNodeChange restores the optional no-session destinations above auth-required destinations after login when initialised without a session`() {
+        val tempBackStack = PendingBackStack<NavKey>(
+            NavBackStack(Destination1, OptionalNoSessionNavKey1)
+        )
+        val handler = initHandler(
+            backStack = tempBackStack,
+            authStatus = PendingBackStackNavigationHandler.AuthStatus.NotLoggedIn,
+            hasRoot = false,
+        )
+
+        handler.onLoginChange(PendingBackStackNavigationHandler.AuthStatus.LoggedIn(initialSession))
+        handler.onRootNodeChange(RootNodeState(exists = true))
+
+        assertThat(tempBackStack.takeLast(2))
+            .containsExactly(Destination1, OptionalNoSessionNavKey1).inOrder()
+        assertThat(tempBackStack.pending).isEmpty()
+    }
+
+    @Test
+    fun `test that onLoginChange reports the removed dialogs when logged out`() {
+        val removedDialogs = mutableListOf<NavKey>()
+        underTest = initHandler(backStack = backStack, onDialogsRemoved = removedDialogs::addAll)
+        backStack.addAll(listOf(Destination1, OptionalNoSessionNavKey1, OptionalNoSessionDialog))
+
+        underTest.onLoginChange(PendingBackStackNavigationHandler.AuthStatus.NotLoggedIn)
+
+        assertThat(removedDialogs).containsExactly(OptionalNoSessionDialog)
+        assertThat(backStack).containsExactly(InitialLoginDestination, DefaultLoginDestination)
+            .inOrder()
+    }
+
+    @Test
+    fun `test that onLoginChange does not report removed dialogs when no dialog is removed`() {
+        val removedDialogs = mutableListOf<NavKey>()
+        underTest = initHandler(backStack = backStack, onDialogsRemoved = removedDialogs::addAll)
+        backStack.addAll(listOf(Destination1, OptionalNoSessionNavKey1))
+
+        underTest.onLoginChange(PendingBackStackNavigationHandler.AuthStatus.NotLoggedIn)
+
+        assertThat(removedDialogs).isEmpty()
     }
 
     @Test

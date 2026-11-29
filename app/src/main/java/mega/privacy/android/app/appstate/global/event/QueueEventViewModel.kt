@@ -2,6 +2,7 @@ package mega.privacy.android.app.appstate.global.event
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import androidx.navigation3.runtime.NavKey
 import dagger.hilt.android.lifecycle.HiltViewModel
 import de.palm.composestateevents.StateEventWithContent
 import de.palm.composestateevents.consumed
@@ -24,6 +25,7 @@ class QueueEventViewModel @Inject constructor(
 ) : ViewModel() {
     private var eventHandledSignal: CompletableDeferred<Unit>? = null
     private var eventDisplayedSignal: CompletableDeferred<Unit>? = null
+    private var currentDialog: NavKey? = null
 
     val navigationEvents: StateFlow<StateEventWithContent<QueueEvent>> by lazy {
         flow {
@@ -44,10 +46,12 @@ class QueueEventViewModel @Inject constructor(
 
                     is AppDialogEvent -> {
                         eventHandledSignal = CompletableDeferred()
+                        currentDialog = queueEvent.dialogDestination
                         emit(triggered(queueEvent))
                         eventDisplayedSignal?.await()
                         emit(consumed())
                         eventHandledSignal?.await()
+                        currentDialog = null
                     }
 
                     else -> {}
@@ -67,5 +71,14 @@ class QueueEventViewModel @Inject constructor(
 
     fun eventHandled() {
         eventHandledSignal?.complete(Unit)
+    }
+
+    /**
+     * Marks the current dialog event as handled when [dialogs] contains its dialog, because a
+     * dialog that is removed from the back stack without being closed does not call
+     * [eventHandled], and the queue then waits for it forever.
+     */
+    fun dialogsRemoved(dialogs: List<NavKey>) {
+        if (currentDialog != null && currentDialog in dialogs) eventHandled()
     }
 }
