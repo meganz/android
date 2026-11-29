@@ -1,16 +1,23 @@
 package mega.privacy.android.shared.nodes.dialog.batchrename
 
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsFocused
+import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasTestTag
-import androidx.compose.ui.test.performTextInput
-import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performImeAction
+import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.unit.width
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.google.common.truth.Truth.assertThat
@@ -36,6 +43,7 @@ import org.junit.runner.RunWith
 import org.mockito.kotlin.mock
 import org.mockito.kotlin.never
 import org.mockito.kotlin.verify
+import org.robolectric.annotation.Config
 
 @RunWith(AndroidJUnit4::class)
 class BatchRenameDialogViewTest {
@@ -90,6 +98,12 @@ class BatchRenameDialogViewTest {
     }
 
     private fun string(id: Int) = context.getString(id)
+
+    private fun bounds(tag: String) =
+        composeTestRule.onNodeWithTag(tag).getUnclippedBoundsInRoot()
+
+    private fun hasImeAction(action: ImeAction) =
+        SemanticsMatcher.expectValue(SemanticsProperties.ImeAction, action)
 
     private fun textField(tag: String) =
         composeTestRule.onNode(hasSetTextAction() and hasAnyAncestor(hasTestTag(tag)))
@@ -227,6 +241,80 @@ class BatchRenameDialogViewTest {
     }
 
     @Test
+    fun `test that the find field keyboard action moves the focus to the replace with field`() {
+        setContent(replaceState)
+
+        textField(BATCH_RENAME_FIND_FIELD_TAG)
+            .assert(hasImeAction(ImeAction.Next))
+            .performImeAction()
+
+        textField(BATCH_RENAME_REPLACE_FIELD_TAG).assertIsFocused()
+    }
+
+    @Test
+    fun `test that the replace with field keyboard action is done`() {
+        setContent(replaceState)
+
+        textField(BATCH_RENAME_REPLACE_FIELD_TAG).assert(hasImeAction(ImeAction.Done))
+    }
+
+    @Test
+    fun `test that the add text field keyboard action is done`() {
+        setContent(addTextState)
+
+        textField(BATCH_RENAME_ADD_TEXT_FIELD_TAG).assert(hasImeAction(ImeAction.Done))
+    }
+
+    @Test
+    fun `test that the position selector is below the add text field in portrait`() {
+        setContent(addTextState)
+
+        val mode = bounds(BATCH_RENAME_MODE_SELECTOR_TAG)
+        val text = bounds(BATCH_RENAME_ADD_TEXT_FIELD_TAG)
+        val position = bounds(BATCH_RENAME_POSITION_SELECTOR_TAG)
+        assertThat(text.top).isGreaterThan(mode.bottom)
+        assertThat(position.top).isGreaterThan(text.bottom)
+    }
+
+    @Test
+    @Config(qualifiers = LANDSCAPE)
+    fun `test that the position selector is next to the mode selector in landscape`() {
+        setContent(addTextState)
+
+        val mode = bounds(BATCH_RENAME_MODE_SELECTOR_TAG)
+        val text = bounds(BATCH_RENAME_ADD_TEXT_FIELD_TAG)
+        val position = bounds(BATCH_RENAME_POSITION_SELECTOR_TAG)
+        assertThat(position.left).isGreaterThan(mode.right)
+        assertThat(position.bottom).isEqualTo(mode.bottom)
+        assertThat(text.top).isGreaterThan(mode.bottom)
+    }
+
+    @Test
+    fun `test that the replace with field is below the find field in portrait`() {
+        setContent(replaceState)
+
+        val find = bounds(BATCH_RENAME_FIND_FIELD_TAG)
+        val replaceWith = bounds(BATCH_RENAME_REPLACE_FIELD_TAG)
+        assertThat(replaceWith.top).isGreaterThan(find.bottom)
+    }
+
+    @Test
+    @Config(qualifiers = LANDSCAPE)
+    fun `test that the find and replace with fields share one row in landscape`() {
+        setContent(replaceState)
+
+        val mode = bounds(BATCH_RENAME_MODE_SELECTOR_TAG)
+        val find = bounds(BATCH_RENAME_FIND_FIELD_TAG)
+        val replaceWith = bounds(BATCH_RENAME_REPLACE_FIELD_TAG)
+        assertThat(find.top).isGreaterThan(mode.bottom)
+        assertThat(replaceWith.top).isEqualTo(find.top)
+        assertThat(replaceWith.left).isGreaterThan(find.right)
+        // The two weighted widths can differ by 1 px because of rounding.
+        val onePixel = 1f / context.resources.displayMetrics.density
+        assertThat(replaceWith.width.value).isWithin(onePixel).of(find.width.value)
+    }
+
+    @Test
     fun `test that selecting a position calls onAddTextPositionSelected`() {
         setContent(addTextState)
 
@@ -314,3 +402,11 @@ class BatchRenameDialogViewTest {
         ).assertIsDisplayed()
     }
 }
+
+/**
+ * The size of a phone screen in landscape. In Robolectric, a dialog window with a wrapped width
+ * and content that is taller than the screen gets a new layout pass in every frame, so Compose does
+ * not become idle. A device does not show this problem. The landscape dialog window has a fixed
+ * width, so these tests can use this screen height.
+ */
+private const val LANDSCAPE = "w914dp-h411dp-land"

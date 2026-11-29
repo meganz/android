@@ -1,29 +1,39 @@
 package mega.privacy.android.shared.nodes.dialog.batchrename
 
+import android.content.res.Configuration
+import android.view.WindowManager
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.width
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.window.DialogWindowProvider
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import de.palm.composestateevents.EventEffect
@@ -35,12 +45,15 @@ import mega.android.core.ui.components.dropdown.DropDownItem
 import mega.android.core.ui.components.dropdown.MegaDropDownMenu
 import mega.android.core.ui.components.dropdown.MegaDropDownSelector
 import mega.android.core.ui.components.inputfields.TextInputField
+import mega.android.core.ui.preview.CombinedThemePreviews
+import mega.android.core.ui.theme.AndroidThemeForPreviews
 import mega.android.core.ui.theme.AppTheme
 import mega.android.core.ui.theme.spacing.LocalSpacing
 import mega.android.core.ui.theme.values.TextColor
 import mega.privacy.android.analytics.Analytics
 import mega.privacy.android.domain.entity.node.batchrename.BatchRenameTextPosition
 import mega.privacy.android.shared.nodes.R as NodesR
+import mega.privacy.android.shared.nodes.dialog.batchrename.model.BatchRenameInput
 import mega.privacy.android.shared.nodes.dialog.batchrename.model.BatchRenameMode
 import mega.privacy.android.shared.nodes.dialog.batchrename.model.BatchRenameTextField
 import mega.privacy.android.shared.nodes.dialog.batchrename.model.BatchRenameUiState
@@ -182,6 +195,8 @@ private fun RenameInputDialog(
         Analytics.tracker.trackEvent(BatchRenameDialogCancelledEvent)
         onCancel()
     }
+    val isLandscape =
+        LocalConfiguration.current.orientation == Configuration.ORIENTATION_LANDSCAPE
     BasicDialog(
         modifier = Modifier.testTag(BATCH_RENAME_DIALOG_TAG),
         title = pluralStringResource(
@@ -205,8 +220,10 @@ private fun RenameInputDialog(
         ),
         onDismissRequest = cancel,
     ) {
+        DialogWindowWidth(isLandscape = isLandscape)
         BatchRenameFields(
             uiState = uiState,
+            isLandscape = isLandscape,
             onModeSelected = {
                 Analytics.tracker.trackEvent(it.modeSelectedEvent())
                 onModeSelected(it)
@@ -219,35 +236,96 @@ private fun RenameInputDialog(
     }
 }
 
+/**
+ * Makes the dialog window wider in landscape, so that two fields fit in one row. Android first
+ * measures a dialog window with a wrapped width at the platform preferred dialog width (320 dp),
+ * and the window then keeps that width. [BasicDialog] does not let the caller set
+ * `usePlatformDefaultWidth` to false, so this function sets the window width directly. In
+ * portrait, the window wraps its content again.
+ */
+@Composable
+private fun DialogWindowWidth(isLandscape: Boolean) {
+    val window = (LocalView.current.parent as? DialogWindowProvider)?.window ?: return
+    val screenWidth = LocalConfiguration.current.screenWidthDp.dp
+    val widthPx = with(LocalDensity.current) {
+        if (isLandscape) {
+            minOf(LANDSCAPE_DIALOG_WIDTH, screenWidth - LANDSCAPE_DIALOG_MIN_MARGIN * 2)
+                .roundToPx()
+        } else {
+            WindowManager.LayoutParams.WRAP_CONTENT
+        }
+    }
+    SideEffect {
+        window.setLayout(widthPx, WindowManager.LayoutParams.WRAP_CONTENT)
+    }
+}
+
+/**
+ * In landscape "Add text", the position selector shares the first row with the mode selector and
+ * the add text field is below them, so that the add text field stays above the keyboard. Only the
+ * position selector has a label, so the two selectors align at the bottom to keep their boxes
+ * level. The mode selector has one call site, so that it keeps its state and its accessibility
+ * focus when the mode changes.
+ */
 @Composable
 private fun BatchRenameFields(
     uiState: BatchRenameUiState,
+    isLandscape: Boolean,
     onModeSelected: (BatchRenameMode) -> Unit,
     onAddTextChanged: (String) -> Unit,
     onAddTextPositionSelected: (BatchRenameTextPosition) -> Unit,
     onFindTextChanged: (String) -> Unit,
     onReplaceWithTextChanged: (String) -> Unit,
 ) {
+    val isPositionInFirstRow = isLandscape && uiState.input.mode == BatchRenameMode.AddText
     Column(
         modifier = Modifier.fillMaxWidth(),
         verticalArrangement = Arrangement.spacedBy(LocalSpacing.current.x16),
     ) {
-        SelectorField(
-            value = uiState.input.mode,
-            options = BatchRenameMode.entries,
-            label = { stringResource(it.labelRes()) },
-            onSelected = onModeSelected,
-            testTag = BATCH_RENAME_MODE_SELECTOR_TAG,
-        )
-        when (uiState.input.mode) {
-            BatchRenameMode.AddText -> AddTextFields(
-                uiState = uiState,
-                onAddTextChanged = onAddTextChanged,
-                onAddTextPositionSelected = onAddTextPositionSelected,
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(LocalSpacing.current.x16),
+            verticalAlignment = Alignment.Bottom,
+        ) {
+            SelectorField(
+                modifier = Modifier.weight(LANDSCAPE_MODE_WEIGHT),
+                value = uiState.input.mode,
+                options = BatchRenameMode.entries,
+                label = { stringResource(it.labelRes()) },
+                onSelected = onModeSelected,
+                testTag = BATCH_RENAME_MODE_SELECTOR_TAG,
             )
+            if (isPositionInFirstRow) {
+                PositionSelector(
+                    modifier = Modifier.weight(LANDSCAPE_POSITION_WEIGHT),
+                    position = uiState.input.addTextPosition,
+                    onPositionSelected = onAddTextPositionSelected,
+                )
+            }
+        }
+        when (uiState.input.mode) {
+            BatchRenameMode.AddText -> {
+                NameTextField(
+                    label = stringResource(sharedR.string.batch_rename_add_text_label),
+                    placeholder = stringResource(sharedR.string.batch_rename_add_text_placeholder),
+                    text = uiState.input.addText,
+                    hasInvalidCharacters =
+                        BatchRenameTextField.AddText in uiState.fieldsWithInvalidCharacters,
+                    onValueChanged = onAddTextChanged,
+                    testTag = BATCH_RENAME_ADD_TEXT_FIELD_TAG,
+                )
+                if (!isPositionInFirstRow) {
+                    PositionSelector(
+                        modifier = Modifier.fillMaxWidth(),
+                        position = uiState.input.addTextPosition,
+                        onPositionSelected = onAddTextPositionSelected,
+                    )
+                }
+            }
 
             BatchRenameMode.ReplaceText -> ReplaceTextFields(
                 uiState = uiState,
+                isLandscape = isLandscape,
                 onFindTextChanged = onFindTextChanged,
                 onReplaceWithTextChanged = onReplaceWithTextChanged,
             )
@@ -264,24 +342,17 @@ private fun BatchRenameFields(
 }
 
 @Composable
-private fun AddTextFields(
-    uiState: BatchRenameUiState,
-    onAddTextChanged: (String) -> Unit,
-    onAddTextPositionSelected: (BatchRenameTextPosition) -> Unit,
+private fun PositionSelector(
+    position: BatchRenameTextPosition,
+    onPositionSelected: (BatchRenameTextPosition) -> Unit,
+    modifier: Modifier = Modifier,
 ) {
-    NameTextField(
-        label = stringResource(sharedR.string.batch_rename_add_text_label),
-        placeholder = stringResource(sharedR.string.batch_rename_add_text_placeholder),
-        text = uiState.input.addText,
-        hasInvalidCharacters = BatchRenameTextField.AddText in uiState.fieldsWithInvalidCharacters,
-        onValueChanged = onAddTextChanged,
-        testTag = BATCH_RENAME_ADD_TEXT_FIELD_TAG,
-    )
     SelectorField(
-        value = uiState.input.addTextPosition,
+        modifier = modifier,
+        value = position,
         options = listOf(BatchRenameTextPosition.AfterName, BatchRenameTextPosition.BeforeName),
         label = { stringResource(it.labelRes()) },
-        onSelected = onAddTextPositionSelected,
+        onSelected = onPositionSelected,
         fieldLabel = stringResource(sharedR.string.batch_rename_position_label),
         testTag = BATCH_RENAME_POSITION_SELECTOR_TAG,
     )
@@ -289,33 +360,56 @@ private fun AddTextFields(
 
 /**
  * Focuses "Find" when the fields show, because the user selected "Replace text" to type in it.
+ * The keyboard action of "Find" moves the focus to "Replace with". In landscape, the two fields
+ * share one row.
  */
 @Composable
 private fun ReplaceTextFields(
     uiState: BatchRenameUiState,
+    isLandscape: Boolean,
     onFindTextChanged: (String) -> Unit,
     onReplaceWithTextChanged: (String) -> Unit,
 ) {
     val findFocusRequester = remember { FocusRequester() }
     LaunchedEffect(Unit) { findFocusRequester.requestFocus() }
 
-    NameTextField(
-        modifier = Modifier.focusRequester(findFocusRequester),
-        label = stringResource(sharedR.string.batch_rename_find_label),
-        text = uiState.input.findText,
-        hasInvalidCharacters = BatchRenameTextField.Find in uiState.fieldsWithInvalidCharacters,
-        onValueChanged = onFindTextChanged,
-        testTag = BATCH_RENAME_FIND_FIELD_TAG,
-    )
-    NameTextField(
-        label = stringResource(sharedR.string.batch_rename_replace_with_label),
-        placeholder = stringResource(sharedR.string.batch_rename_replace_with_placeholder),
-        text = uiState.input.replaceWithText,
-        hasInvalidCharacters =
-            BatchRenameTextField.ReplaceWith in uiState.fieldsWithInvalidCharacters,
-        onValueChanged = onReplaceWithTextChanged,
-        testTag = BATCH_RENAME_REPLACE_FIELD_TAG,
-    )
+    val findField = @Composable { modifier: Modifier ->
+        NameTextField(
+            modifier = modifier.focusRequester(findFocusRequester),
+            label = stringResource(sharedR.string.batch_rename_find_label),
+            text = uiState.input.findText,
+            hasInvalidCharacters =
+                BatchRenameTextField.Find in uiState.fieldsWithInvalidCharacters,
+            onValueChanged = onFindTextChanged,
+            testTag = BATCH_RENAME_FIND_FIELD_TAG,
+            imeAction = ImeAction.Next,
+        )
+    }
+    val replaceWithField = @Composable { modifier: Modifier ->
+        NameTextField(
+            modifier = modifier,
+            label = stringResource(sharedR.string.batch_rename_replace_with_label),
+            placeholder = stringResource(sharedR.string.batch_rename_replace_with_placeholder),
+            text = uiState.input.replaceWithText,
+            hasInvalidCharacters =
+                BatchRenameTextField.ReplaceWith in uiState.fieldsWithInvalidCharacters,
+            onValueChanged = onReplaceWithTextChanged,
+            testTag = BATCH_RENAME_REPLACE_FIELD_TAG,
+        )
+    }
+    if (isLandscape) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(LocalSpacing.current.x16),
+            verticalAlignment = Alignment.Top,
+        ) {
+            findField(Modifier.weight(1f))
+            replaceWithField(Modifier.weight(1f))
+        }
+    } else {
+        findField(Modifier)
+        replaceWithField(Modifier)
+    }
 }
 
 /**
@@ -331,6 +425,7 @@ private fun NameTextField(
     testTag: String,
     modifier: Modifier = Modifier,
     placeholder: String? = null,
+    imeAction: ImeAction = ImeAction.Done,
 ) {
     var value by remember { mutableStateOf(text) }
     TextInputField(
@@ -338,6 +433,7 @@ private fun NameTextField(
             .fillMaxWidth()
             .testTag(testTag),
         keyboardType = KeyboardType.Text,
+        imeAction = imeAction,
         capitalization = KeyboardCapitalization.None,
         label = label,
         placeholder = placeholder,
@@ -366,6 +462,7 @@ private fun <T> SelectorField(
     label: @Composable (T) -> String,
     onSelected: (T) -> Unit,
     testTag: String,
+    modifier: Modifier = Modifier,
     fieldLabel: String? = null,
 ) {
     var expanded by remember { mutableStateOf(false) }
@@ -373,7 +470,7 @@ private fun <T> SelectorField(
     val focusManager = LocalFocusManager.current
     val density = LocalDensity.current
     val items = options.mapIndexed { index, option -> DropDownItem(id = index, text = label(option)) }
-    Box(modifier = Modifier.fillMaxWidth()) {
+    Box(modifier = modifier) {
         MegaDropDownSelector(
             modifier = Modifier
                 .fillMaxWidth()
@@ -438,6 +535,28 @@ private fun BatchRenameTextPosition.labelRes() = when (this) {
     BatchRenameTextPosition.AfterName -> sharedR.string.batch_rename_position_after_name
 }
 
+@CombinedThemePreviews
+@Composable
+private fun BatchRenameDialogViewPreview() {
+    AndroidThemeForPreviews {
+        BatchRenameDialogView(
+            uiState = BatchRenameUiState(
+                itemCount = 5,
+                input = BatchRenameInput(addText = "_2026"),
+                example = "Holiday beach_2026.jpg",
+                isRenameEnabled = true,
+            ),
+            onModeSelected = {},
+            onAddTextChanged = {},
+            onAddTextPositionSelected = {},
+            onFindTextChanged = {},
+            onReplaceWithTextChanged = {},
+            onRename = {},
+            onCancel = {},
+        )
+    }
+}
+
 internal const val BATCH_RENAME_DIALOG_TAG = "batch_rename_dialog"
 internal const val BATCH_RENAME_EXTENSION_DIALOG_TAG = "batch_rename_dialog:extension_dialog"
 internal const val BATCH_RENAME_MODE_SELECTOR_TAG = "batch_rename_dialog:mode_selector"
@@ -447,3 +566,12 @@ internal const val BATCH_RENAME_FIND_FIELD_TAG = "batch_rename_dialog:find_field
 internal const val BATCH_RENAME_REPLACE_FIELD_TAG = "batch_rename_dialog:replace_field"
 internal const val BATCH_RENAME_EXAMPLE_TAG = "batch_rename_dialog:example"
 private const val INVALID_CHARACTERS = "\" * / : < > ? \\ |"
+
+// The design width of the landscape dialog, and also the Material 3 maximum dialog width.
+private val LANDSCAPE_DIALOG_WIDTH = 560.dp
+private val LANDSCAPE_DIALOG_MIN_MARGIN = 24.dp
+
+// 3 : 2 is close to the design ratio of the mode selector (296 dp) to the position selector
+// (200 dp).
+private const val LANDSCAPE_MODE_WEIGHT = 3f
+private const val LANDSCAPE_POSITION_WEIGHT = 2f
