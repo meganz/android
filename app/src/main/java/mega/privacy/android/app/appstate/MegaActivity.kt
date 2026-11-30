@@ -13,7 +13,6 @@ import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
@@ -21,7 +20,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.pointer.PointerEventType
 import androidx.compose.ui.input.pointer.pointerInput
@@ -394,6 +392,12 @@ class MegaActivity : FragmentActivity() {
                                         ) {
                                             SnackbarLifetimeController()
                                         }
+                                        val showRequestStatusProgress =
+                                            currentNavKey !is HomeScreensNavKey &&
+                                                    (currentNavKey == null ||
+                                                            !navigationHandler.isFetchNodeDestination(
+                                                                currentNavKey
+                                                            ))
                                         MegaNavDisplay(
                                             backStack = backStack,
                                             navigationHandler = navigationHandler,
@@ -413,6 +417,14 @@ class MegaActivity : FragmentActivity() {
                                                 }
                                             },
                                             onFinish = ::finish,
+                                            requestStatusProgress = { modifier ->
+                                                if (showRequestStatusProgress) {
+                                                    RequestStatusProgressContainer(
+                                                        viewModel = requestStatusProgressViewModel,
+                                                        modifier = modifier,
+                                                    )
+                                                }
+                                            },
                                         )
 
                                         StartTransferComponent(
@@ -420,18 +432,6 @@ class MegaActivity : FragmentActivity() {
                                             onConsumeEvent = appTransferViewModel::consumedTransferEvent,
                                             isPasscodeLocked = passcodeState is PasscodeCheckState.Locked,
                                         )
-
-                                        if (currentNavKey !is HomeScreensNavKey && (currentNavKey == null || !navigationHandler.isFetchNodeDestination(
-                                                currentNavKey
-                                            ))
-                                        ) {
-                                            RequestStatusProgressContainer(
-                                                viewModel = requestStatusProgressViewModel,
-                                                modifier = Modifier
-                                                    .align(Alignment.BottomCenter)
-                                                    .navigationBarsPadding(),
-                                            )
-                                        }
                                     }
                                 }
 

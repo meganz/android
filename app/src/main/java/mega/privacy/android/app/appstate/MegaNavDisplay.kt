@@ -5,6 +5,7 @@ import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
@@ -12,8 +13,12 @@ import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.displayCutout
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.union
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -85,6 +90,8 @@ import mega.privacy.android.navigation.contract.transparent.TransparentSceneStra
  * @param onFinish
  * @param miniAudioPlayer the mini audio player placed over the bottom of a destination that has the
  * `withMiniAudioPlayer` metadata. It reports whether it is on screen through its callback.
+ * @param requestStatusProgress the request status progress bar, placed at the bottom of the
+ * screen, or at the top edge of the mini audio player while the mini audio player is on screen.
  */
 @Composable
 internal fun MegaNavDisplay(
@@ -112,6 +119,7 @@ internal fun MegaNavDisplay(
                 applyNavigationBarsPadding = true,
             )
         },
+    requestStatusProgress: @Composable (modifier: Modifier) -> Unit = {},
 ) {
     val transparentStrategy = remember { TransparentSceneStrategy<NavKey>() }
     val overContentStrategy = remember { OverContentSceneStrategy<NavKey>() }
@@ -179,6 +187,7 @@ internal fun MegaNavDisplay(
         isInSelectionMode = { contentKey -> contentKey in selectingDestinations },
         space = miniAudioPlayerSpace,
         miniAudioPlayer = miniAudioPlayer,
+        requestStatusProgress = requestStatusProgress,
     ) { modifier ->
         NavDisplay(
             modifier = modifier,
@@ -273,10 +282,14 @@ internal fun removeOverlaysBelowScreen(
  * screen.
  *
  * @property isReserved whether the destinations must leave [heightPx] free.
+ * @property isOnScreen whether the mini audio player is on screen. It becomes false at once
+ * when the mini audio player is removed, while [MiniAudioPlayerShell] sets [isReserved] again
+ * for a destination that leaves, and keeps it until the exit transition ends.
  * @property heightPx the last measured height of the mini audio player, in pixels.
  */
 private class MiniAudioPlayerSpace {
     var isReserved by mutableStateOf(false)
+    var isOnScreen by mutableStateOf(false)
     var heightPx by mutableIntStateOf(0)
 }
 
@@ -301,6 +314,7 @@ private fun MiniAudioPlayerShell(
         modifier: Modifier,
         onVisibilityChanged: (isOnScreen: Boolean) -> Unit,
     ) -> Unit,
+    requestStatusProgress: @Composable (modifier: Modifier) -> Unit,
     content: @Composable (Modifier) -> Unit,
 ) {
     Box(modifier = Modifier.fillMaxSize()) {
@@ -338,10 +352,14 @@ private fun MiniAudioPlayerShell(
                             ) {
                                 isMiniAudioPlayerOnScreen = it
                                 space.isReserved = it
+                                space.isOnScreen = it
                             }
                         }
                         DisposableEffect(Unit) {
-                            onDispose { space.isReserved = false }
+                            onDispose {
+                                space.isReserved = false
+                                space.isOnScreen = false
+                            }
                         }
                     }
 
@@ -349,6 +367,41 @@ private fun MiniAudioPlayerShell(
                 }
             }
         }
+
+        RequestStatusProgress(space = space, content = requestStatusProgress)
+    }
+}
+
+/**
+ * Places the request status progress bar at the bottom of the screen. While the mini audio
+ * player is on screen, the progress bar is at the top edge of the mini audio player, as on the
+ * home tabs, so that it does not cover the playback progress at the bottom edge.
+ */
+@Composable
+private fun BoxScope.RequestStatusProgress(
+    space: MiniAudioPlayerSpace,
+    content: @Composable (modifier: Modifier) -> Unit,
+) {
+    val isOverMiniAudioPlayer = space.isOnScreen
+    val sizeModifier = if (isOverMiniAudioPlayer) {
+        Modifier.height(with(LocalDensity.current) { space.heightPx.toDp() })
+    } else {
+        Modifier
+    }
+    Box(modifier = Modifier.align(Alignment.BottomCenter).then(sizeModifier)) {
+        content(
+            if (isOverMiniAudioPlayer) {
+                // The same horizontal insets as the mini audio player, which applies the bottom
+                // navigation bar inset.
+                Modifier.windowInsetsPadding(
+                    WindowInsets.navigationBars
+                        .union(WindowInsets.displayCutout)
+                        .only(WindowInsetsSides.Horizontal)
+                )
+            } else {
+                Modifier.navigationBarsPadding()
+            }
+        )
     }
 }
 

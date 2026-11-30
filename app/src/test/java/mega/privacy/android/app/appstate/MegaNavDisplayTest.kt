@@ -117,6 +117,8 @@ class MegaNavDisplayTest {
 
     private var isInSelectionMode by mutableStateOf(false)
 
+    private var isMiniPlayerOnScreen by mutableStateOf(true)
+
     private var miniPlayerCompositions = 0
 
     private var miniPlayerDestinationDisposals = 0
@@ -422,6 +424,99 @@ class MegaNavDisplayTest {
     }
 
     @Test
+    fun `test that the request status progress is at the top of the mini audio player`() {
+        setContent(PendingBackStack(NavBackStack(MiniPlayerNavKey)))
+        composeRule.waitForIdle()
+
+        val progress =
+            composeRule.onNodeWithTag(REQUEST_STATUS_PROGRESS_TAG).getUnclippedBoundsInRoot()
+        val miniPlayer = composeRule.onNodeWithTag(MINI_PLAYER_TAG).getUnclippedBoundsInRoot()
+        assertThat(progress.top).isEqualTo(miniPlayer.top)
+    }
+
+    @Test
+    fun `test that the request status progress is at the bottom of the screen when the destination has no mini audio player`() {
+        setContent(PendingBackStack(NavBackStack(PlainNavKey)))
+        composeRule.waitForIdle()
+
+        val progress =
+            composeRule.onNodeWithTag(REQUEST_STATUS_PROGRESS_TAG).getUnclippedBoundsInRoot()
+        val screen = composeRule.onRoot().getUnclippedBoundsInRoot()
+        assertThat(progress.bottom).isEqualTo(screen.bottom)
+    }
+
+    @Test
+    fun `test that the request status progress is at the bottom of the screen when the mini audio player is not on screen`() {
+        isMiniPlayerOnScreen = false
+        setContent(PendingBackStack(NavBackStack(MiniPlayerNavKey)))
+        composeRule.waitForIdle()
+
+        val progress =
+            composeRule.onNodeWithTag(REQUEST_STATUS_PROGRESS_TAG).getUnclippedBoundsInRoot()
+        val screen = composeRule.onRoot().getUnclippedBoundsInRoot()
+        assertThat(progress.bottom).isEqualTo(screen.bottom)
+    }
+
+    @Test
+    fun `test that the request status progress returns to the bottom of the screen when the mini audio player leaves the screen`() {
+        setContent(PendingBackStack(NavBackStack(MiniPlayerNavKey)))
+        composeRule.waitForIdle()
+
+        isMiniPlayerOnScreen = false
+        composeRule.waitForIdle()
+
+        val progress =
+            composeRule.onNodeWithTag(REQUEST_STATUS_PROGRESS_TAG).getUnclippedBoundsInRoot()
+        val screen = composeRule.onRoot().getUnclippedBoundsInRoot()
+        assertThat(progress.bottom).isEqualTo(screen.bottom)
+    }
+
+    @Test
+    fun `test that the request status progress is at the bottom of the screen when the feature flag is disabled`() {
+        setContent(
+            backStack = PendingBackStack(NavBackStack(MiniPlayerNavKey)),
+            isMiniPlayerFlagEnabled = false,
+        )
+        composeRule.waitForIdle()
+
+        val progress =
+            composeRule.onNodeWithTag(REQUEST_STATUS_PROGRESS_TAG).getUnclippedBoundsInRoot()
+        val screen = composeRule.onRoot().getUnclippedBoundsInRoot()
+        assertThat(progress.bottom).isEqualTo(screen.bottom)
+    }
+
+    @Test
+    fun `test that the request status progress returns to the bottom of the screen in selection mode`() {
+        setContent(PendingBackStack(NavBackStack(MiniPlayerNavKey)))
+        composeRule.waitForIdle()
+
+        isInSelectionMode = true
+        composeRule.waitForIdle()
+
+        val progress =
+            composeRule.onNodeWithTag(REQUEST_STATUS_PROGRESS_TAG).getUnclippedBoundsInRoot()
+        val screen = composeRule.onRoot().getUnclippedBoundsInRoot()
+        assertThat(progress.bottom).isEqualTo(screen.bottom)
+    }
+
+    @Test
+    fun `test that the request status progress returns to the bottom of the screen at once when a destination without the metadata is pushed`() {
+        val backStack = PendingBackStack<NavKey>(NavBackStack(MiniPlayerNavKey))
+        setContent(backStack)
+        composeRule.waitForIdle()
+
+        composeRule.mainClock.autoAdvance = false
+        composeRule.runOnUiThread { backStack.add(PlainNavKey) }
+        composeRule.waitForIdle()
+        composeRule.mainClock.advanceTimeBy(EXIT_TRANSITION_STARTED_MS)
+
+        val progress =
+            composeRule.onNodeWithTag(REQUEST_STATUS_PROGRESS_TAG).getUnclippedBoundsInRoot()
+        val screen = composeRule.onRoot().getUnclippedBoundsInRoot()
+        assertThat(progress.bottom).isEqualTo(screen.bottom)
+    }
+
+    @Test
     fun `test that the destination ends at the top of the mini audio player`() {
         setContent(PendingBackStack(NavBackStack(MiniPlayerNavKey)))
         composeRule.waitForIdle()
@@ -681,9 +776,14 @@ class MegaNavDisplayTest {
                     onFinish = {},
                     entryDecorators = emptyList(),
                     miniAudioPlayer = { modifier, onVisibilityChanged ->
-                        LaunchedEffect(Unit) { onVisibilityChanged(true) }
+                        LaunchedEffect(isMiniPlayerOnScreen) {
+                            onVisibilityChanged(isMiniPlayerOnScreen)
+                        }
                         SideEffect { miniPlayerCompositions++ }
                         Box(modifier.height(48.dp).testTag(MINI_PLAYER_TAG))
+                    },
+                    requestStatusProgress = { modifier ->
+                        Box(modifier.height(3.dp).testTag(REQUEST_STATUS_PROGRESS_TAG))
                     },
                 )
             }
@@ -697,6 +797,7 @@ class MegaNavDisplayTest {
         const val MINI_PLAYER_TAG = "mega_nav_display_test:mini_player"
         val EXIT_TRANSITION_STARTED_MS = fadeTransitionDuration.inWholeMilliseconds / 5
         const val MINI_PLAYER_DESTINATION_TAG = "mega_nav_display_test:mini_player_destination"
+        const val REQUEST_STATUS_PROGRESS_TAG = "mega_nav_display_test:request_status_progress"
         const val TRANSPARENT_DESTINATION_TAG = "mega_nav_display_test:transparent_destination"
         const val BOTTOM_SHEET_FIRST_ITEM_TAG = "mega_nav_display_test:bottom_sheet_first_item"
         const val BOTTOM_SHEET_SECOND_ITEM_TAG = "mega_nav_display_test:bottom_sheet_second_item"
