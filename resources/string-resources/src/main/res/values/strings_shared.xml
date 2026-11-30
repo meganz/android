@@ -5395,4 +5395,16 @@
     <string name="settings_change_password_terms_not_accepted_message">You need to agree that you understand the danger of losing your password</string>
     <!-- Snackbar shown after the user changed the password of the account on the Change password screen. -->
     <string name="settings_change_password_success_message">Your password has been changed.</string>
+    <!-- Label of the field on the Change password screen where the user types the new password of the account. -->
+    <string name="settings_change_password_new_password_label">New password</string>
+    <!-- Label of the field on the Change password screen where the user types the new password again, so that the app can check that both are the same. -->
+    <string name="settings_change_password_confirm_password_label">Confirm new password</string>
+    <!-- Error under a password field on the Change password screen when the user tapped Change password and the field is empty. -->
+    <string name="settings_change_password_empty_password_error">Enter your password</string>
+    <!-- Error under the new password field on the Change password screen when the new password is the same as the current password of the account. -->
+    <string name="settings_change_password_same_password_error">You have entered your current password</string>
+    <!-- Error under the new password field on the Change password screen when the new password is too weak to be accepted. -->
+    <string name="settings_change_password_weak_password_error">Please enter a stronger password</string>
+    <!-- Text next to the checkbox on the Change password screen. The user must tick it before the password changes. Keep the tags: the text between [B] and [/B] is bold, and the text between [A] and [/A] is a link that opens the page about MEGA’s end-to-end encryption. -->
+    <string name="settings_change_password_encryption_acknowledgement">I understand that [B]if I lose my password, I may lose my data[/B]. Read more about [A]MEGA’s end-to-end encryption[/A].</string>
 </resources>
