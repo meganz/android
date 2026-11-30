@@ -100,6 +100,7 @@ class VideoPlayerScreenTest {
         canShuffle = canShuffle,
         isFullScreen = isFullScreen,
         isZoomChipShown = isZoomChipShown,
+        requestedOrientation = null,
         queueItems = queueItems,
         currentQueueIndex = currentQueueIndex,
         queueTitle = queueTitle,
@@ -135,6 +136,7 @@ class VideoPlayerScreenTest {
         onBackClick: () -> Unit = {},
         onMoreActionsClick: () -> Unit = {},
         onShuffleClick: () -> Unit = {},
+        onRotateClick: (Boolean) -> Unit = {},
         onFullScreenClick: () -> Unit = {},
         onMoreOptionsClick: () -> Unit = {},
         onMoreOptionsDismiss: () -> Unit = {},
@@ -166,6 +168,7 @@ class VideoPlayerScreenTest {
                     onBackClick = onBackClick,
                     onMoreActionsClick = onMoreActionsClick,
                     onShuffleClick = onShuffleClick,
+                    onRotateClick = onRotateClick,
                     onFullScreenClick = onFullScreenClick,
                     onMoreOptionsClick = onMoreOptionsClick,
                     onMoreOptionsDismiss = onMoreOptionsDismiss,
@@ -736,7 +739,6 @@ class VideoPlayerScreenTest {
         listOf(
             VIDEO_PLAYER_SPEED_TEST_TAG,
             VIDEO_PLAYER_REPEAT_TEST_TAG,
-            VIDEO_PLAYER_ROTATE_TEST_TAG,
         ).forEach { composeTestRule.onNodeWithTag(it).performClick() }
 
         // The picture hides the controls on any tap that reaches it.
@@ -753,6 +755,32 @@ class VideoPlayerScreenTest {
             .performClick()
 
         assertThat(clicks).isEqualTo(1)
+    }
+
+    @Test
+    fun `test that the rotate button reports portrait when the screen is in portrait`() {
+        val reported = mutableListOf<Boolean>()
+        setScreen(data(), onRotateClick = { reported += it })
+
+        composeTestRule.onNodeWithTag(VIDEO_PLAYER_ROTATE_TEST_TAG).performClick()
+
+        assertThat(reported).containsExactly(false)
+    }
+
+    @Test
+    @Config(qualifiers = "land")
+    fun `test that the rotate button reports landscape when the screen is in landscape`() {
+        val reported = mutableListOf<Boolean>()
+        setScreen(
+            data(),
+            containerWidth = LANDSCAPE_CONTAINER_WIDTH,
+            containerHeight = LANDSCAPE_CONTAINER_HEIGHT,
+            onRotateClick = { reported += it },
+        )
+
+        composeTestRule.onNodeWithTag(VIDEO_PLAYER_ROTATE_TEST_TAG).performClick()
+
+        assertThat(reported).containsExactly(true)
     }
 
     @Test

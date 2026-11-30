@@ -40,11 +40,14 @@ import mega.privacy.android.feature.mediaplayer.videoplayer.presentation.mapper.
 import mega.privacy.android.feature.mediaplayer.videoplayer.presentation.model.LARGEST_QUEUE_WITHOUT_PLAYLIST_ROW
 import mega.privacy.android.feature.mediaplayer.videoplayer.presentation.model.VideoPlayerLaunchSource
 import mega.privacy.android.feature.mediaplayer.videoplayer.presentation.model.VideoPlayerLaunchSourceType
+import mega.privacy.android.feature.mediaplayer.videoplayer.presentation.model.VideoPlayerOrientation
 import mega.privacy.android.feature.mediaplayer.videoplayer.presentation.model.VideoPlayerUiState
 import mega.privacy.android.feature.mediaplayer.videoplayer.presentation.model.VideoQueueTitle
 import mega.privacy.mobile.analytics.event.VideoPlayerFullScreenPressedEvent
 import mega.privacy.mobile.analytics.event.VideoPlayerOpenedWithShuffleOnEvent
 import mega.privacy.mobile.analytics.event.VideoPlayerOriginalPressedEvent
+import mega.privacy.mobile.analytics.event.VideoPlayerRotateToLandscapePressedEvent
+import mega.privacy.mobile.analytics.event.VideoPlayerRotateToPortraitPressedEvent
 import mega.privacy.mobile.analytics.event.VideoPlayerShuffleDisabledEvent
 import mega.privacy.mobile.analytics.event.VideoPlayerShuffleEnabledEvent
 import nz.mega.sdk.MegaApiJava.INVALID_HANDLE
@@ -130,6 +133,9 @@ internal class VideoPlayerViewModel @AssistedInject constructor(
     private val zoomChipShown = MutableStateFlow(false)
     private var zoomChipJob: Job? = null
 
+    /** The orientation the rotate button locked the screen to; null until the button is pressed. */
+    private val requestedOrientation = MutableStateFlow<VideoPlayerOrientation?>(null)
+
     /** Whether the play queue covers the player. */
     private val queueShown = MutableStateFlow(false)
 
@@ -157,15 +163,22 @@ internal class VideoPlayerViewModel @AssistedInject constructor(
                 moreOptionsShown,
                 queueShown,
                 combine(
-                    queueTitle,
-                    queueSelection,
-                    queueSearch,
+                    combine(queueTitle, queueSelection, queueSearch, ::Triple),
                     fullScreen,
                     zoomChipShown,
-                    ::QueueAndZoom,
-                ),
+                    requestedOrientation,
+                ) { (title, selection, search), isFullScreen, isZoomChipShown, orientation ->
+                    ScreenExtras(
+                        title = title,
+                        selection = selection,
+                        search = search,
+                        isFullScreen = isFullScreen,
+                        isZoomChipShown = isZoomChipShown,
+                        requestedOrientation = orientation,
+                    )
+                },
             ) { player, areControlsVisible, isMoreOptionsShown, isQueueShown, extra ->
-                val (title, selection, search, isFullScreen, isZoomChipShown) = extra
+                val (title, selection, search, isFullScreen, isZoomChipShown, orientation) = extra
                 val name = player.currentMediaName ?: resolved.currentPlayingItemName
                 resolved.copy(
                     areControlsVisible = areControlsVisible,
@@ -193,6 +206,7 @@ internal class VideoPlayerViewModel @AssistedInject constructor(
                     canShuffle = player.queueItems.size > LARGEST_QUEUE_WITHOUT_PLAYLIST_ROW,
                     isFullScreen = isFullScreen,
                     isZoomChipShown = isZoomChipShown,
+                    requestedOrientation = orientation,
                     queueItems = player.queueItems,
                     currentQueueIndex = player.currentQueueIndex,
                     queueTitle = title,
@@ -368,6 +382,25 @@ internal class VideoPlayerViewModel @AssistedInject constructor(
         restartAutoHideIfRunning()
     }
 
+    /**
+     * Locks the screen to the other orientation, as the live player's rotate button does.
+     *
+     * @param isLandscape whether the screen is in landscape now.
+     */
+    fun onRotateClick(isLandscape: Boolean) = withResolvedLaunch {
+        val target =
+            if (isLandscape) VideoPlayerOrientation.Portrait else VideoPlayerOrientation.Landscape
+        requestedOrientation.value = target
+        Analytics.tracker.trackEvent(
+            if (target == VideoPlayerOrientation.Landscape) {
+                VideoPlayerRotateToLandscapePressedEvent
+            } else {
+                VideoPlayerRotateToPortraitPressedEvent
+            }
+        )
+        restartAutoHideIfRunning()
+    }
+
     /** Puts the queue in select mode, where a tap on a row selects it. */
     fun onQueueSelectClick() {
         if (queueShown.value && queueSearch.value == null) queueSelection.value = emptySet()
@@ -533,6 +566,7 @@ internal class VideoPlayerViewModel @AssistedInject constructor(
                 canShuffle = false,
                 isFullScreen = false,
                 isZoomChipShown = false,
+                requestedOrientation = null,
                 queueItems = emptyList(),
                 currentQueueIndex = 0,
                 queueTitle = null,
@@ -749,10 +783,11 @@ internal class VideoPlayerViewModel @AssistedInject constructor(
     }
 }
 
-private data class QueueAndZoom(
+private data class ScreenExtras(
     val title: VideoQueueTitle?,
     val selection: Set<Long>?,
     val search: String?,
     val isFullScreen: Boolean,
     val isZoomChipShown: Boolean,
+    val requestedOrientation: VideoPlayerOrientation?,
 )

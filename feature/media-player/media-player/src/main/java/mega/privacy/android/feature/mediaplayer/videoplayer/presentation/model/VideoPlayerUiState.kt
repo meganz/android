@@ -67,6 +67,9 @@ sealed interface VideoPlayerUiState {
      * @property canShuffle Whether the queue is long enough for shuffle to change anything.
      * @property isFullScreen Whether the picture is zoomed to fill the screen, cropping its edges.
      * @property isZoomChipShown Whether the chip that names the zoom mode is on screen.
+     * @property requestedOrientation The orientation the rotate button locked the screen to; null
+     * until the button is pressed. Kept in the ViewModel, because the rotation recreates the
+     * activity.
      * @property queueItems The play queue in the order the player will play it. The more options
      * sheet offers the queue only above [LARGEST_QUEUE_WITHOUT_PLAYLIST_ROW].
      * @property currentQueueIndex Where the playing item sits in [queueItems].
@@ -101,6 +104,7 @@ sealed interface VideoPlayerUiState {
         val canShuffle: Boolean,
         val isFullScreen: Boolean,
         val isZoomChipShown: Boolean,
+        val requestedOrientation: VideoPlayerOrientation?,
         val queueItems: List<VideoQueueItem>,
         val currentQueueIndex: Int,
         val queueTitle: VideoQueueTitle?,

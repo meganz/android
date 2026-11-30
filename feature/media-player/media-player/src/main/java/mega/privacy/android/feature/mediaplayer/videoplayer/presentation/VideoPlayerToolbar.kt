@@ -36,8 +36,8 @@ import mega.privacy.android.icon.pack.IconPack
  * has it: playback speed, shuffle, repeat, rotate, full screen and more options, in equal columns
  * across the full width in portrait.
  *
- * Only shuffle, full screen and more options do anything so far. The rest are drawn so the strip
- * is laid out once, and each is wired up with the feature it belongs to.
+ * Only shuffle, rotate, full screen and more options do anything so far. The rest are drawn so
+ * the strip is laid out once, and each is wired up with the feature it belongs to.
  *
  * @param isShuffleEnabled Whether the queue plays in shuffle order, which tints the button.
  * @param canShuffle Whether the queue is long enough to shuffle. When it is not, the button is
@@ -53,6 +53,7 @@ internal fun VideoPlayerToolbar(
     isFullScreen: Boolean,
     isLandscape: Boolean,
     onShuffleClick: () -> Unit,
+    onRotateClick: () -> Unit,
     onFullScreenClick: () -> Unit,
     onMoreOptionsClick: () -> Unit,
     modifier: Modifier = Modifier,
@@ -106,6 +107,7 @@ internal fun VideoPlayerToolbar(
             contentDescription = "Rotate",
             testTag = VIDEO_PLAYER_ROTATE_TEST_TAG,
             isFixedWidth = isLandscape,
+            onClick = onRotateClick,
         )
         ToolbarIcon(
             icon = if (isFullScreen) {

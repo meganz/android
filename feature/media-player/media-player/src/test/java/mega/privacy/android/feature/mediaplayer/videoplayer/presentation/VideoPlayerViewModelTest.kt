@@ -29,12 +29,15 @@ import mega.privacy.android.feature.mediaplayer.videoplayer.navigation.VideoPlay
 import mega.privacy.android.feature.mediaplayer.videoplayer.presentation.mapper.VideoQueueTitleMapper
 import mega.privacy.android.feature.mediaplayer.videoplayer.presentation.model.VideoPlayerLaunchSource
 import mega.privacy.android.feature.mediaplayer.videoplayer.presentation.model.VideoPlayerLaunchSourceType
+import mega.privacy.android.feature.mediaplayer.videoplayer.presentation.model.VideoPlayerOrientation
 import mega.privacy.android.feature.mediaplayer.videoplayer.presentation.model.VideoPlayerUiState
 import mega.privacy.android.feature.mediaplayer.videoplayer.presentation.model.VideoQueueTitle
 import mega.privacy.mobile.analytics.core.event.identifier.EventIdentifier
 import mega.privacy.mobile.analytics.event.VideoPlayerFullScreenPressedEvent
 import mega.privacy.mobile.analytics.event.VideoPlayerOpenedWithShuffleOnEvent
 import mega.privacy.mobile.analytics.event.VideoPlayerOriginalPressedEvent
+import mega.privacy.mobile.analytics.event.VideoPlayerRotateToLandscapePressedEvent
+import mega.privacy.mobile.analytics.event.VideoPlayerRotateToPortraitPressedEvent
 import mega.privacy.mobile.analytics.event.VideoPlayerShuffleDisabledEvent
 import mega.privacy.mobile.analytics.event.VideoPlayerShuffleEnabledEvent
 import nz.mega.sdk.MegaApiJava.INVALID_HANDLE
@@ -2203,6 +2206,73 @@ internal class VideoPlayerViewModelTest {
         underTest.uiState.test {
             while (awaitItem() !is VideoPlayerUiState.InvalidLaunchSource) Unit
             underTest.onFullScreenClick()
+            expectNoEvents()
+        }
+
+        assertThat(trackedEvents).isEmpty()
+    }
+
+    @Test
+    fun `test that onRotateClick locks portrait to landscape and reports it`() = runTest {
+        whenever(launchSourceHolder.peek(LAUNCH_ID)).thenReturn(launchSource())
+        initViewModel()
+
+        underTest.uiState.test {
+            awaitUntilData { true }
+            underTest.onRotateClick(isLandscape = false)
+            assertThat(awaitUntilData { it.requestedOrientation != null }.requestedOrientation)
+                .isEqualTo(VideoPlayerOrientation.Landscape)
+            cancelAndIgnoreRemainingEvents()
+        }
+
+        assertThat(trackedEvents).containsExactly(VideoPlayerRotateToLandscapePressedEvent)
+    }
+
+    @Test
+    fun `test that onRotateClick locks landscape to portrait and reports it`() = runTest {
+        whenever(launchSourceHolder.peek(LAUNCH_ID)).thenReturn(launchSource())
+        initViewModel()
+
+        underTest.uiState.test {
+            awaitUntilData { true }
+            underTest.onRotateClick(isLandscape = true)
+            assertThat(awaitUntilData { it.requestedOrientation != null }.requestedOrientation)
+                .isEqualTo(VideoPlayerOrientation.Portrait)
+            cancelAndIgnoreRemainingEvents()
+        }
+
+        assertThat(trackedEvents).containsExactly(VideoPlayerRotateToPortraitPressedEvent)
+    }
+
+    @Test
+    fun `test that onRotateClick gives the controls the full delay again`() = runTest {
+        whenever(launchSourceHolder.peek(LAUNCH_ID)).thenReturn(launchSource())
+        initViewModel()
+
+        underTest.uiState.test {
+            playerState.value = VideoControllerState(playWhenReady = true, isReady = true)
+            awaitUntilData { it.areControlsVisible }
+
+            advanceTimeBy(CONTROLS_AUTO_HIDE_DELAY_MS - 500)
+            underTest.onRotateClick(isLandscape = false)
+            advanceTimeBy(CONTROLS_AUTO_HIDE_DELAY_MS - 500)
+            assertThat((underTest.uiState.value as VideoPlayerUiState.Data).areControlsVisible)
+                .isTrue()
+
+            advanceTimeBy(1_000)
+            assertThat(awaitUntilData { !it.areControlsVisible }).isNotNull()
+            cancelAndIgnoreRemainingEvents()
+        }
+    }
+
+    @Test
+    fun `test that onRotateClick does nothing when the launch source is unusable`() = runTest {
+        whenever(launchSourceHolder.peek(LAUNCH_ID)).thenReturn(null)
+        initViewModel()
+
+        underTest.uiState.test {
+            while (awaitItem() !is VideoPlayerUiState.InvalidLaunchSource) Unit
+            underTest.onRotateClick(isLandscape = false)
             expectNoEvents()
         }
 

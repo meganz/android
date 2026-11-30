@@ -1,10 +1,17 @@
 package mega.privacy.android.feature.mediaplayer.videoplayer.navigation
 
+import android.content.pm.ActivityInfo
 import android.os.Parcelable
+import androidx.activity.compose.LocalActivity
+import androidx.annotation.VisibleForTesting
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.compose.LifecycleStartEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation3.runtime.EntryProviderScope
@@ -16,6 +23,7 @@ import mega.privacy.android.core.sharedcomponents.systemui.TransparentNavigation
 import mega.privacy.android.feature.mediaplayer.videoplayer.presentation.SystemBarsVisibilityEffect
 import mega.privacy.android.feature.mediaplayer.videoplayer.presentation.VideoPlayerScreen
 import mega.privacy.android.feature.mediaplayer.videoplayer.presentation.VideoPlayerViewModel
+import mega.privacy.android.feature.mediaplayer.videoplayer.presentation.model.VideoPlayerOrientation
 import mega.privacy.android.feature.mediaplayer.videoplayer.presentation.model.VideoPlayerUiState
 import mega.privacy.android.navigation.contract.NavigationHandler
 
@@ -86,6 +94,8 @@ internal fun VideoPlayerRoute(
         if (launchWasUnusable) onClose()
     }
 
+    RequestedOrientationEffect((uiState as? VideoPlayerUiState.Data)?.requestedOrientation)
+
     // The bars go with the controls, so the picture is uninterrupted once the controls hide.
     // Before the launch resolves there are no controls to follow, and the bars stay.
     SystemBarsVisibilityEffect(
@@ -108,6 +118,7 @@ internal fun VideoPlayerRoute(
         // laid out so the bar matches the one that will ship, and does nothing until they are.
         onMoreActionsClick = {},
         onShuffleClick = viewModel::onShuffleClick,
+        onRotateClick = viewModel::onRotateClick,
         onFullScreenClick = viewModel::onFullScreenClick,
         onMoreOptionsClick = viewModel::onMoreOptionsClick,
         onMoreOptionsDismiss = viewModel::onMoreOptionsDismissed,
@@ -121,4 +132,35 @@ internal fun VideoPlayerRoute(
         onQueueItemClick = viewModel::onQueueItemClick,
         onSaveToMegaClick = onSaveToMegaClick,
     )
+}
+
+/**
+ * Locks the activity to [orientation] after the rotate button sets one. When the player closes,
+ * restores the orientation that the activity had before the player opened.
+ *
+ * The rotation recreates the activity, which also disposes this effect. The previous orientation is
+ * therefore saved across the recreation, and it is not restored while the activity is destroyed,
+ * so that the recreated activity keeps the lock.
+ */
+@VisibleForTesting
+@Composable
+internal fun RequestedOrientationEffect(orientation: VideoPlayerOrientation?) {
+    val activity = LocalActivity.current ?: return
+    val previousOrientation = rememberSaveable { activity.requestedOrientation }
+    LaunchedEffect(activity, orientation) {
+        orientation?.let { activity.requestedOrientation = it.toActivityOrientation() }
+    }
+    DisposableEffect(activity) {
+        onDispose {
+            val lifecycle = (activity as? LifecycleOwner)?.lifecycle
+            if (lifecycle?.currentState != Lifecycle.State.DESTROYED) {
+                activity.requestedOrientation = previousOrientation
+            }
+        }
+    }
+}
+
+private fun VideoPlayerOrientation.toActivityOrientation() = when (this) {
+    VideoPlayerOrientation.Portrait -> ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
+    VideoPlayerOrientation.Landscape -> ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE
 }
