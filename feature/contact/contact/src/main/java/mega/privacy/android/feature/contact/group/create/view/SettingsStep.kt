@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -25,7 +26,7 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import kotlinx.collections.immutable.ImmutableSet
 import kotlinx.collections.immutable.toImmutableSet
-import mega.android.core.ui.components.MegaScaffold
+import mega.android.core.ui.components.MegaScaffoldWithTopAppBarScrollBehavior
 import mega.android.core.ui.components.MegaText
 import mega.android.core.ui.components.contact.state.ContactItemStatus
 import mega.android.core.ui.components.fab.MegaFab
@@ -35,6 +36,7 @@ import mega.android.core.ui.components.list.GenericListItem
 import mega.android.core.ui.components.toggle.Toggle
 import mega.android.core.ui.components.toolbar.AppBarNavigationType
 import mega.android.core.ui.components.toolbar.MegaTopAppBar
+import mega.android.core.ui.modifiers.applyScrollToHideFabBehavior
 import mega.android.core.ui.preview.CombinedThemePreviews
 import mega.android.core.ui.theme.AndroidThemeForPreviews
 import mega.android.core.ui.theme.AppTheme
@@ -62,6 +64,7 @@ import mega.privacy.android.shared.resources.R as sharedR
  * @param initialChatLink initial state of the get-chat-link toggle (for previews/tests).
  * @param initialConfirmAttempted whether a confirm has already been attempted (for previews/tests).
  */
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun SettingsStep(
     contacts: ImmutableSet<ContactItemUiState>,
@@ -95,7 +98,7 @@ internal fun SettingsStep(
     val chatLinkEnabled = !isEkr && isChatLink
     val nameRequired = chatLinkEnabled && groupName.isBlank()
 
-    MegaScaffold(
+    MegaScaffoldWithTopAppBarScrollBehavior(
         modifier = modifier
             .fillMaxSize()
             .testTag("$tagPrefix$SETTINGS_SUFFIX"),
@@ -107,7 +110,9 @@ internal fun SettingsStep(
         },
         floatingActionButton = {
             MegaFab(
-                modifier = Modifier.testTag("$tagPrefix$CONFIRM_FAB_SUFFIX"),
+                modifier = Modifier
+                    .testTag("$tagPrefix$CONFIRM_FAB_SUFFIX")
+                    .applyScrollToHideFabBehavior(),
                 onClick = {
                     confirmAttempted = true
                     if (!nameRequired) {
@@ -128,8 +133,8 @@ internal fun SettingsStep(
         LazyColumn(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(padding)
                 .testTag("$tagPrefix$SETTINGS_LIST_SUFFIX"),
+            contentPadding = padding,
             verticalArrangement = Arrangement.spacedBy(spacing.x8),
         ) {
             item {

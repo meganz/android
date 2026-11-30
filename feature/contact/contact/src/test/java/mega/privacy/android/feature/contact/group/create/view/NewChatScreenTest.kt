@@ -25,6 +25,8 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipeUp
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.google.common.truth.Truth.assertThat
 import kotlinx.collections.immutable.toImmutableList
@@ -124,6 +126,27 @@ class NewChatScreenTest {
             .performSemanticsAction(SemanticsActions.OnClick)
 
         assertThat(removed).containsExactly(1L)
+    }
+
+    @Test
+    fun `test that the confirm fab is hidden when the settings list is scrolled up`() {
+        composeTestRule.setContent {
+            SettingsStep(
+                contacts = listOf(contact(1L, "Alice"), contact(2L, "Bob")).toImmutableSet(),
+                selectedHandles = setOf(1L, 2L).toImmutableSet(),
+                selectedCount = 2,
+                tagPrefix = NEW_CHAT_TAG_PREFIX,
+                onConfirm = { _, _, _, _, _ -> },
+                onRemoveParticipant = {},
+                allowGroupImageSelection = false,
+                onBack = {},
+            )
+        }
+        composeTestRule.onNodeWithTag(NEW_CHAT_CONFIRM_FAB_TAG).assertIsDisplayed()
+
+        composeTestRule.onNodeWithTag(NEW_CHAT_SETTINGS_LIST_TAG).performTouchInput { swipeUp() }
+
+        composeTestRule.onNodeWithTag(NEW_CHAT_CONFIRM_FAB_TAG).assertIsNotDisplayed()
     }
 
     @Test
