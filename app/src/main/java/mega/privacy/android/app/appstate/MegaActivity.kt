@@ -299,6 +299,7 @@ class MegaActivity : FragmentActivity() {
                         defaultLoginDestination = LoginNavKey(),
                         initialLoginDestination = TourNavKey,
                         hasRootNode = rootNodeState.exists,
+                        initialRefreshEvent = rootNodeState.refreshEvent,
                         isConnected = globalState.isConnected,
                         isPasscodeLocked = passcodeState is PasscodeCheckState.Locked,
                         passcodeDestination = PasscodeNavKey,

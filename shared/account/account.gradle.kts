@@ -40,6 +40,7 @@ dependencies {
 
     implementation(project(":core:analytics:analytics-tracker"))
     implementation(project(":core:navigation-contract"))
+    implementation(project(":navigation"))
     implementation(project(":core:coroutine"))
     implementation(lib.mega.analytics)
 

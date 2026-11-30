@@ -1,5 +1,6 @@
 package mega.privacy.android.app.appstate
 
+import androidx.lifecycle.ViewModelStore
 import app.cash.turbine.test
 import com.google.common.truth.Truth.assertThat
 import kotlinx.coroutines.Dispatchers
@@ -9,6 +10,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.filterIsInstance
 import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.advanceUntilIdle
@@ -21,7 +23,9 @@ import mega.privacy.android.app.appstate.global.model.GlobalState
 import mega.privacy.android.domain.entity.AccountBlockedEvent
 import mega.privacy.android.domain.entity.ThemeMode
 import mega.privacy.android.domain.entity.account.AccountBlockedType
+import mega.privacy.android.domain.entity.node.root.RefreshEvent
 import mega.privacy.android.domain.entity.user.UserCredentials
+import mega.privacy.android.domain.entity.user.UserId
 import mega.privacy.android.domain.usecase.MonitorThemeModeUseCase
 import mega.privacy.android.domain.usecase.RootNodeExistsUseCase
 import mega.privacy.android.domain.usecase.account.HandleBlockedStateSessionUseCase
@@ -31,6 +35,7 @@ import mega.privacy.android.domain.usecase.login.BackgroundFastLoginUseCase
 import mega.privacy.android.domain.usecase.login.MonitorFetchNodesFinishUseCase
 import mega.privacy.android.domain.usecase.network.MonitorConnectivityUseCase
 import mega.privacy.android.navigation.contract.queue.snackbar.SnackbarEventQueue
+import mega.privacy.android.shared.account.accountswitch.PendingAccountSwitch
 import mega.privacy.android.shared.resources.R as sharedR
 import org.junit.jupiter.api.AfterAll
 import org.junit.jupiter.api.AfterEach
@@ -61,6 +66,7 @@ class GlobalStateViewModelTest {
 
     private val backgroundFastLoginUseCase: BackgroundFastLoginUseCase = mock()
     private val monitorConnectivityUseCase: MonitorConnectivityUseCase = mock()
+    private var pendingAccountSwitch = PendingAccountSwitch()
 
     @BeforeAll
     fun initialisation() {
@@ -74,6 +80,7 @@ class GlobalStateViewModelTest {
 
     @BeforeEach
     fun setUp() {
+        pendingAccountSwitch = PendingAccountSwitch()
         underTest = GlobalStateViewModel(
             monitorThemeModeUseCase = monitorThemeModeUseCase,
             monitorUserCredentialsUseCase = monitorUserCredentialsUseCase,
@@ -84,7 +91,8 @@ class GlobalStateViewModelTest {
             monitorFetchNodesFinishUseCase = monitorFetchNodesFinishUseCase,
             rootNodeExistsUseCase = rootNodeExistsUseCase,
             backgroundFastLoginUseCase = backgroundFastLoginUseCase,
-            monitorConnectivityUseCase = monitorConnectivityUseCase
+            monitorConnectivityUseCase = monitorConnectivityUseCase,
+            pendingAccountSwitch = pendingAccountSwitch,
         )
     }
 
@@ -771,6 +779,92 @@ class GlobalStateViewModelTest {
 
             assertThat(underTest.state.value).isInstanceOf(GlobalState.RequireLogin::class.java)
         }
+
+    @Test
+    fun `test that rootNodeExistsFlow reports AccountSwitch from onStart when an account switch is pending`() =
+        runTest {
+            stubLoggedInState()
+            rootNodeExistsUseCase.stub {
+                onBlocking { invoke() }.thenReturn(true)
+            }
+            monitorFetchNodesFinishUseCase.stub {
+                on { invoke() }.thenReturn(flow { awaitCancellation() })
+            }
+            // Create the flow before the switch is set, so that onStart and not the initial value
+            // reports it.
+            val rootNodeExistsFlow = underTest.rootNodeExistsFlow
+            pendingAccountSwitch.set(session = "switch-session", userId = UserId(1L))
+
+            assertThat(rootNodeExistsFlow.value.refreshEvent).isNull()
+
+            rootNodeExistsFlow.test {
+                // onStart can replace the initial value before it is collected.
+                val state = awaitItem().takeIf { it.refreshEvent != null } ?: awaitItem()
+                assertThat(state.exists).isFalse()
+                assertThat(state.refreshEvent).isEqualTo(RefreshEvent.AccountSwitch)
+                cancelAndIgnoreRemainingEvents()
+            }
+        }
+
+    @Test
+    fun `test that rootNodeExistsFlow starts with AccountSwitch when an account switch is pending`() =
+        runTest {
+            stubLoggedInState()
+            pendingAccountSwitch.set(session = "switch-session", userId = UserId(1L))
+
+            val state = underTest.rootNodeExistsFlow.value
+
+            assertThat(state.exists).isFalse()
+            assertThat(state.refreshEvent).isEqualTo(RefreshEvent.AccountSwitch)
+        }
+
+    @Test
+    fun `test that rootNodeExistsFlow keeps reporting AccountSwitch when the target is consumed before the first collector`() =
+        runTest {
+            stubLoggedInState()
+            rootNodeExistsUseCase.stub {
+                onBlocking { invoke() }.thenReturn(true)
+            }
+            monitorFetchNodesFinishUseCase.stub {
+                on { invoke() }.thenReturn(flow { awaitCancellation() })
+            }
+            pendingAccountSwitch.set(session = "switch-session", userId = UserId(1L))
+            val rootNodeExistsFlow = underTest.rootNodeExistsFlow
+            assertThat(rootNodeExistsFlow.value.refreshEvent).isEqualTo(RefreshEvent.AccountSwitch)
+            pendingAccountSwitch.consume()
+
+            backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) {
+                rootNodeExistsFlow.collect {}
+            }
+            advanceUntilIdle()
+
+            assertThat(rootNodeExistsFlow.value.exists).isFalse()
+            assertThat(rootNodeExistsFlow.value.refreshEvent).isEqualTo(RefreshEvent.AccountSwitch)
+        }
+
+    @Test
+    fun `test that onCleared discards the pending switch that it reported`() = runTest {
+        stubLoggedInState()
+        pendingAccountSwitch.set(session = "switch-session", userId = UserId(1L))
+        underTest.rootNodeExistsFlow.value
+        val viewModelStore = ViewModelStore().apply { put("underTest", underTest) }
+
+        viewModelStore.clear()
+
+        assertThat(pendingAccountSwitch.peek()).isNull()
+    }
+
+    @Test
+    fun `test that onCleared keeps a pending switch that it did not report`() = runTest {
+        stubLoggedInState()
+        underTest.rootNodeExistsFlow.value
+        pendingAccountSwitch.set(session = "switch-session", userId = UserId(1L))
+        val viewModelStore = ViewModelStore().apply { put("underTest", underTest) }
+
+        viewModelStore.clear()
+
+        assertThat(pendingAccountSwitch.peek()).isNotNull()
+    }
 
     @Test
     fun `test that state and rootNodeExistsFlow agree when session is cleared while unsubscribed`() =

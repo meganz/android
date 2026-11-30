@@ -34,6 +34,7 @@ class PendingBackStackNavigationHandler(
     private val initialLoginDestination: NoSessionNavKey,
     private val fetchNodeProvider: FetchNodeProvider,
     private val navigationResultManager: NavigationResultManager,
+    initialRefreshEvent: RefreshEvent?,
     private val onDialogsRemoved: (List<NavKey>) -> Unit = {},
 ) : NavigationHandler, NavigationResultsHandler by navigationResultManager {
 
@@ -49,7 +50,7 @@ class PendingBackStackNavigationHandler(
     init {
         Timber.d("PendingBackStackNavigationHandler::init")
         if (hasRootNode.not()) {
-            val rootNodeDestinations = removeRootNodeRequiredDestinations()
+            val rootNodeDestinations = removeRootNodeRequiredDestinations(initialRefreshEvent)
             backstack.pendingNavigations =
                 rootNodeDestinations.withoutPasscode()
                     .asPendingNavigations() + backstack.pendingNavigations
@@ -137,9 +138,9 @@ class PendingBackStackNavigationHandler(
                 queueDestinations(destinations)
                 val fetchNodesDestinationOrLogin =
                     currentFetchNodesDestinationOrNull(currentAuthStatus) ?: defaultLoginDestination
-                if (backstack.lastOrNull() != fetchNodesDestinationOrLogin) backstack.add(
-                    fetchNodesDestinationOrLogin
-                )
+                if (!backstack.isTopMatchedByType(listOf(fetchNodesDestinationOrLogin))) {
+                    backstack.add(fetchNodesDestinationOrLogin)
+                }
             }
 
             isLoggedInWithRoot()
@@ -377,7 +378,9 @@ class PendingBackStackNavigationHandler(
             currentAuthStatus = currentAuthStatus,
             refreshEvent = event
         )?.let { fetchDestination ->
-            if (backstack.lastOrNull() != fetchDestination) backstack.add(fetchDestination)
+            if (!backstack.isTopMatchedByType(listOf(fetchDestination))) {
+                backstack.add(fetchDestination)
+            }
         }
         logBackStack("removeRootNodeRequiredDestinations")
         return rootNodeRequiredDestinations

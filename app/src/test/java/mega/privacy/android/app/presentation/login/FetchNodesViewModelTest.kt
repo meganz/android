@@ -9,6 +9,7 @@ import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.advanceUntilIdle
@@ -20,12 +21,15 @@ import mega.privacy.android.app.appstate.global.initialisation.GlobalInitialiser
 import mega.privacy.android.app.triggeredContent
 import mega.privacy.android.domain.entity.AccountBlockedEvent
 import mega.privacy.android.domain.entity.Progress
+import mega.privacy.android.domain.entity.login.AccountSwitchStatus
 import mega.privacy.android.domain.entity.login.FetchNodesUpdate
 import mega.privacy.android.domain.entity.login.LoginStatus
 import mega.privacy.android.domain.entity.login.TemporaryWaitingError
 import mega.privacy.android.domain.entity.node.root.RefreshEvent
+import mega.privacy.android.domain.entity.user.UserId
 import mega.privacy.android.domain.exception.LoginRequireValidation
 import mega.privacy.android.domain.exception.MegaException
+import mega.privacy.android.domain.exception.NetworkUnavailableException
 import mega.privacy.android.domain.exception.login.FetchNodesErrorAccess
 import mega.privacy.android.domain.exception.login.FetchNodesUnknownStatus
 import mega.privacy.android.domain.usecase.RootNodeExistsUseCase
@@ -35,9 +39,13 @@ import mega.privacy.android.domain.usecase.chat.IsMegaApiLoggedInUseCase
 import mega.privacy.android.domain.usecase.login.FastLoginUseCase
 import mega.privacy.android.domain.usecase.login.FetchNodesUseCase
 import mega.privacy.android.domain.usecase.login.MonitorFetchNodesFinishUseCase
+import mega.privacy.android.domain.usecase.multiaccount.SwitchAccountUseCase
 import mega.privacy.android.domain.usecase.requeststatus.EnableRequestStatusMonitorUseCase
 import mega.privacy.android.domain.usecase.requeststatus.MonitorRequestStatusProgressEventUseCase
 import mega.privacy.android.domain.usecase.setting.ResetChatSettingsUseCase
+import mega.privacy.android.navigation.contract.queue.snackbar.SnackbarEventQueue
+import mega.privacy.android.shared.account.accountswitch.PendingAccountSwitch
+import mega.privacy.android.shared.resources.R as sharedR
 import nz.mega.sdk.MegaError
 import org.junit.jupiter.api.AfterAll
 import org.junit.jupiter.api.BeforeAll
@@ -50,6 +58,7 @@ import org.mockito.kotlin.mock
 import org.mockito.kotlin.never
 import org.mockito.kotlin.reset
 import org.mockito.kotlin.verify
+import org.mockito.kotlin.verifyNoInteractions
 import org.mockito.kotlin.whenever
 import org.mockito.kotlin.wheneverBlocking
 
@@ -80,6 +89,9 @@ class FetchNodesViewModelTest {
     private val getUserDataUseCase: GetUserDataUseCase = mock()
     private val globalInitialiser = mock<GlobalInitialiser>()
     private val fetchNodeProvider = mock<FetchNodeProvider>()
+    private val switchAccountUseCase = mock<SwitchAccountUseCase>()
+    private val pendingAccountSwitch = PendingAccountSwitch()
+    private val snackbarEventQueue = mock<SnackbarEventQueue>()
     private val monitorFetchNodesFinishUseCase = mock<MonitorFetchNodesFinishUseCase>()
     private val testDispatcher = UnconfinedTestDispatcher()
     private val applicationScope = CoroutineScope(testDispatcher)
@@ -111,8 +123,11 @@ class FetchNodesViewModelTest {
             getUserDataUseCase,
             globalInitialiser,
             fetchNodeProvider,
-            monitorFetchNodesFinishUseCase
+            monitorFetchNodesFinishUseCase,
+            switchAccountUseCase,
+            snackbarEventQueue,
         )
+        pendingAccountSwitch.consume()
     }
 
     private fun initViewModel(
@@ -139,8 +154,184 @@ class FetchNodesViewModelTest {
             monitorFetchNodesFinishUseCase = monitorFetchNodesFinishUseCase,
             args = args,
             applicationScope = applicationScope,
+            switchAccountUseCase = switchAccountUseCase,
+            pendingAccountSwitch = pendingAccountSwitch,
+            snackbarEventQueue = snackbarEventQueue,
         )
     }
+
+    private fun initSwitchViewModel() {
+        whenever(loginMutex.isLocked).thenReturn(false)
+        whenever(monitorRequestStatusProgressEventUseCase()).thenReturn(emptyFlow())
+        whenever(monitorAccountBlockedUseCase()).thenReturn(emptyFlow())
+        pendingAccountSwitch.set(session = SWITCH_SESSION, userId = SWITCH_USER_ID)
+        initViewModel(
+            FetchNodesViewModel.Args(
+                session = "test-session",
+                isFromLogin = false,
+                refreshEvent = RefreshEvent.AccountSwitch,
+            )
+        )
+    }
+
+    @Test
+    fun `test that switchAccount shows the failure message when the switch returns to the previous account`() =
+        runTest {
+            whenever(switchAccountUseCase(SWITCH_SESSION)).thenReturn(
+                flowOf(AccountSwitchStatus.ReturningToPreviousAccount)
+            )
+
+            initSwitchViewModel()
+            advanceUntilIdle()
+
+            verify(snackbarEventQueue).queueMessage(sharedR.string.general_text_error)
+        }
+
+    @Test
+    fun `test that switchAccount does not show the failure message when the switch succeeds`() =
+        runTest {
+            whenever(switchAccountUseCase(SWITCH_SESSION)).thenReturn(
+                flowOf(AccountSwitchStatus.Login(LoginStatus.LoginStarted))
+            )
+
+            initSwitchViewModel()
+            advanceUntilIdle()
+
+            verify(snackbarEventQueue, never()).queueMessage(any<Int>(), any())
+        }
+
+    @Test
+    fun `test that switchAccount uses the session of the new account after the login`() =
+        runTest {
+            whenever(fetchNodeProvider.isLogInByAccount).thenReturn(false)
+            whenever(fetchNodesUseCase(any())).thenReturn(emptyFlow())
+            whenever(switchAccountUseCase(SWITCH_SESSION)).thenReturn(
+                flowOf(AccountSwitchStatus.Login(LoginStatus.LoginSucceed))
+            )
+
+            initSwitchViewModel()
+            advanceUntilIdle()
+
+            verify(globalInitialiser).onPostLogin(SWITCH_SESSION, true)
+        }
+
+    @Test
+    fun `test that switchAccount uses the session of the previous account after it returns`() =
+        runTest {
+            whenever(fetchNodeProvider.isLogInByAccount).thenReturn(false)
+            whenever(fetchNodesUseCase(any())).thenReturn(emptyFlow())
+            whenever(switchAccountUseCase(SWITCH_SESSION)).thenReturn(
+                flowOf(
+                    AccountSwitchStatus.ReturningToPreviousAccount,
+                    AccountSwitchStatus.Login(LoginStatus.LoginSucceed),
+                )
+            )
+
+            initSwitchViewModel()
+            advanceUntilIdle()
+
+            verify(globalInitialiser).onPostLogin("test-session", true)
+        }
+
+    @Test
+    fun `test that init does not run a switch when no switch is pending`() =
+        runTest {
+            whenever(loginMutex.isLocked).thenReturn(false)
+            whenever(monitorRequestStatusProgressEventUseCase()).thenReturn(emptyFlow())
+            whenever(monitorAccountBlockedUseCase()).thenReturn(emptyFlow())
+            whenever(isMegaApiLoggedInUseCase()).thenReturn(true)
+            whenever(fetchNodesUseCase(any())).thenReturn(emptyFlow())
+
+            initViewModel(
+                FetchNodesViewModel.Args(
+                    session = "test-session",
+                    isFromLogin = false,
+                    refreshEvent = null,
+                )
+            )
+            advanceUntilIdle()
+
+            verify(switchAccountUseCase, never()).invoke(any())
+            verify(fetchNodesUseCase).invoke(false)
+        }
+
+    @Test
+    fun `test that switchAccount shows the login error when the switch throws a LoginException`() =
+        runTest {
+            whenever(switchAccountUseCase(SWITCH_SESSION)).thenReturn(
+                flow { throw LoginRequireValidation() }
+            )
+
+            initSwitchViewModel()
+            advanceUntilIdle()
+
+            assertThat(underTest.state.value.snackbarMessage.triggeredContent()).isNotNull()
+            verifyNoInteractions(snackbarEventQueue)
+        }
+
+    @Test
+    fun `test that switchAccount shows the failure message and fetches the nodes of the previous account when the device is offline`() =
+        runTest {
+            whenever(switchAccountUseCase(SWITCH_SESSION)).thenReturn(
+                flow { throw NetworkUnavailableException() }
+            )
+            whenever(isMegaApiLoggedInUseCase()).thenReturn(true)
+            whenever(fetchNodesUseCase(any())).thenReturn(emptyFlow())
+
+            initSwitchViewModel()
+            advanceUntilIdle()
+
+            verify(snackbarEventQueue).queueMessage(sharedR.string.general_text_error)
+            verify(globalInitialiser).onPostLogin(eq("test-session"), any())
+            verify(fetchNodesUseCase).invoke(false)
+            assertThat(underTest.state.value.isFastLoginInProgress).isFalse()
+        }
+
+    @Test
+    fun `test that init drops the pending switch without running it when the screen is not opened for a switch`() =
+        runTest {
+            whenever(loginMutex.isLocked).thenReturn(false)
+            whenever(monitorRequestStatusProgressEventUseCase()).thenReturn(emptyFlow())
+            whenever(monitorAccountBlockedUseCase()).thenReturn(emptyFlow())
+            whenever(isMegaApiLoggedInUseCase()).thenReturn(true)
+            whenever(fetchNodesUseCase(any())).thenReturn(emptyFlow())
+            pendingAccountSwitch.set(session = SWITCH_SESSION, userId = SWITCH_USER_ID)
+
+            initViewModel(
+                FetchNodesViewModel.Args(
+                    session = "test-session",
+                    isFromLogin = true,
+                    refreshEvent = null,
+                )
+            )
+            advanceUntilIdle()
+
+            verify(switchAccountUseCase, never()).invoke(any())
+            assertThat(pendingAccountSwitch.peek()).isNull()
+            verify(fetchNodesUseCase).invoke(false)
+        }
+
+    @Test
+    fun `test that init fetches the nodes when the screen is opened for a switch without a target`() =
+        runTest {
+            whenever(loginMutex.isLocked).thenReturn(false)
+            whenever(monitorRequestStatusProgressEventUseCase()).thenReturn(emptyFlow())
+            whenever(monitorAccountBlockedUseCase()).thenReturn(emptyFlow())
+            whenever(isMegaApiLoggedInUseCase()).thenReturn(true)
+            whenever(fetchNodesUseCase(any())).thenReturn(emptyFlow())
+
+            initViewModel(
+                FetchNodesViewModel.Args(
+                    session = "test-session",
+                    isFromLogin = false,
+                    refreshEvent = RefreshEvent.AccountSwitch,
+                )
+            )
+            advanceUntilIdle()
+
+            verify(switchAccountUseCase, never()).invoke(any())
+            verify(fetchNodesUseCase).invoke(false)
+        }
 
 
     @Test
@@ -605,4 +796,9 @@ class FetchNodesViewModelTest {
             cancelAndIgnoreRemainingEvents()
         }
     }
-} 
+
+    private companion object {
+        const val SWITCH_SESSION = "switch-session"
+        val SWITCH_USER_ID = UserId(222L)
+    }
+}

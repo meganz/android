@@ -37,6 +37,7 @@ import mega.privacy.android.domain.usecase.login.MonitorFetchNodesFinishUseCase
 import mega.privacy.android.domain.usecase.network.MonitorConnectivityUseCase
 import mega.privacy.android.navigation.contract.queue.snackbar.SnackbarEventQueue
 import mega.privacy.android.core.coroutine.logFlow
+import mega.privacy.android.shared.account.accountswitch.PendingAccountSwitch
 import mega.privacy.android.shared.resources.R as sharedR
 import timber.log.Timber
 import javax.inject.Inject
@@ -54,8 +55,10 @@ class GlobalStateViewModel @Inject constructor(
     private val rootNodeExistsUseCase: RootNodeExistsUseCase,
     private val monitorConnectivityUseCase: MonitorConnectivityUseCase,
     private val backgroundFastLoginUseCase: BackgroundFastLoginUseCase,
+    private val pendingAccountSwitch: PendingAccountSwitch,
 ) : ViewModel() {
     private val refreshSessionFlow = MutableSharedFlow<RefreshEvent>()
+    private var reportedSwitchTarget: PendingAccountSwitch.Target? = null
 
     /**
      * Shared lazily rather than while subscribed: this is the navigation authority and must stay
@@ -103,8 +106,8 @@ class GlobalStateViewModel @Inject constructor(
     val rootNodeExistsFlow: StateFlow<RootNodeState> by lazy {
         merge(
             monitorFetchNodesFinishUseCase()
-                .onStart { emit(doesRootNodeExist()) }
                 .map { RootNodeState(it) }
+                .onStart { emit(initialRootNodeState()) }
                 .catch { Timber.e(it, "Error monitoring fetch nodes finish") },
             getPostLoginSessionFlow()
                 .catch { Timber.e(it, "Error monitoring post login session") }
@@ -116,12 +119,23 @@ class GlobalStateViewModel @Inject constructor(
             .stateIn(
                 scope = viewModelScope,
                 started = SharingStarted.Lazily,
-                initialValue = RootNodeState(false)
+                initialValue = reportPendingSwitchOrNull() ?: RootNodeState(false)
             )
     }
 
     private suspend fun doesRootNodeExist(): Boolean =
         runCatching { rootNodeExistsUseCase() }.onFailure { Timber.e(it) }.getOrDefault(false)
+
+    // Reports no root node with RefreshEvent.AccountSwitch, so that the fetch nodes screen runs the
+    // switch. Keeps the target for onCleared(), and to keep reporting it after consume().
+    private fun reportPendingSwitchOrNull(): RootNodeState? =
+        (reportedSwitchTarget ?: pendingAccountSwitch.peek())?.let {
+            reportedSwitchTarget = it
+            RootNodeState(exists = false, refreshEvent = RefreshEvent.AccountSwitch)
+        }
+
+    private suspend fun initialRootNodeState(): RootNodeState =
+        reportPendingSwitchOrNull() ?: RootNodeState(doesRootNodeExist())
 
     private fun getPostLoginSessionFlow(): Flow<String?> = sessionFlow.dropWhile { it != null }
 
@@ -164,6 +178,13 @@ class GlobalStateViewModel @Inject constructor(
                 started = SharingStarted.Lazily,
                 replay = 1,
             )
+    }
+
+    // The target belongs to the task that was restarted for it. If this activity ends before the
+    // switch runs, a later activity must not run it without a new user action.
+    override fun onCleared() {
+        reportedSwitchTarget?.let(pendingAccountSwitch::discard)
+        super.onCleared()
     }
 
     /**

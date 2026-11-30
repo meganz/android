@@ -81,12 +81,14 @@ class PendingBackStackNavigationHandlerTest {
         hasRoot: Boolean = true,
         isPasscodeLocked: Boolean = false,
         isConnected: Boolean = true,
+        initialRefreshEvent: RefreshEvent? = null,
         onDialogsRemoved: (List<NavKey>) -> Unit = {},
     ) =
         PendingBackStackNavigationHandler(
             backstack = backStack,
             currentAuthStatus = authStatus,
             hasRootNode = hasRoot,
+            initialRefreshEvent = initialRefreshEvent,
             defaultLandingScreen = DefaultLandingScreen,
             defaultLoginDestination = DefaultLoginDestination,
             initialLoginDestination = InitialLoginDestination,
@@ -490,6 +492,52 @@ class PendingBackStackNavigationHandlerTest {
 
             assertThat(tempBackStack).containsExactly(FetchingContentNavKey(initialSession, false))
             assertThat(tempBackStack.pending).containsExactly(Destination1)
+        }
+
+    @Test
+    fun `test that navigate does not add a second fetch nodes destination when one with a refresh event is on top`() =
+        runTest {
+            val tempBackStack = PendingBackStack<NavKey>(NavBackStack(Destination1))
+            val handler = initHandler(
+                backStack = tempBackStack,
+                hasRoot = false,
+                initialRefreshEvent = RefreshEvent.AccountSwitch,
+            )
+
+            handler.navigate(Destination2)
+
+            assertThat(tempBackStack).containsExactly(
+                FetchingContentNavKey(initialSession, false, RefreshEvent.AccountSwitch)
+            )
+            assertThat(tempBackStack.pending).containsExactly(Destination1, Destination2)
+        }
+
+    @Test
+    fun `test that init does not add a second fetch nodes destination when a restored one has a refresh event`() =
+        runTest {
+            val restored = FetchingContentNavKey(initialSession, false, RefreshEvent.AccountSwitch)
+            val tempBackStack = PendingBackStack<NavKey>(NavBackStack(restored))
+            initHandler(
+                backStack = tempBackStack,
+                hasRoot = false,
+            )
+
+            assertThat(tempBackStack).containsExactly(restored)
+        }
+
+    @Test
+    fun `test that init passes the initial refresh event to the fetch nodes destination without a root node`() =
+        runTest {
+            val tempBackStack = PendingBackStack<NavKey>(NavBackStack(Destination1))
+            initHandler(
+                backStack = tempBackStack,
+                hasRoot = false,
+                initialRefreshEvent = RefreshEvent.AccountSwitch,
+            )
+
+            assertThat(tempBackStack).containsExactly(
+                FetchingContentNavKey(initialSession, false, RefreshEvent.AccountSwitch)
+            )
         }
 
     @Test

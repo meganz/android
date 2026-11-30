@@ -1410,4 +1410,11 @@ internal class MegaNavigatorImpl @Inject constructor(
     override fun openHomeScreen(context: Context) {
         navigateForSingleActivity(context, HomeScreensNavKey())
     }
+
+    override fun restartMegaActivity(context: Context) {
+        context.startActivity(
+            Intent(context, MegaActivity::class.java)
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK)
+        )
+    }
 }

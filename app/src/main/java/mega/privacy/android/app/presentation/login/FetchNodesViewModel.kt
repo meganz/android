@@ -29,10 +29,12 @@ import mega.privacy.android.app.presentation.login.model.FetchNodesUiState
 import mega.privacy.android.app.presentation.login.model.LoginState
 import mega.privacy.android.core.coroutine.logAndSwallowExceptions
 import mega.privacy.android.domain.entity.account.AccountBlockedType
+import mega.privacy.android.domain.entity.login.AccountSwitchStatus
 import mega.privacy.android.domain.entity.login.FetchNodesUpdate
 import mega.privacy.android.domain.entity.login.LoginStatus
 import mega.privacy.android.domain.entity.node.root.RefreshEvent
 import mega.privacy.android.domain.exception.LoginException
+import mega.privacy.android.domain.exception.NetworkUnavailableException
 import mega.privacy.android.domain.exception.login.FetchNodesErrorAccess
 import mega.privacy.android.domain.exception.login.FetchNodesException
 import mega.privacy.android.domain.qualifier.ApplicationScope
@@ -44,9 +46,13 @@ import mega.privacy.android.domain.usecase.chat.IsMegaApiLoggedInUseCase
 import mega.privacy.android.domain.usecase.login.FastLoginUseCase
 import mega.privacy.android.domain.usecase.login.FetchNodesUseCase
 import mega.privacy.android.domain.usecase.login.MonitorFetchNodesFinishUseCase
+import mega.privacy.android.domain.usecase.multiaccount.SwitchAccountUseCase
 import mega.privacy.android.domain.usecase.requeststatus.EnableRequestStatusMonitorUseCase
 import mega.privacy.android.domain.usecase.requeststatus.MonitorRequestStatusProgressEventUseCase
 import mega.privacy.android.domain.usecase.setting.ResetChatSettingsUseCase
+import mega.privacy.android.navigation.contract.queue.snackbar.SnackbarEventQueue
+import mega.privacy.android.shared.account.accountswitch.PendingAccountSwitch
+import mega.privacy.android.shared.resources.R as sharedR
 import timber.log.Timber
 
 /**
@@ -71,7 +77,15 @@ class FetchNodesViewModel @AssistedInject constructor(
     private val monitorFetchNodesFinishUseCase: MonitorFetchNodesFinishUseCase,
     @Assisted val args: Args,
     @ApplicationScope private val applicationScope: CoroutineScope,
+    private val switchAccountUseCase: SwitchAccountUseCase,
+    private val pendingAccountSwitch: PendingAccountSwitch,
+    private val snackbarEventQueue: SnackbarEventQueue,
 ) : ViewModel() {
+
+    // Session of the switch target. handlePostLogin() uses it instead of args.session, which
+    // belongs to the outgoing account. Cleared when the switch fails.
+    @Volatile
+    private var switchTargetSession: String? = null
 
     private val _state = MutableStateFlow(
         FetchNodesUiState(
@@ -108,7 +122,13 @@ class FetchNodesViewModel @AssistedInject constructor(
 
     private fun performFetchNodesOrLogin() = runCatching {
         viewModelScope.launch {
-            if (args.refreshEvent == RefreshEvent.ChangeEnvironment) {
+            // consume() makes sure that the switch runs once. A screen that is not opened for the
+            // switch, for example after a password login, drops the stale target.
+            val switchTarget = pendingAccountSwitch.consume()
+                ?.takeIf { args.refreshEvent == RefreshEvent.AccountSwitch }
+            if (switchTarget != null) {
+                switchAccount(switchTarget)
+            } else if (args.refreshEvent == RefreshEvent.ChangeEnvironment) {
                 Timber.d("Fast login due to ${args.refreshEvent} event")
                 fastLogin(session = args.session, refreshChatUrl = true)
             } else if (args.refreshEvent == RefreshEvent.SdkReload) {
@@ -126,6 +146,63 @@ class FetchNodesViewModel @AssistedInject constructor(
         }
     }.onFailure {
         Timber.e(it, "Error performing fetch nodes or login")
+    }
+
+    /**
+     * Switch to another registered account. The switch runs here, in the new task, so that no
+     * screen of the outgoing account uses the chat engine while that account logs out.
+     */
+    private fun switchAccount(target: PendingAccountSwitch.Target) {
+        Timber.d("Account switch to $target")
+        switchTargetSession = target.session
+        _state.update {
+            it.copy(
+                fetchNodesUpdate = cleanFetchNodesUpdate,
+                isFastLoginInProgress = true,
+                isFastLogin = true,
+                loginTemporaryError = null,
+                requestStatusProgress = null,
+                snackbarMessage = consumed(),
+            )
+        }
+        applicationScope.launch {
+            runCatching {
+                // Not collectLatest, because it cancels onSwitchFailed() when the next status
+                // arrives, and the failure message is then not queued.
+                switchAccountUseCase(session = target.session)
+                    .collect { status ->
+                        when (status) {
+                            is AccountSwitchStatus.Login ->
+                                status.status.checkStatus(isFastLogin = true)
+
+                            AccountSwitchStatus.ReturningToPreviousAccount ->
+                                onSwitchFailed()
+                        }
+                    }
+            }.onFailure { exception ->
+                Timber.e(exception, "Account switch failed")
+                switchTargetSession = null
+                when (exception) {
+                    // Thrown before the login, so the outgoing account is still logged in.
+                    is NetworkUnavailableException -> {
+                        _state.update { it.copy(isFastLoginInProgress = false) }
+                        onSwitchFailed()
+                        performFetchNodesOrLogin()
+                    }
+
+                    is LoginException -> exception.loginFailed()
+                    // The use case cleared the credentials, so the app shows the login screen.
+                    else -> Unit
+                }
+            }
+        }
+    }
+
+    private suspend fun onSwitchFailed() {
+        switchTargetSession = null
+        runCatching {
+            snackbarEventQueue.queueMessage(sharedR.string.general_text_error)
+        }.onFailure { Timber.e(it, "Failed to show the account switch failure") }
     }
 
     private fun enableAndMonitorRequestStatusProgressEvent() {
@@ -347,7 +424,7 @@ class FetchNodesViewModel @AssistedInject constructor(
 
     private fun handlePostLogin() {
         globalInitialiser.onPostLogin(
-            session = args.session,
+            session = switchTargetSession ?: args.session,
             isFastLogin = !fetchNodeProvider.isLogInByAccount
         )
     }
