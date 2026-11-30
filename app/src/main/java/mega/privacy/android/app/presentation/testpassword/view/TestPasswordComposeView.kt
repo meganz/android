@@ -627,7 +627,7 @@ private fun TestPasswordModeLayout(
                     .testTag(PASSWORD_TEXT_FIELD_TAG)
             },
             textFieldState = passwordTextState,
-            label = stringResource(id = sharedResR.string.password_dialog_hint),
+            label = stringResource(id = sharedResR.string.password_text),
             passwordState = uiState.isCurrentPassword,
             isShowPassword = isShowPasswordChar,
             isError = uiState.isCurrentPassword == PasswordState.False,

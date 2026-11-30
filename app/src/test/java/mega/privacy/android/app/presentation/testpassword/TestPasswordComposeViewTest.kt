@@ -212,6 +212,15 @@ class TestPasswordComposeViewTest {
     }
 
     @Test
+    fun `test that password text field shows the account password label when test password mode`() {
+        setComposeContent(TestPasswordUIState(isUITestPasswordMode = true))
+
+        composeTestRule.onNodeWithTag(PASSWORD_TEXT_FIELD_TAG)
+            .assertIsDisplayed()
+            .assert(hasText(fromId(sharedR.string.password_text)))
+    }
+
+    @Test
     fun `test that when text field is on focus should show see password icon`() {
         setComposeContent(TestPasswordUIState(isUITestPasswordMode = true))
 
