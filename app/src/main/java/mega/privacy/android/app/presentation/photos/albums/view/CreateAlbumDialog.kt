@@ -12,6 +12,11 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.text.input.InputTransformation
+import androidx.compose.foundation.text.input.TextFieldDecorator
+import androidx.compose.foundation.text.input.TextFieldLineLimits
+import androidx.compose.foundation.text.input.maxLength
+import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.material.Button
 import androidx.compose.material.ButtonDefaults
 import androidx.compose.material.ExperimentalMaterialApi
@@ -26,8 +31,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
@@ -86,11 +90,17 @@ fun CreateNewAlbumDialog(
         Analytics.tracker.trackEvent(CreateNewAlbumDialogEvent)
     }
 
-    var textState by rememberSaveable { mutableStateOf(initialInputText()) }
+    val maxCharacter = 250
+    val textState = rememberTextFieldState(initialInputText())
+    val currentOnDialogInputChange by rememberUpdatedState(onDialogInputChange)
+    // The input change is reported before the length limit, so that a rejected edit at the
+    // limit also clears the error message.
+    val inputTransformation = remember {
+        InputTransformation { currentOnDialogInputChange(true) }.maxLength(maxCharacter)
+    }
     val isEnabled by remember { mutableStateOf(true) }
     val isError by remember { mutableStateOf(false) }
     val singleLine = true
-    val maxCharacter = 250
 
     val inputColor = if (isInputValid()) {
         if (MaterialTheme.colors.isLight) {
@@ -146,13 +156,8 @@ fun CreateNewAlbumDialog(
         body = {
             Column(modifier = Modifier.fillMaxWidth()) {
                 BasicTextField(
-                    value = textState,
-                    onValueChange = {
-                        onDialogInputChange(true)
-                        if (it.length <= maxCharacter) {
-                            textState = it
-                        }
-                    },
+                    state = textState,
+                    inputTransformation = inputTransformation,
                     modifier = Modifier
                         .fillMaxWidth()
                         .background(color = Color.Transparent)
@@ -165,16 +170,15 @@ fun CreateNewAlbumDialog(
                         ),
                     cursorBrush = SolidColor(textFieldColors.cursorColor(isError).value),
                     textStyle = mergedTextStyle,
-                    maxLines = 1,
-                    singleLine = singleLine,
-                    decorationBox = @Composable { innerTextField ->
+                    lineLimits = TextFieldLineLimits.SingleLine,
+                    decorator = TextFieldDecorator { innerTextField ->
                         // places leading icon, text field with label and placeholder, trailing icon
                         TextFieldDefaults.TextFieldDecorationBox(
                             enabled = isEnabled,
                             interactionSource = interactionSource,
                             singleLine = singleLine,
                             visualTransformation = VisualTransformation.None,
-                            value = textState,
+                            value = textState.text.toString(),
                             innerTextField = innerTextField,
                             placeholder = {
                                 Text(
@@ -240,11 +244,11 @@ fun CreateNewAlbumDialog(
         confirmButton = {
             // An empty name is accepted because the caller uses the suggested name.
             // A name with only whitespace is not accepted, the same as on iOS and the web client.
-            val isPositiveButtonEnabled = textState.isEmpty() || textState.isNotBlank()
+            val isPositiveButtonEnabled = textState.text.isEmpty() || textState.text.isNotBlank()
             Button(
                 onClick = {
 
-                    onDialogPositiveButtonClicked(textState)
+                    onDialogPositiveButtonClicked(textState.text.toString())
                 },
                 enabled = isPositiveButtonEnabled,
                 colors = ButtonDefaults.buttonColors(

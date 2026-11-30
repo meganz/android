@@ -13,6 +13,11 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.text.input.InputTransformation
+import androidx.compose.foundation.text.input.TextFieldDecorator
+import androidx.compose.foundation.text.input.TextFieldLineLimits
+import androidx.compose.foundation.text.input.TextFieldState
+import androidx.compose.foundation.text.input.maxLength
 import androidx.compose.material.Button
 import androidx.compose.material.ButtonDefaults
 import androidx.compose.material.ExperimentalMaterialApi
@@ -25,8 +30,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -71,11 +76,17 @@ internal fun CreateVideoPlaylistDialog(
     errorMessage: Int? = null,
     isInputValid: () -> Boolean = { true },
 ) {
-    var textState by remember { mutableStateOf(initialInputText()) }
+    val maxCharacter = 250
+    val textState = remember { TextFieldState(initialInputText()) }
+    val currentOnDialogInputChange by rememberUpdatedState(onDialogInputChange)
+    // The input change is reported before the length limit, so that a rejected edit at the
+    // limit also clears the error message.
+    val inputTransformation = remember {
+        InputTransformation { currentOnDialogInputChange(true) }.maxLength(maxCharacter)
+    }
     val isEnabled by rememberSaveable { mutableStateOf(true) }
     val isError by rememberSaveable { mutableStateOf(false) }
     val singleLine = true
-    val maxCharacter = 250
 
     val inputColor = if (isInputValid()) {
         if (MaterialTheme.colors.isLight) {
@@ -142,13 +153,8 @@ internal fun CreateVideoPlaylistDialog(
         body = {
             Column(modifier = Modifier.fillMaxWidth()) {
                 BasicTextField(
-                    value = textState,
-                    onValueChange = {
-                        onDialogInputChange(true)
-                        if (it.length <= maxCharacter) {
-                            textState = it
-                        }
-                    },
+                    state = textState,
+                    inputTransformation = inputTransformation,
                     modifier = Modifier
                         .fillMaxWidth()
                         .background(color = Color.Transparent)
@@ -161,15 +167,14 @@ internal fun CreateVideoPlaylistDialog(
                     cursorBrush = SolidColor(textFieldColors.cursorColor(isError).value),
                     textStyle = mergedTextStyle,
                     keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
-                    maxLines = 1,
-                    singleLine = singleLine,
-                    decorationBox = @Composable { innerTextField ->
+                    lineLimits = TextFieldLineLimits.SingleLine,
+                    decorator = TextFieldDecorator { innerTextField ->
                         TextFieldDefaults.TextFieldDecorationBox(
                             enabled = isEnabled,
                             interactionSource = interactionSource,
                             singleLine = singleLine,
                             visualTransformation = VisualTransformation.None,
-                            value = textState,
+                            value = textState.text.toString(),
                             innerTextField = innerTextField,
                             placeholder = {
                                 Text(
@@ -214,7 +219,7 @@ internal fun CreateVideoPlaylistDialog(
         },
         confirmButton = {
             Button(
-                onClick = { onDialogPositiveButtonClicked(textState) },
+                onClick = { onDialogPositiveButtonClicked(textState.text.toString()) },
                 colors = ButtonDefaults.buttonColors(
                     backgroundColor = Color.Transparent,
                 ),

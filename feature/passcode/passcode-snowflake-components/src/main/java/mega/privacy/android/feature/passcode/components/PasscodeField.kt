@@ -7,6 +7,11 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.text.input.InputTransformation
+import androidx.compose.foundation.text.input.TextFieldDecorator
+import androidx.compose.foundation.text.input.TextFieldState
+import androidx.compose.foundation.text.input.maxLength
+import androidx.compose.foundation.text.input.then
 import androidx.compose.material.Divider
 import androidx.compose.material.LocalTextStyle
 import androidx.compose.material.Text
@@ -14,9 +19,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
@@ -58,24 +62,26 @@ fun PasscodeField(
     },
 ) {
     ExcludeHostViewFromAutofill()
-    var passcodeValue by remember {
-        mutableStateOf("")
-    }
+    // Not saveable, so that the passcode is not written to the saved instance state.
+    val state = remember { TextFieldState() }
+    val currentOnComplete by rememberUpdatedState(onComplete)
     val focusRequester = remember { FocusRequester() }
     LaunchedEffect(key1 = Unit) {
         focusRequester.requestFocus()
     }
+    val passcodeValue = state.text
 
     BasicTextField(
-        value = passcodeValue,
-        onValueChange = {
-            if (it.length <= numberOfCharacters) {
-                passcodeValue = it
-            }
-            if (passcodeValue.length == numberOfCharacters) {
-                onComplete(passcodeValue)
-                passcodeValue = ""
-            }
+        state = state,
+        // The complete passcode is reported and cleared in the same edit, as the old onValueChange
+        // did, so that no recomposition shows a full field and no later input is added to it.
+        inputTransformation = remember(numberOfCharacters) {
+            InputTransformation.maxLength(numberOfCharacters).then(InputTransformation {
+                if (length == numberOfCharacters) {
+                    currentOnComplete(asCharSequence().toString())
+                    replace(0, length, "")
+                }
+            })
         },
         keyboardOptions = keyboardOptions,
         // The caller's modifier comes first so that a test tag or semantics on it apply to the
@@ -83,7 +89,7 @@ fun PasscodeField(
         modifier = modifier
             .testTag(PASSCODE_FIELD_TAG)
             .focusRequester(focusRequester),
-        decorationBox = {
+        decorator = TextFieldDecorator {
             Row(horizontalArrangement = Arrangement.Center) {
                 repeat(numberOfCharacters) { index ->
                     val char = when {
