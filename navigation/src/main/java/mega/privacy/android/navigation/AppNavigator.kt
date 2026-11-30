@@ -9,7 +9,6 @@ import android.os.Parcelable
 import androidx.activity.result.ActivityResultLauncher
 import androidx.annotation.StringRes
 import androidx.navigation3.runtime.NavKey
-import mega.privacy.android.domain.entity.AccountType
 import mega.privacy.android.domain.entity.FileTypeInfo
 import mega.privacy.android.domain.entity.SortOrder
 import mega.privacy.android.domain.entity.chat.messages.NodeAttachmentMessage
@@ -600,15 +599,6 @@ interface AppNavigator {
      * @param context The context
      */
     fun openAchievements(context: Context)
-
-    /**
-     * Open customized plan screen
-     *
-     * @param context The context
-     * @param email The email of the user
-     * @param accountType The account type
-     */
-    fun openAskForCustomizedPlan(context: Context, email: String?, accountType: AccountType)
 
     /**
      * Open My Account Activity

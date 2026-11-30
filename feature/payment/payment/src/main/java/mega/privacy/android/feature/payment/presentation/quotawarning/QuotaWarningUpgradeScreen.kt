@@ -79,7 +79,6 @@ import java.util.Locale
  * @param onUpgradeClick called with the subscription to purchase when the upgrade button is tapped
  * @param onViewAllPlansClick called when the "View all plans" link is tapped
  * @param onLearnMoreClick called when the "Learn more" link (transfer scenario) is tapped
- * @param onContactSupportClick called when the "Contact support" button (highest-plan scenario) is tapped
  * @param onManagePlanClick called when the inline "mega.io" link (highest-plan scenario) is tapped
  * @param onRetryClick called when the error state's "Try again" button is tapped
  * @param onClose called when the close button is tapped
@@ -92,7 +91,6 @@ fun QuotaWarningUpgradeScreen(
     onUpgradeClick: (Subscription) -> Unit,
     onViewAllPlansClick: () -> Unit,
     onLearnMoreClick: () -> Unit,
-    onContactSupportClick: () -> Unit,
     onManagePlanClick: () -> Unit,
     onRetryClick: () -> Unit,
     onClose: () -> Unit,
@@ -162,7 +160,6 @@ fun QuotaWarningUpgradeScreen(
         onUpgradeClick = onUpgradeClick,
         onViewAllPlansClick = onViewAllPlansClick,
         onLearnMoreClick = onLearnMoreClick,
-        onContactSupportClick = onContactSupportClick,
         onManagePlanClick = onManagePlanClick,
         onRetryClick = onRetryClick,
         onClose = onClose,
@@ -186,7 +183,6 @@ private fun QuotaWarningUpgradeContent(
     onUpgradeClick: (Subscription) -> Unit,
     onViewAllPlansClick: () -> Unit,
     onLearnMoreClick: () -> Unit,
-    onContactSupportClick: () -> Unit,
     onManagePlanClick: () -> Unit,
     onRetryClick: () -> Unit,
     onClose: () -> Unit,
@@ -220,13 +216,11 @@ private fun QuotaWarningUpgradeContent(
             }
         },
         bottomBar = {
-            if (!hasError && !isLoading) {
+            if (!hasError && !isLoading && !isHighestPlan) {
                 QuotaWarningBottomBar(
                     recommended = recommended,
-                    isHighestPlan = isHighestPlan,
                     onUpgradeClick = onUpgradeClick,
                     onViewAllPlansClick = onViewAllPlansClick,
-                    onContactSupportClick = onContactSupportClick,
                 )
             }
         },
@@ -433,30 +427,15 @@ private fun QuotaWarningDataContent(
 @Composable
 private fun QuotaWarningBottomBar(
     recommended: RecommendedCardData?,
-    isHighestPlan: Boolean,
     onUpgradeClick: (Subscription) -> Unit,
     onViewAllPlansClick: () -> Unit,
-    onContactSupportClick: () -> Unit,
 ) {
     val subscriptionToBuy = recommended?.subscriptionToBuy
     val upgradeText = recommended?.planName?.let {
         stringResource(sharedR.string.subscription_quota_upgrade_button, it)
     }
     val viewAllText = stringResource(sharedR.string.subscription_quota_view_all_plans)
-    val contactSupportText = stringResource(sharedR.string.subscription_quota_contact_support)
     val buttonGroup = buildList<@Composable ColumnScope.() -> Button> {
-        if (isHighestPlan) {
-            add {
-                Button.TextOnlyButton(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .testTag(TEST_TAG_QUOTA_WARNING_CONTACT_SUPPORT),
-                    text = contactSupportText,
-                    onClick = onContactSupportClick,
-                )
-            }
-            return@buildList
-        }
         if (subscriptionToBuy != null && upgradeText != null) {
             add {
                 Button.PrimaryButton(
@@ -704,11 +683,6 @@ const val TEST_TAG_QUOTA_WARNING_UPGRADE_BUTTON = "quota_warning:upgrade_button"
 const val TEST_TAG_QUOTA_WARNING_VIEW_ALL_PLANS = "quota_warning:view_all_plans"
 
 /**
- * Test tag for the quota-warning screen "Contact support" button (highest-plan scenario)
- */
-const val TEST_TAG_QUOTA_WARNING_CONTACT_SUPPORT = "quota_warning:contact_support"
-
-/**
  * Test tag for the quota-warning screen skeleton
  */
 const val TEST_TAG_QUOTA_WARNING_SKELETON = "quota_warning:skeleton"
@@ -744,7 +718,6 @@ private fun QuotaWarningUpgradeContentPreview(
             onUpgradeClick = {},
             onViewAllPlansClick = {},
             onLearnMoreClick = {},
-            onContactSupportClick = {},
             onManagePlanClick = {},
             onRetryClick = {},
             onClose = {},
@@ -789,7 +762,6 @@ private fun QuotaWarningUpgradeContentLandscapePreview() {
             onUpgradeClick = {},
             onViewAllPlansClick = {},
             onLearnMoreClick = {},
-            onContactSupportClick = {},
             onManagePlanClick = {},
             onRetryClick = {},
             onClose = {},

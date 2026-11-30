@@ -14,7 +14,6 @@ import mega.privacy.android.domain.entity.StorageState
 import mega.privacy.android.feature.payment.components.TEST_TAG_QUOTA_CURRENT_PLAN_CARD
 import mega.privacy.android.feature.payment.presentation.quotawarning.QuotaWarningUpgradeScreen
 import mega.privacy.android.feature.payment.presentation.quotawarning.QuotaWarningUpgradeState
-import mega.privacy.android.feature.payment.presentation.quotawarning.TEST_TAG_QUOTA_WARNING_CONTACT_SUPPORT
 import mega.privacy.android.feature.payment.presentation.quotawarning.TEST_TAG_QUOTA_WARNING_ERROR
 import mega.privacy.android.feature.payment.presentation.quotawarning.TEST_TAG_QUOTA_WARNING_RETRY
 import mega.privacy.android.feature.payment.presentation.quotawarning.TEST_TAG_QUOTA_WARNING_SKELETON
@@ -48,7 +47,6 @@ class QuotaWarningUpgradeScreenTest {
                 onUpgradeClick = {},
                 onViewAllPlansClick = {},
                 onLearnMoreClick = {},
-                onContactSupportClick = {},
                 onManagePlanClick = {},
                 onRetryClick = onRetryClick,
                 onClose = {},
@@ -192,7 +190,7 @@ class QuotaWarningUpgradeScreenTest {
     }
 
     @Test
-    fun `test that highest plan scenario shows contact support and hides upgrade options`() {
+    fun `test that highest plan scenario shows no contact support and no upgrade options`() {
         setScreen(
             type = QuotaWarningType.Storage,
             trigger = QuotaWarningTrigger.Upload,
@@ -205,8 +203,11 @@ class QuotaWarningUpgradeScreenTest {
             ),
         )
 
-        composeRule.onNodeWithTag(TEST_TAG_QUOTA_WARNING_CONTACT_SUPPORT).assertExists()
+        composeRule.onNodeWithText(
+            composeRule.activity.getString(sharedR.string.subscription_quota_contact_support)
+        ).assertDoesNotExist()
         composeRule.onNodeWithTag(TEST_TAG_QUOTA_WARNING_VIEW_ALL_PLANS).assertDoesNotExist()
+        composeRule.onNodeWithTag(TEST_TAG_QUOTA_WARNING_SUBTITLE).assertExists()
         composeRule.onNodeWithTag(TEST_TAG_QUOTA_CURRENT_PLAN_CARD).assertExists()
     }
 

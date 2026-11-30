@@ -22,7 +22,6 @@ import mega.privacy.android.feature.payment.model.LocalisedSubscription
  * @property isTransferOverQuota whether the backend reports the transfer quota as exceeded
  * @property recommendedSubscription the next-tier plan to recommend, null until loaded or none available
  * @property isHighestPlan whether the user is already on the highest available plan, so no upgrade is offered
- * @property email the current user's email, used to pre-fill the custom-plan support request
  * @property isLoggedIn whether a user is signed in; anonymous users reach the screen from public
  * links, so the screen upsells them without any account data and sends both actions to login
  * @property isLoading whether the recommended plan is still being resolved
@@ -46,7 +45,6 @@ data class QuotaWarningUpgradeState(
     val isTransferOverQuota: Boolean = false,
     val recommendedSubscription: LocalisedSubscription? = null,
     val isHighestPlan: Boolean = false,
-    val email: String? = null,
     val isLoggedIn: Boolean = true,
     val isLoading: Boolean = true,
     val isConnected: Boolean = true,

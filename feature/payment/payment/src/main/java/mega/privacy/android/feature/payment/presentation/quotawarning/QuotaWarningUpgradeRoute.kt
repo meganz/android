@@ -11,7 +11,6 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import de.palm.composestateevents.EventEffect
 import mega.android.core.ui.extensions.LaunchedOnceEffect
 import mega.privacy.android.analytics.Analytics
-import mega.privacy.android.domain.entity.AccountType
 import mega.privacy.android.domain.entity.billing.BillingEvent
 import mega.privacy.android.domain.entity.payment.UpgradeSource
 import mega.privacy.android.feature.payment.presentation.billing.BillingViewModel
@@ -118,15 +117,6 @@ fun QuotaWarningUpgradeRoute(
         },
         onLearnMoreClick = {
             activity?.let { megaNavigator.launchUrl(it, TRANSFER_QUOTA_LEARN_MORE_URL) }
-        },
-        onContactSupportClick = {
-            activity?.let {
-                megaNavigator.openAskForCustomizedPlan(
-                    context = it,
-                    email = uiState.email,
-                    accountType = uiState.currentPlan ?: AccountType.FREE,
-                )
-            }
         },
         onManagePlanClick = {
             activity?.let {

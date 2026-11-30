@@ -80,7 +80,6 @@ import mega.privacy.android.app.utils.Constants.INTENT_EXTRA_KEY_PARENT_NODE_HAN
 import mega.privacy.android.app.utils.Constants.INTENT_EXTRA_KEY_TOOL_BAR_TITLE
 import mega.privacy.android.app.utils.Constants.TAKEDOWN_URL
 import mega.privacy.android.core.nodecomponents.mapper.NodeContentUriIntentMapper
-import mega.privacy.android.domain.entity.AccountType
 import mega.privacy.android.domain.entity.AudioFileTypeInfo
 import mega.privacy.android.domain.entity.FileTypeInfo
 import mega.privacy.android.domain.entity.SortOrder
@@ -1077,18 +1076,6 @@ internal class MegaNavigatorImpl @Inject constructor(
     override fun openAchievements(context: Context) {
         navigateForSingleActivity(
             context = context, singleActivityDestination = AchievementNavKey
-        )
-    }
-
-    override fun openAskForCustomizedPlan(
-        context: Context,
-        email: String?,
-        accountType: AccountType,
-    ) {
-        AlertsAndWarnings.askForCustomizedPlan(
-            context = context,
-            myEmail = email,
-            accountType = accountType
         )
     }
 

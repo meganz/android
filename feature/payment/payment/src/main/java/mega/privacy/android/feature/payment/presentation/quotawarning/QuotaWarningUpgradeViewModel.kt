@@ -29,7 +29,6 @@ import mega.privacy.android.domain.usecase.account.GetSpecificAccountDetailUseCa
 import mega.privacy.android.domain.usecase.account.MonitorAccountDetailUseCase
 import mega.privacy.android.domain.usecase.account.MonitorStorageStateUseCase
 import mega.privacy.android.domain.usecase.billing.GetSubscriptionsUseCase
-import mega.privacy.android.domain.usecase.contact.GetCurrentUserEmail
 import mega.privacy.android.domain.usecase.login.IsUserLoggedInUseCase
 import mega.privacy.android.domain.usecase.network.MonitorConnectivityUseCase
 import mega.privacy.android.domain.usecase.transfers.overquota.MonitorTransferOverQuotaUseCase
@@ -48,7 +47,6 @@ class QuotaWarningUpgradeViewModel @Inject constructor(
     private val monitorStorageStateUseCase: MonitorStorageStateUseCase,
     private val monitorTransferOverQuotaUseCase: MonitorTransferOverQuotaUseCase,
     private val getSubscriptionsUseCase: GetSubscriptionsUseCase,
-    private val getCurrentUserEmail: GetCurrentUserEmail,
     private val monitorConnectivityUseCase: MonitorConnectivityUseCase,
     private val localisedSubscriptionMapper: LocalisedSubscriptionMapper,
     private val getSpecificAccountDetailUseCase: GetSpecificAccountDetailUseCase,
@@ -109,7 +107,6 @@ class QuotaWarningUpgradeViewModel @Inject constructor(
             }
             _state.update { it.copy(isLoggedIn = isLoggedIn) }
             if (isLoggedIn) {
-                fetchEmail()
                 monitorAccountDetail()
                 monitorStorageQuotaFreed()
                 fetchLatestUsedInfo()
@@ -168,12 +165,7 @@ class QuotaWarningUpgradeViewModel @Inject constructor(
      */
     fun onRetry() {
         if (retryJob?.isActive == true) return
-        retryJob = viewModelScope.launch {
-            fetchSubscriptions()
-            if (_state.value.isLoggedIn && _state.value.email == null) {
-                loadEmail()
-            }
-        }
+        retryJob = viewModelScope.launch { fetchSubscriptions() }
     }
 
     private fun monitorConnectivity() {
@@ -185,18 +177,6 @@ class QuotaWarningUpgradeViewModel @Inject constructor(
                     _state.update { it.copy(isConnected = isConnected) }
                 }
         }
-    }
-
-    private fun fetchEmail() {
-        viewModelScope.launch { loadEmail() }
-    }
-
-    private suspend fun loadEmail() {
-        val email = runCatching { getCurrentUserEmail() }.getOrElse {
-            Timber.e(it)
-            null
-        }
-        _state.update { it.copy(email = email) }
     }
 
     private fun monitorAccountDetail() {

@@ -84,7 +84,6 @@ class QuotaWarningUpgradeScreenshotTest {
             onUpgradeClick = {},
             onViewAllPlansClick = {},
             onLearnMoreClick = {},
-            onContactSupportClick = {},
             onManagePlanClick = {},
             onRetryClick = {},
             onClose = {},

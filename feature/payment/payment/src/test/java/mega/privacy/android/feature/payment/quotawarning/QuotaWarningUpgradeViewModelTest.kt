@@ -29,7 +29,6 @@ import mega.privacy.android.domain.usecase.account.GetSpecificAccountDetailUseCa
 import mega.privacy.android.domain.usecase.account.MonitorAccountDetailUseCase
 import mega.privacy.android.domain.usecase.account.MonitorStorageStateUseCase
 import mega.privacy.android.domain.usecase.billing.GetSubscriptionsUseCase
-import mega.privacy.android.domain.usecase.contact.GetCurrentUserEmail
 import mega.privacy.android.domain.usecase.login.IsUserLoggedInUseCase
 import mega.privacy.android.domain.usecase.network.MonitorConnectivityUseCase
 import mega.privacy.android.domain.usecase.transfers.overquota.MonitorTransferOverQuotaUseCase
@@ -65,7 +64,6 @@ class QuotaWarningUpgradeViewModelTest {
     private val monitorStorageStateUseCase = mock<MonitorStorageStateUseCase>()
     private val monitorTransferOverQuotaUseCase = mock<MonitorTransferOverQuotaUseCase>()
     private val getSubscriptionsUseCase = mock<GetSubscriptionsUseCase>()
-    private val getCurrentUserEmail = mock<GetCurrentUserEmail>()
     private val monitorConnectivityUseCase = mock<MonitorConnectivityUseCase>()
     private val getSpecificAccountDetailUseCase = mock<GetSpecificAccountDetailUseCase>()
     private val isUserLoggedInUseCase = mock<IsUserLoggedInUseCase>()
@@ -82,7 +80,6 @@ class QuotaWarningUpgradeViewModelTest {
             monitorStorageStateUseCase,
             monitorTransferOverQuotaUseCase,
             getSubscriptionsUseCase,
-            getCurrentUserEmail,
             monitorConnectivityUseCase,
             getSpecificAccountDetailUseCase,
             isUserLoggedInUseCase,
@@ -96,7 +93,6 @@ class QuotaWarningUpgradeViewModelTest {
         whenever(monitorTransferOverQuotaUseCase()).thenReturn(flowOf(false))
         whenever(monitorConnectivityUseCase()).thenReturn(flowOf(true))
         wheneverBlocking { getSubscriptionsUseCase() }.thenReturn(Subscriptions(emptyList(), emptyList()))
-        wheneverBlocking { getCurrentUserEmail() }.thenReturn(null)
     }
 
     private fun initViewModel() {
@@ -105,7 +101,6 @@ class QuotaWarningUpgradeViewModelTest {
             monitorStorageStateUseCase = monitorStorageStateUseCase,
             monitorTransferOverQuotaUseCase = monitorTransferOverQuotaUseCase,
             getSubscriptionsUseCase = getSubscriptionsUseCase,
-            getCurrentUserEmail = getCurrentUserEmail,
             monitorConnectivityUseCase = monitorConnectivityUseCase,
             getSpecificAccountDetailUseCase = getSpecificAccountDetailUseCase,
             isUserLoggedInUseCase = isUserLoggedInUseCase,
@@ -311,7 +306,6 @@ class QuotaWarningUpgradeViewModelTest {
         advanceUntilIdle()
 
         verifyBlocking(getSpecificAccountDetailUseCase, never()) { invoke(any(), any(), any()) }
-        verifyBlocking(getCurrentUserEmail, never()) { invoke() }
         verifyNoInteractions(monitorAccountDetailUseCase)
     }
 
@@ -1025,17 +1019,6 @@ class QuotaWarningUpgradeViewModelTest {
 
         underTest.state.test {
             assertThat(awaitItem().isHighestPlan).isFalse()
-        }
-    }
-
-    @Test
-    fun `test that email is populated from getCurrentUserEmail`() = runTest {
-        wheneverBlocking { getCurrentUserEmail() }.thenReturn("user@mega.co.nz")
-        initViewModel()
-        advanceUntilIdle()
-
-        underTest.state.test {
-            assertThat(awaitItem().email).isEqualTo("user@mega.co.nz")
         }
     }
 
