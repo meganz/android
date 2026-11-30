@@ -943,7 +943,7 @@ private fun ImagePreviewTopBar(
 
 @Preview(uiMode = Configuration.UI_MODE_NIGHT_NO)
 @Composable
-private fun ImagePreviewBottomBar(
+internal fun ImagePreviewBottomBar(
     modifier: Modifier = Modifier,
     imageName: String = "",
     imageIndex: String = "",

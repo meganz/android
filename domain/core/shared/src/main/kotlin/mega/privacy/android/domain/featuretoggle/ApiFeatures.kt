@@ -502,6 +502,17 @@ enum class ApiFeatures(
     ),
 
     /**
+     * Media preview floating toolbar (server flag `ff_ampft`; the SDK strips the `ff_` prefix).
+     * When enabled, the media preview shows the new top app bar and the floating toolbar, and
+     * the Move to Rubbish bin action moves the file in one tap and then shows an Undo option.
+     */
+    MediaPreviewFloatingToolbar(
+        experimentName = "ampft",
+        description = "Enable the floating toolbar in the media preview",
+        defaultValue = false,
+    ),
+
+    /**
      * Batch rename. When enabled, the Rename action of the selection mode also shows when more
      * than one node is selected, and opens the batch rename dialog.
      */

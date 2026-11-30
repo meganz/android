@@ -5415,4 +5415,6 @@
     <string name="settings_change_password_weak_password_error">Please enter a stronger password</string>
     <!-- Text next to the checkbox on the Change password screen. The user must tick it before the password changes. Keep the tags: the text between [B] and [/B] is bold, and the text between [A] and [/A] is a link that opens the page about MEGA’s end-to-end encryption. -->
     <string name="settings_change_password_encryption_acknowledgement">I understand that [B]if I lose my password, I may lose my data[/B]. Read more about [A]MEGA’s end-to-end encryption[/A].</string>
+    <!-- Body of the confirmation dialog in the media preview when the user taps Move to Rubbish bin on a file in a shared folder. The file is removed for all the users who have access to the shared folder. -->
+    <string name="media_preview_move_to_rubbish_bin_shared_folder_message">This file is in a shared folder, so it’s removed for everyone with access.</string>
 </resources>
