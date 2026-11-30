@@ -12,10 +12,13 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.asPaddingValues
+import androidx.compose.foundation.layout.displayCutout
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
@@ -172,6 +175,8 @@ private fun VideoPlayerContent(
         .union(WindowInsets.tappableElement)
         .asPaddingValues()
         .calculateBottomPadding()
+    val isLandscape =
+        LocalConfiguration.current.orientation == Configuration.ORIENTATION_LANDSCAPE
 
     Box(
         modifier = modifier
@@ -236,25 +241,23 @@ private fun VideoPlayerContent(
                         hasPrevious = uiState.hasPrevious,
                         canRewind = uiState.canRewind,
                         canFastForward = uiState.canFastForward,
+                        isLandscape = isLandscape,
                         onPreviousClick = onPreviousClick,
                         onRewindClick = onRewindClick,
                         onPlayPauseClick = onPlayPauseClick,
                         onFastForwardClick = onFastForwardClick,
                         onNextClick = onNextClick,
                     )
-                    Column(
-                        // The strip sits directly on the inset. The live layout declares a margin
-                        // and a padding under it, but `updateControllerViewPadding` replaces both
-                        // with the inset at runtime, so neither is ever on screen.
-                        modifier = Modifier
-                            .align(Alignment.BottomCenter)
-                            .padding(bottom = controlsBottomInset),
-                    ) {
+                    val seekBar: @Composable (Modifier) -> Unit = { barModifier ->
                         VideoPlayerSeekBar(
                             currentPositionMs = uiState.currentPositionMs,
                             durationMs = uiState.durationMs,
                             onSeekTo = onSeekTo,
+                            isLandscape = isLandscape,
+                            modifier = barModifier,
                         )
+                    }
+                    val toolbar: @Composable (Modifier) -> Unit = { toolbarModifier ->
                         VideoPlayerToolbar(
                             isShuffleEnabled = uiState.isShuffleEnabled,
                             canShuffle = uiState.canShuffle,
@@ -262,14 +265,50 @@ private fun VideoPlayerContent(
                             onShuffleClick = onShuffleClick,
                             onFullScreenClick = onFullScreenClick,
                             onMoreOptionsClick = onMoreOptionsClick,
-                            modifier = Modifier.padding(top = TOOLBAR_TOP_MARGIN),
+                            isLandscape = isLandscape,
+                            modifier = toolbarModifier,
                         )
+                    }
+                    // The strip sits directly on the insets. The live layout declares margins and
+                    // a padding around it, but `updateControllerViewPadding` replaces them with
+                    // the insets at runtime, so the margins and the padding are never on screen.
+                    if (isLandscape) {
+                        Row(
+                            modifier = Modifier
+                                .align(Alignment.BottomCenter)
+                                .fillMaxWidth()
+                                // The live player's side insets: the largest of the system bars,
+                                // system gestures, tappable element and display cutout insets.
+                                .windowInsetsPadding(
+                                    WindowInsets.systemBars
+                                        .union(WindowInsets.systemGestures)
+                                        .union(WindowInsets.tappableElement)
+                                        .union(WindowInsets.displayCutout)
+                                        .only(WindowInsetsSides.Horizontal)
+                                )
+                                .padding(bottom = controlsBottomInset),
+                            verticalAlignment = Alignment.Bottom,
+                        ) {
+                            seekBar(
+                                Modifier
+                                    .weight(1f)
+                                    .padding(bottom = LANDSCAPE_SEEK_BAR_BOTTOM_MARGIN)
+                            )
+                            toolbar(Modifier)
+                        }
+                    } else {
+                        Column(
+                            modifier = Modifier
+                                .align(Alignment.BottomCenter)
+                                .padding(bottom = controlsBottomInset),
+                        ) {
+                            seekBar(Modifier)
+                            toolbar(Modifier.padding(top = TOOLBAR_TOP_MARGIN))
+                        }
                     }
                 }
             }
             if (uiState.isZoomChipShown) {
-                val isLandscape =
-                    LocalConfiguration.current.orientation == Configuration.ORIENTATION_LANDSCAPE
                 Box(
                     modifier = Modifier
                         .align(Alignment.BottomCenter)
@@ -436,6 +475,12 @@ private val LOADING_INDICATOR_SIZE = 48.dp
 /** Where the live player places the zoom chip above the bottom of the picture. */
 private val ZOOM_CHIP_BOTTOM_MARGIN_PORTRAIT = 145.dp
 private val ZOOM_CHIP_BOTTOM_MARGIN_LANDSCAPE = 110.dp
+
+/**
+ * Centres the bar on the buttons beside it in landscape, as the live layout does: half of the
+ * 52dp button height minus half of the bar's 26dp touch target.
+ */
+private val LANDSCAPE_SEEK_BAR_BOTTOM_MARGIN = 13.dp
 
 /** What the live layout leaves between the scrub bar and the row of buttons under it. */
 private val TOOLBAR_TOP_MARGIN = 4.dp

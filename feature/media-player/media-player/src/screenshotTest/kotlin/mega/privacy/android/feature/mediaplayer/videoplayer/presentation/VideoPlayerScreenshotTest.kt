@@ -1,6 +1,7 @@
 package mega.privacy.android.feature.mediaplayer.videoplayer.presentation
 
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.tooling.preview.Preview
 import com.android.tools.screenshot.PreviewTest
 import mega.android.core.ui.preview.CombinedThemePreviews
 import mega.android.core.ui.theme.AndroidThemeForPreviews
@@ -254,10 +255,40 @@ class VideoPlayerScreenshotTest {
         }
     }
 
-    /**
-     * The more options rows. Rendered without the sheet, which draws in a window of its own that
-     * the screenshot engine cannot reach.
-     */
+    @PreviewTest
+    @Preview(device = "spec:width=854dp,height=384dp")
+    @Composable
+    fun VideoPlayerLandscape() {
+        AndroidThemeForPreviews {
+            VideoPlayerScreen(
+                uiState = videoState(isLoading = false, playWhenReady = true),
+                onSurfaceReady = {},
+                onSurfaceReleased = {},
+                onPlayPauseClick = {},
+                onSeekTo = {},
+                onPreviousClick = {},
+                onRewindClick = {},
+                onFastForwardClick = {},
+                onNextClick = {},
+                onPlayerTap = {},
+                onBackClick = {},
+                onMoreActionsClick = {},
+                onShuffleClick = {},
+                onFullScreenClick = {},
+                onMoreOptionsClick = {},
+                onMoreOptionsDismiss = {},
+                onPlayQueueClick = {},
+                onQueueBackClick = {},
+                onQueueSelectClick = {},
+                onQueueRemoveClick = {},
+                onQueueItemMove = { _, _ -> },
+                onQueueSearchModeChange = {},
+                onQueueSearchQueryChange = {},
+                onQueueItemClick = {},
+            )
+        }
+    }
+
     @PreviewTest
     @CombinedThemePreviews
     @Composable
@@ -293,6 +324,10 @@ class VideoPlayerScreenshotTest {
         }
     }
 
+    /**
+     * The more options rows. Rendered without the sheet, which draws in a window of its own that
+     * the screenshot engine cannot reach.
+     */
     @PreviewTest
     @CombinedThemePreviews
     @Composable

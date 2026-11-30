@@ -45,6 +45,8 @@ import java.util.Locale
  * @param durationMs length of the item, `0` until the player knows it.
  * @param onSeekTo called once the drag ends, never while it is in progress: seeking on every
  * touch move would make the player decode its way through everything the finger passed over.
+ * @param isLandscape whether to use the live player's landscape layout, where the bar ends at the
+ * buttons beside it and sits closer to the times.
  */
 @OptIn(UnstableApi::class)
 @Composable
@@ -52,6 +54,7 @@ fun VideoPlayerSeekBar(
     currentPositionMs: Long,
     durationMs: Long,
     onSeekTo: (Long) -> Unit,
+    isLandscape: Boolean = false,
     modifier: Modifier = Modifier,
 ) {
     var isScrubbing by remember { mutableStateOf(false) }
@@ -80,7 +83,14 @@ fun VideoPlayerSeekBar(
             style = MaterialTheme.typography.bodyMedium,
             textColor = TextColor.OnColor,
             modifier = Modifier
-                .padding(start = 16.dp, bottom = 10.dp)
+                .padding(
+                    start = 16.dp,
+                    bottom = if (isLandscape) {
+                        TIME_BOTTOM_PADDING_LANDSCAPE
+                    } else {
+                        TIME_BOTTOM_PADDING
+                    },
+                )
                 .testTag(VIDEO_PLAYER_TIME_TEST_TAG),
         )
         AndroidView(
@@ -121,7 +131,10 @@ fun VideoPlayerSeekBar(
             },
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = SEEK_BAR_HORIZONTAL_PADDING)
+                .padding(
+                    start = SEEK_BAR_HORIZONTAL_PADDING,
+                    end = if (isLandscape) 0.dp else SEEK_BAR_HORIZONTAL_PADDING,
+                )
                 .testTag(VIDEO_PLAYER_SEEK_BAR_TEST_TAG),
         )
     }
@@ -133,6 +146,15 @@ fun VideoPlayerSeekBar(
  * where the same figure is spelled out for the same reason.
  */
 private val SEEK_BAR_HORIZONTAL_PADDING = 6.dp
+
+/** Between the times and the bar, as in the live player's portrait layout. */
+private val TIME_BOTTOM_PADDING = 10.dp
+
+/**
+ * The live landscape layout leaves 5dp above a 20dp bar; this bar keeps its 26dp touch target, so
+ * 2dp puts the times at the same distance from the bar's centre line.
+ */
+private val TIME_BOTTOM_PADDING_LANDSCAPE = 2.dp
 
 /** `grey_300` in the live player's controller layout. Fixed, because the bar is on the picture. */
 private const val BUFFERED_COLOR = 0xFF9E9E9E.toInt()

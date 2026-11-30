@@ -2,9 +2,11 @@ package mega.privacy.android.feature.mediaplayer.videoplayer.presentation
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.material3.IconButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -36,6 +38,8 @@ import mega.privacy.android.icon.pack.IconPack
  * @param hasPrevious Whether the previous button is usable.
  * @param canRewind Whether the rewind button is usable.
  * @param canFastForward Whether the fast-forward button is usable.
+ * @param isLandscape Whether to group the buttons around play/pause with fixed gaps, as the live
+ * player's landscape layout does, rather than spread them across the width.
  */
 @Composable
 internal fun VideoPlayerTransportControls(
@@ -46,6 +50,7 @@ internal fun VideoPlayerTransportControls(
     hasPrevious: Boolean,
     canRewind: Boolean,
     canFastForward: Boolean,
+    isLandscape: Boolean,
     onPreviousClick: () -> Unit,
     onRewindClick: () -> Unit,
     onPlayPauseClick: () -> Unit,
@@ -54,10 +59,19 @@ internal fun VideoPlayerTransportControls(
     modifier: Modifier = Modifier,
 ) {
     Row(
-        modifier = modifier.fillMaxWidth().padding(horizontal = ROW_HORIZONTAL_MARGIN),
-        horizontalArrangement = Arrangement.SpaceBetween,
+        modifier = if (isLandscape) {
+            modifier
+        } else {
+            modifier.fillMaxWidth().padding(horizontal = ROW_HORIZONTAL_MARGIN)
+        },
+        horizontalArrangement = if (isLandscape) Arrangement.Center else Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically,
     ) {
+        // Adds the 5dp that the gap beside the previous button lacks, so that play/pause stays on
+        // the centre line.
+        if (isLandscape && showsQueueButtons) {
+            Spacer(Modifier.width(LANDSCAPE_GAP - LANDSCAPE_GAP_BESIDE_PREVIOUS))
+        }
         TransportButton(
             icon = IconPack.Medium.Regular.Outline.FifteenBackward,
             contentDescription = "Rewind $SEEK_SECONDS seconds",
@@ -65,6 +79,7 @@ internal fun VideoPlayerTransportControls(
             onClick = onRewindClick,
             testTag = VIDEO_PLAYER_REWIND_TEST_TAG,
         )
+        if (isLandscape) Spacer(Modifier.width(LANDSCAPE_GAP))
         if (showsQueueButtons) {
             TransportButton(
                 icon = IconPack.Medium.Regular.Outline.SkipBack,
@@ -73,6 +88,7 @@ internal fun VideoPlayerTransportControls(
                 onClick = onPreviousClick,
                 testTag = VIDEO_PLAYER_PREVIOUS_TEST_TAG,
             )
+            if (isLandscape) Spacer(Modifier.width(LANDSCAPE_GAP_BESIDE_PREVIOUS))
         }
         VideoPlayerPlayPauseButton(
             isPlaying = isPlaying,
@@ -80,6 +96,7 @@ internal fun VideoPlayerTransportControls(
             onClick = onPlayPauseClick,
             modifier = Modifier.testTag(VIDEO_PLAYER_PLAY_PAUSE_TEST_TAG),
         )
+        if (isLandscape) Spacer(Modifier.width(LANDSCAPE_GAP))
         if (showsQueueButtons) {
             TransportButton(
                 icon = IconPack.Medium.Regular.Outline.SkipForward,
@@ -88,6 +105,7 @@ internal fun VideoPlayerTransportControls(
                 onClick = onNextClick,
                 testTag = VIDEO_PLAYER_NEXT_TEST_TAG,
             )
+            if (isLandscape) Spacer(Modifier.width(LANDSCAPE_GAP))
         }
         TransportButton(
             icon = IconPack.Medium.Regular.Outline.FifteenForward,
@@ -132,6 +150,13 @@ private const val SEEK_SECONDS = 15
 
 /** What the live player keeps between the outermost buttons and the screen edges. */
 private val ROW_HORIZONTAL_MARGIN = 24.dp
+
+/**
+ * The gaps of the live player's landscape layout. Previous sits 15dp from play/pause, every other
+ * pair 20dp apart; without previous and next, rewind and fast-forward are 20dp from play/pause.
+ */
+private val LANDSCAPE_GAP = 20.dp
+private val LANDSCAPE_GAP_BESIDE_PREVIOUS = 15.dp
 
 /** `AudioPlayerButton`, the style the live player gives all four of these. */
 private val BUTTON_SIZE = 52.dp

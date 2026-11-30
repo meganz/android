@@ -224,6 +224,16 @@ class VideoPlayerScreenTest {
     }
 
     @Test
+    fun `test that the picture covers the container in full screen`() {
+        // 16:9 inside a 4:3 container, which leaves bars above and below until it is zoomed.
+        setScreen(data(videoWidth = 1920, videoHeight = 1080, isFullScreen = true))
+
+        val bounds = composeTestRule.onNodeWithTag(VIDEO_SURFACE_TEST_TAG).getBoundsInRoot()
+
+        assertThat((bounds.bottom.value - bounds.top.value)).isWithin(TOLERANCE).of(CONTAINER_HEIGHT.value)
+    }
+
+    @Test
     fun `test that a portrait video is laid out to the container height`() {
         // 9:16 inside a 4:3 container: taking the width would overflow, so the height is taken
         // instead and the width derived.
@@ -548,6 +558,113 @@ class VideoPlayerScreenTest {
         }
     }
 
+    @Test
+    @Config(qualifiers = "land")
+    fun `test that the toolbar buttons are 52dp squares in landscape`() {
+        setScreen(
+            data(),
+            containerWidth = LANDSCAPE_CONTAINER_WIDTH,
+            containerHeight = LANDSCAPE_CONTAINER_HEIGHT,
+        )
+
+        val speed = composeTestRule.onNodeWithTag(VIDEO_PLAYER_SPEED_TEST_TAG).getBoundsInRoot()
+        assertThat((speed.right - speed.left).value).isWithin(TOLERANCE).of(52f)
+        assertThat((speed.bottom - speed.top).value).isWithin(TOLERANCE).of(52f)
+    }
+
+    @Test
+    @Config(qualifiers = "land")
+    fun `test that the scrub bar ends where the toolbar starts in landscape`() {
+        setScreen(
+            data(),
+            containerWidth = LANDSCAPE_CONTAINER_WIDTH,
+            containerHeight = LANDSCAPE_CONTAINER_HEIGHT,
+        )
+
+        val bar = composeTestRule.onNodeWithTag(VIDEO_PLAYER_SEEK_BAR_TEST_TAG).getBoundsInRoot()
+        val speed = composeTestRule.onNodeWithTag(VIDEO_PLAYER_SPEED_TEST_TAG).getBoundsInRoot()
+        assertThat(bar.right.value).isWithin(TOLERANCE).of(speed.left.value)
+    }
+
+    @Test
+    @Config(qualifiers = "land")
+    fun `test that the scrub bar is centred on the toolbar buttons in landscape`() {
+        setScreen(
+            data(),
+            containerWidth = LANDSCAPE_CONTAINER_WIDTH,
+            containerHeight = LANDSCAPE_CONTAINER_HEIGHT,
+        )
+
+        val bar = composeTestRule.onNodeWithTag(VIDEO_PLAYER_SEEK_BAR_TEST_TAG).getBoundsInRoot()
+        val speed = composeTestRule.onNodeWithTag(VIDEO_PLAYER_SPEED_TEST_TAG).getBoundsInRoot()
+        assertThat(((bar.top + bar.bottom) / 2).value)
+            .isWithin(TOLERANCE)
+            .of(((speed.top + speed.bottom) / 2).value)
+    }
+
+    @Test
+    @Config(qualifiers = "land")
+    fun `test that the toolbar buttons are 5dp apart and end 5dp from the edge in landscape`() {
+        setScreen(
+            data(),
+            containerWidth = LANDSCAPE_CONTAINER_WIDTH,
+            containerHeight = LANDSCAPE_CONTAINER_HEIGHT,
+        )
+
+        val speed = composeTestRule.onNodeWithTag(VIDEO_PLAYER_SPEED_TEST_TAG).getBoundsInRoot()
+        val shuffle = composeTestRule.onNodeWithTag(VIDEO_PLAYER_SHUFFLE_TEST_TAG).getBoundsInRoot()
+        val moreOptions = composeTestRule.onNodeWithTag(VIDEO_PLAYER_MORE_OPTIONS_BUTTON_TEST_TAG)
+            .getBoundsInRoot()
+        assertThat((shuffle.left - speed.right).value).isWithin(TOLERANCE).of(5f)
+        assertThat((LANDSCAPE_CONTAINER_WIDTH - moreOptions.right).value)
+            .isWithin(TOLERANCE)
+            .of(5f)
+    }
+
+    @Test
+    @Config(qualifiers = "land")
+    fun `test that the transport controls are grouped around play pause in landscape`() {
+        setScreen(
+            data(),
+            containerWidth = LANDSCAPE_CONTAINER_WIDTH,
+            containerHeight = LANDSCAPE_CONTAINER_HEIGHT,
+        )
+
+        fun bounds(tag: String) = composeTestRule.onNodeWithTag(tag).getBoundsInRoot()
+        val rewind = bounds(VIDEO_PLAYER_REWIND_TEST_TAG)
+        val previous = bounds(VIDEO_PLAYER_PREVIOUS_TEST_TAG)
+        val playPause = bounds(VIDEO_PLAYER_PLAY_PAUSE_TEST_TAG)
+        val next = bounds(VIDEO_PLAYER_NEXT_TEST_TAG)
+        val fastForward = bounds(VIDEO_PLAYER_FAST_FORWARD_TEST_TAG)
+        assertThat(((playPause.left + playPause.right) / 2).value)
+            .isWithin(TOLERANCE)
+            .of(LANDSCAPE_CONTAINER_WIDTH.value / 2)
+        assertThat((previous.left - rewind.right).value).isWithin(TOLERANCE).of(20f)
+        assertThat((playPause.left - previous.right).value).isWithin(TOLERANCE).of(15f)
+        assertThat((next.left - playPause.right).value).isWithin(TOLERANCE).of(20f)
+        assertThat((fastForward.left - next.right).value).isWithin(TOLERANCE).of(20f)
+    }
+
+    @Test
+    @Config(qualifiers = "land")
+    fun `test that rewind and fast forward sit beside play pause in landscape without a queue`() {
+        setScreen(
+            data(isPlaylist = false),
+            containerWidth = LANDSCAPE_CONTAINER_WIDTH,
+            containerHeight = LANDSCAPE_CONTAINER_HEIGHT,
+        )
+
+        fun bounds(tag: String) = composeTestRule.onNodeWithTag(tag).getBoundsInRoot()
+        val rewind = bounds(VIDEO_PLAYER_REWIND_TEST_TAG)
+        val playPause = bounds(VIDEO_PLAYER_PLAY_PAUSE_TEST_TAG)
+        val fastForward = bounds(VIDEO_PLAYER_FAST_FORWARD_TEST_TAG)
+        assertThat(((playPause.left + playPause.right) / 2).value)
+            .isWithin(TOLERANCE)
+            .of(LANDSCAPE_CONTAINER_WIDTH.value / 2)
+        assertThat((playPause.left - rewind.right).value).isWithin(TOLERANCE).of(20f)
+        assertThat((fastForward.left - playPause.right).value).isWithin(TOLERANCE).of(20f)
+    }
+
     private companion object {
         /**
          * 4:3, and small enough to fit the default Robolectric screen — a container wider than
@@ -572,6 +689,10 @@ class VideoPlayerScreenTest {
          * press on a transport button lands on the strip instead.
          */
         val TRANSPORT_CONTAINER_HEIGHT = 460.dp
+
+        /** Fits the default Robolectric screen turned to landscape, which is 470dp by 320dp. */
+        val LANDSCAPE_CONTAINER_WIDTH = 460.dp
+        val LANDSCAPE_CONTAINER_HEIGHT = 300.dp
 
         /** What `AppBarNavigationType.Back` labels its affordance with in the core-ui top bar. */
         const val BACK_DESCRIPTION = "Navigation Icon"
