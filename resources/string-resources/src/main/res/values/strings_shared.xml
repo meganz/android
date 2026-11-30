@@ -615,6 +615,14 @@
     <string name="sync_stop_backup_button">Stop backup</string>
     <!-- Snackbar message to indicate that backup has been stopped -->
     <string name="sync_snackbar_message_confirm_backup_stopped">Backup stopped</string>
+    <!-- Label of the action in the options menu of a synced folder that pauses the sync of the folder -->
+    <string name="sync_node_menu_pause_sync">Pause sync</string>
+    <!-- Label of the action in the options menu of a backed-up folder that pauses the backup of the folder -->
+    <string name="sync_node_menu_pause_backup">Pause backup</string>
+    <!-- Label of the action in the options menu of a synced folder that resumes the sync that the user paused -->
+    <string name="sync_node_menu_resume_sync">Resume sync</string>
+    <!-- Label of the action in the options menu of a backed-up folder that resumes the backup that the user paused -->
+    <string name="sync_node_menu_resume_backup">Resume backup</string>
     <!-- Sync state updating -->
     <string name="sync_list_sync_state_updating">Updating&#8230;</string>
     <!-- Sync state up to date -->

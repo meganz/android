@@ -23,16 +23,22 @@ import mega.privacy.android.core.nodecomponents.menu.menuaction.ManageShareFolde
 import mega.privacy.android.core.nodecomponents.menu.menuaction.MoveMenuAction
 import mega.privacy.android.core.nodecomponents.menu.menuaction.OpenLocationMenuAction
 import mega.privacy.android.core.nodecomponents.menu.menuaction.OpenWithMenuAction
+import mega.privacy.android.core.nodecomponents.menu.menuaction.PauseBackupMenuAction
+import mega.privacy.android.core.nodecomponents.menu.menuaction.PauseSyncMenuAction
 import mega.privacy.android.core.nodecomponents.menu.menuaction.RemoveFavouriteMenuAction
 import mega.privacy.android.core.nodecomponents.menu.menuaction.RemoveLinkMenuAction
 import mega.privacy.android.core.nodecomponents.menu.menuaction.RemoveOfflineMenuAction
 import mega.privacy.android.core.nodecomponents.menu.menuaction.RemoveShareMenuAction
 import mega.privacy.android.core.nodecomponents.menu.menuaction.RenameMenuAction
 import mega.privacy.android.core.nodecomponents.menu.menuaction.RestoreMenuAction
+import mega.privacy.android.core.nodecomponents.menu.menuaction.ResumeBackupMenuAction
+import mega.privacy.android.core.nodecomponents.menu.menuaction.ResumeSyncMenuAction
 import mega.privacy.android.core.nodecomponents.menu.menuaction.SendToChatMenuAction
 import mega.privacy.android.core.nodecomponents.menu.menuaction.ShareFolderMenuAction
 import mega.privacy.android.core.nodecomponents.menu.menuaction.ShareMenuAction
 import mega.privacy.android.core.nodecomponents.menu.menuaction.SlideshowMenuAction
+import mega.privacy.android.core.nodecomponents.menu.menuaction.StopBackupMenuAction
+import mega.privacy.android.core.nodecomponents.menu.menuaction.StopSyncMenuAction
 import mega.privacy.android.core.nodecomponents.menu.menuaction.SyncMenuAction
 import mega.privacy.android.core.nodecomponents.menu.menuaction.TrashMenuAction
 import mega.privacy.android.core.nodecomponents.menu.menuaction.UnhideMenuAction
@@ -60,12 +66,14 @@ import mega.privacy.mobile.analytics.event.CloudDriveMoveMenuItemEvent
 import mega.privacy.mobile.analytics.event.CloudDriveMoveToRubbishBinMenuItemEvent
 import mega.privacy.mobile.analytics.event.CloudDriveOpenLocationMenuItemEvent
 import mega.privacy.mobile.analytics.event.CloudDriveOpenWithMenuItemEvent
+import mega.privacy.mobile.analytics.event.CloudDrivePauseSyncMenuItemEvent
 import mega.privacy.mobile.analytics.event.CloudDriveRemoveFavouriteMenuItemEvent
 import mega.privacy.mobile.analytics.event.CloudDriveRemoveLinkMenuItemEvent
 import mega.privacy.mobile.analytics.event.CloudDriveRemoveOfflineMenuItemEvent
 import mega.privacy.mobile.analytics.event.CloudDriveRemoveShareMenuItemEvent
 import mega.privacy.mobile.analytics.event.CloudDriveRenameMenuItemEvent
 import mega.privacy.mobile.analytics.event.CloudDriveRestoreMenuItemEvent
+import mega.privacy.mobile.analytics.event.CloudDriveResumeSyncMenuItemEvent
 import mega.privacy.mobile.analytics.event.CloudDriveSaveToDeviceMenuItemEvent
 import mega.privacy.mobile.analytics.event.CloudDriveSelectionAddToAlbumMenuToolbarEvent
 import mega.privacy.mobile.analytics.event.CloudDriveSelectionAddToMenuToolbarEvent
@@ -93,6 +101,8 @@ import mega.privacy.mobile.analytics.event.CloudDriveSendToChatMenuItemEvent
 import mega.privacy.mobile.analytics.event.CloudDriveShareFolderMenuItemEvent
 import mega.privacy.mobile.analytics.event.CloudDriveShareMenuItemEvent
 import mega.privacy.mobile.analytics.event.CloudDriveSlideshowMenuItemEvent
+import mega.privacy.mobile.analytics.event.CloudDriveStopBackupMenuItemEvent
+import mega.privacy.mobile.analytics.event.CloudDriveStopSyncMenuItemEvent
 import mega.privacy.mobile.analytics.event.CloudDriveSyncMenuItemEvent
 import mega.privacy.mobile.analytics.event.CloudDriveUnhideMenuItemEvent
 import mega.privacy.mobile.analytics.event.CloudDriveVerifyUserMenuItemEvent
@@ -196,6 +206,12 @@ class CloudDriveActionEventMapperTest {
         Arguments.of(CopyMenuAction::class.java, CloudDriveCopyMenuItemEvent),
         Arguments.of(TrashMenuAction::class.java, CloudDriveMoveToRubbishBinMenuItemEvent),
         Arguments.of(SyncMenuAction::class.java, CloudDriveSyncMenuItemEvent),
+        Arguments.of(PauseSyncMenuAction::class.java, CloudDrivePauseSyncMenuItemEvent),
+        Arguments.of(ResumeSyncMenuAction::class.java, CloudDriveResumeSyncMenuItemEvent),
+        Arguments.of(PauseBackupMenuAction::class.java, CloudDrivePauseSyncMenuItemEvent),
+        Arguments.of(ResumeBackupMenuAction::class.java, CloudDriveResumeSyncMenuItemEvent),
+        Arguments.of(StopSyncMenuAction::class.java, CloudDriveStopSyncMenuItemEvent),
+        Arguments.of(StopBackupMenuAction::class.java, CloudDriveStopBackupMenuItemEvent),
         Arguments.of(DownloadMenuAction::class.java, CloudDriveSaveToDeviceMenuItemEvent),
         Arguments.of(ShareMenuAction::class.java, CloudDriveShareMenuItemEvent),
         Arguments.of(SendToChatMenuAction::class.java, CloudDriveSendToChatMenuItemEvent),

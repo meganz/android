@@ -28,6 +28,8 @@ import mega.privacy.android.core.nodecomponents.menu.menuitem.MoveBottomSheetMen
 import mega.privacy.android.core.nodecomponents.menu.menuitem.OfflineShareBottomSheetMenuItem
 import mega.privacy.android.core.nodecomponents.menu.menuitem.OpenLocationBottomSheetMenuItem
 import mega.privacy.android.core.nodecomponents.menu.menuitem.OpenWithBottomSheetMenuItem
+import mega.privacy.android.core.nodecomponents.menu.menuitem.PauseBackupBottomSheetMenuItem
+import mega.privacy.android.core.nodecomponents.menu.menuitem.PauseSyncBottomSheetMenuItem
 import mega.privacy.android.core.nodecomponents.menu.menuitem.RemoveAvailableOfflineBottomSheetMenuItem
 import mega.privacy.android.core.nodecomponents.menu.menuitem.RemoveFavouriteBottomSheetMenuItem
 import mega.privacy.android.core.nodecomponents.menu.menuitem.RemoveLinkBottomSheetMenuItem
@@ -35,11 +37,15 @@ import mega.privacy.android.core.nodecomponents.menu.menuitem.RemoveRecentlyWatc
 import mega.privacy.android.core.nodecomponents.menu.menuitem.RemoveShareBottomSheetMenuItem
 import mega.privacy.android.core.nodecomponents.menu.menuitem.RenameBottomSheetMenuItem
 import mega.privacy.android.core.nodecomponents.menu.menuitem.RestoreBottomSheetMenuItem
+import mega.privacy.android.core.nodecomponents.menu.menuitem.ResumeBackupBottomSheetMenuItem
+import mega.privacy.android.core.nodecomponents.menu.menuitem.ResumeSyncBottomSheetMenuItem
 import mega.privacy.android.core.nodecomponents.menu.menuitem.SaveToMegaBottomSheetMenuItem
 import mega.privacy.android.core.nodecomponents.menu.menuitem.SendToChatBottomSheetMenuItem
 import mega.privacy.android.core.nodecomponents.menu.menuitem.ShareBottomSheetMenuItem
 import mega.privacy.android.core.nodecomponents.menu.menuitem.ShareFolderBottomSheetMenuItem
 import mega.privacy.android.core.nodecomponents.menu.menuitem.SlideshowBottomSheetMenuItem
+import mega.privacy.android.core.nodecomponents.menu.menuitem.StopBackupBottomSheetMenuItem
+import mega.privacy.android.core.nodecomponents.menu.menuitem.StopSyncBottomSheetMenuItem
 import mega.privacy.android.core.nodecomponents.menu.menuitem.SyncBottomSheetMenuItem
 import mega.privacy.android.core.nodecomponents.menu.menuitem.TrashBottomSheetMenuItem
 import mega.privacy.android.core.nodecomponents.menu.menuitem.UnhideBottomSheetMenuItem
@@ -161,6 +167,12 @@ abstract class NodeActionsBottomSheetModule {
             syncBottomSheetMenuItem: SyncBottomSheetMenuItem,
             addToBottomSheetMenuItem: AddToBottomSheetMenuItem,
             addToAlbumBottomSheetMenuItem: AddToAlbumBottomSheetMenuItem,
+            pauseSyncBottomSheetMenuItem: PauseSyncBottomSheetMenuItem,
+            resumeSyncBottomSheetMenuItem: ResumeSyncBottomSheetMenuItem,
+            pauseBackupBottomSheetMenuItem: PauseBackupBottomSheetMenuItem,
+            resumeBackupBottomSheetMenuItem: ResumeBackupBottomSheetMenuItem,
+            stopSyncBottomSheetMenuItem: StopSyncBottomSheetMenuItem,
+            stopBackupBottomSheetMenuItem: StopBackupBottomSheetMenuItem,
         ): Set<NodeBottomSheetMenuItem<MenuActionWithIcon>> {
             return baseItems + setOf(
                 editMenuAction,
@@ -172,6 +184,12 @@ abstract class NodeActionsBottomSheetModule {
                 syncBottomSheetMenuItem,
                 addToBottomSheetMenuItem,
                 addToAlbumBottomSheetMenuItem,
+                pauseSyncBottomSheetMenuItem,
+                resumeSyncBottomSheetMenuItem,
+                pauseBackupBottomSheetMenuItem,
+                resumeBackupBottomSheetMenuItem,
+                stopSyncBottomSheetMenuItem,
+                stopBackupBottomSheetMenuItem,
             )
         }
 
@@ -279,6 +297,9 @@ abstract class NodeActionsBottomSheetModule {
             unhideMenuAction: UnhideBottomSheetMenuItem,
             shareFolderMenuAction: ShareFolderBottomSheetMenuItem,
             slideshowMenuAction: SlideshowBottomSheetMenuItem,
+            pauseBackupBottomSheetMenuItem: PauseBackupBottomSheetMenuItem,
+            resumeBackupBottomSheetMenuItem: ResumeBackupBottomSheetMenuItem,
+            stopBackupBottomSheetMenuItem: StopBackupBottomSheetMenuItem,
         ): Set<NodeBottomSheetMenuItem<MenuActionWithIcon>> {
             return baseItems + setOf(
                 editMenuAction,
@@ -287,6 +308,9 @@ abstract class NodeActionsBottomSheetModule {
                 unhideMenuAction,
                 shareFolderMenuAction,
                 slideshowMenuAction,
+                pauseBackupBottomSheetMenuItem,
+                resumeBackupBottomSheetMenuItem,
+                stopBackupBottomSheetMenuItem,
             )
         }
 

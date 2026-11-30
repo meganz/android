@@ -27,6 +27,7 @@ import mega.privacy.android.core.nodecomponents.action.clickhandler.MoveActionCl
 import mega.privacy.android.core.nodecomponents.action.clickhandler.MoveToRubbishBinActionClickHandler
 import mega.privacy.android.core.nodecomponents.action.clickhandler.MultiNodeAction
 import mega.privacy.android.core.nodecomponents.action.clickhandler.OpenWithActionClickHandler
+import mega.privacy.android.core.nodecomponents.action.clickhandler.PauseSyncActionClickHandler
 import mega.privacy.android.core.nodecomponents.action.clickhandler.RemoveFavouriteActionClickHandler
 import mega.privacy.android.core.nodecomponents.action.clickhandler.RemoveLinkActionClickHandler
 import mega.privacy.android.core.nodecomponents.action.clickhandler.RemoveOfflineActionClickHandler
@@ -34,11 +35,14 @@ import mega.privacy.android.core.nodecomponents.action.clickhandler.RemoveRecent
 import mega.privacy.android.core.nodecomponents.action.clickhandler.RemoveShareActionClickHandler
 import mega.privacy.android.core.nodecomponents.action.clickhandler.RenameNodeActionClickHandler
 import mega.privacy.android.core.nodecomponents.action.clickhandler.RestoreActionClickHandler
+import mega.privacy.android.core.nodecomponents.action.clickhandler.ResumeSyncActionClickHandler
 import mega.privacy.android.core.nodecomponents.action.clickhandler.SaveToMegaActionClickHandler
 import mega.privacy.android.core.nodecomponents.action.clickhandler.SendToChatActionClickHandler
 import mega.privacy.android.core.nodecomponents.action.clickhandler.ShareActionClickHandler
 import mega.privacy.android.core.nodecomponents.action.clickhandler.ShareFolderActionClickHandler
 import mega.privacy.android.core.nodecomponents.action.clickhandler.SingleNodeAction
+import mega.privacy.android.core.nodecomponents.action.clickhandler.StopBackupActionClickHandler
+import mega.privacy.android.core.nodecomponents.action.clickhandler.StopSyncActionClickHandler
 import mega.privacy.android.core.nodecomponents.action.clickhandler.SyncActionClickHandler
 import mega.privacy.android.core.nodecomponents.action.clickhandler.UnhideActionClickHandler
 import mega.privacy.android.core.nodecomponents.action.clickhandler.VerifyActionClickHandler
@@ -92,6 +96,10 @@ object NodeActionHandlerModule {
         favouriteAction: FavouriteActionClickHandler,
         removeFavouriteAction: RemoveFavouriteActionClickHandler,
         syncAction: SyncActionClickHandler,
+        pauseSyncAction: PauseSyncActionClickHandler,
+        resumeSyncAction: ResumeSyncActionClickHandler,
+        stopSyncAction: StopSyncActionClickHandler,
+        stopBackupAction: StopBackupActionClickHandler,
         addToActionClickHandler: AddToActionClickHandler,
         addToAlbumActionClickHandler: AddToAlbumActionClickHandler,
         addToPlaylistAction: AddToPlaylistActionClickHandler,
@@ -131,6 +139,10 @@ object NodeActionHandlerModule {
             favouriteAction,
             removeFavouriteAction,
             syncAction,
+            pauseSyncAction,
+            resumeSyncAction,
+            stopSyncAction,
+            stopBackupAction,
             addToActionClickHandler,
             addToAlbumActionClickHandler,
             addToPlaylistAction,
