@@ -28,9 +28,11 @@ import androidx.compose.ui.text.AnnotatedString
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.google.common.truth.Truth.assertThat
 import dagger.hilt.android.testing.HiltAndroidTest
+import mega.android.core.ui.tokens.theme.DSTokens
 import mega.privacy.android.app.R
 import mega.privacy.android.core.ui.test.fromId
 import mega.privacy.android.core.ui.test.hasBackgroundColor
+import mega.privacy.android.core.ui.test.hasTextColor
 import mega.privacy.android.core.ui.test.onNodeWithText
 import mega.privacy.android.app.presentation.changepassword.extensions.toStrengthAttribute
 import mega.privacy.android.app.presentation.changepassword.model.ChangePasswordUIState
@@ -242,17 +244,30 @@ class ChangePasswordComposeViewTest {
     }
 
     @Test
-    fun `test that when password is current password should change password text field hint`() {
+    fun `test that password text field keeps the new password hint when the password is the current password`() {
         setComposeContent(ChangePasswordUIState(isCurrentPassword = true))
 
-        composeTestRule
-            .onNodeWithTag(PASSWORD_TEST_TAG)
-            .assert(hasAnyChild(hasText(fromId(R.string.error_same_password))))
-            .assertIsDisplayed()
+        composeTestRule.onNode(passwordField())
+            .assert(hasText(fromId(R.string.my_account_change_password_newPassword1)))
     }
 
     @Test
-    fun `test that when an error found but current password should not show error footer text but at hint`() {
+    fun `test that same password error is shown as error text when the password is the current password`() {
+        var errorColor = Color.Unspecified
+        composeTestRule.setContent {
+            errorColor = DSTokens.colors.text.error
+            ChangePasswordViewWithNoActions(ChangePasswordUIState(isCurrentPassword = true))
+        }
+
+        composeTestRule.onNode(passwordField()).performTextInput(NEW_PASSWORD)
+
+        composeTestRule.onNode(passwordErrorText(fromId(R.string.error_same_password)))
+            .assertIsDisplayed()
+            .assert(hasTextColor(errorColor))
+    }
+
+    @Test
+    fun `test that same password error is shown instead of the password error when the password is the current password`() {
         setComposeContent(
             ChangePasswordUIState(
                 isCurrentPassword = true,
@@ -260,11 +275,25 @@ class ChangePasswordComposeViewTest {
             )
         )
 
-        composeTestRule
-            .onNodeWithTag(PASSWORD_TEST_TAG)
-            .assert(hasAnyChild(hasText(fromId(R.string.error_same_password))))
+        composeTestRule.onNode(passwordField()).performTextInput(NEW_PASSWORD)
+
+        composeTestRule.onNode(passwordErrorText(fromId(R.string.error_same_password)))
             .assertIsDisplayed()
+        composeTestRule.onNode(passwordErrorText(fromId(sharedR.string.general_text_error)))
+            .assertDoesNotExist()
     }
+
+    @Test
+    fun `test that same password error is not shown when the password is not edited`() {
+        setComposeContent(ChangePasswordUIState(isCurrentPassword = true))
+
+        composeTestRule.onNode(passwordErrorText(fromId(R.string.error_same_password)))
+            .assertDoesNotExist()
+    }
+
+    private fun passwordErrorText(text: String) = hasText(text) and
+            hasAnyAncestor(hasTestTag(PASSWORD_TEST_TAG)) and
+            hasSetTextAction().not()
 
     @Test
     fun `test that when password strength is not invisible and password error is null should show password strength bar`() {
@@ -291,16 +320,15 @@ class ChangePasswordComposeViewTest {
     }
 
     @Test
-    fun `test that when password strength is not invisible and has error but is current password should show password strength bar`() {
+    fun `test that password strength bar is not shown when the password is the current password`() {
         setComposeContent(
             ChangePasswordUIState(
                 passwordStrength = PasswordStrength.MEDIUM,
-                passwordError = R.string.error_same_password,
                 isCurrentPassword = true
             )
         )
 
-        composeTestRule.onNodeWithTag(PASSWORD_STRENGTH_TEST_TAG).assertIsDisplayed()
+        composeTestRule.onNodeWithTag(PASSWORD_STRENGTH_TEST_TAG).assertDoesNotExist()
     }
 
     @Test

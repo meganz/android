@@ -200,7 +200,10 @@ internal class ChangePasswordViewModel @Inject constructor(
                     if (password.length > MIN_PASSWORD_CHAR) getPasswordStrengthUseCase(password = password) else PasswordStrength.VERY_WEAK
 
                 if (password.isBlank()) {
-                    it.copy(passwordStrength = PasswordStrength.INVALID)
+                    it.copy(
+                        passwordStrength = PasswordStrength.INVALID,
+                        isCurrentPassword = false
+                    )
                 } else {
                     it.copy(
                         passwordStrength = passwordStrengthLevel,

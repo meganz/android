@@ -263,6 +263,23 @@ internal class ChangePasswordViewModelTest {
         }
 
     @Test
+    fun `test that checkPasswordStrength clears isCurrentPassword when the current password is cleared`() =
+        runTest {
+            val currentPassword = "password"
+            whenever(getPasswordStrengthUseCase(currentPassword)).thenReturn(PasswordStrength.MEDIUM)
+            whenever(isCurrentPasswordUseCase(currentPassword)).thenReturn(true)
+            initTestClass()
+            underTest.checkPasswordStrength(currentPassword)
+            underTest.checkPasswordStrength("")
+
+            underTest.uiState.test {
+                val state = awaitItem()
+                assertThat(state.passwordStrength).isEqualTo(PasswordStrength.INVALID)
+                assertThat(state.isCurrentPassword).isFalse()
+            }
+        }
+
+    @Test
     fun `test that when invalidate password is set to true when checking password strength should remove password error state`() =
         runTest {
             val fakePassword = "password"

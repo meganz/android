@@ -302,8 +302,8 @@ fun ChangePasswordView(
                 .padding(start = 24.dp, end = 26.dp)
                 .verticalScroll(rememberScrollState())
         ) {
-            val passwordLabel =
-                if (uiState.isCurrentPassword) R.string.error_same_password else R.string.my_account_change_password_newPassword1
+            val passwordErrorRes =
+                if (uiState.isCurrentPassword) R.string.error_same_password else uiState.passwordError
             val confirmPasswordFocusRequester = remember { FocusRequester() }
 
             PasswordTextField(
@@ -311,14 +311,10 @@ fun ChangePasswordView(
                     .fillMaxWidth()
                     .padding(top = 17.dp)
                     .testTag(PASSWORD_TEST_TAG),
-                hint = stringResource(id = passwordLabel),
+                hint = stringResource(id = R.string.my_account_change_password_newPassword1),
                 state = passwordState,
-                errorText = if ((isPasswordEdited || saveAttempted) && (uiState.isCurrentPassword || uiState.passwordError != null)) {
-                    uiState.passwordError?.let { res ->
-                        stringResource(id = res)
-                    }.takeIf {
-                        uiState.isCurrentPassword.not()
-                    }
+                errorText = if (isPasswordEdited || saveAttempted) {
+                    passwordErrorRes?.let { res -> stringResource(id = res) }
                 } else null,
                 imeAction = ImeAction.Next,
                 onKeyboardAction = { confirmPasswordFocusRequester.requestFocus() },
@@ -329,7 +325,7 @@ fun ChangePasswordView(
                 }
             )
 
-            if (uiState.passwordStrength > PasswordStrength.INVALID && (uiState.passwordError == null || uiState.isCurrentPassword)) {
+            if (uiState.passwordStrength > PasswordStrength.INVALID && passwordErrorRes == null) {
                 PasswordStrengthBar(strengthAttribute = strengthAttribute)
             }
 
