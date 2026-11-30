@@ -67,6 +67,7 @@ class ArchivedChatsScreenScreenshotTest {
             isMuted = false,
             highlight = false,
             isNoteToSelf = false,
+            isPrivate = false,
             avatar = ChatRoomUiItem.ChatRoomUiAvatar.Peer(
                 placeholderText = "M",
                 filePath = null,
@@ -87,6 +88,7 @@ class ArchivedChatsScreenScreenshotTest {
             isMuted = false,
             highlight = false,
             isNoteToSelf = false,
+            isPrivate = false,
             avatar = ChatRoomUiItem.ChatRoomUiAvatar.Group,
             status = ContactItemStatus.Unknown,
             hasOngoingCall = false,

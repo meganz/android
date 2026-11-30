@@ -35,6 +35,7 @@ internal class ChatRoomUiItemMapper @Inject constructor(
         isMuted = item.isMuted && item !is ChatRoomItem.NoteToSelfChatRoomItem,
         highlight = item.highlight,
         isNoteToSelf = item is ChatRoomItem.NoteToSelfChatRoomItem,
+        isPrivate = !item.isPublicChat() && item !is ChatRoomItem.NoteToSelfChatRoomItem,
         avatar = when (item) {
             is ChatRoomItem.IndividualChatRoomItem -> ChatRoomUiAvatar.Peer(
                 placeholderText = item.avatar?.placeholderText?.takeIf(String::isNotBlank),

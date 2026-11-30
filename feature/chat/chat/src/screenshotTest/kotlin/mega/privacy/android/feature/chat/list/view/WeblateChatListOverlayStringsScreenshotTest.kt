@@ -119,6 +119,7 @@ class WeblateChatListOverlayStringsScreenshotTest {
         isMuted = false,
         highlight = false,
         isNoteToSelf = false,
+        isPrivate = false,
         avatar = ChatRoomUiItem.ChatRoomUiAvatar.Meeting,
         status = ContactItemStatus.Unknown,
         hasOngoingCall = false,

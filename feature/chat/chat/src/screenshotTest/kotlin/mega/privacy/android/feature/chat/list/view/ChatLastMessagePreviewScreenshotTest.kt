@@ -254,6 +254,7 @@ class ChatLastMessagePreviewScreenshotTest {
         isMuted = false,
         highlight = false,
         isNoteToSelf = false,
+        isPrivate = false,
         avatar = avatar,
         status = ContactItemStatus.Unknown,
         hasOngoingCall = false,

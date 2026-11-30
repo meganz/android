@@ -233,6 +233,7 @@ class WeblateChatListSnackbarsScreenshotTest {
         isMuted = false,
         highlight = false,
         isNoteToSelf = false,
+        isPrivate = false,
         avatar = ChatRoomUiItem.ChatRoomUiAvatar.Group,
         status = ContactItemStatus.Unknown,
         hasOngoingCall = false,

@@ -89,6 +89,17 @@ internal fun ChatRoomItemView(
                         .padding(bottom = 2.dp)
                         .testTag(CHAT_ROOM_ITEM_TITLE_TAG),
                 )
+                if (item.isPrivate) {
+                    MegaIcon(
+                        painter = rememberVectorPainter(IconPack.Medium.Thin.Outline.Key02),
+                        tint = IconColor.Secondary,
+                        contentDescription = null,
+                        modifier = Modifier
+                            .padding(start = 4.dp)
+                            .size(16.dp)
+                            .testTag(CHAT_ROOM_ITEM_PRIVATE_TAG),
+                    )
+                }
                 if (item.isMuted) {
                     MegaIcon(
                         painter = rememberVectorPainter(IconPack.Medium.Thin.Outline.BellOff),
@@ -355,6 +366,7 @@ internal const val CHAT_ROOM_ITEM_TAG = "chat_room_item:row"
 internal const val CHAT_ROOM_ITEM_AVATAR_TAG = "chat_room_item:avatar"
 internal const val CHAT_ROOM_ITEM_STATUS_TAG = "chat_room_item:status_dot"
 internal const val CHAT_ROOM_ITEM_TITLE_TAG = "chat_room_item:title"
+internal const val CHAT_ROOM_ITEM_PRIVATE_TAG = "chat_room_item:private_icon"
 internal const val CHAT_ROOM_ITEM_MUTE_TAG = "chat_room_item:mute_icon"
 internal const val CHAT_ROOM_ITEM_RECURRING_TAG = "chat_room_item:recurring_icon"
 internal const val CHAT_ROOM_ITEM_CALL_TAG = "chat_room_item:call_indicator"
@@ -408,6 +420,7 @@ private class ChatRoomUiItemPreviewProvider : PreviewParameterProvider<ChatRoomU
             isMuted = false,
             highlight = true,
             isNoteToSelf = false,
+            isPrivate = false,
             avatar = ChatRoomUiItem.ChatRoomUiAvatar.Peer(
                 placeholderText = "M",
                 filePath = null,
@@ -428,6 +441,7 @@ private class ChatRoomUiItemPreviewProvider : PreviewParameterProvider<ChatRoomU
             isMuted = true,
             highlight = false,
             isNoteToSelf = false,
+            isPrivate = false,
             avatar = ChatRoomUiItem.ChatRoomUiAvatar.Group,
             status = ContactItemStatus.Unknown,
             hasOngoingCall = true,
@@ -447,6 +461,7 @@ private class ChatRoomUiItemPreviewProvider : PreviewParameterProvider<ChatRoomU
             isMuted = false,
             highlight = false,
             isNoteToSelf = false,
+            isPrivate = false,
             avatar = ChatRoomUiItem.ChatRoomUiAvatar.Meeting,
             status = ContactItemStatus.Unknown,
             hasOngoingCall = false,
@@ -463,6 +478,7 @@ private class ChatRoomUiItemPreviewProvider : PreviewParameterProvider<ChatRoomU
             isMuted = false,
             highlight = false,
             isNoteToSelf = true,
+            isPrivate = false,
             avatar = ChatRoomUiItem.ChatRoomUiAvatar.NoteToSelf,
             status = ContactItemStatus.Unknown,
             hasOngoingCall = false,
@@ -479,6 +495,7 @@ private class ChatRoomUiItemPreviewProvider : PreviewParameterProvider<ChatRoomU
             isMuted = false,
             highlight = false,
             isNoteToSelf = false,
+            isPrivate = false,
             avatar = ChatRoomUiItem.ChatRoomUiAvatar.Peer(
                 placeholderText = "M",
                 filePath = null,

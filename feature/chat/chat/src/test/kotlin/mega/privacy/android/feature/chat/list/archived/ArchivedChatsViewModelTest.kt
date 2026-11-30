@@ -161,6 +161,7 @@ class ArchivedChatsViewModelTest {
         isMuted = false,
         highlight = false,
         isNoteToSelf = false,
+        isPrivate = false,
         avatar = ChatRoomUiItem.ChatRoomUiAvatar.Peer(
             placeholderText = null,
             filePath = null,

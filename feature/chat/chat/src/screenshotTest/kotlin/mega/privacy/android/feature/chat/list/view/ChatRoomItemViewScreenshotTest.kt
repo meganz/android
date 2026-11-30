@@ -118,6 +118,40 @@ class ChatRoomItemViewScreenshotTest {
         }
     }
 
+    /**
+     * A private group row above a private group row that is also muted, so that the key icon
+     * shows before the mute icon.
+     */
+    @PreviewTest
+    @CombinedThemeScreenshotPreviews
+    @Composable
+    fun ChatRoomItemPrivate() {
+        AndroidThemeForPreviews {
+            Column {
+                ChatRoomItemView(item = privateGroupRow(isMuted = false), onItemClick = {})
+                ChatRoomItemView(item = privateGroupRow(isMuted = true), onItemClick = {})
+            }
+        }
+    }
+
+    private fun privateGroupRow(isMuted: Boolean) = ChatRoomUiItem(
+        chatId = 4L,
+        title = "BBC",
+        lastMessage = "Anna: Seeya all soon!",
+        lastTimestampFormatted = "Today 09:45",
+        header = null,
+        pendingMeeting = null,
+        showRecurringIcon = false,
+        unreadCount = 0,
+        isMuted = isMuted,
+        highlight = false,
+        isNoteToSelf = false,
+        isPrivate = true,
+        avatar = ChatRoomUiItem.ChatRoomUiAvatar.Group,
+        status = ContactItemStatus.Unknown,
+        hasOngoingCall = false,
+    )
+
     private fun peerRow(isLastMessageLoading: Boolean) = ChatRoomUiItem(
         chatId = 3L,
         title = "Mieko Kawakami",
@@ -130,6 +164,7 @@ class ChatRoomItemViewScreenshotTest {
         isMuted = false,
         highlight = false,
         isNoteToSelf = false,
+        isPrivate = false,
         avatar = ChatRoomUiItem.ChatRoomUiAvatar.Peer(
             placeholderText = "M",
             filePath = null,
@@ -156,6 +191,7 @@ class ChatRoomItemViewScreenshotTest {
                     isMuted = false,
                     highlight = true,
                     isNoteToSelf = false,
+                    isPrivate = false,
                     avatar = ChatRoomUiItem.ChatRoomUiAvatar.Peer(
                         placeholderText = "M",
                         filePath = null,
@@ -184,6 +220,7 @@ class ChatRoomItemViewScreenshotTest {
         isMuted = false,
         highlight = false,
         isNoteToSelf = false,
+        isPrivate = false,
         avatar = ChatRoomUiItem.ChatRoomUiAvatar.Meeting,
         status = ContactItemStatus.Unknown,
         hasOngoingCall = false,

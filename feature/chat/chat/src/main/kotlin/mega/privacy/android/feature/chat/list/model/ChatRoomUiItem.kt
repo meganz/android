@@ -19,6 +19,8 @@ import mega.android.core.ui.components.contact.state.ContactItemStatus
  * @property isMuted Whether notifications are muted for the chat room.
  * @property highlight Whether the last message should be highlighted.
  * @property isNoteToSelf Whether the chat room is the note-to-self chat.
+ * @property isPrivate Whether the chat room is private. If true, the row shows the key icon
+ * after the title. A private chat room uses encryption key rotation.
  * @property avatar Leading avatar to render for the row.
  * @property status Online-status indicator for the peer; [ContactItemStatus.Unknown] hides it.
  * @property hasOngoingCall Whether the chat room currently has a call in progress.
@@ -39,6 +41,7 @@ data class ChatRoomUiItem(
     val isMuted: Boolean,
     val highlight: Boolean,
     val isNoteToSelf: Boolean,
+    val isPrivate: Boolean,
     val avatar: ChatRoomUiAvatar,
     val status: ContactItemStatus,
     val hasOngoingCall: Boolean,

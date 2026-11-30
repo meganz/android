@@ -341,6 +341,18 @@ class ChatRoomUiItemMapperTest {
         assertThat(actual.hasOngoingCall).isFalse()
     }
 
+    @ParameterizedTest(name = "{0} maps isPrivate to {2}")
+    @MethodSource("providePrivateChatRooms")
+    fun `test that invoke maps isPrivate from the chat room type and its public state`(
+        description: String,
+        item: ChatRoomItem,
+        expected: Boolean,
+    ) {
+        val actual = underTest(item)
+
+        assertThat(actual.isPrivate).isEqualTo(expected)
+    }
+
     private fun provideUserChatStatuses(): Stream<Arguments> = Stream.of(
         Arguments.of(UserChatStatus.Online, ContactItemStatus.Online),
         Arguments.of(UserChatStatus.Away, ContactItemStatus.Away),
@@ -379,6 +391,39 @@ class ChatRoomUiItemMapperTest {
                 scheduledTimestampFormatted = "10:00am - 11:00am",
             ),
             ChatRoomUiItem.PendingMeeting.Recurrence.Monthly,
+        ),
+    )
+
+    private fun providePrivateChatRooms(): Stream<Arguments> = Stream.of(
+        Arguments.of(
+            "individual chat",
+            ChatRoomItem.IndividualChatRoomItem(chatId = 1L, title = "Mieko Kawakami"),
+            true,
+        ),
+        Arguments.of(
+            "private group chat",
+            ChatRoomItem.GroupChatRoomItem(chatId = 2L, title = "BBC", isPublic = false),
+            true,
+        ),
+        Arguments.of(
+            "public group chat",
+            ChatRoomItem.GroupChatRoomItem(chatId = 2L, title = "BBC", isPublic = true),
+            false,
+        ),
+        Arguments.of(
+            "private meeting",
+            ChatRoomItem.MeetingChatRoomItem(chatId = 4L, title = "Weekly sync", isPublic = false),
+            true,
+        ),
+        Arguments.of(
+            "public meeting",
+            ChatRoomItem.MeetingChatRoomItem(chatId = 4L, title = "Weekly sync", isPublic = true),
+            false,
+        ),
+        Arguments.of(
+            "note to self chat",
+            ChatRoomItem.NoteToSelfChatRoomItem(chatId = 3L, title = "Note to self"),
+            false,
         ),
     )
 

@@ -57,7 +57,26 @@ class ChatRoomItemViewTest {
             .assertDoesNotExist()
     }
 
-    private fun chatRow(isLastMessageLoading: Boolean) = ChatRoomUiItem(
+    @Test
+    fun `test that the private icon is shown when the chat room is private`() {
+        setupComposeContent(chatRow(isPrivate = true))
+
+        composeRule.onNodeWithTag(CHAT_ROOM_ITEM_PRIVATE_TAG, useUnmergedTree = true)
+            .assertIsDisplayed()
+    }
+
+    @Test
+    fun `test that the private icon is not shown when the chat room is not private`() {
+        setupComposeContent(chatRow(isPrivate = false))
+
+        composeRule.onNodeWithTag(CHAT_ROOM_ITEM_PRIVATE_TAG, useUnmergedTree = true)
+            .assertDoesNotExist()
+    }
+
+    private fun chatRow(
+        isLastMessageLoading: Boolean = false,
+        isPrivate: Boolean = false,
+    ) = ChatRoomUiItem(
         chatId = 1L,
         title = "Recipe test #14",
         lastMessage = "Anna: Seeya all soon!",
@@ -69,6 +88,7 @@ class ChatRoomItemViewTest {
         isMuted = false,
         highlight = false,
         isNoteToSelf = false,
+        isPrivate = isPrivate,
         avatar = ChatRoomUiItem.ChatRoomUiAvatar.Group,
         status = ContactItemStatus.Unknown,
         hasOngoingCall = false,
