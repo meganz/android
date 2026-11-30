@@ -6,6 +6,7 @@ import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import android.view.OrientationEventListener
+import android.view.Surface
 import android.view.animation.AccelerateDecelerateInterpolator
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
@@ -34,6 +35,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.testTagsAsResourceId
 import androidx.compose.ui.unit.IntOffset
@@ -80,6 +82,7 @@ internal fun CameraCaptureScreen(
     viewModel: CameraViewModel = hiltViewModel(),
 ) {
     val context = LocalContext.current
+    val view = LocalView.current
     val cameraState = rememberCameraState()
     var flashMode by rememberSaveable { mutableStateOf(cameraState.flashMode) }
     var camSelector by rememberSaveableCamSelector(CamSelector.Back)
@@ -192,13 +195,10 @@ internal fun CameraCaptureScreen(
                     return
                 }
 
-                // https://developer.android.com/media/camera/camerax/orientation-rotation#orientation-event-listener-setup
-                rotation = when (orientation) {
-                    in 45 until 135 -> 270
-                    in 135 until 225 -> 180
-                    in 225 until 315 -> 90
-                    else -> 0
-                }
+                rotation = getCameraIconRotation(
+                    deviceOrientation = orientation,
+                    displayRotation = view.display?.rotation ?: Surface.ROTATION_0,
+                )
             }
         }
 
