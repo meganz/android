@@ -5399,6 +5399,16 @@
     <string name="settings_rubbish_bin_currently_using">Currently using %1$s</string>
     <!-- Subtitle of a row of the Files and media settings screen while the app gets the value to show, for example the storage that the Rubbish bin uses -->
     <string name="settings_value_calculating">Calculating</string>
+    <!-- Title of the switch in the File versions section of the Files and media settings screen that turns file versioning on or off. When file versioning is on, MEGA keeps the previous versions of a file when the file is replaced -->
+    <string name="settings_file_versioning_title">File versioning</string>
+    <!-- Subtitle of the File versioning switch in the File versions section of the Files and media settings screen -->
+    <string name="settings_file_versioning_description">Enable or disable file versioning for your entire account.</string>
+    <!-- Title of the dialog that asks the user to confirm before file versioning is turned off. The dialog opens from the File versioning switch of the Files and media settings screen -->
+    <string name="settings_disable_file_versioning_dialog_title">Disable file versioning</string>
+    <!-- Message of the dialog that asks the user to confirm before file versioning is turned off. The dialog opens from the File versioning switch of the Files and media settings screen -->
+    <string name="settings_disable_file_versioning_dialog_message">Our file versioning feature ensures that we keep older copies of your files around if you replace them with newer versions. If you disable File Versioning you will no longer have this protection; the old copy will be lost when you replace it.</string>
+    <!-- Button of the Disable file versioning dialog that turns file versioning off -->
+    <string name="settings_disable_file_versioning_dialog_confirm_button">Disable</string>
     <!-- Snackbar on the Change password screen when the user taps Change password before they tick the checkbox that says they understand that a lost password can cause the loss of their data. -->
     <string name="settings_change_password_terms_not_accepted_message">You need to agree that you understand the danger of losing your password</string>
     <!-- Snackbar shown after the user changed the password of the account on the Change password screen. -->

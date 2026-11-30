@@ -14,6 +14,7 @@ import mega.privacy.android.feature.settings.presentation.advanced.AdvancedSetti
 import mega.privacy.android.feature.settings.presentation.appearance.AppearanceSettingsItem
 import mega.privacy.android.feature.settings.presentation.filemanagement.EmptyRubbishBinSettingsItem
 import mega.privacy.android.feature.settings.presentation.filemanagement.FileManagementSettingsItem
+import mega.privacy.android.feature.settings.presentation.filemanagement.FileVersioningSettingsItem
 import mega.privacy.android.feature.settings.presentation.filemanagement.SortingAndViewModeSettingsItem
 import mega.privacy.android.feature.settings.presentation.helpandfeedback.HelpAndFeedbackSettingsItem
 import mega.privacy.android.feature.settings.presentation.helpandfeedback.HelpCentreSettingsItem
@@ -73,6 +74,11 @@ object ContributedSettingsItemModule {
     @IntoSet
     @FileManagementSettings
     fun provideEmptyRubbishBinSettingsItem(): SettingsItem = EmptyRubbishBinSettingsItem
+
+    @Provides
+    @IntoSet
+    @FileManagementSettings
+    fun provideFileVersioningSettingsItem(): SettingsItem = FileVersioningSettingsItem
 
     @Provides
     @IntoSet
