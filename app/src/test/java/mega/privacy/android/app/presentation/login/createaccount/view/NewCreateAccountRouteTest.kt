@@ -139,6 +139,7 @@ class NewCreateAccountRouteTest {
                 )
 
             firstNameField.performTextInput("First Name")
+            composeRule.waitForIdle()
             verify(firstNameChanged).invoke("First Name")
         }
     }
@@ -159,6 +160,7 @@ class NewCreateAccountRouteTest {
                 )
 
             lastNameField.performTextInput("Last Name")
+            composeRule.waitForIdle()
             verify(lastNameChanged).invoke("Last Name")
         }
     }
@@ -180,6 +182,7 @@ class NewCreateAccountRouteTest {
                 )
 
             emailField.performTextInput(email)
+            composeRule.waitForIdle()
             verify(onEmailInputChanged).invoke(email)
         }
     }
@@ -201,6 +204,7 @@ class NewCreateAccountRouteTest {
                 )
 
             passwordField.performTextInput(password)
+            composeRule.waitForIdle()
             verify(passwordChanged).invoke(password)
         }
     }
@@ -222,6 +226,7 @@ class NewCreateAccountRouteTest {
                 )
 
             confirmPasswordField.performTextInput(confirmPassword)
+            composeRule.waitForIdle()
             verify(confirmPasswordChanged).invoke(confirmPassword)
         }
     }
@@ -248,6 +253,7 @@ class NewCreateAccountRouteTest {
             )
 
             firstNameField.performTextInput(validFirstName)
+            composeRule.waitForIdle()
             verify(firstNameChanged).invoke(validFirstName)
         }
     }
@@ -265,6 +271,7 @@ class NewCreateAccountRouteTest {
             )
 
             lastNameField.performTextInput(validLastName)
+            composeRule.waitForIdle()
             verify(lastNameChanged).invoke(validLastName)
         }
     }

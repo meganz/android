@@ -9,7 +9,8 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.input.TextFieldState
+import androidx.compose.foundation.text.input.clearText
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
@@ -206,27 +207,25 @@ private fun PasscodeInput(
 @Composable
 private fun PasswordField(onPasscodeEntered: (String) -> Unit) {
     ExcludeHostViewFromAutofill()
-    var password by remember { mutableStateOf("") }
+    // Not saveable, so that the passcode is not written to the saved instance state.
+    val state = remember { TextFieldState() }
     val focusRequester = remember { FocusRequester() }
     LaunchedEffect(Unit) {
         focusRequester.requestFocus()
     }
     PasswordTextInputField(
+        state = state,
         modifier = Modifier
             .fillMaxWidth(0.5f)
             .testTag(SETUP_PASSCODE_PASSWORD_FIELD_TAG)
             .focusRequester(focusRequester),
-        onValueChanged = { password = it },
-        text = password,
         imeAction = ImeAction.Done,
-        keyboardActions = KeyboardActions(
-            onDone = {
-                // Clearing here mirrors PasscodeField, so a repeated mismatch always starts from
-                // an empty field rather than relying on the composable being torn down.
-                onPasscodeEntered(password)
-                password = ""
-            }
-        ),
+        onKeyboardAction = {
+            // Clearing here mirrors PasscodeField, so a repeated mismatch always starts from
+            // an empty field rather than relying on the composable being torn down.
+            onPasscodeEntered(state.text.toString())
+            state.clearText()
+        },
         label = null,
     )
 }

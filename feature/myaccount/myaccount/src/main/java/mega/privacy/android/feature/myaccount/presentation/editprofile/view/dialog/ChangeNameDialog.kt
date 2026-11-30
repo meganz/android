@@ -3,6 +3,8 @@ package mega.privacy.android.feature.myaccount.presentation.editprofile.view.dia
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.text.input.InputTransformation
+import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -15,10 +17,8 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
-import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.unit.dp
 import kotlinx.collections.immutable.persistentListOf
 import mega.android.core.ui.components.dialogs.BasicDialog
@@ -26,6 +26,7 @@ import mega.android.core.ui.components.dialogs.BasicDialogButton
 import mega.android.core.ui.components.inputfields.TextInputField
 import mega.android.core.ui.preview.CombinedThemePreviews
 import mega.android.core.ui.theme.AndroidThemeForPreviews
+import mega.privacy.android.core.sharedcomponents.text.TextChangeEffect
 import mega.privacy.android.shared.resources.R as sharedR
 
 /**
@@ -45,23 +46,22 @@ internal fun ChangeNameDialog(
     onDismiss: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    var firstNameInput by rememberSaveable(stateSaver = TextFieldValue.Saver) {
-        mutableStateOf(TextFieldValue(firstName, TextRange(firstName.length)))
-    }
-    var lastNameInput by rememberSaveable(stateSaver = TextFieldValue.Saver) {
-        mutableStateOf(TextFieldValue(lastName, TextRange(lastName.length)))
-    }
+    val firstNameState = rememberTextFieldState(firstName)
+    val lastNameState = rememberTextFieldState(lastName)
     var firstNameError by rememberSaveable { mutableStateOf<Int?>(null) }
     var lastNameError by rememberSaveable { mutableStateOf<Int?>(null) }
     val focusRequester = remember { FocusRequester() }
 
+    TextChangeEffect(firstNameState) { firstNameError = null }
+    TextChangeEffect(lastNameState) { lastNameError = null }
+
     val onSave = {
         firstNameError = sharedR.string.edit_profile_enter_first_name_error
-            .takeIf { firstNameInput.text.isEmpty() }
+            .takeIf { firstNameState.text.isEmpty() }
         lastNameError = sharedR.string.edit_profile_enter_last_name_error
-            .takeIf { lastNameInput.text.isEmpty() }
+            .takeIf { lastNameState.text.isEmpty() }
         if (firstNameError == null && lastNameError == null) {
-            onConfirm(firstNameInput.text, lastNameInput.text)
+            onConfirm(firstNameState.text.toString(), lastNameState.text.toString())
         }
     }
 
@@ -82,32 +82,26 @@ internal fun ChangeNameDialog(
     ) {
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
             TextInputField(
+                state = firstNameState,
                 modifier = Modifier
                     .fillMaxWidth()
                     .focusRequester(focusRequester)
                     .testTag(CHANGE_NAME_DIALOG_FIRST_NAME_TAG),
                 keyboardType = KeyboardType.Text,
-                textFieldValue = firstNameInput,
                 imeAction = ImeAction.Next,
                 label = stringResource(sharedR.string.general_first_name),
                 errorText = firstNameError?.let { stringResource(it) },
-                onValueChanged = {
-                    firstNameInput = it.copy(text = it.text.take(MAX_NAME_LENGTH))
-                    firstNameError = null
-                },
+                inputTransformation = TruncateNameInputTransformation,
             )
             TextInputField(
+                state = lastNameState,
                 modifier = Modifier
                     .fillMaxWidth()
                     .testTag(CHANGE_NAME_DIALOG_LAST_NAME_TAG),
                 keyboardType = KeyboardType.Text,
-                textFieldValue = lastNameInput,
                 label = stringResource(sharedR.string.general_last_name),
                 errorText = lastNameError?.let { stringResource(it) },
-                onValueChanged = {
-                    lastNameInput = it.copy(text = it.text.take(MAX_NAME_LENGTH))
-                    lastNameError = null
-                },
+                inputTransformation = TruncateNameInputTransformation,
             )
         }
     }
@@ -116,6 +110,14 @@ internal fun ChangeNameDialog(
         // requestFocus() throws IllegalStateException when the FocusRequester is not attached yet.
         runCatching { focusRequester.requestFocus() }
     }
+}
+
+/**
+ * Removes the characters after [MAX_NAME_LENGTH], so that a pasted text that is too long is cut
+ * instead of rejected.
+ */
+private val TruncateNameInputTransformation = InputTransformation {
+    if (length > MAX_NAME_LENGTH) replace(MAX_NAME_LENGTH, length, "")
 }
 
 @CombinedThemePreviews

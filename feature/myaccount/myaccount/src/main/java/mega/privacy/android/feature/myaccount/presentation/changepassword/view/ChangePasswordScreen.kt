@@ -8,7 +8,8 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.input.TextFieldState
+import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -44,6 +45,7 @@ import mega.android.core.ui.theme.AndroidThemeForPreviews
 import mega.android.core.ui.theme.AppTheme
 import mega.android.core.ui.theme.spacing.LocalSpacing
 import mega.android.core.ui.theme.values.LinkColor
+import mega.privacy.android.core.sharedcomponents.text.TextChangeEffect
 import mega.privacy.android.domain.entity.changepassword.PasswordStrength
 import mega.privacy.android.feature.myaccount.presentation.changepassword.model.ChangePasswordMode
 import mega.privacy.android.feature.myaccount.presentation.changepassword.model.ChangePasswordStep
@@ -93,8 +95,8 @@ fun ChangePasswordScreen(
     onLostAuthenticatorDeviceClick: (String) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    var password by rememberSaveable { mutableStateOf("") }
-    var confirmPassword by rememberSaveable { mutableStateOf("") }
+    val passwordState = rememberTextFieldState()
+    val confirmPasswordState = rememberTextFieldState()
     var isTermsAccepted by rememberSaveable { mutableStateOf(false) }
     var pin by rememberSaveable { mutableStateOf("") }
     val step = uiState.step
@@ -135,7 +137,7 @@ fun ChangePasswordScreen(
                 isVerifying = step.isVerifying,
                 onPinChange = {
                     pin = it
-                    onTwoFactorPinChanged(password, it)
+                    onTwoFactorPinChanged(passwordState.text.toString(), it)
                 },
                 onLostAuthenticatorDeviceClick = { onLostAuthenticatorDeviceClick(step.recoveryUrl) },
             )
@@ -143,22 +145,20 @@ fun ChangePasswordScreen(
             ChangePasswordForm(
                 modifier = contentModifier,
                 uiState = uiState,
-                password = password,
-                confirmPassword = confirmPassword,
+                passwordState = passwordState,
+                confirmPasswordState = confirmPasswordState,
                 isTermsAccepted = isTermsAccepted,
-                onPasswordChanged = {
-                    password = it
-                    onPasswordChanged(it)
-                },
-                onPasswordFocusLost = { onPasswordFocusLost(password) },
-                onConfirmPasswordChanged = {
-                    confirmPassword = it
-                    onConfirmPasswordChanged()
-                },
+                onPasswordChanged = onPasswordChanged,
+                onPasswordFocusLost = { onPasswordFocusLost(passwordState.text.toString()) },
+                onConfirmPasswordChanged = onConfirmPasswordChanged,
                 onTermsAcceptedChanged = { isTermsAccepted = it },
                 onSubmit = {
                     pin = ""
-                    onSubmit(password, confirmPassword, isTermsAccepted)
+                    onSubmit(
+                        passwordState.text.toString(),
+                        confirmPasswordState.text.toString(),
+                        isTermsAccepted,
+                    )
                 },
                 onEncryptionInfoClick = onEncryptionInfoClick,
             )
@@ -171,7 +171,7 @@ fun ChangePasswordScreen(
             title = stringResource(sharedR.string.park_account_screen_start_button),
             description = stringResource(sharedR.string.park_account_screen_acknowledge),
             positiveButtonText = stringResource(sharedR.string.general_ok_only),
-            onPositiveButtonClicked = { onParkAccountConfirmed(password) },
+            onPositiveButtonClicked = { onParkAccountConfirmed(passwordState.text.toString()) },
             negativeButtonText = stringResource(sharedR.string.general_dialog_cancel_button),
             onNegativeButtonClicked = onParkAccountConfirmationDismissed,
             onDismiss = onParkAccountConfirmationDismissed,
@@ -182,12 +182,12 @@ fun ChangePasswordScreen(
 @Composable
 private fun ChangePasswordForm(
     uiState: ChangePasswordUiState,
-    password: String,
-    confirmPassword: String,
+    passwordState: TextFieldState,
+    confirmPasswordState: TextFieldState,
     isTermsAccepted: Boolean,
     onPasswordChanged: (String) -> Unit,
     onPasswordFocusLost: () -> Unit,
-    onConfirmPasswordChanged: (String) -> Unit,
+    onConfirmPasswordChanged: () -> Unit,
     onTermsAcceptedChanged: (Boolean) -> Unit,
     onSubmit: () -> Unit,
     onEncryptionInfoClick: () -> Unit,
@@ -206,21 +206,23 @@ private fun ChangePasswordForm(
         onSubmit()
     }
 
+    TextChangeEffect(passwordState) {
+        isPasswordEdited = true
+        onPasswordChanged(it)
+    }
+    TextChangeEffect(confirmPasswordState) { onConfirmPasswordChanged() }
+
     Column(modifier = modifier) {
         PasswordTextInputField(
+            state = passwordState,
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(top = spacing.x24)
                 .testTag(CHANGE_PASSWORD_PASSWORD_FIELD_TAG),
             label = stringResource(sharedR.string.settings_change_password_new_password_label),
-            text = password,
             imeAction = ImeAction.Next,
             contentType = ContentType.NewPassword,
             errorText = passwordErrorText,
-            onValueChanged = {
-                isPasswordEdited = true
-                onPasswordChanged(it)
-            },
             onFocusChanged = { isFocused ->
                 if (isPasswordFocused && !isFocused && isPasswordEdited) onPasswordFocusLost()
                 isPasswordFocused = isFocused
@@ -233,17 +235,16 @@ private fun ChangePasswordForm(
             )
         }
         PasswordTextInputField(
+            state = confirmPasswordState,
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(top = spacing.x16)
                 .testTag(CHANGE_PASSWORD_CONFIRM_PASSWORD_FIELD_TAG),
             label = stringResource(sharedR.string.settings_change_password_confirm_password_label),
-            text = confirmPassword,
             imeAction = ImeAction.Done,
             contentType = ContentType.NewPassword,
-            keyboardActions = KeyboardActions(onDone = { submit() }),
+            onKeyboardAction = { submit() },
             errorText = uiState.confirmPasswordError?.let { stringResource(it.messageRes) },
-            onValueChanged = onConfirmPasswordChanged,
         )
         if (uiState.mode is ChangePasswordMode.ChangePassword) {
             EncryptionAcknowledgement(

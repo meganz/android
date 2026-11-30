@@ -14,7 +14,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -297,24 +297,20 @@ private fun PasscodeContent(
 
 @Composable
 private fun ShowPasswordField(onPasswordEntered: (String) -> Unit) {
-    var password by remember { mutableStateOf("") }
+    // Not saveable, so that the password is not written to the saved instance state.
+    val state = remember { TextFieldState() }
     val focusRequester = remember { FocusRequester() }
     LaunchedEffect(key1 = Unit) {
         focusRequester.requestFocus()
     }
     PasswordTextInputField(
+        state = state,
         modifier = Modifier
             .fillMaxWidth(0.5f)
             .testTag(PASSWORD_FIELD_TAG)
             .focusRequester(focusRequester),
-        onValueChanged = { password = it },
-        text = password,
         imeAction = ImeAction.Done,
-        keyboardActions = KeyboardActions(
-            onDone = {
-                onPasswordEntered(password)
-            }
-        ),
+        onKeyboardAction = { onPasswordEntered(state.text.toString()) },
         label = null,
     )
 }

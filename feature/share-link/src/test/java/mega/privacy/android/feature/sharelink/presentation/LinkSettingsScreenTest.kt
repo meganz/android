@@ -327,6 +327,7 @@ class LinkSettingsScreenTest {
         setContent(uiState = loaded.copy(isPasswordEnabled = true), onPasswordChanged = { typed = it })
 
         composeRule.onNodeWithTag(CORE_UI_TEXT_FIELD_TAG).performTextInput("a")
+        composeRule.waitForIdle()
 
         assertThat(typed).isEqualTo("a")
     }

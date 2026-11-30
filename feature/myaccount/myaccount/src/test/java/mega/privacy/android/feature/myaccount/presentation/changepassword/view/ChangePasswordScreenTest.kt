@@ -113,6 +113,7 @@ class ChangePasswordScreenTest {
         setScreen(uiState())
 
         editableField(CHANGE_PASSWORD_PASSWORD_FIELD_TAG).performTextInput(PASSWORD)
+        composeRule.waitForIdle()
 
         verify(onPasswordChanged).invoke(PASSWORD)
     }

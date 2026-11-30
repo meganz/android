@@ -73,6 +73,7 @@ class UpdateEmailForAccountCreationRouteTest {
             )
 
             onNode(hasSetTextAction()).performTextInput(email)
+            composeRule.waitForIdle()
 
             verify(onEmailInputChanged).invoke(email)
         }
@@ -88,6 +89,7 @@ class UpdateEmailForAccountCreationRouteTest {
             )
 
             onNode(hasSetTextAction()).performTextInput(longEmail)
+            composeRule.waitForIdle()
 
             verify(onEmailInputChanged).invoke(longEmail.take(EMAIL_CHAR_LIMIT))
         }

@@ -19,7 +19,10 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.layout.wrapContentSize
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.input.InputTransformation
+import androidx.compose.foundation.text.input.TextFieldBuffer
+import androidx.compose.foundation.text.input.rememberTextFieldState
+import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.runtime.Composable
@@ -54,7 +57,6 @@ import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
-import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.style.TextAlign
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -106,6 +108,7 @@ import mega.privacy.android.app.presentation.login.createaccount.view.CreateAcco
 import mega.privacy.android.app.presentation.login.model.LoginScreen
 import mega.privacy.android.app.utils.Constants.TERMS_OF_SERVICE_URL
 import mega.privacy.android.core.sharedcomponents.layout.tabletScreenWidth
+import mega.privacy.android.core.sharedcomponents.text.TextChangeEffect
 import mega.privacy.android.domain.entity.changepassword.PasswordStrength
 import mega.privacy.android.domain.entity.login.EphemeralCredentials
 import mega.privacy.android.shared.resources.R as sharedR
@@ -186,18 +189,12 @@ internal fun NewCreateAccountScreen(
     val confirmPasswordFocusRequester = remember { FocusRequester() }
 
     val orientation = LocalConfiguration.current.orientation
-    var firstName by rememberSaveable(stateSaver = TextFieldValue.Saver) {
-        mutableStateOf(TextFieldValue(""))
-    }
-    var lastName by rememberSaveable(stateSaver = TextFieldValue.Saver) {
-        mutableStateOf(TextFieldValue(""))
-    }
-    var email by rememberSaveable(stateSaver = TextFieldValue.Saver) {
-        mutableStateOf(TextFieldValue(""))
-    }
-    var password by rememberSaveable { mutableStateOf("") }
+    val firstNameState = rememberTextFieldState()
+    val lastNameState = rememberTextFieldState()
+    val emailState = rememberTextFieldState()
+    val passwordState = rememberTextFieldState()
     var isPasswordFocus by rememberSaveable { mutableStateOf(false) }
-    var confirmPassword by rememberSaveable { mutableStateOf("") }
+    val confirmPasswordState = rememberTextFieldState()
     var termsCheckState by rememberSaveable { mutableStateOf(false) }
     var showAgreeToTerms by rememberSaveable { mutableStateOf(false) }
     var passwordHintHeight by rememberSaveable { mutableFloatStateOf(0F) }
@@ -207,6 +204,15 @@ internal fun NewCreateAccountScreen(
     val isWeakPassword =
         uiState.passwordStrength == PasswordStrength.VERY_WEAK
     var showAccountExistsMessage by rememberSaveable { mutableStateOf(false) }
+
+    TextChangeEffect(firstNameState) { onFirstNameInputChanged(it.trim()) }
+    TextChangeEffect(lastNameState) { onLastNameInputChanged(it.trim()) }
+    TextChangeEffect(emailState) {
+        showAccountExistsMessage = false
+        onEmailInputChanged(it)
+    }
+    TextChangeEffect(passwordState) { onPasswordInputChanged(it) }
+    TextChangeEffect(confirmPasswordState) { onConfirmPasswordInputChanged(it) }
     val softKeyboard = LocalSoftwareKeyboardController.current
     val autofillManager = LocalAutofillManager.current
 
@@ -238,9 +244,8 @@ internal fun NewCreateAccountScreen(
     LaunchedEffect(initialEmail) {
         initialEmail?.let { emailValue ->
             val normalizedEmail = emailValue.trim().lowercase()
-            if (normalizedEmail.isNotEmpty() && email.text.isEmpty()) {
-                email = TextFieldValue(normalizedEmail, TextRange(normalizedEmail.length))
-                onEmailInputChanged(normalizedEmail)
+            if (normalizedEmail.isNotEmpty() && emailState.text.isEmpty()) {
+                emailState.setTextAndPlaceCursorAtEnd(normalizedEmail)
             }
         }
     }
@@ -357,6 +362,7 @@ internal fun NewCreateAccountScreen(
                 modifier = contentModifier
             ) {
                 TextInputField(
+                    state = firstNameState,
                     modifier = Modifier
                         .onGloballyPositioned { coordinates ->
                             fieldOffsets[KEY_FIRST_NAME] = coordinates.positionInParent().y.toInt()
@@ -375,10 +381,7 @@ internal fun NewCreateAccountScreen(
                     label = stringResource(id = sharedR.string.general_first_name),
                     keyboardType = KeyboardType.Text,
                     maxCharLimit = NAME_CHAR_LIMIT,
-                    onValueChanged = {
-                        firstName = it.normalizeText(String::trimStart)
-                        onFirstNameInputChanged(firstName.text.trim())
-                    },
+                    inputTransformation = TrimStartInputTransformation,
                     onFocusChanged = { if (it) focusedFieldKey = KEY_FIRST_NAME },
                     imeAction = ImeAction.Next,
                     errorText = when {
@@ -386,10 +389,10 @@ internal fun NewCreateAccountScreen(
                         uiState.isFirstNameValid == false -> stringResource(id = sharedR.string.sign_up_first_name_text_field_error_message)
                         else -> null
                     },
-                    textFieldValue = firstName
                 )
 
                 TextInputField(
+                    state = lastNameState,
                     modifier = Modifier
                         .onGloballyPositioned { coordinates ->
                             fieldOffsets[KEY_LAST_NAME] = coordinates.positionInParent().y.toInt()
@@ -408,10 +411,7 @@ internal fun NewCreateAccountScreen(
                     label = stringResource(id = sharedR.string.general_last_name),
                     keyboardType = KeyboardType.Text,
                     maxCharLimit = NAME_CHAR_LIMIT,
-                    onValueChanged = {
-                        lastName = it.normalizeText(String::trimStart)
-                        onLastNameInputChanged(lastName.text.trim())
-                    },
+                    inputTransformation = TrimStartInputTransformation,
                     onFocusChanged = { if (it) focusedFieldKey = KEY_LAST_NAME },
                     imeAction = ImeAction.Next,
                     errorText = when {
@@ -419,10 +419,10 @@ internal fun NewCreateAccountScreen(
                         uiState.isLastNameValid == false -> stringResource(id = sharedR.string.sign_up_last_name_text_field_error_message)
                         else -> null
                     },
-                    textFieldValue = lastName
                 )
 
                 TextInputField(
+                    state = emailState,
                     modifier = Modifier
                         .onGloballyPositioned { coordinates ->
                             fieldOffsets[KEY_EMAIL] = coordinates.positionInParent().y.toInt()
@@ -442,11 +442,7 @@ internal fun NewCreateAccountScreen(
                     keyboardType = KeyboardType.Email,
                     capitalization = KeyboardCapitalization.None,
                     maxCharLimit = EMAIL_CHAR_LIMIT,
-                    onValueChanged = {
-                        email = it.normalizeText { text -> text.trim().lowercase() }
-                        showAccountExistsMessage = false
-                        onEmailInputChanged(email.text)
-                    },
+                    inputTransformation = EmailInputTransformation,
                     onFocusChanged = { if (it) focusedFieldKey = KEY_EMAIL },
                     imeAction = ImeAction.Next,
                     errorText = when {
@@ -455,11 +451,11 @@ internal fun NewCreateAccountScreen(
                         uiState.isEmailValid == false -> stringResource(id = sharedR.string.login_invalid_email_error_message)
                         else -> null
                     },
-                    textFieldValue = email,
                     contentType = ContentType.EmailAddress
                 )
 
                 PasswordTextInputField(
+                    state = passwordState,
                     modifier = Modifier
                         .onGloballyPositioned { coordinates ->
                             fieldOffsets[KEY_PASSWORD] = coordinates.positionInParent().y.toInt()
@@ -476,11 +472,6 @@ internal fun NewCreateAccountScreen(
                             end = LocalSpacing.current.x16
                         ),
                     label = stringResource(id = sharedR.string.password_text),
-                    onValueChanged = {
-                        password = it
-                        onPasswordInputChanged(it)
-
-                    },
                     imeAction = ImeAction.Next,
                     onFocusChanged = {
                         isPasswordFocus = it
@@ -490,7 +481,6 @@ internal fun NewCreateAccountScreen(
                         !isPasswordFocus && (isMinimumCharacterError || isWeakPassword) -> ""
                         else -> null
                     },
-                    text = password,
                     contentType = ContentType.NewPassword
                 )
 
@@ -506,7 +496,7 @@ internal fun NewCreateAccountScreen(
                             passwordHintHeight = coordinate.size.height.toFloat()
                         },
                     isVisible = isPasswordFocus
-                            || password.isNullOrBlank().not()
+                            || passwordState.text.isNotBlank()
                             || isMinimumCharacterError
                             || isWeakPassword,
                     isMinimumCharacterError = isMinimumCharacterError,
@@ -516,6 +506,7 @@ internal fun NewCreateAccountScreen(
                 )
 
                 PasswordTextInputField(
+                    state = confirmPasswordState,
                     modifier = Modifier
                         .onGloballyPositioned { coordinates ->
                             fieldOffsets[KEY_CONFIRM_PASSWORD] =
@@ -534,26 +525,21 @@ internal fun NewCreateAccountScreen(
                         ),
                     label = stringResource(id = R.string.confirm_password_text),
                     imeAction = ImeAction.Done,
-                    keyboardActions = KeyboardActions(onDone = {
+                    onKeyboardAction = {
                         onButtonClicked(
                             action = onCreateAccountClicked,
                             focusManager = focusManager
                         )
-                    }),
-                    onValueChanged = {
-                        confirmPassword = it
-                        onConfirmPasswordInputChanged(it)
                     },
                     onFocusChanged = { if (it) focusedFieldKey = KEY_CONFIRM_PASSWORD },
                     errorText = when {
-                        confirmPassword.isEmpty() && uiState.isConfirmPasswordMatched == false -> stringResource(
+                        confirmPasswordState.text.isEmpty() && uiState.isConfirmPasswordMatched == false -> stringResource(
                             id = R.string.confirm_password_text
                         )
 
                         uiState.isConfirmPasswordMatched == false -> stringResource(id = sharedR.string.sign_up_confirm_password_not_match_error_message)
                         else -> null
                     },
-                    text = confirmPassword,
                     contentType = ContentType.NewPassword
                 )
 
@@ -660,17 +646,23 @@ internal fun NewCreateAccountScreen(
         }
     }
 }
+private val TrimStartInputTransformation = InputTransformation { normalizeText(String::trimStart) }
+
+private val EmailInputTransformation = InputTransformation {
+    normalizeText { text -> text.trim().lowercase() }
+}
+
 /**
- * Applies [transform] to the text while keeping the caret stable: the original value (caret and IME
- * composition intact) is returned when the text is unchanged, otherwise the caret is clamped to the
- * new length. Used to keep input fields trimmed/normalized without resetting the cursor on rotation.
+ * Applies [transform] to the text. The buffer is not changed when the text is unchanged, so that
+ * the cursor and the IME composition stay. Otherwise the cursor is clamped to the new length.
  */
-private fun TextFieldValue.normalizeText(transform: (String) -> String): TextFieldValue {
+private fun TextFieldBuffer.normalizeText(transform: (String) -> String) {
+    val text = toString()
     val normalized = transform(text)
-    return if (normalized == text) {
-        this
-    } else {
-        TextFieldValue(normalized, TextRange(selection.end.coerceAtMost(normalized.length)))
+    if (normalized != text) {
+        val cursor = selection.end.coerceAtMost(normalized.length)
+        replace(0, length, normalized)
+        selection = TextRange(cursor)
     }
 }
 

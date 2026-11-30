@@ -75,6 +75,7 @@ import mega.android.core.ui.theme.values.IconColor
 import mega.android.core.ui.theme.values.LinkColor
 import mega.android.core.ui.theme.values.TextColor
 import mega.privacy.android.analytics.Analytics
+import mega.privacy.android.core.sharedcomponents.text.rememberControlledTextFieldState
 import mega.privacy.android.domain.entity.changepassword.PasswordStrength
 import mega.privacy.android.icon.pack.R as iconPackR
 import mega.privacy.android.shared.resources.R as sharedR
@@ -438,15 +439,17 @@ private fun LinkSettingsContent(
                 // strength help text included — is scrolled above the keyboard.
                 Column(modifier = Modifier.bringIntoViewRequester(passwordFieldPosition)) {
                     PasswordTextInputField(
+                        state = rememberControlledTextFieldState(
+                            text = uiState.password.orEmpty(),
+                            onTextChange = onPasswordChanged,
+                        ),
                         modifier = Modifier
                             .fillMaxWidth()
                             .padding(horizontal = 16.dp, vertical = 8.dp)
                             .testTag(LINK_SETTINGS_PASSWORD_FIELD_TAG),
                         label = null,
                         placeholder = stringResource(sharedR.string.password_placeholder),
-                        text = uiState.password.orEmpty(),
                         showClearIcon = true,
-                        onValueChanged = onPasswordChanged,
                         onFocusChanged = { focused ->
                             if (focused) {
                                 coroutineScope.launch { passwordFieldPosition.bringIntoView() }

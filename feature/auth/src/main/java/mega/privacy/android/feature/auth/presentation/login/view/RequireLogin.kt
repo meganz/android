@@ -25,7 +25,6 @@ import androidx.compose.foundation.layout.systemBars
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.wrapContentSize
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.SnackbarDuration
@@ -82,6 +81,7 @@ import mega.android.core.ui.theme.values.LinkColor
 import mega.android.core.ui.theme.values.TextColor
 import mega.privacy.android.analytics.Analytics
 import mega.privacy.android.core.sharedcomponents.layout.tabletScreenWidth
+import mega.privacy.android.core.sharedcomponents.text.rememberControlledTextFieldState
 import mega.privacy.android.domain.entity.account.AccountBlockedType
 import mega.privacy.android.domain.exception.LoginTooManyAttempts
 import mega.privacy.android.domain.exception.LoginWrongEmailOrPassword
@@ -259,7 +259,16 @@ fun RequireLogin(
                     }
             )
 
+            val emailState = rememberControlledTextFieldState(
+                text = state.accountSession?.email.orEmpty(),
+                onTextChange = {
+                    wrongCredentials = false
+                    tooManyAttempts = false
+                    onEmailChanged(it.trim())
+                },
+            )
             TextInputField(
+                state = emailState,
                 modifier = Modifier
                     .testTag(LoginTestTags.EMAIL_INPUT)
                     .onGloballyPositioned { coordinates ->
@@ -277,12 +286,6 @@ fun RequireLogin(
                 imeAction = ImeAction.Next,
                 capitalization = KeyboardCapitalization.None,
                 label = stringResource(id = R.string.email_text),
-                text = state.accountSession?.email.orEmpty(),
-                onValueChanged = {
-                    wrongCredentials = false
-                    tooManyAttempts = false
-                    onEmailChanged(it.trim())
-                },
                 errorText = when {
                     state.emailError != null -> stringResource(state.emailError.newError)
                     wrongCredentials -> ""
@@ -292,7 +295,16 @@ fun RequireLogin(
                 contentType = ContentType.EmailAddress
             )
 
+            val passwordState = rememberControlledTextFieldState(
+                text = state.password.orEmpty(),
+                onTextChange = {
+                    wrongCredentials = false
+                    tooManyAttempts = false
+                    onPasswordChanged(it)
+                },
+            )
             PasswordTextInputField(
+                state = passwordState,
                 modifier = Modifier
                     .testTag(LoginTestTags.PASSWORD_INPUT)
                     .focusRequester(passwordRequester)
@@ -303,20 +315,12 @@ fun RequireLogin(
                         top = 16.dp, start = 16.dp, end = 16.dp
                     ),
                 imeAction = ImeAction.Done,
-                keyboardActions = KeyboardActions(
-                    onDone = {
-                        Analytics.tracker.trackEvent(LoginButtonPressedEvent)
-                        focusManager.clearFocus(true)
-                        onLoginClicked()
-                    },
-                ),
-                label = stringResource(id = R.string.password_text),
-                text = state.password.orEmpty(),
-                onValueChanged = {
-                    wrongCredentials = false
-                    tooManyAttempts = false
-                    onPasswordChanged(it)
+                onKeyboardAction = {
+                    Analytics.tracker.trackEvent(LoginButtonPressedEvent)
+                    focusManager.clearFocus(true)
+                    onLoginClicked()
                 },
+                label = stringResource(id = R.string.password_text),
                 errorText = when {
                     state.passwordError != null -> stringResource(state.passwordError.newError)
                     wrongCredentials -> ""

@@ -8,7 +8,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBarsPadding
-import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -31,6 +30,7 @@ import mega.android.core.ui.components.inputfields.PasswordTextInputField
 import mega.android.core.ui.components.inputfields.TextInputField
 import mega.android.core.ui.components.toolbar.AppBarNavigationType
 import mega.android.core.ui.components.toolbar.MegaTopAppBar
+import mega.privacy.android.core.sharedcomponents.text.rememberControlledTextFieldState
 import mega.privacy.android.shared.resources.R
 
 /**
@@ -83,6 +83,7 @@ fun QALoginView(
 
             // Email field
             TextInputField(
+                state = rememberControlledTextFieldState(state.email, onEmailChanged),
                 modifier = Modifier
                     .fillMaxWidth()
                     .focusRequester(emailRequester)
@@ -93,8 +94,6 @@ fun QALoginView(
                 imeAction = ImeAction.Next,
                 capitalization = KeyboardCapitalization.None,
                 label = stringResource(id = R.string.email_text),
-                text = state.email,
-                onValueChanged = onEmailChanged,
                 contentType = ContentType.EmailAddress,
             )
 
@@ -102,6 +101,7 @@ fun QALoginView(
 
             // Password field
             PasswordTextInputField(
+                state = rememberControlledTextFieldState(state.password, onPasswordChanged),
                 modifier = Modifier
                     .fillMaxWidth()
                     .focusRequester(passwordRequester)
@@ -109,15 +109,11 @@ fun QALoginView(
                         previous = emailRequester
                     },
                 label = stringResource(id = R.string.password_text),
-                text = state.password,
-                onValueChanged = onPasswordChanged,
                 imeAction = ImeAction.Done,
-                keyboardActions = KeyboardActions(
-                    onDone = {
-                        focusManager.clearFocus()
-                        onLoginClicked()
-                    },
-                ),
+                onKeyboardAction = {
+                    focusManager.clearFocus()
+                    onLoginClicked()
+                },
                 errorText = state.errorMessage,
             )
 

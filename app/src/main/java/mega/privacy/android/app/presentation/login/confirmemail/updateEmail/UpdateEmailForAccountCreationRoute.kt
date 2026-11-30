@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.systemBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.runtime.Composable
@@ -53,6 +54,7 @@ import mega.android.core.ui.theme.values.TextColor
 import mega.privacy.android.app.presentation.login.confirmemail.model.ResendSignUpLinkError
 import mega.privacy.android.app.presentation.login.createaccount.CreateAccountViewModel.Companion.EMAIL_CHAR_LIMIT
 import mega.privacy.android.core.sharedcomponents.layout.tabletScreenWidth
+import mega.privacy.android.core.sharedcomponents.text.TextChangeEffect
 import mega.privacy.android.shared.resources.R as sharedR
 
 @Composable
@@ -87,9 +89,14 @@ internal fun UpdateEmailForAccountCreationScreen(
 ) {
     val onBackPressedDispatcherOwner = LocalOnBackPressedDispatcherOwner.current
     val snackBarHostState = remember { SnackbarHostState() }
-    var email by rememberSaveable { mutableStateOf(uiState.email) }
+    val emailState = rememberTextFieldState(uiState.email)
     val softKeyboard = LocalSoftwareKeyboardController.current
     var accountExists by rememberSaveable { mutableStateOf(false) }
+
+    TextChangeEffect(emailState) {
+        accountExists = false
+        onEmailInputChanged(it)
+    }
     val orientation = LocalConfiguration.current.orientation
     val context = LocalContext.current
     val isTablet = LocalDeviceType.current == DeviceType.Tablet
@@ -100,7 +107,7 @@ internal fun UpdateEmailForAccountCreationScreen(
         event = uiState.changeEmailAddressSuccessEvent,
         onConsumed = onResetChangeEmailAddressSuccessEvent
     ) {
-        onChangeEmailSuccess(email)
+        onChangeEmailSuccess(emailState.text.toString())
     }
 
     EventEffect(
@@ -167,6 +174,7 @@ internal fun UpdateEmailForAccountCreationScreen(
                 )
 
                 TextInputField(
+                    state = emailState,
                     modifier = Modifier
                         .padding(
                             top = LocalSpacing.current.x16,
@@ -174,13 +182,7 @@ internal fun UpdateEmailForAccountCreationScreen(
                             end = LocalSpacing.current.x16
                         )
                         .testTag(CHANGE_EMAIL_ADDRESS_SCREEN_EMAIL_INPUT_TAG),
-                    text = email,
                     label = stringResource(id = sharedR.string.email_text),
-                    onValueChanged = {
-                        email = it
-                        accountExists = false
-                        onEmailInputChanged(it)
-                    },
                     keyboardType = KeyboardType.Email,
                     maxCharLimit = EMAIL_CHAR_LIMIT,
                     errorText = when {
