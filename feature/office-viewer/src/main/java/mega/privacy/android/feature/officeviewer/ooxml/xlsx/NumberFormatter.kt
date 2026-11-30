@@ -5,7 +5,6 @@ import java.math.BigDecimal
 import java.math.BigInteger
 import java.math.MathContext
 import java.math.RoundingMode
-import java.text.DecimalFormatSymbols
 import java.time.LocalDateTime
 import java.time.format.TextStyle
 import java.util.Locale
@@ -30,9 +29,15 @@ internal data class Formatted(val text: String, val color: Int? = null, val isGe
  */
 internal class NumberFormatter(private val date1904: Boolean, private val locale: Locale = Locale.US) {
 
+    /**
+     * The conventions of [locale]. Excel shows the separators, the built-in dates and currencies,
+     * and the names of months and days of the region of the computer, not the region that wrote the file.
+     */
+    private val region = RegionalFormats(locale)
+
     fun format(value: Double, numFmtId: Int, code: String?): Formatted {
         // Excel takes a format code of at most 255 characters. A longer one in a file is not a format that Excel wrote.
-        val fmt = code?.takeIf { it.length <= MAX_CODE_CHARS } ?: BUILTIN[numFmtId] ?: "General"
+        val fmt = code?.takeIf { it.length <= MAX_CODE_CHARS } ?: region.builtinCode(numFmtId) ?: BUILTIN[numFmtId] ?: "General"
         return try {
             formatCode(value, fmt)
         } catch (e: Exception) {
@@ -41,9 +46,16 @@ internal class NumberFormatter(private val date1904: Boolean, private val locale
         }
     }
 
-    /** One section of a format code, parsed once: its text without colour and condition. */
-    private class Section(val text: String, val color: Int?, val condition: MatchResult?, val kind: Int) {
+    /**
+     * One section of a format code, parsed once: its text without colour and condition.
+     * [nameLocale] is the locale of a locale id in the section (`[$-407]`), which sets the language
+     * of the names of months and days and of the AM and PM markers.
+     */
+    private class Section(val text: String, val color: Int?, val condition: MatchResult?, val kind: Int, val names: Locale) {
         val isText = text.replace(QUOTED, "").contains('@')
+
+        /** The AM and PM markers of [names], found once for the section and not for each cell. */
+        val amPm: List<String> by lazy(LazyThreadSafetyMode.NONE) { RegionalFormats.amPm(names) }
     }
 
     /** Parsed sections by format code. Parsing uses regular expressions, which are slow on Android. */
@@ -51,12 +63,18 @@ internal class NumberFormatter(private val date1904: Boolean, private val locale
 
     private fun sectionsOf(code: String): List<Section> = parsed.boundedGetOrPut(code) {
         splitSections(code).map { raw ->
-            val text = raw.replace(COLOR, "").replace(CONDITION, "")
+            // A system long date or system time code is replaced by the format of the region, so the rest of the section is not used.
+            val text = when (SYSTEM_FORMAT.find(raw)?.groupValues?.get(1)?.lowercase()) {
+                "f800", "x-sysdate" -> region.longDateCode
+                "f400", "x-systime" -> region.timeCode
+                else -> raw.replace(COLOR, "").replace(CONDITION, "")
+            }
             Section(
                 text = text,
                 color = COLOR.find(raw)?.groupValues?.get(1)?.let { COLORS[it.lowercase()] },
                 condition = CONDITION.find(raw),
                 kind = if (text.equals("General", ignoreCase = true)) KIND_GENERAL else if (isDate(text)) KIND_DATE else KIND_NUMBER,
+                names = LOCALE_ID.find(raw)?.groupValues?.get(1)?.toIntOrNull(16)?.let(RegionalFormats::ofWindowsId) ?: locale,
             )
         }
     }
@@ -81,7 +99,7 @@ internal class NumberFormatter(private val date1904: Boolean, private val locale
         }
         val text = when (section.kind) {
             KIND_GENERAL -> general(v)
-            KIND_DATE -> date(v, section.text)
+            KIND_DATE -> date(v, section)
             else -> number(v, section.text, negativeHandled)
         }
         return Formatted(text, section.color, isGeneral = section.kind == KIND_GENERAL && !negativeHandled)
@@ -96,8 +114,17 @@ internal class NumberFormatter(private val date1904: Boolean, private val locale
         }
     }
 
-    /** Excel's General format in a default-width cell: up to about 11 characters. */
-    fun general(value: Double): String {
+    /** Excel's General format in a default-width cell: up to about 11 characters, with the decimal separator of the region. */
+    fun general(value: Double): String = localized(usGeneral(value))
+
+    /** As [NumberFormatter.Companion.generalToFit], with the decimal separator of the region. */
+    fun generalToFit(value: Double, fits: (String) -> Boolean): String? =
+        Companion.generalToFit(value) { fits(localized(it)) }?.let(::localized)
+
+    private fun localized(text: String): String =
+        if (region.decimalSeparator == '.') text else text.replace('.', region.decimalSeparator)
+
+    private fun usGeneral(value: Double): String {
         if (value == 0.0) return "0"
         if (value.isNaN() || value.isInfinite()) return "#NUM!"
         val a = abs(value)
@@ -127,8 +154,8 @@ internal class NumberFormatter(private val date1904: Boolean, private val locale
         object Percent : Tok()
     }
 
-    private val decimalSeparator = DecimalFormatSymbols.getInstance(locale).decimalSeparator
-    private val groupingSeparator = DecimalFormatSymbols.getInstance(locale).groupingSeparator
+    private val decimalSeparator = region.decimalSeparator
+    private val groupingSeparator = region.groupingSeparator
 
     /** Parsed tokens by section text. The map is not synchronized, because a formatter instance must be used on one thread only. */
     private val numberTokens = HashMap<String, List<Tok>>()
@@ -403,7 +430,9 @@ internal class NumberFormatter(private val date1904: Boolean, private val locale
         return base.plusDays(days).plusNanos(parts[1].movePointRight(9).toLong())
     }
 
-    private fun date(value: Double, section: String): String {
+    private fun date(value: Double, dateSection: Section): String {
+        val section = dateSection.text
+        val names = dateSection.names
         val elapsed = section.contains("[h", ignoreCase = true) || section.contains("[m", ignoreCase = true) || section.contains("[s", ignoreCase = true)
         // Excel fills the cell with # for a date before day 0 or after 31 December 9999.
         if (value < 0 || (!elapsed && value >= MAX_DATE_SERIAL)) return "#".repeat(8)
@@ -448,10 +477,12 @@ internal class NumberFormatter(private val date1904: Boolean, private val locale
         val seconds = BigDecimal(value.toString()).multiply(SECONDS_PER_DAY).setScale(secondDecimals.coerceAtMost(9), RoundingMode.HALF_UP)
         val dt = toDateTime(seconds)
         val totalSeconds = seconds.setScale(0, RoundingMode.FLOOR).toBigInteger()
+        val amPm = dateSection.amPm
         for ((k, t) in tokens.withIndex()) {
             when {
                 t.startsWith("L") -> out.append(t.substring(1))
-                t == "AMPM" -> out.append(if (dt.hour < 12) "AM" else "PM")
+                t == "AMPM" -> out.append(amPm[if (dt.hour < 12) 0 else 1])
+                // Excel shows A and P for "A/P" in every region, because in other regions the AM and PM markers can start with the same letter.
                 t == "AP" -> out.append(if (dt.hour < 12) "A" else "P")
                 t.startsWith("E") -> {
                     val e = t.substring(1)
@@ -463,7 +494,7 @@ internal class NumberFormatter(private val date1904: Boolean, private val locale
                 }
                 t.startsWith("F") -> {
                     val n = t.substring(1).toInt()
-                    out.append(".").append(dt.nano.toString().padStart(9, '0').take(n).padEnd(n, '0'))
+                    out.append(decimalSeparator).append(dt.nano.toString().padStart(9, '0').take(n).padEnd(n, '0'))
                 }
                 t.startsWith("T") -> {
                     val tok = t.substring(1)
@@ -476,15 +507,15 @@ internal class NumberFormatter(private val date1904: Boolean, private val locale
                         } else when (tok.length) {
                             1 -> out.append(dt.monthValue)
                             2 -> out.append(pad2(dt.monthValue))
-                            3 -> out.append(dt.month.getDisplayName(TextStyle.SHORT, locale))
-                            5 -> out.append(dt.month.getDisplayName(TextStyle.SHORT, locale).first())
-                            else -> out.append(dt.month.getDisplayName(TextStyle.FULL, locale))
+                            3 -> out.append(dt.month.getDisplayName(TextStyle.SHORT, names))
+                            5 -> out.append(dt.month.getDisplayName(TextStyle.SHORT, names).first())
+                            else -> out.append(dt.month.getDisplayName(TextStyle.FULL, names))
                         }
                         'd' -> when (tok.length) {
                             1 -> out.append(dt.dayOfMonth)
                             2 -> out.append(pad2(dt.dayOfMonth))
-                            3 -> out.append(dt.dayOfWeek.getDisplayName(TextStyle.SHORT, locale))
-                            else -> out.append(dt.dayOfWeek.getDisplayName(TextStyle.FULL, locale))
+                            3 -> out.append(dt.dayOfWeek.getDisplayName(TextStyle.SHORT, names))
+                            else -> out.append(dt.dayOfWeek.getDisplayName(TextStyle.FULL, names))
                         }
                         'h' -> {
                             val h = if (ampm) (dt.hour % 12).let { if (it == 0) 12 else it } else dt.hour
@@ -592,6 +623,12 @@ internal class NumberFormatter(private val date1904: Boolean, private val locale
         }
 
         private const val MAX_CACHED_CODES = 1_000
+
+        /** A locale id in a code, such as `[$-407]` or `[$€-407]`, in hexadecimal. */
+        private val LOCALE_ID = Regex("\\[\\$[^\\]\\-]*-([0-9A-Fa-f]{1,8})]")
+
+        /** The system long date and time of Windows: `[$-F800]`, `[$-F400]` and the newer `[$-x-sysdate]` and `[$-x-systime]`. */
+        private val SYSTEM_FORMAT = Regex("\\[\\$[^\\]\\-]*-(F800|F400|x-sysdate|x-systime)]", RegexOption.IGNORE_CASE)
         private const val GENERAL = "General"
         private const val MAX_FRACTION_VALUE = 1e15
         private val ELAPSED = Regex("\\[(h+|m+|s+)]", RegexOption.IGNORE_CASE)

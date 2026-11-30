@@ -12,6 +12,7 @@ import mega.privacy.android.feature.officeviewer.ooxml.model.LinkTarget
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.Timeout
 import org.junit.jupiter.api.assertThrows
+import java.util.Locale
 import kotlin.math.abs
 
 internal class XlsxWorkbookTest {
@@ -109,7 +110,7 @@ internal class XlsxWorkbookTest {
 
         workbook(listOf(Sheet("A", rows = rows)), styles = styles).use { wb ->
             val cells = checkNotNull(wb.readSheet(0)?.rows?.get(0)).cells
-            val formatter = wb.newFormatter()
+            val formatter = wb.newFormatter(Locale.US)
             assertThat(cells.map { wb.display(it, formatter).text }).containsExactly("1,234.50", "-25.6%", "text").inOrder()
             assertThat(wb.display(cells[1], formatter).color).isEqualTo(0xFFFF0000.toInt())
         }
@@ -119,7 +120,7 @@ internal class XlsxWorkbookTest {
     fun `test that display uses the first style for a style index that is not in the file`() {
         workbook(listOf(Sheet("A", rows = row(1, c("A1", 1.5, style = 99))))).use { wb ->
             val cell = checkNotNull(wb.readSheet(0)?.rows?.get(0)?.cell(0))
-            assertThat(wb.display(cell, wb.newFormatter()).text).isEqualTo("1.5")
+            assertThat(wb.display(cell, wb.newFormatter(Locale.US)).text).isEqualTo("1.5")
         }
     }
 
@@ -129,11 +130,11 @@ internal class XlsxWorkbookTest {
 
         workbook(listOf(Sheet("A", rows = row(1, c("A1", 1)))), styles = styles, workbookExtra = """<workbookPr date1904="1"/>""").use { wb ->
             val cell = checkNotNull(wb.readSheet(0)?.rows?.get(0)?.cell(0))
-            assertThat(wb.display(cell, wb.newFormatter()).text).isEqualTo("1904-01-02")
+            assertThat(wb.display(cell, wb.newFormatter(Locale.US)).text).isEqualTo("1904-01-02")
         }
         workbook(listOf(Sheet("A", rows = row(1, c("A1", 1)))), styles = styles).use { wb ->
             val cell = checkNotNull(wb.readSheet(0)?.rows?.get(0)?.cell(0))
-            assertThat(wb.display(cell, wb.newFormatter()).text).isEqualTo("1900-01-01")
+            assertThat(wb.display(cell, wb.newFormatter(Locale.US)).text).isEqualTo("1900-01-01")
         }
     }
 

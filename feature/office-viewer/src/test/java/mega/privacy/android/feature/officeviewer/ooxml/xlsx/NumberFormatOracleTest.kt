@@ -152,6 +152,7 @@ internal class NumberFormatOracleTest {
             "General\" kg\"" to "POI's DataFormatter does not apply General in a section with other text",
             "\"x\"General" to "POI's DataFormatter does not apply General in a section with other text",
             "[s].00" to "POI shows an elapsed time with decimals as text",
+            "[$-F800]dddd, mmmm dd, yyyy" to "POI applies the code, where Excel shows the long date of the system",
         )
 
         /** What Excel shows for the codes of [POI_DIFFERS], as code, value and text. */
@@ -189,6 +190,7 @@ internal class NumberFormatOracleTest {
             Triple("General\" kg\"", 1.5, "1.5 kg"), Triple("General\" kg\"", -1.5, "-1.5 kg"),
             Triple("\"x\"General", 1.5, "x1.5"),
             Triple("[s].00", 1.0, "86400.00"), Triple("[s].00", 0.5, "43200.00"),
+            Triple("[$-F800]dddd, mmmm dd, yyyy", 45000.0, "Wednesday, March 15, 2023"),
         )
 
         /** What Excel shows for the built-in ids of [BUILTIN_DIFFERS], as id, value and text. */

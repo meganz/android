@@ -12,6 +12,7 @@ import mega.privacy.android.feature.officeviewer.ooxml.readingOoxml
 import mega.privacy.android.feature.officeviewer.ooxml.toFiniteFloatOrNull
 import java.io.Closeable
 import java.io.File
+import java.util.Locale
 import kotlin.math.ceil
 import kotlin.math.floor
 import kotlin.math.max
@@ -214,8 +215,16 @@ internal class XlsxWorkbook private constructor(
         }.ifEmpty { listOf(XStyle(defaultFont, null, null, null, null, null, null, null, false, 0, 0, null)) }
     }
 
-    /** Returns a new [NumberFormatter] for one thread. It caches parsed codes in maps that are not synchronized, so each renderer must create its own. */
-    fun newFormatter() = NumberFormatter(date1904)
+    /**
+     * Returns a new [NumberFormatter] for one thread. It caches parsed codes in maps that are not
+     * synchronized, so each renderer must create its own.
+     *
+     * @param locale the region of the device, because Excel uses the region of the computer. It must
+     *   come from the system configuration (`Resources.getSystem().configuration.locales[0]`),
+     *   because the app sets the default locale to its own language, which can be a language other
+     *   than the region of the device.
+     */
+    fun newFormatter(locale: Locale) = NumberFormatter(date1904, locale)
 
     /** The text and colour that [cell] shows: its text, or its number in the number format of its style. */
     fun display(cell: XCell, formatter: NumberFormatter): Formatted {
