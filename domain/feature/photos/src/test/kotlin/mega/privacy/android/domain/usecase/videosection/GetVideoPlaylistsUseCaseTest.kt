@@ -4,10 +4,11 @@ import com.google.common.truth.Truth.assertThat
 import kotlinx.coroutines.test.runTest
 import mega.privacy.android.domain.entity.SortOrder
 import mega.privacy.android.domain.entity.node.NodeId
+import mega.privacy.android.domain.entity.node.NodeSourceType
 import mega.privacy.android.domain.entity.videosection.FavouritesVideoPlaylist
 import mega.privacy.android.domain.entity.videosection.UserVideoPlaylist
 import mega.privacy.android.domain.repository.VideoSectionRepository
-import mega.privacy.android.domain.usecase.GetCloudSortOrder
+import mega.privacy.android.domain.usecase.sortorder.GetSortOrderByNodeSourceTypeUseCase
 import org.junit.jupiter.api.BeforeAll
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
@@ -24,21 +25,21 @@ import kotlin.time.Duration
 class GetVideoPlaylistsUseCaseTest {
     private lateinit var underTest: GetVideoPlaylistsUseCase
     private val videoSectionRepository = mock<VideoSectionRepository>()
-    private val getCloudSortOrder = mock<GetCloudSortOrder>()
+    private val getSortOrderByNodeSourceTypeUseCase = mock<GetSortOrderByNodeSourceTypeUseCase>()
 
     private val favouritesVideoPlaylist = mock<FavouritesVideoPlaylist>()
 
     @BeforeAll
     fun setUp() {
         underTest = GetVideoPlaylistsUseCase(
-            getCloudSortOrder = getCloudSortOrder,
+            getSortOrderByNodeSourceTypeUseCase = getSortOrderByNodeSourceTypeUseCase,
             videoSectionRepository = videoSectionRepository
         )
     }
 
     @BeforeEach
     fun resetMock() {
-        reset(videoSectionRepository, getCloudSortOrder)
+        reset(videoSectionRepository, getSortOrderByNodeSourceTypeUseCase)
     }
 
     @Test
@@ -112,6 +113,36 @@ class GetVideoPlaylistsUseCaseTest {
             assertThat((actual[2] as? UserVideoPlaylist)?.title).isEqualTo(playlist3.title)
             assertThat((actual[3] as? UserVideoPlaylist)?.title).isEqualTo(playlist1.title)
         }
+
+    @ParameterizedTest(name = "when SortOrder is {0}")
+    @EnumSource(
+        value = SortOrder::class,
+        names = [
+            "ORDER_NONE",
+            "ORDER_LINK_CREATION_ASC",
+            "ORDER_LINK_CREATION_DESC",
+            "ORDER_SHARE_CREATION_ASC",
+            "ORDER_SHARE_CREATION_DESC",
+            "ORDER_MEDIATS_ASC",
+            "ORDER_MEDIATS_DESC",
+        ]
+    )
+    fun `test that invoke orders user playlists by title ascending when the sort order does not apply to playlists`(
+        sortOrder: SortOrder,
+    ) = runTest {
+        val playlist1 = initUserVideoPlaylist(title = "c")
+        val playlist2 = initUserVideoPlaylist(title = "a")
+        val playlist3 = initUserVideoPlaylist(title = "b")
+
+        initOrder(sortOrder)
+        val list = listOf(favouritesVideoPlaylist, playlist1, playlist2, playlist3)
+        whenever(videoSectionRepository.getVideoPlaylists(any())).thenReturn(list)
+
+        val result = underTest()
+        assertThat(result[0] is FavouritesVideoPlaylist).isTrue()
+        val actual = result.drop(1).mapNotNull { (it as? UserVideoPlaylist)?.title }
+        assertThat(actual).containsExactly("a", "b", "c").inOrder()
+    }
 
     @ParameterizedTest(name = "when SortOrder is {0}")
     @EnumSource(
@@ -257,7 +288,7 @@ class GetVideoPlaylistsUseCaseTest {
         }
 
     private suspend fun initOrder(order: SortOrder) {
-        whenever(getCloudSortOrder()).thenReturn(order)
+        whenever(getSortOrderByNodeSourceTypeUseCase(NodeSourceType.VIDEO_PLAYLISTS)).thenReturn(order)
     }
 
     private fun initUserVideoPlaylist(

@@ -1,11 +1,12 @@
 package mega.privacy.android.domain.usecase.videosection
 
 import mega.privacy.android.domain.entity.SortOrder
+import mega.privacy.android.domain.entity.node.NodeSourceType
 import mega.privacy.android.domain.entity.videosection.SystemVideoPlaylist
 import mega.privacy.android.domain.entity.videosection.UserVideoPlaylist
 import mega.privacy.android.domain.entity.videosection.VideoPlaylist
 import mega.privacy.android.domain.repository.VideoSectionRepository
-import mega.privacy.android.domain.usecase.GetCloudSortOrder
+import mega.privacy.android.domain.usecase.sortorder.GetSortOrderByNodeSourceTypeUseCase
 import javax.inject.Inject
 
 private val byTitle = compareBy(playlistTitleComparator, UserVideoPlaylist::title)
@@ -14,7 +15,7 @@ private val byTitle = compareBy(playlistTitleComparator, UserVideoPlaylist::titl
  * The use case for getting all video playlists.
  */
 class GetVideoPlaylistsUseCase @Inject constructor(
-    private val getCloudSortOrder: GetCloudSortOrder,
+    private val getSortOrderByNodeSourceTypeUseCase: GetSortOrderByNodeSourceTypeUseCase,
     private val videoSectionRepository: VideoSectionRepository,
 ) {
 
@@ -23,29 +24,23 @@ class GetVideoPlaylistsUseCase @Inject constructor(
      */
     suspend operator fun invoke(): List<VideoPlaylist> = getVideoPlaylistsByOrder()
 
-    private suspend fun getVideoPlaylistsByOrder() =
-        videoSectionRepository.getVideoPlaylists(getCloudSortOrder()).let { list ->
+    private suspend fun getVideoPlaylistsByOrder(): List<VideoPlaylist> {
+        val order = getSortOrderByNodeSourceTypeUseCase(NodeSourceType.VIDEO_PLAYLISTS)
+        return videoSectionRepository.getVideoPlaylists(order).let { list ->
             if (list.isNotEmpty()) {
-                orderVideoPlaylists(list)
+                orderVideoPlaylists(list, order)
             } else {
                 list
             }
         }
+    }
 
-    private suspend fun orderVideoPlaylists(playlists: List<VideoPlaylist>): List<VideoPlaylist> {
+    private fun orderVideoPlaylists(
+        playlists: List<VideoPlaylist>,
+        order: SortOrder,
+    ): List<VideoPlaylist> {
         val systemVideoPlaylist = playlists.filterIsInstance<SystemVideoPlaylist>()
-        val userVideoPlaylist = when (getCloudSortOrder()) {
-            SortOrder.ORDER_DEFAULT_ASC,
-            SortOrder.ORDER_LABEL_DESC,
-            SortOrder.ORDER_LABEL_ASC,
-            SortOrder.ORDER_FAV_DESC,
-            SortOrder.ORDER_FAV_ASC,
-            SortOrder.ORDER_SIZE_DESC,
-            SortOrder.ORDER_SIZE_ASC,
-                -> {
-                playlists.filterIsInstance<UserVideoPlaylist>().sortedWith(byTitle)
-            }
-
+        val userVideoPlaylist = when (order) {
             SortOrder.ORDER_DEFAULT_DESC -> {
                 playlists.filterIsInstance<UserVideoPlaylist>().sortedWith(byTitle.reversed())
             }
@@ -74,7 +69,9 @@ class GetVideoPlaylistsUseCase @Inject constructor(
                     .sortedByDescending { it.modificationTime }
             }
 
-            else -> playlists.filterIsInstance<UserVideoPlaylist>()
+            // The tab shows Name ascending for every order that playlists cannot sort by,
+            // so the list must use the same order.
+            else -> playlists.filterIsInstance<UserVideoPlaylist>().sortedWith(byTitle)
         }
         return systemVideoPlaylist + userVideoPlaylist
     }

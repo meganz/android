@@ -4,11 +4,12 @@ import com.google.common.truth.Truth.assertThat
 import kotlinx.coroutines.test.runTest
 import mega.privacy.android.domain.entity.SortOrder
 import mega.privacy.android.domain.entity.node.NodeId
+import mega.privacy.android.domain.entity.node.NodeSourceType
 import mega.privacy.android.domain.entity.videosection.FavouritesVideoPlaylist
 import mega.privacy.android.domain.entity.videosection.PlaylistType
 import mega.privacy.android.domain.entity.videosection.UserVideoPlaylist
 import mega.privacy.android.domain.repository.VideoSectionRepository
-import mega.privacy.android.domain.usecase.GetCloudSortOrder
+import mega.privacy.android.domain.usecase.sortorder.GetSortOrderByNodeSourceTypeUseCase
 import org.junit.jupiter.api.BeforeAll
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
@@ -22,12 +23,12 @@ class GetVideoPlaylistByIdUseCaseTest {
     private lateinit var underTest: GetVideoPlaylistByIdUseCase
 
     private val videoSectionRepository = mock<VideoSectionRepository>()
-    private val getCloudSortOrder = mock<GetCloudSortOrder>()
+    private val getSortOrderByNodeSourceTypeUseCase = mock<GetSortOrderByNodeSourceTypeUseCase>()
 
     @BeforeAll
     fun setUp() {
         underTest = GetVideoPlaylistByIdUseCase(
-            getCloudSortOrder = getCloudSortOrder,
+            getSortOrderByNodeSourceTypeUseCase = getSortOrderByNodeSourceTypeUseCase,
             videoSectionRepository = videoSectionRepository
         )
     }
@@ -35,7 +36,7 @@ class GetVideoPlaylistByIdUseCaseTest {
     @BeforeEach
     fun resetMock() {
         reset(
-            getCloudSortOrder,
+            getSortOrderByNodeSourceTypeUseCase,
             videoSectionRepository
         )
     }
@@ -44,7 +45,8 @@ class GetVideoPlaylistByIdUseCaseTest {
     fun `test that return expected value when type is Favourite`() = runTest {
         val sortOrder = SortOrder.ORDER_DEFAULT_ASC
         val favouritePlaylist = mock<FavouritesVideoPlaylist>()
-        whenever(getCloudSortOrder()).thenReturn(sortOrder)
+        whenever(getSortOrderByNodeSourceTypeUseCase(NodeSourceType.VIDEO_PLAYLISTS))
+            .thenReturn(sortOrder)
         whenever(videoSectionRepository.getFavouritePlaylist(sortOrder)).thenReturn(
             favouritePlaylist
         )
