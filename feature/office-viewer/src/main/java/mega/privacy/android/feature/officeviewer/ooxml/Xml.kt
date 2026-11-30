@@ -21,6 +21,9 @@ internal class XmlNode(
 
     val text: String get() = textBuilder?.toString() ?: ""
 
+    /** The length of [text], without building the string. */
+    val textLength: Int get() = textBuilder?.length ?: 0
+
     internal fun appendText(text: String) {
         (textBuilder ?: StringBuilder().also { textBuilder = it }).append(text)
     }

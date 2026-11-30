@@ -121,6 +121,10 @@ internal class XlsxSheet(
     val truncated: Boolean,
     /** Where the link of a cell leads, by cell key ([key]). */
     val links: Map<Long, LinkTarget> = emptyMap(),
+    /** Table styles and conditional formatting, or null when the sheet has neither. */
+    val overlays: SheetOverlays? = null,
+    /** The text of the comment of a cell, by cell key ([key]). */
+    val comments: Map<Long, String> = emptyMap(),
     /** True when the first column is at the right edge of the sheet and the columns go to the left. */
     val rightToLeft: Boolean = false,
 ) {

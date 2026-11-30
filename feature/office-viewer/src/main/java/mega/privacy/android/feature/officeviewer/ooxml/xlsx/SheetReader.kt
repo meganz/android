@@ -10,6 +10,7 @@ import mega.privacy.android.feature.officeviewer.ooxml.toFiniteDoubleOrNull
 import mega.privacy.android.feature.officeviewer.ooxml.toFiniteFloatOrNull
 import java.io.InputStream
 import java.util.BitSet
+import kotlin.math.min
 
 /**
  * A number for each row, read as null where none was set. It takes 4 bytes for each row, where a
@@ -103,6 +104,14 @@ internal class SheetReader(
     var maxCol = 0
         private set
 
+    /** The `conditionalFormatting` elements of the sheet, each with its rules. */
+    val conditional = ArrayList<XmlNode>()
+
+    /** The elements of the conditional formatting that is read now, from the outermost. */
+    private val capture = ArrayList<XmlNode>()
+    private var capturedNodes = 0
+    private var capturedChars = 0
+
     /** The memory, in bytes, that the rows read so far take, as estimated from the objects that hold them. */
     var estimatedBytes = 0L
         private set
@@ -155,6 +164,16 @@ internal class SheetReader(
     }
 
     override fun startElement(name: String, attributes: XmlAttributes) {
+        if (capture.isNotEmpty() || name == "conditionalFormatting") {
+            val node = XmlNode(name, attributes.toMap())
+            // The elements after the limit are read but not kept, so that a hostile sheet cannot fill the heap with rules.
+            if (capturedNodes++ < MAX_CAPTURED_NODES) {
+                if (capture.isEmpty()) conditional.add(node) else capture.last().children.add(node)
+                estimatedBytes += CAPTURED_NODE_BYTES
+            }
+            capture.add(node)
+            return
+        }
         if (truncated && name in CELL_ELEMENTS) return
         when (name) {
             "row" -> {
@@ -221,12 +240,31 @@ internal class SheetReader(
     }
 
     override fun characters(text: String) {
+        if (capture.isNotEmpty()) {
+            val node = capture.last()
+            // Only formulas, ranges and ids are read from the text of conditional formatting. A formula
+            // of Excel has at most MAX_FORMULA_CHARS characters, and all the text of a sheet at most MAX_CAPTURED_CHARS.
+            if (capturedNodes <= MAX_CAPTURED_NODES && node.name in CAPTURED_TEXT) {
+                val room = min(MAX_FORMULA_CHARS - node.textLength, MAX_CAPTURED_CHARS - capturedChars)
+                if (room > 0) {
+                    val kept = min(text.length, room)
+                    node.appendText(text.substring(0, kept))
+                    capturedChars += kept
+                    estimatedBytes += 2L * kept
+                }
+            }
+            return
+        }
         val builder = this.text ?: return
         // A value longer than a cell can hold is cut, so that one hostile value does not fill the heap.
         if (builder.length < XlsxWorkbook.MAX_CELL_CHARS) builder.append(text, 0, minOf(text.length, XlsxWorkbook.MAX_CELL_CHARS - builder.length))
     }
 
     override fun endElement(name: String) {
+        if (capture.isNotEmpty()) {
+            capture.removeAt(capture.size - 1)
+            return
+        }
         if (truncated && name in CELL_ELEMENTS) return
         when (name) {
             "v" -> {
@@ -305,6 +343,18 @@ internal class SheetReader(
         const val MAX_FIT_CHARS = 3_000_000
 
         private const val MAX_LINKS = 20_000
+
+        /** The elements of conditional formatting that are kept. 2,000 rules with their values take about 20,000 nodes. */
+        private const val MAX_CAPTURED_NODES = 100_000
+
+        /** Excel takes a formula of at most 8,192 characters. */
+        private const val MAX_FORMULA_CHARS = 8_192
+        private const val MAX_CAPTURED_CHARS = 1_000_000
+
+        /** An [XmlNode] of conditional formatting with its map of attributes, in bytes, as estimated. */
+        private const val CAPTURED_NODE_BYTES = 200
+        // The `id` pairs a data bar with its x14 settings.
+        private val CAPTURED_TEXT = setOf("formula", "f", "sqref", "id")
         private const val MAX_MERGES = 200_000
 
         /** Only short texts repeat often, so only texts of at most [MAX_INTERNED_LENGTH] characters are interned, and the `interned` map must stay small. */

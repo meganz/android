@@ -94,6 +94,17 @@ internal class XlsxWorkbook private constructor(
     val styles: List<XStyle>
     private val indexedColors: List<Int>
 
+    /** The differential formats of the stylesheet, which conditional formats and table styles refer to by index. */
+    private val dxfs: List<Dxf>
+    private val tableStyleNodes: Map<String, XmlNode>
+    private val tableStyles = HashMap<String, TableStyle?>()
+
+    /** The names of the people who wrote threaded comments, by their id. */
+    private val persons: Map<String, String> by lazy {
+        pkg.readOptionalXml(pkg.targetByType(workbookPart, "person"))?.children("person").orEmpty().asSequence().take(MAX_COMMENTS)
+            .mapNotNull { person -> person.attr("id")?.let { id -> person.attr("displayName")?.let { id to it.take(MAX_NAME_CHARS) } } }.toMap()
+    }
+
     /** The shared strings, which may take half of the memory budget of a sheet, so that the cells of the sheet get the rest. */
     private val sharedStringTable: SharedStringsReader by lazy {
         val reader = SharedStringsReader(maxBytes = sheetBytesBudget() / 2, maxChars = MAX_CELL_CHARS)
@@ -137,9 +148,39 @@ internal class XlsxWorkbook private constructor(
             ?.mapIndexed { i, entry -> argb(entry.attr("rgb")) ?: DEFAULT_INDEXED.getOrElse(i) { BLACK } }
             ?.takeIf { it.isNotEmpty() } ?: DEFAULT_INDEXED
         styles = readStyles(stylesXml)
+        dxfs = stylesXml?.child("dxfs")?.children("dxf").orEmpty().map(::readDxf)
+        // A pivot table style formats pivot tables, which the viewer shows as plain cells.
+        tableStyleNodes = stylesXml?.child("tableStyles")?.children("tableStyle").orEmpty().filter { it.attr("pivot") != "1" }
+            .associateBy { it.attr("name").orEmpty() }
     }
 
     override fun close() = pkg.close()
+
+    private fun readDxf(dxf: XmlNode): Dxf {
+        val font = dxf.child("font")
+        val pattern = dxf.path("fill", "patternFill")
+        val border = dxf.child("border")
+        fun side(name: String): XBorder? {
+            val side = border?.child(name) ?: return null
+            val style = side.attr("style")?.takeIf { it != "none" } ?: return null
+            return XBorder(style, color(side.child("color"), BLACK) ?: BLACK)
+        }
+        return Dxf(
+            // In a differential format the background colour is the fill colour.
+            fill = color(pattern?.child("bgColor"), null) ?: color(pattern?.child("fgColor"), null),
+            fontColor = color(font?.child("color"), null),
+            bold = font?.child("b")?.boolVal() == true,
+            italic = font?.child("i")?.boolVal() == true,
+            borders = border?.let {
+                DxfBorders(side("left") ?: side("start"), side("right") ?: side("end"), side("top"), side("bottom"), side("vertical"), side("horizontal"))
+            },
+        )
+    }
+
+    /** The table style [name]: one that the workbook defines, or a built-in one in the theme colours of the workbook. */
+    private fun tableStyle(name: String): TableStyle? = synchronized(tableStyles) {
+        tableStyles.getOrPut(name) { tableStyleNodes[name]?.let { TableStyle.read(it, dxfs) } ?: TableStyle.builtin(name, ::readDxf) }
+    }
 
     /**
      * A SpreadsheetML colour element (`color`, `fgColor`, `bgColor`): an ARGB value, a theme colour
@@ -269,7 +310,81 @@ internal class XlsxWorkbook private constructor(
         )
         pkg.open(part).use { reader.read(it, pkg.limits) }
         val merges = MergeIndex(reader.mergeRefs.mapNotNull(::rangeOf))
-        return build(reader, reader.rows, merges, linksOf(part, reader.links))
+        val tables = tablesOf(part)
+        val overlays = if (tables.isEmpty() && reader.conditional.isEmpty()) null else SheetOverlays(reader.rows, tables, reader.conditional, dxfs) { color(it, null) }
+        return build(reader, reader.rows, merges, linksOf(part, reader.links), overlays, commentsOf(part))
+    }
+
+    /** The tables ("Format as Table") of a sheet with their styles. A damaged table part leaves the rest of the sheet readable. */
+    private fun tablesOf(part: String): List<TableFormat> =
+        pkg.relationships(part).asSequence().filter { it.typeName == "table" && !it.isExternal }.take(MAX_TABLES).mapNotNull { relationship ->
+            val table = pkg.readOptionalXml(pkg.resolve(part, relationship.target)) ?: return@mapNotNull null
+            val styleInfo = table.child("tableStyleInfo") ?: return@mapNotNull null
+            val style = styleInfo.attr("name")?.let(::tableStyle) ?: return@mapNotNull null
+            val range = table.attr("ref")?.let(::rangeOf) ?: return@mapNotNull null
+            val rows = range.r2 - range.r1 + 1
+            TableFormat(
+                range = range,
+                headerRows = (table.intAttr("headerRowCount") ?: 1).coerceIn(0, rows),
+                totalRows = (table.intAttr("totalsRowCount") ?: 0).coerceIn(0, rows),
+                style = style,
+                firstColumn = isTrue(styleInfo.attr("showFirstColumn")),
+                lastColumn = isTrue(styleInfo.attr("showLastColumn")),
+                rowStripes = isTrue(styleInfo.attr("showRowStripes")),
+                columnStripes = isTrue(styleInfo.attr("showColumnStripes")),
+            )
+        }.toList()
+
+    /**
+     * The comments of a sheet by cell key. A threaded comment also has a plain comment, which only
+     * tells an older Excel to update, so the thread with its replies and the names of their writers
+     * is shown in its place. A damaged comments part leaves the rest of the sheet readable.
+     */
+    private fun commentsOf(part: String): Map<Long, String> {
+        val comments = HashMap<Long, String>()
+        pkg.readOptionalXml(pkg.targetByType(part, "comments"))?.child("commentList")?.children("comment")?.forEach { comment ->
+            if (comments.size >= MAX_COMMENTS) return@forEach
+            val key = cellKey(comment.attr("ref")) ?: return@forEach
+            val text = comment.child("text")?.let(::richText)?.trim().orEmpty()
+            if (text.isNotEmpty()) comments[key] = text
+        }
+        val threads = LinkedHashMap<Long, StringBuilder>()
+        pkg.readOptionalXml(pkg.targetByType(part, "threadedComment"))?.children("threadedComment")?.forEach { comment ->
+            val key = cellKey(comment.attr("ref")) ?: return@forEach
+            val text = comment.child("text")?.text?.trim().orEmpty()
+            if (text.isEmpty()) return@forEach
+            // A thread replaces the plain comment of its cell, so only a thread on a new cell counts against the limit.
+            val thread = threads[key]
+                ?: if (key in comments || comments.size + threads.size < MAX_COMMENTS) StringBuilder().also { threads[key] = it } else return@forEach
+            val reply = StringBuilder()
+            if (thread.isNotEmpty()) reply.append('\n')
+            persons[comment.attr("personId")]?.let { reply.append(it).append(": ") }
+            reply.append(text)
+            val room = MAX_CELL_CHARS - thread.length
+            if (room > 0) thread.append(reply, 0, min(reply.length, room))
+        }
+        for ((key, thread) in threads) comments[key] = thread.toString()
+        return comments
+    }
+
+    /** The text of a rich text element (`text` of a comment): its `t`, or the `t` of its runs one after the other, cut at the limit of a cell. */
+    private fun richText(node: XmlNode): String {
+        node.child("t")?.let { return SharedStringsReader.decode(it.text.take(MAX_CELL_CHARS)) }
+        val out = StringBuilder()
+        for (run in node.children("r")) {
+            if (out.length >= MAX_CELL_CHARS) break
+            val text = run.child("t")?.text.orEmpty()
+            out.append(text, 0, min(text.length, MAX_CELL_CHARS - out.length))
+        }
+        return SharedStringsReader.decode(out.toString())
+    }
+
+    private fun cellKey(ref: String?): Long? {
+        ref ?: return null
+        val r = rowOf(ref)
+        val c = colOf(ref)
+        if (r !in 0 until SheetReader.MAX_ROWS || c !in 0 until SheetReader.MAX_COLUMNS) return null
+        return XlsxSheet.key(r, c)
     }
 
     /**
@@ -296,7 +411,14 @@ internal class XlsxWorkbook private constructor(
         return links
     }
 
-    private fun build(reader: SheetReader, rowsIn: List<XRow?>, mergeIndex: MergeIndex, links: Map<Long, LinkTarget>): XlsxSheet {
+    private fun build(
+        reader: SheetReader,
+        rowsIn: List<XRow?>,
+        mergeIndex: MergeIndex,
+        links: Map<Long, LinkTarget>,
+        overlays: SheetOverlays? = null,
+        comments: Map<Long, String> = emptyMap(),
+    ): XlsxSheet {
         val merges = mergeIndex.merges
         val mdw = maxDigitWidthPx
         fun charsToPt(width: Float): Float {
@@ -347,6 +469,8 @@ internal class XlsxWorkbook private constructor(
             showGridLines = reader.sheetView?.attr("showGridLines").let { it != "0" && it != "false" },
             truncated = reader.truncated,
             links = links,
+            overlays = overlays,
+            comments = comments,
             rightToLeft = rightToLeft,
         )
     }
@@ -478,6 +602,9 @@ internal class XlsxWorkbook private constructor(
         private fun isTrue(value: String?) = value == "1" || value == "true"
 
         private const val SHEET_HEAP_SHARE = 0.4
+        private const val MAX_TABLES = 1_000
+        private const val MAX_COMMENTS = 50_000
+        private const val MAX_NAME_CHARS = 256
         private const val TEXT_FORMAT_ID = 49
         private const val MAX_LINK_CELLS = 50_000
         private const val MIN_RIGHT_TO_LEFT_COLUMNS = 26

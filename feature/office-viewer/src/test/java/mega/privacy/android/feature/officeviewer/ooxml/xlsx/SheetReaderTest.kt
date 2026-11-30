@@ -50,5 +50,17 @@ internal class SheetReaderTest {
         assertThat(cells[1].str).isEqualTo("ab")
     }
 
+    @Test
+    fun `test that read keeps the formulas of conditional formatting up to the limit of a formula`() {
+        val reader = SheetReader(maxCells = 100, sharedStrings = { emptyList() }, isTextStyle = { false })
+        val long = "1+".repeat(10_000) + "1"
+
+        reader.read("""<worksheet $SHEET_NS><sheetData/><conditionalFormatting sqref="A1"> <cfRule type="expression" priority="1"> <formula>$long</formula></cfRule></conditionalFormatting></worksheet>""".byteInputStream())
+
+        val rule = reader.conditional.single().children.single()
+        assertThat(rule.text).isEmpty()
+        assertThat(rule.children.single().textLength).isEqualTo(8_192)
+    }
+
     private fun sheet(rows: String) = """<worksheet $SHEET_NS><sheetData>$rows</sheetData></worksheet>""".byteInputStream()
 }

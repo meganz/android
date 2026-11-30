@@ -786,6 +786,70 @@ internal class XlsxWorkbookTest {
     }
 
     @Test
+    fun `test that readSheet reads a threaded comment with its replies and the names of the people in place of the plain comment`() {
+        val plain = """<comments $SHEET_NS><authors><author>tc={1}</author></authors><commentList><comment ref="B2" authorId="0"><text><t>[Threaded comment] Your version of Excel allows you to read this threaded comment</t></text></comment></commentList></comments>"""
+        val threads = """<ThreadedComments xmlns="http://schemas.microsoft.com/office/spreadsheetml/2018/threadedcomments"><threadedComment ref="B2" personId="{P1}" id="{1}"><text>Is this right?</text></threadedComment>""" +
+            """<threadedComment ref="B2" personId="{P2}" id="{2}" parentId="{1}"><text>Yes.</text></threadedComment></ThreadedComments>"""
+        val persons = """<personList xmlns="http://schemas.microsoft.com/office/spreadsheetml/2018/threadedcomments"><person displayName="Ana" id="{P1}"/><person displayName="Ben" id="{P2}"/></personList>"""
+
+        workbook(listOf(Sheet("A", rows = row(1, c("A1", 1))))) {
+            linked(SHEET1, "comments", "/xl/comments1.xml", plain)
+            linked(SHEET1, "threadedComment", "/xl/threadedComments/threadedComment1.xml", threads)
+            linked(WORKBOOK, "person", "/xl/persons/person.xml", persons)
+        }.use { wb ->
+            assertThat(checkNotNull(wb.readSheet(0)).comments).containsExactly(XlsxSheet.key(1, 1), "Ana: Is this right?\nBen: Yes.")
+        }
+    }
+
+    @Test
+    fun `test that readSheet reads the comments by cell and leaves out a blank comment and a comment outside the sheet`() {
+        val comments = """<comments $SHEET_NS><authors><author>A</author></authors><commentList><comment ref="B2" authorId="0"><text><r><t xml:space="preserve">Hello </t></r><r><t>there</t></r></text></comment>""" +
+            """<comment ref="C3" authorId="0"><text><t>  </t></text></comment><comment ref="XFE1" authorId="0"><text><t>outside</t></text></comment></commentList></comments>"""
+
+        workbook(listOf(Sheet("A", rows = row(1, c("A1", 1))))) { linked(SHEET1, "comments", "/xl/comments1.xml", comments) }.use { wb ->
+            assertThat(checkNotNull(wb.readSheet(0)).comments).containsExactly(XlsxSheet.key(1, 1), "Hello there")
+        }
+    }
+
+    @Test
+    fun `test that readSheet cuts a comment that is longer than a cell can hold`() {
+        val long = "x".repeat(XlsxWorkbook.MAX_CELL_CHARS + 10)
+        val comments = """<comments $SHEET_NS><commentList><comment ref="A1"><text><r><t>$long</t></r><r><t>$long</t></r></text></comment></commentList></comments>"""
+
+        workbook(listOf(Sheet("A", rows = row(1, c("A1", 1))))) { linked(SHEET1, "comments", "/xl/comments1.xml", comments) }.use { wb ->
+            assertThat(checkNotNull(wb.readSheet(0)).comments.values.single()).hasLength(XlsxWorkbook.MAX_CELL_CHARS)
+        }
+    }
+
+    @Test
+    fun `test that readSheet cuts a threaded comment at the limit of a cell with the names of its writers`() {
+        val long = "x".repeat(20_000)
+        val threads = """<ThreadedComments xmlns="http://schemas.microsoft.com/office/spreadsheetml/2018/threadedcomments">""" +
+            (1..3).joinToString("") { """<threadedComment ref="A1" personId="{P}" id="{$it}"><text>$long</text></threadedComment>""" } + "</ThreadedComments>"
+        val persons = """<personList xmlns="http://schemas.microsoft.com/office/spreadsheetml/2018/threadedcomments"><person displayName="${"N".repeat(300)}" id="{P}"/></personList>"""
+
+        workbook(listOf(Sheet("A", rows = row(1, c("A1", 1))))) {
+            linked(SHEET1, "threadedComment", "/xl/threadedComments/threadedComment1.xml", threads)
+            linked(WORKBOOK, "person", "/xl/persons/person.xml", persons)
+        }.use { wb ->
+            assertThat(checkNotNull(wb.readSheet(0)).comments.values.single()).hasLength(XlsxWorkbook.MAX_CELL_CHARS)
+        }
+    }
+
+    @Test
+    fun `test that readSheet reads the sheet when its comments and its table are damaged`() {
+        workbook(listOf(Sheet("A", rows = row(1, c("A1", 1))))) {
+            linked(SHEET1, "comments", "/xl/comments1.xml", "<comments")
+            linked(SHEET1, "table", "/xl/tables/table1.xml", "<table")
+        }.use { wb ->
+            val sheet = checkNotNull(wb.readSheet(0))
+            assertThat(sheet.comments).isEmpty()
+            assertThat(sheet.overlays).isNull()
+            assertThat(sheet.rows[0]?.cell(0)?.num).isEqualTo(1.0)
+        }
+    }
+
+    @Test
     fun `test that colOf and rowOf turn a cell reference into a column and a row`() {
         assertThat(listOf("A1", "Z9", "AA1", "ZZ1", "AAA1", "XFD1", "c7", "\$C\$5").map { XlsxWorkbook.colOf(it) })
             .containsExactly(0, 25, 26, 701, 702, 16383, 2, 2).inOrder()
