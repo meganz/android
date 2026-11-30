@@ -103,6 +103,7 @@ import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.TestInstance
 import org.junit.jupiter.api.extension.ExtendWith
 import org.junit.jupiter.params.ParameterizedTest
+import org.junit.jupiter.params.provider.EnumSource
 import org.junit.jupiter.params.provider.ValueSource
 import org.mockito.Mockito
 import org.mockito.kotlin.any
@@ -110,6 +111,7 @@ import org.mockito.kotlin.anyOrNull
 import org.mockito.kotlin.isNull
 import org.mockito.kotlin.argThat
 import org.mockito.kotlin.atLeastOnce
+import org.mockito.kotlin.clearInvocations
 import org.mockito.kotlin.never
 import org.mockito.kotlin.doReturn
 import org.mockito.kotlin.eq
@@ -329,6 +331,59 @@ class ImagePreviewViewModelTest {
 
             assertThat(underTest.isSlideshowMenuVisible(video)).isFalse()
         }
+
+    @ParameterizedTest(name = "flag {0}")
+    @ValueSource(booleans = [true, false])
+    fun `test that isToolbarRevampEnabled follows the flag when the source is Cloud drive`(
+        isFlagEnabled: Boolean,
+    ) = runTest {
+        whenever(savedStateHandle.get<ImagePreviewMenuSource>(IMAGE_PREVIEW_MENU_OPTIONS))
+            .thenReturn(ImagePreviewMenuSource.CLOUD_DRIVE)
+        whenever(getFeatureFlagValueUseCase(ApiFeatures.MediaPreviewFloatingToolbar))
+            .thenReturn(isFlagEnabled)
+
+        initViewModel()
+
+        underTest.state.test {
+            assertThat(expectMostRecentItem().isToolbarRevampEnabled).isEqualTo(isFlagEnabled)
+        }
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @EnumSource(
+        value = ImagePreviewMenuSource::class,
+        names = ["RUBBISH_BIN", "PUBLIC_FILE", "FOLDER_LINK", "ALBUM_SHARING", "CHAT", "OFFLINE", "FILE", "ZIP"],
+    )
+    fun `test that isToolbarRevampEnabled is false and the flag is not read when the source keeps the current bars`(
+        source: ImagePreviewMenuSource,
+    ) = runTest {
+        whenever(savedStateHandle.get<ImagePreviewMenuSource>(IMAGE_PREVIEW_MENU_OPTIONS))
+            .thenReturn(source)
+        whenever(getFeatureFlagValueUseCase(ApiFeatures.MediaPreviewFloatingToolbar))
+            .thenReturn(true)
+        clearInvocations(getFeatureFlagValueUseCase)
+
+        initViewModel()
+
+        underTest.state.test {
+            assertThat(expectMostRecentItem().isToolbarRevampEnabled).isFalse()
+        }
+        verify(getFeatureFlagValueUseCase, never()).invoke(ApiFeatures.MediaPreviewFloatingToolbar)
+    }
+
+    @Test
+    fun `test that isToolbarRevampEnabled is false when reading the flag fails`() = runTest {
+        whenever(savedStateHandle.get<ImagePreviewMenuSource>(IMAGE_PREVIEW_MENU_OPTIONS))
+            .thenReturn(ImagePreviewMenuSource.TIMELINE)
+        whenever(getFeatureFlagValueUseCase(ApiFeatures.MediaPreviewFloatingToolbar))
+            .thenThrow(RuntimeException())
+
+        initViewModel()
+
+        underTest.state.test {
+            assertThat(expectMostRecentItem().isToolbarRevampEnabled).isFalse()
+        }
+    }
 
     private fun slideshowVideoType(isSupported: Boolean = true) = mock<VideoFileTypeInfo> {
         on { this.isSupported } doReturn isSupported

@@ -33,6 +33,7 @@ internal data class ImagePreviewState(
     val removedImageCount: Int = 0,
     val anchorImageNodeId: Long? = null,
     val anchorImagePath: String? = null,
+    val isToolbarRevampEnabled: Boolean = false,
 ) {
     val isPaginated = totalImageCount != null
     val pageCount = totalImageCount ?: imageNodes.size

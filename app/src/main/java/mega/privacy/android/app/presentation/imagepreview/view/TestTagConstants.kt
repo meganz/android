@@ -12,6 +12,11 @@ internal const val IMAGE_PREVIEW_APP_BAR_SEND_TO = "image_preview_app_bar:icon_s
 internal const val IMAGE_PREVIEW_APP_BAR_SHARE = "image_preview_app_bar:icon_share"
 internal const val IMAGE_PREVIEW_APP_BAR_SAVE_TO_MEGA = "image_preview_app_bar:icon_save_to_mega"
 internal const val IMAGE_PREVIEW_APP_BAR_MORE = "image_preview_app_bar:icon_more"
+internal const val IMAGE_PREVIEW_TOP_APP_BAR_ADD_FAVOURITE =
+    "image_preview_app_bar:icon_add_favourite"
+internal const val IMAGE_PREVIEW_TOP_APP_BAR_REMOVE_FAVOURITE =
+    "image_preview_app_bar:icon_remove_favourite"
+internal const val IMAGE_PREVIEW_TOP_APP_BAR_INFO = "image_preview_app_bar:icon_info"
 /** AppBar options test tags */
 
 /** BottomBar options test tags */

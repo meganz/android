@@ -301,52 +301,79 @@ internal fun ImagePreviewScreen(
                             enter = slideInVertically(initialOffsetY = { -it }),
                             exit = slideOutVertically(targetOffsetY = { -it })
                         ) {
-                            ImagePreviewTopBar(
-                                imageNode = imageNode,
-                                isOnline = viewState.isOnline,
-                                showEditTooltip = viewState.showVideoEditorTooltip
-                                        && imageNode.type is VideoFileTypeInfo,
-                                onEditTooltipDismissed = viewModel::onVideoEditorTooltipDismissed,
-                                showEditMenu = viewModel::isPhotoEditorMenuVisible,
-                                showSlideshowMenu = viewModel::isSlideshowMenuVisible,
-                                showForwardMenu = viewModel::isForwardMenuVisible,
-                                showSaveToDeviceMenu = viewModel::isSaveToDeviceMenuVisible,
-                                showManageLinkMenu = viewModel::isGetLinkMenuVisible,
-                                showMoreMenu = viewModel::isMoreMenuVisible,
-                                showShareMenu = viewModel::isShareMenuVisibleInToolbar,
-                                onClickBack = onClickBack,
-                                onClickEdit = { onClickEdit(imageNode) },
-                                onClickSlideshow = onClickSlideshow,
-                                onClickForward = { onClickSendTo(imageNode) },
-                                onClickSaveToDevice = onClickSaveToDevice,
-                                onClickGetLink = { onClickGetLink(imageNode) },
-                                onClickShare = { onClickShare(imageNode) },
-                                onClickMore = optionsSheetState::show,
-                                onClickSaveToMega = onUploadToCloudDrive,
-                                modifier = Modifier
-                                    .navigationBarsLandscapePadding()
-                                    .statusBarsPadding(),
-                            )
+                            if (viewState.isToolbarRevampEnabled) {
+                                val showFavourite by produceState(false, imageNode) {
+                                    value = viewModel.isFavouriteMenuVisible(imageNode)
+                                }
+                                val showInfo by produceState(false, imageNode) {
+                                    value = viewModel.isInfoMenuVisible(imageNode)
+                                }
+                                val showMore by produceState(false, imageNode) {
+                                    value = viewModel.isMoreMenuVisible(imageNode)
+                                }
+                                ImagePreviewTopAppBar(
+                                    fileName = imageNode.name,
+                                    currentPage = currentImageNodeIndex + 1,
+                                    pageCount = viewState.pageCount,
+                                    isFavourite = imageNode.isFavourite,
+                                    showFavourite = showFavourite,
+                                    showInfo = showInfo,
+                                    showMore = showMore,
+                                    onClickBack = onClickBack,
+                                    onClickFavourite = { onClickFavourite(imageNode) },
+                                    onClickInfo = { onClickInfo(imageNode) },
+                                    onClickMore = optionsSheetState::show,
+                                )
+                            } else {
+                                ImagePreviewTopBar(
+                                    imageNode = imageNode,
+                                    isOnline = viewState.isOnline,
+                                    showEditTooltip = viewState.showVideoEditorTooltip
+                                            && imageNode.type is VideoFileTypeInfo,
+                                    onEditTooltipDismissed = viewModel::onVideoEditorTooltipDismissed,
+                                    showEditMenu = viewModel::isPhotoEditorMenuVisible,
+                                    showSlideshowMenu = viewModel::isSlideshowMenuVisible,
+                                    showForwardMenu = viewModel::isForwardMenuVisible,
+                                    showSaveToDeviceMenu = viewModel::isSaveToDeviceMenuVisible,
+                                    showManageLinkMenu = viewModel::isGetLinkMenuVisible,
+                                    showMoreMenu = viewModel::isMoreMenuVisible,
+                                    showShareMenu = viewModel::isShareMenuVisibleInToolbar,
+                                    onClickBack = onClickBack,
+                                    onClickEdit = { onClickEdit(imageNode) },
+                                    onClickSlideshow = onClickSlideshow,
+                                    onClickForward = { onClickSendTo(imageNode) },
+                                    onClickSaveToDevice = onClickSaveToDevice,
+                                    onClickGetLink = { onClickGetLink(imageNode) },
+                                    onClickShare = { onClickShare(imageNode) },
+                                    onClickMore = optionsSheetState::show,
+                                    onClickSaveToMega = onUploadToCloudDrive,
+                                    modifier = Modifier
+                                        .navigationBarsLandscapePadding()
+                                        .statusBarsPadding(),
+                                )
+                            }
                         }
                     },
                     bottomAppBar = { currentImageNode, index ->
-                        AnimatedVisibility(
-                            visible = !inFullScreenMode,
-                            enter = slideInVertically(initialOffsetY = { it }),
-                            exit = slideOutVertically(targetOffsetY = { it })
-                        ) {
-                            val photoIndexText = stringResource(
-                                R.string.wizard_steps_indicator,
-                                index + 1,
-                                viewState.pageCount
-                            ).takeIf { viewState.pageCount > 1 }
+                        if (!viewState.isToolbarRevampEnabled) {
+                            AnimatedVisibility(
+                                visible = !inFullScreenMode,
+                                enter = slideInVertically(initialOffsetY = { it }),
+                                exit = slideOutVertically(targetOffsetY = { it })
+                            ) {
+                                val photoIndexText = stringResource(
+                                    R.string.wizard_steps_indicator,
+                                    index + 1,
+                                    viewState.pageCount
+                                ).takeIf { viewState.pageCount > 1 }
 
-                            ImagePreviewBottomBar(
-                                imageName = currentImageNode.name,
-                                imageIndex = photoIndexText.orEmpty(),
-                                modifier = Modifier
-                                    .windowInsetsPadding(WindowInsets.navigationBars),
-                            )
+                                ImagePreviewBottomBar(
+                                    imageName = currentImageNode.name,
+                                    imageIndex = photoIndexText.orEmpty(),
+                                    modifier = Modifier
+                                        .windowInsetsPadding(WindowInsets.navigationBars),
+                                )
+                            }
                         }
                     },
                 )

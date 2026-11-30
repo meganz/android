@@ -220,6 +220,22 @@ class ImagePreviewViewModel @Inject constructor(
         }
         loadLinkAndLoginState()
         monitorVideoEditorTooltip()
+        loadToolbarRevampState()
+    }
+
+    /**
+     * The revamped bars show only for the sources of the user's own nodes. The Rubbish bin, link,
+     * chat, offline, version and external file previews keep the current top bar and bottom bar,
+     * because the design does not change them.
+     */
+    private fun loadToolbarRevampState() {
+        if (imagePreviewMenuSource !in TOOLBAR_REVAMP_MENU_SOURCES) return
+        viewModelScope.launch {
+            val isEnabled = runCatching {
+                getFeatureFlagValueUseCase(ApiFeatures.MediaPreviewFloatingToolbar)
+            }.onFailure { Timber.e(it) }.getOrDefault(false)
+            _state.update { it.copy(isToolbarRevampEnabled = isEnabled) }
+        }
     }
 
     private fun monitorVideoEditorTooltip() {
@@ -1381,5 +1397,17 @@ class ImagePreviewViewModel @Inject constructor(
         const val IMAGE_PREVIEW_IS_FOREIGN = "image_preview_is_foreign"
         const val IMAGE_PREVIEW_ADD_TO_ALBUM = "image_preview_add_to_album"
         const val IMAGE_PREVIEW_PUBLIC_LINK_URL = "image_preview_public_link_url"
+
+        private val TOOLBAR_REVAMP_MENU_SOURCES = setOf(
+            ImagePreviewMenuSource.DEFAULT,
+            ImagePreviewMenuSource.TIMELINE,
+            ImagePreviewMenuSource.ALBUM_CONTENT,
+            ImagePreviewMenuSource.MEDIA_DISCOVERY,
+            ImagePreviewMenuSource.CLOUD_DRIVE,
+            ImagePreviewMenuSource.FAVOURITE,
+            ImagePreviewMenuSource.SHARED_ITEMS,
+            ImagePreviewMenuSource.LINKS,
+            ImagePreviewMenuSource.BACKUPS,
+        )
     }
 }
