@@ -1389,6 +1389,74 @@ String checkoutProcessSkill(String skillName) {
     return skillFile
 }
 
+/**
+ * Reads a failed build log. Returns:
+ * - `summary`: the failed tasks and the first [maxErrors] Kotlin errors (`e: ` lines). When the log
+ *   has no Kotlin error, the lines come from Gradle's "What went wrong" block.
+ * - `files`: the source files that the Kotlin errors name, relative to the repository root.
+ *
+ * The workspace prefix is removed from the paths, because the paths are passed to `git log`.
+ */
+Map parseBuildFailure(String log, int maxErrors) {
+    List<String> lines = (log ?: "").readLines()
+    List<String> summary = lines.collect { it.trim() }
+        .findAll { it ==~ /^> Task \S+ FAILED$/ }
+        .unique()
+        .collect { "Failed task: ${it.split(' ')[2]}".toString() }
+    List<String> errors = lines.findAll { it.startsWith("e: ") }
+        .collect { it.replaceFirst(/^e: file:\/\/\S*?\/workspace\/[^\/]+\//, "e: ") }
+    List<String> files = errors
+        .collect { it.substring("e: ".length()).split(" ")[0].replaceFirst(/(:\d+)+$/, "") }
+        .findAll { it ==~ /^[A-Za-z0-9_.\/-]+\.(kt|java)$/ }
+        .unique()
+    if (errors) {
+        summary.addAll(errors.take(maxErrors))
+        if (errors.size() > maxErrors) {
+            summary.add("... and ${errors.size() - maxErrors} more errors".toString())
+        }
+    } else {
+        summary.addAll(gradleFailureReason(log).readLines().findAll { it.trim() }.take(maxErrors))
+    }
+    return [summary: summary, files: files]
+}
+
+/**
+ * Slack text that says what failed in the console log [logFile] and which commits last changed
+ * the failing files. The commits are not proof of the cause: when two merge requests conflict,
+ * the cause can be in a file that has no error.
+ *
+ * Returns an empty string when the details cannot be read, so that the failure message is still
+ * sent.
+ */
+String buildFailureDetails(String logFile) {
+    try {
+        Map failure = parseBuildFailure(readFile(logFile), 5)
+        String text = failure.summary ? "\n*What failed:*\n```\n${slackEscape(failure.summary.join("\n"))}\n```" : ""
+        if (failure.files) {
+            String paths = failure.files.collect { "'${it}'" }.join(" ")
+            String commits = sh(
+                script: "git log -n 3 --format='• `%h` %an: %s' -- ${paths} || true",
+                returnStdout: true
+            ).trim()
+            if (commits) {
+                text += "\n*Last commits that changed the failing files:*\n${slackEscape(commits)}"
+            }
+        }
+        return text
+    } catch (Exception e) {
+        println("buildFailureDetails failed: ${firstLineOf(e.message)}")
+        return ""
+    }
+}
+
+/**
+ * Escapes the characters that Slack reads as control characters, so that a compiler message such
+ * as `List<String>` is shown as written and is not read as a link.
+ */
+String slackEscape(String text) {
+    return (text ?: "").replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
+}
+
 return this
 
 

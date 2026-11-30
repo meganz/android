@@ -79,7 +79,8 @@ pipeline {
                 } else if (triggerByPushToDevelop()) {
                     String jenkinsLog = common.uploadFileToArtifactory("android_upload", CONSOLE_LOG_FILE)
 
-                    String slackMessage = firebaseUploadFailureMessage("\n", jenkinsLog, false)
+                    String slackMessage = firebaseUploadFailureMessage("\n", jenkinsLog, false) +
+                            common.buildFailureDetails(CONSOLE_LOG_FILE)
                     slackSend color: 'danger', message: slackMessage
                     slackSend channel: env.SLACK_CHANNEL_ANDROID_DEV_TEAM, color: 'danger', message: slackMessage
                 }
