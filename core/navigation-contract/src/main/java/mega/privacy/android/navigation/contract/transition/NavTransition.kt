@@ -9,6 +9,8 @@ import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.togetherWith
+import kotlin.time.Duration
+import kotlin.time.Duration.Companion.milliseconds
 
 /**
  * Slide transition for forward navigation (entering screen slides in from right)
@@ -96,6 +98,11 @@ val slideDownBackwardTransition = (EnterTransition.None togetherWith slideOutVer
     // Keep the revealed entry beneath the sliding-out one.
     targetContentZIndex = -1f
 }
+
+/**
+ * The duration of [fadeTransition].
+ */
+val fadeTransitionDuration: Duration = FADE_ANIM_DURATION_MS.milliseconds
 
 private const val FADE_ANIM_DURATION_MS = 500
 private const val SLIDE_ANIM_DURATION_MS = 400

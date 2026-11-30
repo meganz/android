@@ -1,14 +1,19 @@
 package mega.privacy.android.app.appstate
 
-import androidx.compose.foundation.layout.Column
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.displayCutout
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.only
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -16,12 +21,17 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.mutableStateSetOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation3.runtime.NavEntryDecorator
@@ -57,6 +67,7 @@ import mega.privacy.android.navigation.contract.state.LocalSelectionModeControll
 import mega.privacy.android.navigation.contract.state.SelectionModeController
 import mega.privacy.android.navigation.contract.suppression.OverlaySuppressionState
 import mega.privacy.android.navigation.contract.suppression.rememberOverlaySuppressionNavEntryDecorator
+import mega.privacy.android.navigation.contract.transition.fadeTransitionDuration
 import mega.privacy.android.navigation.contract.transition.fadeTransition
 import mega.privacy.android.navigation.contract.transparent.OverContentSceneStrategy
 import mega.privacy.android.navigation.contract.transparent.TransparentMetadata
@@ -72,7 +83,7 @@ import mega.privacy.android.navigation.contract.transparent.TransparentSceneStra
  * @param loginViewModel
  * @param emitNavigationEvent
  * @param onFinish
- * @param miniAudioPlayer the mini audio player placed below a destination that has the
+ * @param miniAudioPlayer the mini audio player placed over the bottom of a destination that has the
  * `withMiniAudioPlayer` metadata. It reports whether it is on screen through its callback.
  */
 @Composable
@@ -150,6 +161,10 @@ internal fun MegaNavDisplay(
     val selectionModeDecorator = remember(selectingDestinations) {
         SelectionModeNavEntryDecorator<NavKey>(selectingDestinations)
     }
+    val miniAudioPlayerSpace = remember { MiniAudioPlayerSpace() }
+    val miniAudioPlayerSpaceDecorator = remember(miniAudioPlayerSpace, selectingDestinations) {
+        MiniAudioPlayerSpaceNavEntryDecorator<NavKey>(miniAudioPlayerSpace, selectingDestinations)
+    }
 
     MiniAudioPlayerShell(
         // Skip the entries on top of the back stack that leave the screen below visible, because
@@ -162,6 +177,7 @@ internal fun MegaNavDisplay(
                 ?.contentKey
         },
         isInSelectionMode = { contentKey -> contentKey in selectingDestinations },
+        space = miniAudioPlayerSpace,
         miniAudioPlayer = miniAudioPlayer,
     ) { modifier ->
         NavDisplay(
@@ -179,6 +195,7 @@ internal fun MegaNavDisplay(
                     suppressionState
                 ),
                 selectionModeDecorator,
+                miniAudioPlayerSpaceDecorator,
             ),
             entryProvider = navEntryProvider,
             transitionSpec = { fadeTransition },
@@ -252,71 +269,121 @@ internal fun removeOverlaysBelowScreen(
 }
 
 /**
- * Places [content] with the mini audio player below it.
+ * The space that the mini audio player of [MiniAudioPlayerShell] takes at the bottom of the
+ * screen.
  *
- * The visibility of the mini audio player is held here, so that a change to it does not rebuild
- * the navigation graph of [MegaNavDisplay]. For the same reason, [miniAudioPlayerOwner] is called
- * only while the feature flag is enabled.
+ * @property isReserved whether the destinations must leave [heightPx] free.
+ * @property heightPx the last measured height of the mini audio player, in pixels.
+ */
+private class MiniAudioPlayerSpace {
+    var isReserved by mutableStateOf(false)
+    var heightPx by mutableIntStateOf(0)
+}
+
+/**
+ * Places the mini audio player over the bottom of [content].
+ *
+ * [content] always fills the screen, so that a destination which fades out is not resized when
+ * the mini audio player appears. [MiniAudioPlayerSpaceNavEntryDecorator] keeps the destinations
+ * with the `withMiniAudioPlayer()` metadata above the mini audio player.
  *
  * @param miniAudioPlayerOwner returns the content key of the destination that the mini audio
  * player belongs to, or null when the destination on screen does not have the
- * `withMiniAudioPlayer()` metadata.
+ * `withMiniAudioPlayer()` metadata. It is called only while the feature flag is enabled.
  * @param isInSelectionMode whether the destination with this content key is in selection mode.
  */
 @Composable
 private fun MiniAudioPlayerShell(
     miniAudioPlayerOwner: () -> Any?,
     isInSelectionMode: (contentKey: Any) -> Boolean,
+    space: MiniAudioPlayerSpace,
     miniAudioPlayer: @Composable (
         modifier: Modifier,
         onVisibilityChanged: (isOnScreen: Boolean) -> Unit,
     ) -> Unit,
     content: @Composable (Modifier) -> Unit,
 ) {
-    var isMiniAudioPlayerOnScreen by remember { mutableStateOf(false) }
-    var placedOwner by remember { mutableStateOf<Any?>(null) }
-    val isMiniAudioPlayerPlaced = placedOwner?.let { !isInSelectionMode(it) } == true
-
-    Column(modifier = Modifier.fillMaxSize()) {
-        content(
-            Modifier
-                .weight(1f)
-                .fillMaxWidth()
-                .then(
-                    // While the mini audio player is on screen, it applies the navigation bar
-                    // inset, so the screen must not apply the inset again.
-                    if (isMiniAudioPlayerOnScreen && isMiniAudioPlayerPlaced) {
-                        Modifier.consumeWindowInsets(
-                            WindowInsets.navigationBars.only(WindowInsetsSides.Bottom)
-                        )
-                    } else {
-                        Modifier
-                    }
-                )
-        )
+    Box(modifier = Modifier.fillMaxSize()) {
+        content(Modifier.fillMaxSize())
 
         // `FeatureFlagGate` stays in the composition so that the flag is read once, not each
         // time the mini audio player is shown again.
         FeatureFlagGate(feature = ApiFeatures.MiniAudioPlayerOnAllScreens) {
             val owner = miniAudioPlayerOwner()
-            // The owner is resolved only inside the flag gate, so it is mirrored here for the
-            // inset decision above.
-            SideEffect { placedOwner = owner }
-            if (owner != null && !isInSelectionMode(owner)) {
-                miniAudioPlayer(
-                    Modifier
-                        .fillMaxWidth()
-                        .windowInsetsPadding(
-                            WindowInsets.displayCutout.only(WindowInsetsSides.Horizontal)
-                        ),
-                ) { isMiniAudioPlayerOnScreen = it }
-                DisposableEffect(Unit) {
-                    onDispose { isMiniAudioPlayerOnScreen = false }
+            val fadeDurationMillis = fadeTransitionDuration.inWholeMilliseconds.toInt()
+            AnimatedVisibility(
+                visible = owner != null,
+                modifier = Modifier.align(Alignment.BottomCenter),
+                enter = fadeIn(animationSpec = tween(fadeDurationMillis)),
+                exit = fadeOut(animationSpec = tween(fadeDurationMillis)),
+            ) {
+                var isMiniAudioPlayerOnScreen by remember { mutableStateOf(false) }
+                // The player leaves at once, because a fading one still takes taps. Its space stays
+                // reserved until the exit transition ends, so that the owner keeps its size.
+                when {
+                    owner == null -> DisposableEffect(Unit) {
+                        space.isReserved = isMiniAudioPlayerOnScreen
+                        onDispose { space.isReserved = false }
+                    }
+
+                    !isInSelectionMode(owner) -> {
+                        Box(modifier = Modifier.onSizeChanged { space.heightPx = it.height }) {
+                            miniAudioPlayer(
+                                Modifier
+                                    .fillMaxWidth()
+                                    .windowInsetsPadding(
+                                        WindowInsets.displayCutout
+                                            .only(WindowInsetsSides.Horizontal)
+                                    ),
+                            ) {
+                                isMiniAudioPlayerOnScreen = it
+                                space.isReserved = it
+                            }
+                        }
+                        DisposableEffect(Unit) {
+                            onDispose { space.isReserved = false }
+                        }
+                    }
+
+                    else -> SideEffect { isMiniAudioPlayerOnScreen = false }
                 }
             }
         }
     }
 }
+
+/**
+ * Keeps each destination with the `withMiniAudioPlayer()` metadata, and each transparent
+ * destination, above the mini audio player. It consumes the same height of the bottom window
+ * insets, because the mini audio player applies the navigation bar inset.
+ *
+ * The space depends on the metadata of the destination and not on the top of the back stack, so
+ * that a destination keeps its size while it fades in or out.
+ */
+private class MiniAudioPlayerSpaceNavEntryDecorator<T : Any>(
+    space: MiniAudioPlayerSpace,
+    selectingDestinations: Set<Any>,
+) : NavEntryDecorator<T>(
+    decorate = { entry ->
+        if (entry.hasMiniAudioPlayer() || entry.metadata[TransparentMetadata.KEY] == true) {
+            val hasSpace = space.isReserved && entry.contentKey !in selectingDestinations
+            val height =
+                with(LocalDensity.current) { if (hasSpace) space.heightPx.toDp() else 0.dp }
+            // One box for both cases, so a change of the space does not recreate the destination.
+            Box(
+                modifier = Modifier
+                    .padding(bottom = height)
+                    .consumeWindowInsets(PaddingValues(bottom = height)),
+                propagateMinConstraints = true,
+            ) {
+                entry.Content()
+            }
+        } else {
+            // No box, because a bottom sheet puts its items in the column of the sheet.
+            entry.Content()
+        }
+    },
+)
 
 /**
  * Gives each destination its own [SelectionModeController], so that the selection mode that one

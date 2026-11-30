@@ -1,6 +1,7 @@
 package mega.privacy.android.app.appstate
 
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
@@ -9,10 +10,13 @@ import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.ViewModelStore
 import androidx.lifecycle.ViewModelStoreOwner
@@ -49,6 +53,7 @@ import mega.privacy.android.navigation.contract.queue.dialog.AppDialogEvent
 import mega.privacy.android.navigation.contract.state.ReportSelectionMode
 import mega.privacy.android.navigation.contract.suppression.OverlaySuppressionMetadata
 import mega.privacy.android.navigation.contract.suppression.SuppressionType
+import mega.privacy.android.navigation.contract.transition.fadeTransitionDuration
 import mega.privacy.android.navigation.contract.transparent.transparentMetadata
 import mega.privacy.android.navigation.contract.transparent.withOverContent
 import org.junit.After
@@ -135,13 +140,18 @@ class MegaNavDisplayTest {
                 ) { Box {} }
                 entry<FirstDialogKey>(metadata = DialogSceneStrategy.dialog()) { Box {} }
                 entry<SecondDialogKey>(metadata = DialogSceneStrategy.dialog()) { Box {} }
-                entry<TransparentNavKey>(metadata = transparentMetadata()) { Box {} }
+                entry<TransparentNavKey>(metadata = transparentMetadata()) {
+                    Box(Modifier.fillMaxSize().testTag(TRANSPARENT_DESTINATION_TAG))
+                }
                 entry<BottomSheetNavKey>(
                     metadata = buildMetadata { withBottomSheet() },
-                ) { Box {} }
+                ) {
+                    Box(Modifier.height(10.dp).testTag(BOTTOM_SHEET_FIRST_ITEM_TAG))
+                    Box(Modifier.height(10.dp).testTag(BOTTOM_SHEET_SECOND_ITEM_TAG))
+                }
                 entry<OverContentNavKey>(
                     metadata = buildMetadata { withOverContent() },
-                ) { Box {} }
+                ) { Box(Modifier.fillMaxSize()) }
                 entry<MiniPlayerNavKey>(
                     metadata = buildMetadata { withMiniAudioPlayer() },
                 ) {
@@ -149,7 +159,7 @@ class MegaNavDisplayTest {
                     DisposableEffect(Unit) {
                         onDispose { miniPlayerDestinationDisposals++ }
                     }
-                    Box {}
+                    Box(Modifier.fillMaxSize().testTag(MINI_PLAYER_DESTINATION_TAG))
                 }
                 entry<NotSelectingNavKey> {
                     ReportSelectionMode(isInSelectionMode = false)
@@ -400,6 +410,105 @@ class MegaNavDisplayTest {
     }
 
     @Test
+    fun `test that the items of a bottom sheet are placed one below the other`() {
+        setContent(PendingBackStack(NavBackStack(MiniPlayerNavKey, BottomSheetNavKey)))
+        composeRule.waitForIdle()
+
+        val first =
+            composeRule.onNodeWithTag(BOTTOM_SHEET_FIRST_ITEM_TAG).getUnclippedBoundsInRoot()
+        val second =
+            composeRule.onNodeWithTag(BOTTOM_SHEET_SECOND_ITEM_TAG).getUnclippedBoundsInRoot()
+        assertThat(second.top).isEqualTo(first.bottom)
+    }
+
+    @Test
+    fun `test that the destination ends at the top of the mini audio player`() {
+        setContent(PendingBackStack(NavBackStack(MiniPlayerNavKey)))
+        composeRule.waitForIdle()
+
+        val destination =
+            composeRule.onNodeWithTag(MINI_PLAYER_DESTINATION_TAG).getUnclippedBoundsInRoot()
+        val miniPlayer = composeRule.onNodeWithTag(MINI_PLAYER_TAG).getUnclippedBoundsInRoot()
+        assertThat(destination.bottom).isEqualTo(miniPlayer.top)
+    }
+
+    @Test
+    fun `test that the destination fills the screen when it is in selection mode`() {
+        setContent(PendingBackStack(NavBackStack(MiniPlayerNavKey)))
+        composeRule.waitForIdle()
+
+        isInSelectionMode = true
+        composeRule.waitForIdle()
+
+        val destination =
+            composeRule.onNodeWithTag(MINI_PLAYER_DESTINATION_TAG).getUnclippedBoundsInRoot()
+        val screen = composeRule.onRoot().getUnclippedBoundsInRoot()
+        assertThat(destination.bottom).isEqualTo(screen.bottom)
+    }
+
+    @Test
+    fun `test that the destination fills the screen when the feature flag is disabled`() {
+        setContent(
+            backStack = PendingBackStack(NavBackStack(MiniPlayerNavKey)),
+            isMiniPlayerFlagEnabled = false,
+        )
+        composeRule.waitForIdle()
+
+        val destination =
+            composeRule.onNodeWithTag(MINI_PLAYER_DESTINATION_TAG).getUnclippedBoundsInRoot()
+        val screen = composeRule.onRoot().getUnclippedBoundsInRoot()
+        assertThat(destination.bottom).isEqualTo(screen.bottom)
+    }
+
+    @Test
+    fun `test that the destination fills the screen when a destination drawn over content is on top`() {
+        setContent(
+            backStack = PendingBackStack(NavBackStack(MiniPlayerNavKey, OverContentNavKey)),
+            isMiniPlayerFlagEnabled = false,
+        )
+        composeRule.waitForIdle()
+
+        val destination =
+            composeRule.onNodeWithTag(MINI_PLAYER_DESTINATION_TAG).getUnclippedBoundsInRoot()
+        val screen = composeRule.onRoot().getUnclippedBoundsInRoot()
+        assertThat(destination.bottom - destination.top).isEqualTo(screen.bottom - screen.top)
+    }
+
+    @Test
+    fun `test that a transparent destination ends at the top of the mini audio player`() {
+        setContent(PendingBackStack(NavBackStack(MiniPlayerNavKey, TransparentNavKey)))
+        composeRule.waitForIdle()
+
+        val transparent =
+            composeRule.onNodeWithTag(TRANSPARENT_DESTINATION_TAG).getUnclippedBoundsInRoot()
+        val miniPlayer = composeRule.onNodeWithTag(MINI_PLAYER_TAG).getUnclippedBoundsInRoot()
+        assertThat(transparent.bottom).isEqualTo(miniPlayer.top)
+    }
+
+    @Test
+    fun `test that the destination keeps its size when it leaves selection mode and the screen together`() {
+        val backStack = PendingBackStack<NavKey>(NavBackStack(MiniPlayerNavKey))
+        setContent(backStack)
+        composeRule.waitForIdle()
+        isInSelectionMode = true
+        composeRule.waitForIdle()
+        val bottomBefore =
+            composeRule.onNodeWithTag(MINI_PLAYER_DESTINATION_TAG).getUnclippedBoundsInRoot().bottom
+
+        composeRule.mainClock.autoAdvance = false
+        composeRule.runOnUiThread {
+            isInSelectionMode = false
+            backStack.add(PlainNavKey)
+        }
+        composeRule.waitForIdle()
+        composeRule.mainClock.advanceTimeBy(EXIT_TRANSITION_STARTED_MS)
+
+        val bottomWhileLeaving =
+            composeRule.onNodeWithTag(MINI_PLAYER_DESTINATION_TAG).getUnclippedBoundsInRoot().bottom
+        assertThat(bottomWhileLeaving).isEqualTo(bottomBefore)
+    }
+
+    @Test
     fun `test that the mini audio player is removed when a destination without the metadata is pushed`() {
         val backStack = PendingBackStack<NavKey>(NavBackStack(MiniPlayerNavKey))
         setContent(backStack)
@@ -408,6 +517,38 @@ class MegaNavDisplayTest {
         composeRule.runOnUiThread { backStack.add(PlainNavKey) }
 
         composeRule.onNodeWithTag(MINI_PLAYER_TAG).assertDoesNotExist()
+    }
+
+    @Test
+    fun `test that the mini audio player is removed at once when a destination without the metadata is pushed`() {
+        val backStack = PendingBackStack<NavKey>(NavBackStack(MiniPlayerNavKey))
+        setContent(backStack)
+        composeRule.onNodeWithTag(MINI_PLAYER_TAG).assertIsDisplayed()
+
+        composeRule.mainClock.autoAdvance = false
+        composeRule.runOnUiThread { backStack.add(PlainNavKey) }
+        composeRule.waitForIdle()
+        composeRule.mainClock.advanceTimeBy(EXIT_TRANSITION_STARTED_MS)
+
+        composeRule.onNodeWithTag(MINI_PLAYER_TAG).assertDoesNotExist()
+    }
+
+    @Test
+    fun `test that the destination keeps its size while it leaves the screen`() {
+        val backStack = PendingBackStack<NavKey>(NavBackStack(MiniPlayerNavKey))
+        setContent(backStack)
+        composeRule.waitForIdle()
+        val bottomBefore =
+            composeRule.onNodeWithTag(MINI_PLAYER_DESTINATION_TAG).getUnclippedBoundsInRoot().bottom
+
+        composeRule.mainClock.autoAdvance = false
+        composeRule.runOnUiThread { backStack.add(PlainNavKey) }
+        composeRule.waitForIdle()
+        composeRule.mainClock.advanceTimeBy(EXIT_TRANSITION_STARTED_MS)
+
+        val bottomWhileLeaving =
+            composeRule.onNodeWithTag(MINI_PLAYER_DESTINATION_TAG).getUnclippedBoundsInRoot().bottom
+        assertThat(bottomWhileLeaving).isEqualTo(bottomBefore)
     }
 
     @Test
@@ -554,5 +695,10 @@ class MegaNavDisplayTest {
 
     private companion object {
         const val MINI_PLAYER_TAG = "mega_nav_display_test:mini_player"
+        val EXIT_TRANSITION_STARTED_MS = fadeTransitionDuration.inWholeMilliseconds / 5
+        const val MINI_PLAYER_DESTINATION_TAG = "mega_nav_display_test:mini_player_destination"
+        const val TRANSPARENT_DESTINATION_TAG = "mega_nav_display_test:transparent_destination"
+        const val BOTTOM_SHEET_FIRST_ITEM_TAG = "mega_nav_display_test:bottom_sheet_first_item"
+        const val BOTTOM_SHEET_SECOND_ITEM_TAG = "mega_nav_display_test:bottom_sheet_second_item"
     }
 }
