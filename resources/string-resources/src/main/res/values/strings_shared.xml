@@ -5425,6 +5425,14 @@
     <string name="settings_change_password_weak_password_error">Please enter a stronger password</string>
     <!-- Text next to the checkbox on the Change password screen. The user must tick it before the password changes. Keep the tags: the text between [B] and [/B] is bold, and the text between [A] and [/A] is a link that opens the page about MEGA’s end-to-end encryption. -->
     <string name="settings_change_password_encryption_acknowledgement">I understand that [B]if I lose my password, I may lose my data[/B]. Read more about [A]MEGA’s end-to-end encryption[/A].</string>
+    <!-- Snackbar on the Two-factor authentication screen when the user taps Begin setup and the app could not get the seed and the QR code that the user adds to the authenticator app. -->
+    <string name="settings_2fa_seed_error_message">An error occurred generating the seed or QR code, please try again.</string>
+    <!-- Snackbar on the Two-factor authentication screen when the app could not turn on two-factor authentication because of an error that is not a wrong code. -->
+    <string name="settings_2fa_enable_error_message">An error occurred trying to enable two-factor authentication. Please try again.</string>
+    <!-- Snackbar shown after the user saved the recovery key of the account to a text file from the screen that confirms that two-factor authentication is enabled. -->
+    <string name="settings_2fa_recovery_key_saved_message">Recovery key has been saved</string>
+    <!-- Snackbar shown after the user long-pressed the two-factor authentication seed (the code that the user adds to the authenticator app) and the app copied it to the clipboard. -->
+    <string name="settings_2fa_seed_copied_message">Copied to clipboard</string>
     <!-- Body of the confirmation dialog in the media preview when the user taps Move to Rubbish bin on a file in a shared folder. The file is removed for all the users who have access to the shared folder. -->
     <string name="media_preview_move_to_rubbish_bin_shared_folder_message">This file is in a shared folder, so it’s removed for everyone with access.</string>
 </resources>
