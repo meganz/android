@@ -139,6 +139,12 @@ internal class ChangePasswordViewModel @Inject constructor(
                 }
             }.onFailure {
                 Timber.e(it)
+                _uiState.update { state ->
+                    state.copy(
+                        snackBarMessage = sharedR.string.general_text_error,
+                        loadingMessage = null
+                    )
+                }
             }
         }
     }

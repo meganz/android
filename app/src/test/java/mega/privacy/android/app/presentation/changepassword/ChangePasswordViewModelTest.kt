@@ -3,6 +3,7 @@ package mega.privacy.android.app.presentation.changepassword
 import androidx.lifecycle.SavedStateHandle
 import app.cash.turbine.test
 import com.google.common.truth.Truth.assertThat
+import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.test.runTest
 import mega.privacy.android.app.R
@@ -28,8 +29,12 @@ import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.TestInstance
 import org.junit.jupiter.api.extension.ExtendWith
 import org.mockito.kotlin.any
+import org.mockito.kotlin.doSuspendableAnswer
 import org.mockito.kotlin.mock
+import org.mockito.kotlin.never
 import org.mockito.kotlin.reset
+import org.mockito.kotlin.stub
+import org.mockito.kotlin.verify
 import org.mockito.kotlin.whenever
 import kotlin.random.Random
 import kotlin.test.assertEquals
@@ -139,6 +144,9 @@ internal class ChangePasswordViewModelTest {
 
     @Test
     fun `test that loading message should change when user click change password`() = runTest {
+        isMultiFactorAuthEnabledUseCase.stub {
+            onBlocking { invoke() } doSuspendableAnswer { awaitCancellation() }
+        }
         initTestClass()
         underTest.uiState.test {
             assertThat(awaitItem().loadingMessage).isNull()
@@ -508,6 +516,24 @@ internal class ChangePasswordViewModelTest {
             }
         }
     }
+
+    @Test
+    fun `test that onUserClickChangePassword clears the loading message and shows an error when the 2FA check fails`() =
+        runTest {
+            whenever(isMultiFactorAuthEnabledUseCase()).thenAnswer {
+                throw MegaException(-1, "2FA check failed")
+            }
+            initTestClass()
+            underTest.onUserClickChangePassword("")
+
+            underTest.uiState.test {
+                val state = awaitItem()
+                assertThat(state.loadingMessage).isNull()
+                assertThat(state.snackBarMessage).isEqualTo(sharedR.string.general_text_error)
+                assertThat(state.isPromptedMultiFactorAuth).isFalse()
+            }
+            verify(changePasswordUseCase, never()).invoke(any())
+        }
 
     private fun verifyChangePasswordUiState(
         isSuccessChangePassword: Boolean,
