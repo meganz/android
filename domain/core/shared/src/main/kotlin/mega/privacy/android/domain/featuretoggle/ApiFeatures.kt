@@ -362,6 +362,15 @@ enum class ApiFeatures(
     ),
 
     /**
+     * Opens the edit profile screen built with Compose instead of the legacy EditProfileActivity.
+     */
+    EditProfileComposeUI(
+        experimentName = "aedpr",
+        description = "Enable the Compose implementation of the edit profile screen",
+        defaultValue = false,
+    ),
+
+    /**
      * Show CSV (.csv/.tsv) files in the Compose text editor as a table (AND-25842).
      * When enabled, CSV files open in a grid in View mode and the grid is editable in Edit
      * mode. When disabled, CSV files behave as plain text.

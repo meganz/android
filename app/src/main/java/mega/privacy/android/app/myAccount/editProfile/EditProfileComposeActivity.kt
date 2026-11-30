@@ -52,7 +52,7 @@ import javax.inject.Inject
 
 /**
  * Compose implementation of [EditProfileActivity]. `MyAccountFragment` opens this activity
- * when the `AppFeatures.EditProfileComposeUI` feature flag is enabled.
+ * when the `ApiFeatures.EditProfileComposeUI` feature flag is enabled.
  */
 @AndroidEntryPoint
 class EditProfileComposeActivity : PasscodeActivity(), PhotoBottomSheetDialogFragment.PhotoCallback,

@@ -38,7 +38,6 @@ import mega.privacy.android.domain.entity.ThemeMode
 import mega.privacy.android.domain.featuretoggle.ApiFeatures
 import mega.privacy.android.domain.usecase.MonitorThemeModeUseCase
 import mega.privacy.android.domain.usecase.featureflag.GetFeatureFlagValueUseCase
-import mega.privacy.android.feature_flags.AppFeatures
 import mega.privacy.android.navigation.MegaNavigator
 import mega.privacy.android.navigation.payment.UpgradeAccountSource
 import mega.privacy.android.shared.original.core.ui.theme.OriginalTheme
@@ -149,7 +148,7 @@ class MyAccountFragment : Fragment(), MyAccountHomeViewActions {
     override fun onEditProfile() {
         lifecycleScope.launch {
             val editProfileComposeUI = runCatching {
-                getFeatureFlagValueUseCase(AppFeatures.EditProfileComposeUI)
+                getFeatureFlagValueUseCase(ApiFeatures.EditProfileComposeUI)
             }.getOrDefault(false)
 
             if (editProfileComposeUI) {
