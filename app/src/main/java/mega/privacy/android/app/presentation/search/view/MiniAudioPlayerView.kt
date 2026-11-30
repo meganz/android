@@ -153,6 +153,13 @@ fun MiniAudioPlayerView(
         } ?: onDispose { }
     }
 
+    // Releases the controller, because it gets no ON_DESTROY event after the composable leaves a
+    // composition whose activity stays alive. The key is constant: an effect keyed on the
+    // controller releases it on the first key change, while the mini player is shown.
+    DisposableEffect(Unit) {
+        onDispose { audioPlayerController?.onDestroy() }
+    }
+
     LaunchedEffect(audioPlayerController) {
         audioPlayerController?.audioBinding?.collectLatest { visible ->
             if (visible) {

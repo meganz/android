@@ -72,6 +72,7 @@ class MiniAudioPlayerController(
     private val artistName = playerView.findViewById<TextView>(R.id.artist_name)
 
     private var serviceBound = false
+    private var isReleased = false
     private var serviceGateway: MediaPlayerServiceGateway? = null
 
     // V2 fields
@@ -292,10 +293,16 @@ class MiniAudioPlayerController(
     }
 
     /**
-     * The onDestroy function is called when Lifecycle event ON_DESTROY
+     * Releases the player connections. It is called on the Lifecycle event ON_DESTROY, and when
+     * the mini player view leaves the composition. A second call does nothing.
      */
     fun onDestroy() {
+        if (isReleased) return
+        isReleased = true
         instanceScope.cancel()
+        // The player outlives the view, and it keeps the view as a listener until this.
+        runCatching { playerView.player = null }
+            .onFailure { Timber.e(it, "Failed to detach the player from the mini player view") }
         // V2 cleanup — no-op if V2 was never connected.
         runCatching { v2MediaController?.removeListener(playerListener) }
             .onFailure { Timber.e(it, "Failed to remove V2 player listener") }
@@ -305,9 +312,11 @@ class MiniAudioPlayerController(
         runCatching { future?.let { MediaController.releaseFuture(it) } }
             .onFailure { Timber.e(it, "Failed to release V2 MediaController") }
         // Legacy cleanup — no-op if legacy was never bound.
-        serviceGateway?.removeListener(playerListener)
+        runCatching { serviceGateway?.removeListener(playerListener) }
+            .onFailure { Timber.e(it, "Failed to remove legacy player listener") }
         metadataChangedJob?.cancel()
-        onAudioPlayerServiceStopped()
+        runCatching { onAudioPlayerServiceStopped() }
+            .onFailure { Timber.e(it, "Failed to unbind the legacy player service") }
     }
 
     /**
