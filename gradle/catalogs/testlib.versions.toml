@@ -28,6 +28,7 @@ benchmark-macro-junit4 = "1.4.1"
 compose-screenshot = "0.0.1-alpha15"
 orchestrator = "1.5.1"
 kxml2 = "2.3.0"
+poi = "5.4.1"
 
 [libraries]
 androidx-compose-ui-test = { group = "androidx.compose.ui", name = "ui-test" }
@@ -74,6 +75,7 @@ system-stubs-jupiter = { module = "uk.org.webcompere:system-stubs-jupiter", vers
 compose-screenshot = { module = "com.android.tools.screenshot:screenshot-validation-api", version.ref = "compose-screenshot" }
 orchestrator = { module = "androidx.test:orchestrator", version.ref = "orchestrator" }
 kxml2 = { module = "net.sf.kxml:kxml2", version.ref = "kxml2" }
+apache-poi = { module = "org.apache.poi:poi", version.ref = "poi" }
 
 [bundles]
 unit-test = ["junit", "truth", "hamcrest", "mockito", "mockito-inline", "mockito-kotlin", "turbine"]

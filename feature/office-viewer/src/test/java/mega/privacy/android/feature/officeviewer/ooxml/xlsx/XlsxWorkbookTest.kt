@@ -103,6 +103,41 @@ internal class XlsxWorkbookTest {
     }
 
     @Test
+    fun `test that display formats a number with the number format of its style`() {
+        val styles = stylesXml(cellXfs = """<xf numFmtId="0"/><xf numFmtId="4"/><xf numFmtId="164"/>""", numFmts = """<numFmt numFmtId="164" formatCode="0.0%;[Red]-0.0%"/>""")
+        val rows = row(1, c("A1", 1234.5, style = 1) + c("B1", -0.256, style = 2) + """<c r="C1" t="inlineStr" s="1"><is><t>text</t></is></c>""")
+
+        workbook(listOf(Sheet("A", rows = rows)), styles = styles).use { wb ->
+            val cells = checkNotNull(wb.readSheet(0)?.rows?.get(0)).cells
+            val formatter = wb.newFormatter()
+            assertThat(cells.map { wb.display(it, formatter).text }).containsExactly("1,234.50", "-25.6%", "text").inOrder()
+            assertThat(wb.display(cells[1], formatter).color).isEqualTo(0xFFFF0000.toInt())
+        }
+    }
+
+    @Test
+    fun `test that display uses the first style for a style index that is not in the file`() {
+        workbook(listOf(Sheet("A", rows = row(1, c("A1", 1.5, style = 99))))).use { wb ->
+            val cell = checkNotNull(wb.readSheet(0)?.rows?.get(0)?.cell(0))
+            assertThat(wb.display(cell, wb.newFormatter()).text).isEqualTo("1.5")
+        }
+    }
+
+    @Test
+    fun `test that display counts dates from 1904 when the workbook says so`() {
+        val styles = stylesXml(cellXfs = """<xf numFmtId="164"/>""", numFmts = """<numFmt numFmtId="164" formatCode="yyyy-mm-dd"/>""")
+
+        workbook(listOf(Sheet("A", rows = row(1, c("A1", 1)))), styles = styles, workbookExtra = """<workbookPr date1904="1"/>""").use { wb ->
+            val cell = checkNotNull(wb.readSheet(0)?.rows?.get(0)?.cell(0))
+            assertThat(wb.display(cell, wb.newFormatter()).text).isEqualTo("1904-01-02")
+        }
+        workbook(listOf(Sheet("A", rows = row(1, c("A1", 1)))), styles = styles).use { wb ->
+            val cell = checkNotNull(wb.readSheet(0)?.rows?.get(0)?.cell(0))
+            assertThat(wb.display(cell, wb.newFormatter()).text).isEqualTo("1900-01-01")
+        }
+    }
+
+    @Test
     fun `test that theme is read with the name of its part`() {
         workbook(listOf(Sheet("A"))).use { wb ->
             assertThat(wb.theme.part).isEqualTo("/xl/theme/theme1.xml")

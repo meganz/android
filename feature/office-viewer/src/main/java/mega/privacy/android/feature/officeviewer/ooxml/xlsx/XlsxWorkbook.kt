@@ -214,6 +214,17 @@ internal class XlsxWorkbook private constructor(
         }.ifEmpty { listOf(XStyle(defaultFont, null, null, null, null, null, null, null, false, 0, 0, null)) }
     }
 
+    /** Returns a new [NumberFormatter] for one thread. It caches parsed codes in maps that are not synchronized, so each renderer must create its own. */
+    fun newFormatter() = NumberFormatter(date1904)
+
+    /** The text and colour that [cell] shows: its text, or its number in the number format of its style. */
+    fun display(cell: XCell, formatter: NumberFormatter): Formatted {
+        val text = cell.str
+        if (text != null) return Formatted(text)
+        val style = styles.getOrElse(cell.style) { styles[0] }
+        return formatter.format(cell.num, style.numFmtId, style.numFmtCode)
+    }
+
     /**
      * Reads sheet [index], or returns null for an index that is not a sheet and for a sheet that
      * this reader does not show (a chart sheet, or a sheet whose part the workbook does not name).

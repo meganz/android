@@ -30,5 +30,7 @@ dependencies {
     testImplementation(testlib.bundles.junit5.api)
     // Android provides the XML pull parser in the platform, so only the JVM tests need kxml2.
     testImplementation(testlib.kxml2)
+    // Apache POI is an independent implementation of Excel's number formats, which the number format tests compare with.
+    testImplementation(testlib.apache.poi)
     testRuntimeOnly(testlib.junit.jupiter.engine)
 }
