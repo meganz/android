@@ -4,8 +4,12 @@ import android.os.Bundle
 import androidx.annotation.MainThread
 import androidx.annotation.OptIn
 import androidx.annotation.VisibleForTesting
+import androidx.lifecycle.DefaultLifecycleObserver
+import androidx.lifecycle.LifecycleOwner
+import androidx.lifecycle.ProcessLifecycleOwner
 import androidx.lifecycle.lifecycleScope
 import androidx.media3.common.AudioAttributes
+import androidx.media3.common.C
 import androidx.media3.common.MediaItem
 import androidx.media3.common.Player
 import androidx.media3.common.Timeline
@@ -19,6 +23,7 @@ import com.google.common.util.concurrent.Futures
 import com.google.common.util.concurrent.ListenableFuture
 import dagger.hilt.android.AndroidEntryPoint
 import javax.inject.Inject
+import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
@@ -26,14 +31,25 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.firstOrNull
 import kotlinx.coroutines.launch
+import mega.privacy.android.domain.entity.continuewhereleftoff.CWLO_MINIMUM_PLAYBACK_THRESHOLD_MS
+import mega.privacy.android.domain.entity.continuewhereleftoff.PLAYBACK_INFO_SAVE_INTERVAL_MS
+import mega.privacy.android.domain.entity.continuewhereleftoff.RecentlyUsedType
+import mega.privacy.android.domain.entity.continuewhereleftoff.isPlayedThrough
 import mega.privacy.android.domain.entity.mediaplayer.MediaPlaybackInfo
+import mega.privacy.android.domain.entity.mediaplayer.MediaType
 import mega.privacy.android.domain.featuretoggle.ApiFeatures
 import mega.privacy.android.domain.qualifier.ApplicationScope
+import mega.privacy.android.domain.usecase.GetTickerUseCase
+import mega.privacy.android.domain.usecase.continuewhereleftoff.SaveRecentlyUsedMediaItemIfQualifiesUseCase
 import mega.privacy.android.domain.usecase.featureflag.GetFeatureFlagValueUseCase
 import mega.privacy.android.domain.usecase.mediaplayer.HttpServerStopUseCase
+import mega.privacy.android.domain.usecase.mediaplayer.PlayedPastThresholdTracker
 import mega.privacy.android.domain.usecase.mediaplayer.videoplayer.GetVideoResumePositionUseCase
 import mega.privacy.android.domain.usecase.mediaplayer.videoplayer.MonitorVideoShuffleEnabledUseCase
+import mega.privacy.android.domain.usecase.mediaplayer.videoplayer.SavePlaybackTimesUseCase
+import mega.privacy.android.domain.usecase.mediaplayer.videoplayer.SaveVideoPlaybackInfoUseCase
 import mega.privacy.android.domain.usecase.mediaplayer.videoplayer.SetVideoShuffleEnabledUseCase
+import mega.privacy.android.domain.usecase.videosection.SaveVideoRecentlyWatchedUseCase
 import mega.privacy.android.feature.mediaplayer.videoplayer.data.VideoPlayQueueBuilder
 import mega.privacy.android.feature.mediaplayer.videoplayer.data.model.VideoPlayQueue
 import mega.privacy.android.feature.mediaplayer.videoplayer.navigation.VideoPlayerLaunchSourceHolder
@@ -86,6 +102,22 @@ class VideoPlayerService : MediaSessionService() {
 
     @Inject
     lateinit var getFeatureFlagValueUseCase: GetFeatureFlagValueUseCase
+
+    @Inject
+    lateinit var saveVideoPlaybackInfoUseCase: SaveVideoPlaybackInfoUseCase
+
+    @Inject
+    lateinit var savePlaybackTimesUseCase: SavePlaybackTimesUseCase
+
+    @Inject
+    lateinit var getTickerUseCase: GetTickerUseCase
+
+    @Inject
+    lateinit var saveRecentlyUsedMediaItemIfQualifiesUseCase:
+        SaveRecentlyUsedMediaItemIfQualifiesUseCase
+
+    @Inject
+    lateinit var saveVideoRecentlyWatchedUseCase: SaveVideoRecentlyWatchedUseCase
 
     /**
      * Stopping the streaming server has to finish after this service is gone, so it cannot run on
@@ -183,9 +215,10 @@ class VideoPlayerService : MediaSessionService() {
                 .chunked(READ_AHEAD_CHUNK_SIZE)
                 .forEach { mediaIds ->
                     val positions = savedPositionsOf(mediaIds.mapNotNull(::videoHandleOf))
-                    savedPositions = savedPositions + mediaIds.associateWith { mediaId ->
+                    // Keep what a save added during the read: it is newer than the read value.
+                    savedPositions = mediaIds.associateWith { mediaId ->
                         videoHandleOf(mediaId)?.let { positions[it] } ?: 0L
-                    }
+                    } + savedPositions
                 }
         }
     }
@@ -196,6 +229,153 @@ class VideoPlayerService : MediaSessionService() {
         resumeJob?.cancel()
         resumeJob = null
         savedPositions = emptyMap()
+    }
+
+    /** Which item of this launch was played past the minimum threshold. Reset for each launch. */
+    private var playedPastThresholdTracker = PlayedPastThresholdTracker()
+
+    /** The snapshot last sent to [saveJob], so an unchanged one is not saved again. */
+    private var lastSavedPlaybackInfo: MediaPlaybackInfo? = null
+
+    /**
+     * The latest save of a position or of Continue where you left off. Each save waits for the one
+     * before it, so the list update runs after the position save of the same moment.
+     */
+    private var saveJob: Job? = null
+
+    /**
+     * The last snapshot taken of the current item, with its `mediaId`. When the player leaves an
+     * item, the item is saved with the `totalDuration` of this snapshot, because the player already
+     * reports the duration of the next item.
+     */
+    private var lastTrackedSnapshot: Pair<String, MediaPlaybackInfo>? = null
+
+    /** The video playlist of the current launch, saved with each recently watched video. */
+    private var launchCollectionId = 0L
+    private var launchCollectionTitle: String? = null
+
+    // The live player saves the video on every media item transition, whatever the reason.
+    private val recentlyWatchedListener = object : Player.Listener {
+        override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
+            val handle = videoHandleOf(mediaItem?.mediaId) ?: return
+            val watchedAt = System.currentTimeMillis().milliseconds.inWholeSeconds
+            val collectionId = launchCollectionId
+            val collectionTitle = launchCollectionTitle
+            applicationScope.launch {
+                runCatching {
+                    saveVideoRecentlyWatchedUseCase(
+                        handle = handle,
+                        timestamp = watchedAt,
+                        collectionId = collectionId,
+                        collectionTitle = collectionTitle,
+                    )
+                }.onFailure { Timber.e(it, "Failed to save the recently watched video") }
+            }
+        }
+    }
+
+    private val savePositionListener = object : Player.Listener {
+        // Saves on every pause: by the user, the screen going to the background, unplugged
+        // headphones or lost audio focus.
+        override fun onPlayWhenReadyChanged(playWhenReady: Boolean, reason: Int) {
+            if (!playWhenReady) savePlaybackPosition()
+        }
+
+        override fun onPositionDiscontinuity(
+            oldPosition: Player.PositionInfo,
+            newPosition: Player.PositionInfo,
+            reason: Int,
+        ) {
+            val save = discontinuitySave(
+                oldIndex = oldPosition.mediaItemIndex,
+                newIndex = newPosition.mediaItemIndex,
+                reason = reason,
+            )
+            when (save) {
+                DiscontinuitySave.CurrentItem -> savePlaybackPosition()
+                DiscontinuitySave.LeftItem ->
+                    saveLeftItem(oldPosition.mediaItem?.mediaId, oldPosition.positionMs)
+
+                null -> Unit
+            }
+        }
+
+        override fun onPlaybackStateChanged(playbackState: Int) {
+            if (playbackState != Player.STATE_ENDED) return
+            savePlaybackPosition()
+            saveRecentlyUsedItem()
+        }
+    }
+
+    // Updates the list when the app goes to the background, as the live player does when its
+    // screen does.
+    private val appBackgroundObserver = object : DefaultLifecycleObserver {
+        override fun onStop(owner: LifecycleOwner) = saveRecentlyUsedItem()
+    }
+
+    /**
+     * Adds the current item to Continue where you left off, or removes it, with the rule of
+     * [SaveRecentlyUsedMediaItemIfQualifiesUseCase].
+     */
+    @MainThread
+    private fun saveRecentlyUsedItem() {
+        val item = player?.let(::recentlyUsedVideo) ?: return
+        val previousSave = saveJob
+        saveJob = applicationScope.launch {
+            previousSave?.join()
+            runCatching {
+                saveRecentlyUsedMediaItemIfQualifiesUseCase(
+                    nodeHandle = item.handle,
+                    type = RecentlyUsedType.Video,
+                    fileName = item.fileName,
+                    durationMs = item.durationMs,
+                    positionMs = item.positionMs,
+                )
+            }.onFailure { Timber.e(it, "Failed to update Continue where you left off") }
+        }
+    }
+
+    /**
+     * Saves the position of the current item with the rules of the live player.
+     *
+     * @param periodic whether this is the periodic save, which skips a position at or before
+     * [CWLO_MINIMUM_PLAYBACK_THRESHOLD_MS]
+     */
+    @MainThread
+    private fun savePlaybackPosition(periodic: Boolean = false) {
+        val currentPlayer = player ?: return
+        val mediaId = currentPlayer.currentMediaItem?.mediaId ?: return
+        val info = playbackSnapshot(currentPlayer, mediaId) ?: return
+        lastTrackedSnapshot = mediaId to info
+        playedPastThresholdTracker.track(info)
+        if (periodic && !savesPeriodically(info)) return
+        saveSnapshot(mediaId, info)
+    }
+
+    /** Saves [positionMs] as the playback position of the item with [mediaId] that was left. */
+    @MainThread
+    private fun saveLeftItem(mediaId: String?, positionMs: Long) {
+        val leftMediaId = mediaId ?: return
+        val info = leftItemSnapshot(lastTrackedSnapshot, leftMediaId, positionMs) ?: return
+        lastTrackedSnapshot = null
+        saveSnapshot(leftMediaId, info)
+    }
+
+    @MainThread
+    private fun saveSnapshot(mediaId: String, info: MediaPlaybackInfo) {
+        val isStartOfUnplayedItem = playedPastThresholdTracker.isStartOfUnplayedItem(info)
+        if (!isSnapshotToSave(info, lastSavedPlaybackInfo, isStartOfUnplayedItem)) return
+        lastSavedPlaybackInfo = info
+        savedPositions = savedPositions + (mediaId to resumePositionAfterSave(info))
+        val previousSave = saveJob
+        // The application scope, so the save of a closing player still completes.
+        saveJob = applicationScope.launch {
+            previousSave?.join()
+            runCatching { saveVideoPlaybackInfoUseCase(info) }
+                .onFailure { Timber.e(it, "Failed to save the video playback position") }
+            runCatching { savePlaybackTimesUseCase() }
+                .onFailure { Timber.e(it, "Failed to write the video playback positions") }
+        }
     }
 
     private val shuffleListener = object : Player.Listener {
@@ -235,7 +415,15 @@ class VideoPlayerService : MediaSessionService() {
             .build()
         exoPlayer.addListener(shuffleListener)
         exoPlayer.addListener(resumeListener)
+        exoPlayer.addListener(savePositionListener)
+        exoPlayer.addListener(recentlyWatchedListener)
         player = exoPlayer
+        ProcessLifecycleOwner.get().lifecycle.addObserver(appBackgroundObserver)
+        lifecycleScope.launch {
+            getTickerUseCase(PLAYBACK_INFO_SAVE_INTERVAL_MS)
+                .catch { Timber.e(it, "Failed to run the periodic video position save") }
+                .collect { savePlaybackPosition(periodic = true) }
+        }
         lifecycleScope.launch {
             val savedSetting = monitorVideoShuffleEnabledUseCase()
                 .catch { Timber.e(it, "Failed to read the video shuffle setting") }
@@ -267,6 +455,9 @@ class VideoPlayerService : MediaSessionService() {
     override fun onUpdateNotification(session: MediaSession, startInForeground: Boolean) = Unit
 
     override fun onDestroy() {
+        ProcessLifecycleOwner.get().lifecycle.removeObserver(appBackgroundObserver)
+        savePlaybackPosition()
+        saveRecentlyUsedItem()
         queueJob?.cancel()
         queueJob = null
         clearSavedPositions()
@@ -302,6 +493,13 @@ class VideoPlayerService : MediaSessionService() {
         }
         preparedLaunchId = launchId
         if (source.needStopHttpServer) ownsStreamingServer = true
+        savePlaybackPosition()
+        saveRecentlyUsedItem()
+        playedPastThresholdTracker = PlayedPastThresholdTracker()
+        lastSavedPlaybackInfo = null
+        lastTrackedSnapshot = null
+        launchCollectionId = source.collectionId ?: 0L
+        launchCollectionTitle = source.collectionTitle
         clearSavedPositions()
 
         queueJob?.cancel()
@@ -406,6 +604,8 @@ class VideoPlayerService : MediaSessionService() {
      */
     @MainThread
     private fun abandonLaunch() {
+        savePlaybackPosition()
+        saveRecentlyUsedItem()
         preparingController = null
         queueJob?.cancel()
         queueJob = null
@@ -628,6 +828,116 @@ internal fun seekToSavedPosition(
 internal fun resumesOnTransition(reason: Int): Boolean =
     reason == Player.MEDIA_ITEM_TRANSITION_REASON_AUTO ||
         reason == Player.MEDIA_ITEM_TRANSITION_REASON_SEEK
+
+/**
+ * The snapshot of the item with [mediaId] that [target] plays, or null when [mediaId] has no node
+ * handle or the duration of [target] is not known yet.
+ */
+@VisibleForTesting
+internal fun playbackSnapshot(target: Player, mediaId: String): MediaPlaybackInfo? {
+    val handle = videoHandleOf(mediaId) ?: return null
+    val duration = target.duration.takeIf { it != C.TIME_UNSET && it > 0 } ?: return null
+    return MediaPlaybackInfo(
+        mediaHandle = handle,
+        totalDuration = duration,
+        currentPosition = target.currentPosition,
+        mediaType = MediaType.Video,
+    )
+}
+
+/**
+ * The position that a read returns after [info] is saved: 0 when the save drops it, because it is
+ * at or before [CWLO_MINIMUM_PLAYBACK_THRESHOLD_MS] or the item is played through.
+ */
+@VisibleForTesting
+internal fun resumePositionAfterSave(info: MediaPlaybackInfo): Long =
+    if (
+        info.currentPosition <= CWLO_MINIMUM_PLAYBACK_THRESHOLD_MS ||
+        isPlayedThrough(info.totalDuration - info.currentPosition)
+    ) 0L else info.currentPosition
+
+/** What Continue where you left off needs to know about the current item. */
+internal data class RecentlyUsedVideo(
+    val handle: Long,
+    val fileName: String,
+    val durationMs: Long,
+    val positionMs: Long,
+)
+
+/**
+ * The current item of [target] for Continue where you left off, or null when [target] has no
+ * current item or the item has no node handle. [RecentlyUsedVideo.fileName] is the `displayTitle`,
+ * which the queue sets to the node name.
+ */
+@VisibleForTesting
+internal fun recentlyUsedVideo(target: Player): RecentlyUsedVideo? {
+    val item = target.currentMediaItem ?: return null
+    val handle = videoHandleOf(item.mediaId) ?: return null
+    return RecentlyUsedVideo(
+        handle = handle,
+        fileName = item.mediaMetadata.displayTitle?.toString().orEmpty(),
+        durationMs = target.duration,
+        positionMs = target.currentPosition,
+    )
+}
+
+/**
+ * The snapshot of the item with [mediaId] that the player has left at [positionMs], with the
+ * `totalDuration` of [tracked], or null when [tracked] is null or belongs to another item.
+ */
+@VisibleForTesting
+internal fun leftItemSnapshot(
+    tracked: Pair<String, MediaPlaybackInfo>?,
+    mediaId: String,
+    positionMs: Long,
+): MediaPlaybackInfo? =
+    tracked?.takeIf { it.first == mediaId }?.second?.copy(currentPosition = positionMs)
+
+/**
+ * Whether the periodic save saves [info]. A position at or before
+ * [CWLO_MINIMUM_PLAYBACK_THRESHOLD_MS] is skipped, as in the live player.
+ */
+@VisibleForTesting
+internal fun savesPeriodically(info: MediaPlaybackInfo): Boolean =
+    info.currentPosition > CWLO_MINIMUM_PLAYBACK_THRESHOLD_MS
+
+/**
+ * Whether [info] is saved. It is not saved when it is the start of an item that has not played
+ * past the threshold ([isStartOfUnplayedItem]), or when it is the same as [lastSaved].
+ */
+@VisibleForTesting
+internal fun isSnapshotToSave(
+    info: MediaPlaybackInfo,
+    lastSaved: MediaPlaybackInfo?,
+    isStartOfUnplayedItem: Boolean,
+): Boolean = !isStartOfUnplayedItem && info != lastSaved
+
+/** The item that a position change saves. */
+internal enum class DiscontinuitySave { CurrentItem, LeftItem }
+
+/**
+ * The item to save after a position change with [reason] from the item at [oldIndex] to the item
+ * at [newIndex], or null when the live player does not save after [reason].
+ */
+@VisibleForTesting
+internal fun discontinuitySave(oldIndex: Int, newIndex: Int, reason: Int): DiscontinuitySave? =
+    when {
+        reason !in SAVED_DISCONTINUITY_REASONS -> null
+        oldIndex == newIndex -> DiscontinuitySave.CurrentItem
+        else -> DiscontinuitySave.LeftItem
+    }
+
+/**
+ * The position changes after which the live player saves the position: a seek, a skip or a move
+ * to another item.
+ */
+private val SAVED_DISCONTINUITY_REASONS = setOf(
+    Player.DISCONTINUITY_REASON_SEEK,
+    Player.DISCONTINUITY_REASON_SEEK_ADJUSTMENT,
+    Player.DISCONTINUITY_REASON_AUTO_TRANSITION,
+    Player.DISCONTINUITY_REASON_SKIP,
+    Player.DISCONTINUITY_REASON_REMOVE,
+)
 
 /**
  * How many saved positions one read-ahead step reads, so that `savedPositions` gets the nearest
