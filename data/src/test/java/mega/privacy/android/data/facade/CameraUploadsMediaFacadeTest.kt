@@ -14,10 +14,14 @@ import org.junit.jupiter.api.BeforeAll
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.TestInstance
+import org.junit.jupiter.params.ParameterizedTest
+import org.junit.jupiter.params.provider.Arguments
+import org.junit.jupiter.params.provider.MethodSource
 import org.mockito.kotlin.anyOrNull
 import org.mockito.kotlin.mock
 import org.mockito.kotlin.reset
 import org.mockito.kotlin.whenever
+import java.util.stream.Stream
 
 
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -120,14 +124,23 @@ class CameraUploadsMediaFacadeTest {
             assertThat(underTest.getMediaList(uri, selectionQuery)).isEqualTo(expected)
         }
 
-    @Test
-    fun test_that_getMediaSelectionQuery_returns_the_correct_selection_query() =
-        runTest {
-            val parentPath = "parentPath"
-            val expected = "${MediaStore.MediaColumns.DATA} LIKE '$parentPath%'"
+    @ParameterizedTest(name = "parent path: {0}")
+    @MethodSource("provideParentPaths")
+    fun `test that getMediaSelectionQuery escapes the parent path`(
+        parentPath: String,
+        expectedPattern: String,
+    ) {
+        val expected =
+            "${MediaStore.MediaColumns.DATA} LIKE '$expectedPattern%' ESCAPE '\\'"
 
-            assertThat(underTest.getMediaSelectionQuery(parentPath)).isEqualTo(expected)
-        }
+        assertThat(underTest.getMediaSelectionQuery(parentPath)).isEqualTo(expected)
+    }
 
-
+    private fun provideParentPaths() = Stream.of(
+        Arguments.of("/storage/emulated/0/DCIM/", "/storage/emulated/0/DCIM/"),
+        Arguments.of("/DCIM/My_Photos/", "/DCIM/My\\_Photos/"),
+        Arguments.of("/DCIM/100%/", "/DCIM/100\\%/"),
+        Arguments.of("/DCIM/Daniel's/", "/DCIM/Daniel''s/"),
+        Arguments.of("/DCIM/back\\slash/", "/DCIM/back\\\\slash/"),
+    )
 }

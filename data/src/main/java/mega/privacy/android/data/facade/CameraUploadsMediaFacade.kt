@@ -44,7 +44,18 @@ internal class CameraUploadsMediaFacade @Inject constructor(
     }
 
     override fun getMediaSelectionQuery(parentPath: String): String =
-        "${MediaStore.MediaColumns.DATA} LIKE '${parentPath}%'"
+        "${MediaStore.MediaColumns.DATA} LIKE '${escapeLikePattern(parentPath)}%' ESCAPE '$LIKE_ESCAPE_CHAR'"
+
+    /**
+     * Escapes [path] for use in a LIKE pattern inside a SQL string literal, so that `_` and `%`
+     * in a folder name match only themselves and a `'` does not end the literal.
+     * The escape character is replaced first, because the later replacements add it.
+     */
+    private fun escapeLikePattern(path: String): String = path
+        .replace(LIKE_ESCAPE_CHAR, "$LIKE_ESCAPE_CHAR$LIKE_ESCAPE_CHAR")
+        .replace("%", "$LIKE_ESCAPE_CHAR%")
+        .replace("_", "${LIKE_ESCAPE_CHAR}_")
+        .replace("'", "''")
 
     /**
      *  Return the column of the media store to retrieve data from
@@ -149,5 +160,9 @@ internal class CameraUploadsMediaFacade @Inject constructor(
             -> true
 
         else -> false
+    }
+
+    companion object {
+        private const val LIKE_ESCAPE_CHAR = "\\"
     }
 }
