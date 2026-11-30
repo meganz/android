@@ -15,6 +15,12 @@ internal object ObjectSizes {
         return STRING_BYTES + text.length
     }
 
+    /** An [XCell], in bytes: header, column, style, text reference and number. */
+    const val CELL_BYTES = 32
+
+    /** An [XRow] and the header of its array of cells, in bytes. */
+    const val ROW_BYTES = 32
+
     /** A reference to an object, in bytes. */
     const val REFERENCE_BYTES = 4
 

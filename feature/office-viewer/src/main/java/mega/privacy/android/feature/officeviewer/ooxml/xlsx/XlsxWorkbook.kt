@@ -4,12 +4,18 @@ import mega.privacy.android.feature.officeviewer.ooxml.OoxmlException
 import mega.privacy.android.feature.officeviewer.ooxml.OoxmlPackage
 import mega.privacy.android.feature.officeviewer.ooxml.PackageLimits
 import mega.privacy.android.feature.officeviewer.ooxml.XmlNode
+import mega.privacy.android.feature.officeviewer.ooxml.checkCancelled
 import mega.privacy.android.feature.officeviewer.ooxml.drawingml.ColorResolver
 import mega.privacy.android.feature.officeviewer.ooxml.drawingml.Theme
+import mega.privacy.android.feature.officeviewer.ooxml.model.LinkTarget
 import mega.privacy.android.feature.officeviewer.ooxml.readingOoxml
 import mega.privacy.android.feature.officeviewer.ooxml.toFiniteFloatOrNull
 import java.io.Closeable
 import java.io.File
+import kotlin.math.ceil
+import kotlin.math.floor
+import kotlin.math.max
+import kotlin.math.min
 
 /** A visible sheet: its tab name and the part that holds it. [part] is null when the workbook does not say where the sheet is. */
 internal data class SheetInfo(val name: String, val part: String?, val isChart: Boolean)
@@ -63,8 +69,18 @@ internal data class XStyle(
 /**
  * An XLSX workbook: its sheet list, theme, cell styles and shared strings. These are read once,
  * when the workbook opens, except the shared strings, which are read when they are first used.
+ * Each sheet is read when it is asked for ([readSheet]).
+ *
+ * @param maxDigitWidthPx the width of the widest digit of the default font, in pixels of 96 dpi.
+ *   Excel uses it to turn column widths in characters into pixels (7 for Calibri 11).
+ * @param measureWrapped the height in points of a text wrapped in a column of the width in points,
+ *   with a style. Null leaves the rows at their height in the file.
  */
-internal class XlsxWorkbook private constructor(private val pkg: OoxmlPackage) : Closeable {
+internal class XlsxWorkbook private constructor(
+    private val pkg: OoxmlPackage,
+    private val maxDigitWidthPx: Float,
+    private val measureWrapped: ((text: String, style: XStyle, widthPt: Float) -> Float)?,
+) : Closeable {
 
     private val workbookPart = pkg.mainPart
     private val workbook = pkg.readXml(workbookPart)
@@ -198,7 +214,212 @@ internal class XlsxWorkbook private constructor(private val pkg: OoxmlPackage) :
         }.ifEmpty { listOf(XStyle(defaultFont, null, null, null, null, null, null, null, false, 0, 0, null)) }
     }
 
+    /**
+     * Reads sheet [index], or returns null for an index that is not a sheet and for a sheet that
+     * this reader does not show (a chart sheet, or a sheet whose part the workbook does not name).
+     *
+     * With [onPartial], the sheet is also delivered while it loads: after the first rows, then in
+     * batches, so that a viewer can show the top of a large sheet at once. A partial sheet has no
+     * merges and no links. The rows after [maxCells] cells, or after [maxBytes] of memory for the
+     * cells, are not read, and the sheet is then truncated. Without [maxBytes], the cells get what
+     * the memory budget of a sheet leaves after the shared strings.
+     *
+     * @throws mega.privacy.android.feature.officeviewer.ooxml.OoxmlException when the sheet cannot be read
+     */
+    fun readSheet(index: Int, maxCells: Int = MAX_CELLS, maxBytes: Long? = null, onPartial: ((XlsxSheet) -> Unit)? = null): XlsxSheet? {
+        val info = sheets.getOrNull(index) ?: return null
+        val part = info.part?.takeUnless { info.isChart } ?: return null
+        return readingOoxml(part) { readSheetContent(part, maxCells, maxBytes ?: sheetCellsBudget(), onPartial) }
+    }
+
+    /** The memory, in bytes, that the cells of one sheet may take after the shared strings, which stay in memory with every sheet. */
+    private fun sheetCellsBudget(): Long = (sheetBytesBudget() - sharedStringsBytes).coerceAtLeast(0)
+
+    private fun readSheetContent(part: String, maxCells: Int, maxBytes: Long, onPartial: ((XlsxSheet) -> Unit)?): XlsxSheet {
+        val textStyles = BooleanArray(styles.size) { styles[it].numFmtId == TEXT_FORMAT_ID || styles[it].numFmtCode == "@" }
+        lateinit var reader: SheetReader
+        reader = SheetReader(
+            maxCells = maxCells,
+            maxBytes = maxBytes,
+            sharedStrings = { sharedStrings },
+            sharedStringsComplete = { sharedStringsComplete },
+            isTextStyle = { it in textStyles.indices && textStyles[it] },
+            // The partial sheet is built on this thread before the next row is read, and build copies the rows, so the list is not copied here.
+            onRows = onPartial?.let { callback -> { rows -> callback(build(reader, rows, MergeIndex(emptyList()), emptyMap())) } },
+        )
+        pkg.open(part).use { reader.read(it, pkg.limits) }
+        val merges = MergeIndex(reader.mergeRefs.mapNotNull(::rangeOf))
+        return build(reader, reader.rows, merges, linksOf(part, reader.links))
+    }
+
+    /**
+     * The targets of the links of a sheet, by cell. The cells after the first [MAX_LINK_CELLS] cells
+     * of all links are left out, also when the ranges of the links cover the same cells.
+     */
+    private fun linksOf(part: String, specs: List<LinkSpec>): Map<Long, LinkTarget> {
+        val links = HashMap<Long, LinkTarget>()
+        if (specs.isEmpty()) return links
+        val relationshipsById = pkg.relationships(part).asReversed().associateBy { it.id }
+        var visited = 0
+        for (spec in specs) {
+            val target = spec.relationshipId?.let { relationshipsById[it] }?.takeIf { it.isExternal }?.let { LinkTarget.Url(it.target) }
+                ?: spec.location?.let(::cellTarget)
+                ?: continue
+            val range = rangeOf(spec.ref) ?: continue
+            for (r in range.r1..range.r2) {
+                for (c in range.c1..range.c2) {
+                    if (++visited > MAX_LINK_CELLS) return links
+                    links.putIfAbsent(XlsxSheet.key(r, c), target)
+                }
+            }
+        }
+        return links
+    }
+
+    private fun build(reader: SheetReader, rowsIn: List<XRow?>, mergeIndex: MergeIndex, links: Map<Long, LinkTarget>): XlsxSheet {
+        val merges = mergeIndex.merges
+        val mdw = maxDigitWidthPx
+        fun charsToPt(width: Float): Float {
+            // Excel: pixels = trunc(((256 * width + trunc(128 / mdw)) / 256) * mdw), in pixels of 96 dpi, which are 0.75 points.
+            val px = floor(((256 * width + floor(128 / mdw)) / 256) * mdw)
+            return px * PT_PER_PX
+        }
+        val defaultRowHeight = reader.defaultRowHeight ?: DEFAULT_ROW_HEIGHT_PT
+        // Without `defaultColWidth`, Excel sets the default column width to `baseColWidth` digits plus the padding, rounded up to a multiple of 8 pixels.
+        val defaultColWidthPt = reader.defaultColWidth?.let { charsToPt(it) }
+            ?: (ceil(((reader.baseColWidth ?: DEFAULT_BASE_COLUMN_WIDTH) * mdw + COLUMN_PADDING_PX) / DEFAULT_WIDTH_STEP_PX) * DEFAULT_WIDTH_STEP_PX * PT_PER_PX)
+        var maxCol = reader.maxCol
+        merges.forEach { maxCol = max(maxCol, it.c2) }
+        val lastRow = max(rowsIn.size - 1, merges.maxOfOrNull { it.r2 } ?: 0)
+        val rightToLeft = isTrue(reader.sheetView?.attr("rightToLeft"))
+        // A sheet from right to left is shown from its right edge, so it is made wide enough to fill a screen to the left of its last column.
+        val columnCount = max(maxCol + 2, if (rightToLeft) MIN_RIGHT_TO_LEFT_COLUMNS else 0).coerceAtMost(SheetReader.MAX_COLUMNS)
+        val rowCount = (lastRow + 2).coerceAtMost(SheetReader.MAX_ROWS)
+        val colWidths = FloatArray(columnCount) { defaultColWidthPt }
+        // When two `col` elements set the same column, the later one sets its width, as in Excel.
+        for (spec in reader.cols) {
+            val from = spec.min.coerceAtLeast(0)
+            val to = min(spec.max, columnCount - 1)
+            if (from > to) continue
+            colWidths.fill(if (spec.hidden) 0f else spec.width?.let { charsToPt(it) } ?: defaultColWidthPt, from, to + 1)
+        }
+        val colLeft = FloatArray(columnCount + 1)
+        for (i in 0 until columnCount) colLeft[i + 1] = colLeft[i] + colWidths[i]
+        fitRows(reader, rowsIn, mergeIndex, colWidths)
+        val rowTop = FloatArray(rowCount + 1)
+        for (i in 0 until rowCount) {
+            val base = reader.rowHeights[i] ?: defaultRowHeight
+            val fitted = reader.fitCache[i] ?: 0f
+            rowTop[i + 1] = rowTop[i] + if (base > 0f && !reader.customHeightRows[i]) max(base, fitted) else base
+        }
+        val rows = arrayOfNulls<XRow>(rowCount)
+        for (i in 0 until min(rowsIn.size, rowCount)) rows[i] = rowsIn[i]
+        val pane = reader.pane?.takeIf { it.attr("state") == "frozen" || it.attr("state") == "frozenSplit" }
+        return XlsxSheet(
+            rows = rows,
+            columnCount = columnCount,
+            colLeft = colLeft,
+            rowTop = rowTop,
+            mergeIndex = mergeIndex,
+            frozenRows = (pane?.attr("ySplit")?.toFiniteFloatOrNull()?.toInt() ?: 0).coerceIn(0, rowCount),
+            // Frozen columns of a sheet that goes from right to left must stay at the right edge, and the viewer does not support that, so the columns scroll with the sheet.
+            frozenCols = if (rightToLeft) 0 else (pane?.attr("xSplit")?.toFiniteFloatOrNull()?.toInt() ?: 0).coerceIn(0, columnCount),
+            showGridLines = reader.sheetView?.attr("showGridLines").let { it != "0" && it != "false" },
+            truncated = reader.truncated,
+            links = links,
+            rightToLeft = rightToLeft,
+        )
+    }
+
+    /** Makes the rows without a custom height high enough for their wrapped text, as Excel lays them out when it opens a file. */
+    private fun fitRows(reader: SheetReader, rowsIn: List<XRow?>, mergeIndex: MergeIndex, colWidths: FloatArray) {
+        val measure = measureWrapped ?: return
+        val merges = mergeIndex.merges
+        // A merged cell does not make its row higher in Excel, so the heights of the rows of a merge are
+        // removed from `fitCache`, and the rows are fitted again without the merged cell. Each row is removed
+        // once, also when many merges cover the same rows.
+        var nextRow = 0
+        for (merge in merges.sortedBy { it.r1 }) {
+            val to = min(merge.r2, rowsIn.size - 1)
+            for (r in max(merge.r1, nextRow)..to) reader.fitCache.remove(r)
+            nextRow = max(nextRow, to + 1)
+        }
+        // Each measured cell is a text layout. A sheet lays out at most `SheetReader.MAX_FIT_CHARS` characters,
+        // and the rows after that limit keep their height. A short text costs at least MIN_FIT_CHARS, because each layout has a fixed cost.
+        for ((r, row) in rowsIn.withIndex()) {
+            if (r and 0xFF == 0) checkCancelled()
+            if (row == null || reader.customHeightRows[r] || reader.fitCache.containsKey(r)) continue
+            var height = 0f
+            for (cell in row.cells) {
+                val style = styles.getOrElse(cell.style) { styles[0] }
+                // A number is not wrapped, because it shows #### when it does not fit, so it does not make its row higher.
+                val text = cell.str?.take(MAX_FIT_CELL_CHARS)
+                if (!style.wrap || text.isNullOrEmpty() || reader.fitCharsLeft <= 0) continue
+                if (merges.isNotEmpty() && mergeIndex.mergeOf(r, cell.col) != null) continue
+                reader.fitCharsLeft -= max(text.length, MIN_FIT_CHARS)
+                val measured = measure(text, style, colWidths.getOrElse(cell.col) { colWidths.lastOrNull() ?: 0f })
+                if (measured.isFinite()) height = max(height, measured.coerceIn(0f, SheetReader.MAX_ROW_HEIGHT_PT))
+            }
+            reader.fitCache[r] = height
+        }
+    }
+
     companion object {
+        /** The most cells read from one sheet. The rows after them are left out and the sheet is marked truncated. */
+        const val MAX_CELLS = 2_000_000
+
+        /** The column from 0 of a cell reference such as "B7" or "$AB$12", or -1 when it has no valid column. */
+        fun colOf(ref: String): Int {
+            var n = 0
+            var letters = 0
+            for (ch in ref) {
+                if (ch == '$' && letters == 0) continue
+                if (ch !in 'A'..'Z' && ch !in 'a'..'z') break
+                if (++letters > MAX_COLUMN_LETTERS) return -1
+                n = n * 26 + (ch.uppercaseChar() - 'A' + 1)
+            }
+            return n - 1
+        }
+
+        /** The row from 0 of a cell reference such as "B7" or "$AB$12", or -1 when it has no valid row. */
+        fun rowOf(ref: String): Int {
+            val digits = ref.dropWhile { it.isLetter() || it == '$' }
+            if (digits.isEmpty() || digits.length > MAX_ROW_DIGITS || !digits.all { it in '0'..'9' }) return -1
+            return digits.toInt() - 1
+        }
+
+        /** The letters of a column from 0: "A" to "Z", then "AA". */
+        fun colName(column: Int): String {
+            val letters = StringBuilder()
+            var n = column + 1
+            while (n > 0) {
+                letters.insert(0, 'A' + (n - 1) % 26)
+                n = (n - 1) / 26
+            }
+            return letters.toString()
+        }
+
+        /** The cells of a reference such as "B2:D5" or "C3", or null when it is not a valid range of an Excel sheet. */
+        fun rangeOf(ref: String): CellRange? {
+            val first = ref.substringBefore(':')
+            val last = ref.substringAfter(':', first)
+            val r1 = rowOf(first)
+            val c1 = colOf(first)
+            val r2 = rowOf(last)
+            val c2 = colOf(last)
+            if (minOf(r1, c1, r2, c2) < 0 || max(r1, r2) >= SheetReader.MAX_ROWS || max(c1, c2) >= SheetReader.MAX_COLUMNS) return null
+            return CellRange(min(r1, r2), min(c1, c2), max(r1, r2), max(c1, c2))
+        }
+
+        /** The cell that a link location such as `'Sheet 2'!B7` or `B7` names, or null for a defined name. */
+        fun cellTarget(location: String): LinkTarget.Cell? {
+            val bang = location.lastIndexOf('!')
+            val sheet = if (bang < 0) null else location.substring(0, bang).trim().removeSurrounding("'").replace("''", "'")
+            val reference = location.substring(bang + 1).trim()
+            if (!CELL_REFERENCE.matches(reference)) return null
+            return LinkTarget.Cell(sheet, reference.substringBefore(':').replace("$", "").uppercase())
+        }
+
         /** Excel keeps at most this many characters in a cell. Longer text in a file is cut here. */
         const val MAX_CELL_CHARS = 32_767
 
@@ -209,10 +430,16 @@ internal class XlsxWorkbook private constructor(private val pkg: OoxmlPackage) :
         fun sheetBytesBudget(): Long = (Runtime.getRuntime().maxMemory() * SHEET_HEAP_SHARE).toLong()
 
         /** Opens [file]. The package is closed again when its content cannot be read. */
-        fun open(file: File, limits: PackageLimits = PackageLimits()): XlsxWorkbook {
+        fun open(
+            file: File,
+            limits: PackageLimits = PackageLimits(),
+            maxDigitWidthPx: Float = DEFAULT_MAX_DIGIT_WIDTH_PX,
+            measureWrapped: ((text: String, style: XStyle, widthPt: Float) -> Float)? = null,
+        ): XlsxWorkbook {
+            require(maxDigitWidthPx > 0f && maxDigitWidthPx.isFinite()) { "maxDigitWidthPx must be a positive number" }
             val pkg = OoxmlPackage.open(file, limits)
             try {
-                return readingOoxml { XlsxWorkbook(pkg) }
+                return readingOoxml { XlsxWorkbook(pkg, maxDigitWidthPx, measureWrapped) }
             } catch (e: Throwable) {
                 runCatching { pkg.close() }
                 throw e
@@ -231,6 +458,26 @@ internal class XlsxWorkbook private constructor(private val pkg: OoxmlPackage) :
         private fun isTrue(value: String?) = value == "1" || value == "true"
 
         private const val SHEET_HEAP_SHARE = 0.4
+        private const val TEXT_FORMAT_ID = 49
+        private const val MAX_LINK_CELLS = 50_000
+        private const val MIN_RIGHT_TO_LEFT_COLUMNS = 26
+        private const val MAX_COLUMN_LETTERS = 3
+        private const val MAX_ROW_DIGITS = 7
+        private const val PT_PER_PX = 0.75f
+
+        /** Excel's defaults: rows of 15 pt, and columns of 8 characters with 5 pixels of padding. */
+        private const val DEFAULT_ROW_HEIGHT_PT = 15f
+        private const val DEFAULT_BASE_COLUMN_WIDTH = 8f
+        private const val COLUMN_PADDING_PX = 5f
+
+        /** The most characters of one cell that are laid out to fit its row, and the least that one layout costs. */
+        private const val MAX_FIT_CELL_CHARS = 8_192
+        private const val MIN_FIT_CHARS = 16
+        private const val DEFAULT_WIDTH_STEP_PX = 8f
+        private val CELL_REFERENCE = Regex("\\$?[A-Za-z]{1,3}\\$?\\d{1,7}(:\\$?[A-Za-z]{1,3}\\$?\\d{1,7})?")
+
+        /** The widest digit of Calibri 11, the default font of Excel, in pixels of 96 dpi. */
+        private const val DEFAULT_MAX_DIGIT_WIDTH_PX = 7f
         private const val BLACK = 0xFF000000.toInt()
         private const val ALPHA_MASK = 0xFF000000.toInt()
         private const val RGB_MASK = 0xFFFFFF
