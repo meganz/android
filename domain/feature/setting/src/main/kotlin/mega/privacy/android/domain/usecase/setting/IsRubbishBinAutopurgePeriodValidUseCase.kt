@@ -15,7 +15,7 @@ class IsRubbishBinAutopurgePeriodValidUseCase @Inject constructor(
     operator fun invoke(days: Int): Boolean {
         val accountType = getAccountTypeUseCase()
         return when {
-            accountType.isPaid -> days > RB_SCHEDULER_MINIMUM_PERIOD
+            accountType.isPaid -> days in (RB_SCHEDULER_MINIMUM_PERIOD + 1)..RB_SCHEDULER_PAID_MAXIMUM_PERIOD
             else -> days in (RB_SCHEDULER_MINIMUM_PERIOD + 1)..<RB_SCHEDULER_MAXIMUM_PERIOD
         }
     }
@@ -23,5 +23,6 @@ class IsRubbishBinAutopurgePeriodValidUseCase @Inject constructor(
     companion object {
         private const val RB_SCHEDULER_MINIMUM_PERIOD = 6
         private const val RB_SCHEDULER_MAXIMUM_PERIOD = 31
+        private const val RB_SCHEDULER_PAID_MAXIMUM_PERIOD = 3650
     }
 }

@@ -27,6 +27,18 @@ class IsRubbishBinAutopurgePeriodValidUseCaseTest {
     }
 
     @Test
+    fun `test that invoke returns true when account is paid and days are the 10 year maximum`() {
+        whenever(getAccountTypeUseCase()).thenReturn(AccountType.PRO_I)
+        Truth.assertThat(underTest(3650)).isTrue()
+    }
+
+    @Test
+    fun `test that invoke returns false when account is paid and days are above the 10 year maximum`() {
+        whenever(getAccountTypeUseCase()).thenReturn(AccountType.PRO_I)
+        Truth.assertThat(underTest(3651)).isFalse()
+    }
+
+    @Test
     fun `test that when account is free and days are within valid range returns true`() {
         whenever(getAccountTypeUseCase()).thenReturn(AccountType.FREE)
         Truth.assertThat(underTest(7)).isTrue()
