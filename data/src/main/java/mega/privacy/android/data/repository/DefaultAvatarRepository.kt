@@ -28,6 +28,7 @@ import mega.privacy.android.data.listener.OptionalMegaRequestListenerInterface
 import mega.privacy.android.data.model.GlobalUpdate
 import mega.privacy.android.data.wrapper.AvatarWrapper
 import mega.privacy.android.data.wrapper.BitmapFactoryWrapper
+import mega.privacy.android.domain.exception.MegaException
 import mega.privacy.android.domain.qualifier.ApplicationScope
 import mega.privacy.android.domain.qualifier.IoDispatcher
 import mega.privacy.android.domain.repository.AvatarRepository
@@ -74,7 +75,15 @@ internal class DefaultAvatarRepository @Inject constructor(
             }
             .map { user ->
                 deleteAvatarFile(user)
-                myAvatarFile.emit(loadAvatarFile(user))
+                try {
+                    myAvatarFile.emit(loadAvatarFile(user))
+                } catch (e: MegaException) {
+                    if (e.errorCode == MegaError.API_ENOENT) {
+                        myAvatarFile.emit(null)
+                    } else {
+                        Timber.w(e, "Failed to reload my avatar")
+                    }
+                }
             }
             .catch { Timber.e(it) }
             .flowOn(ioDispatcher)

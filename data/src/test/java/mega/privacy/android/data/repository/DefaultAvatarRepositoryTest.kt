@@ -127,6 +127,73 @@ internal class DefaultAvatarRepositoryTest {
         }
 
     @Test
+    fun `test that monitorMyAvatarFile emits null when the avatar was removed on another client`() =
+        runTest {
+            testScheduler.advanceUntilIdle()
+            val file = mock<File> { on { absolutePath }.thenReturn("path/to/avatar.jpg") }
+            whenever(cacheGateway.buildAvatarFile(any())).thenReturn(file)
+            whenever(megaApiGateway.myUser).thenReturn(currentUser)
+            stubGetUserAvatarResults(MegaError.API_ENOENT)
+
+            underTest.monitorMyAvatarFile().test {
+                sharedFlow.emit(GlobalUpdate.OnUsersUpdate(users = arrayListOf(currentUser)))
+                assertThat(awaitItem()).isNull()
+            }
+        }
+
+    @Test
+    fun `test that monitorMyAvatarFile keeps emitting after getUserAvatar fails`() =
+        runTest {
+            testScheduler.advanceUntilIdle()
+            val file = mock<File> {
+                on { exists() }.thenReturn(true)
+                on { absolutePath }.thenReturn("path/to/avatar.jpg")
+            }
+            whenever(cacheGateway.buildAvatarFile(any())).thenReturn(file)
+            whenever(megaApiGateway.myUser).thenReturn(currentUser)
+            stubGetUserAvatarResults(MegaError.API_ENOENT, MegaError.API_OK)
+
+            underTest.monitorMyAvatarFile().test {
+                sharedFlow.emit(GlobalUpdate.OnUsersUpdate(users = arrayListOf(currentUser)))
+                assertThat(awaitItem()).isNull()
+                sharedFlow.emit(GlobalUpdate.OnUsersUpdate(users = arrayListOf(currentUser)))
+                assertThat(awaitItem()).isEqualTo(file)
+            }
+        }
+
+    @Test
+    fun `test that monitorMyAvatarFile does not emit when getUserAvatar fails with another error`() =
+        runTest {
+            testScheduler.advanceUntilIdle()
+            val file = mock<File> {
+                on { exists() }.thenReturn(true)
+                on { absolutePath }.thenReturn("path/to/avatar.jpg")
+            }
+            whenever(cacheGateway.buildAvatarFile(any())).thenReturn(file)
+            whenever(megaApiGateway.myUser).thenReturn(currentUser)
+            stubGetUserAvatarResults(MegaError.API_EAGAIN, MegaError.API_OK)
+
+            underTest.monitorMyAvatarFile().test {
+                sharedFlow.emit(GlobalUpdate.OnUsersUpdate(users = arrayListOf(currentUser)))
+                sharedFlow.emit(GlobalUpdate.OnUsersUpdate(users = arrayListOf(currentUser)))
+                assertThat(awaitItem()).isEqualTo(file)
+            }
+        }
+
+    private fun stubGetUserAvatarResults(vararg errorCodes: Int) {
+        val errors = errorCodes.map { code -> mock<MegaError> { on { errorCode }.thenReturn(code) } }
+        var call = 0
+        whenever(megaApiGateway.getUserAvatar(any(), any(), any())).thenAnswer {
+            val error = errors[minOf(call++, errors.lastIndex)]
+            ((it.arguments[2]) as OptionalMegaRequestListenerInterface).onRequestFinish(
+                mock(),
+                mock(),
+                error,
+            )
+        }
+    }
+
+    @Test
     fun `when globalUpdates emit OnUsersUpdate with another user then monitorMyAvatarFile not emit`() =
         runTest {
             whenever(megaApiGateway.myUser).thenReturn(currentUser)

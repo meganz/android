@@ -58,7 +58,9 @@ class MyAccountWidgetViewModel @Inject constructor(
             monitorMyAvatarFile()
                 .onStart {
                     emit(getMyAvatarFileUseCase(isForceRefresh = false))
-                    emit(getMyAvatarFileUseCase(isForceRefresh = true))
+                    runCatching { getMyAvatarFileUseCase(isForceRefresh = true) }
+                        .onSuccess { emit(it) }
+                        .onFailure { Timber.w(it, "Error refreshing avatar file") }
                 }
                 .catch { Timber.e(it, "Error loading avatar data") }
         ) { accountDetail, storageState, _, avatarFile ->

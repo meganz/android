@@ -7,6 +7,7 @@ import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runTest
 import mega.privacy.android.core.test.extension.CoroutineMainDispatcherExtension
 import mega.privacy.android.domain.entity.AccountType
@@ -36,6 +37,7 @@ import org.junit.jupiter.params.ParameterizedTest
 import org.junit.jupiter.params.provider.Arguments
 import org.junit.jupiter.params.provider.MethodSource
 import org.mockito.kotlin.any
+import org.mockito.kotlin.eq
 import org.mockito.kotlin.mock
 import org.mockito.kotlin.reset
 import org.mockito.kotlin.verify
@@ -339,6 +341,29 @@ class MyAccountWidgetViewModelTest {
             awaitItem()
             verify(getMyAvatarFileUseCase).invoke(isForceRefresh = false)
             verify(getMyAvatarFileUseCase).invoke(isForceRefresh = true)
+        }
+    }
+
+    @Test
+    fun `test that avatar updates are received when the remote avatar refresh fails`() = runTest {
+        val newAvatar = File("/path/to/new_avatar.jpg")
+        val updatedContent = TextAvatarContent(
+            avatarText = "N",
+            backgroundColor = 0,
+            showBorder = false,
+            textSize = 18.sp,
+        )
+        stubDefaultDependencies(avatarFileFlow = flowOf(newAvatar))
+        whenever(getMyAvatarFileUseCase(isForceRefresh = true))
+            .thenThrow(RuntimeException("Avatar not found"))
+        whenever(avatarContentMapper(any(), eq(newAvatar), any(), any(), any()))
+            .thenReturn(updatedContent)
+
+        initUnderTest()
+
+        underTest.uiState.test {
+            advanceUntilIdle()
+            assertThat(expectMostRecentItem().avatarContent).isEqualTo(updatedContent)
         }
     }
 
