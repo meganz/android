@@ -627,7 +627,7 @@ private fun LogoutButton(
             .fillMaxWidth()
             .padding(vertical = 16.dp)
             .testTag(LOGOUT_BUTTON),
-        text = "Log out",
+        text = stringResource(sharedR.string.action_logout),
         onClick = onLogoutClicked,
         isLoading = isLoggingOut
     )

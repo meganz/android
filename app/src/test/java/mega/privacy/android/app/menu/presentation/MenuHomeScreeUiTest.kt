@@ -64,6 +64,7 @@ import org.mockito.kotlin.any
 import org.mockito.kotlin.mock
 import org.mockito.kotlin.never
 import org.mockito.kotlin.verify
+import org.robolectric.annotation.Config
 
 @RunWith(AndroidJUnit4::class)
 class MenuHomeScreeUiTest {
@@ -409,6 +410,16 @@ class MenuHomeScreeUiTest {
         composeRule.onNodeWithTag(MY_ACCOUNT_ITEM).assertIsDisplayed()
         composeRule.onNodeWithTag(PRIVACY_SUITE_HEADER).performScrollTo().assertIsDisplayed()
         composeRule.onNodeWithTag(LOGOUT_BUTTON).performScrollTo().assertIsDisplayed()
+    }
+
+    @Test
+    @Config(qualifiers = "es")
+    fun `test that the logout button shows the translated text when the app language is not English`() {
+        setupRule(uiState = shortMenuUiState(isSwitchAccountEnabled = false))
+
+        composeRule.onNodeWithTag(LOGOUT_BUTTON)
+            .performScrollTo()
+            .assertTextEquals(composeRule.activity.getString(sharedR.string.action_logout))
     }
 
     @Test
