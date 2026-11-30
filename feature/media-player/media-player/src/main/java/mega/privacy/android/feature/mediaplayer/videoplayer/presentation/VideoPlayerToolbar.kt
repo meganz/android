@@ -32,18 +32,21 @@ import mega.privacy.android.icon.pack.IconPack
  * The row of buttons under the scrub bar, laid out as the live player has it: playback speed,
  * shuffle, repeat, rotate, full screen and more options, in equal columns across the full width.
  *
- * Only shuffle and more options do anything so far. The rest are drawn so the strip is laid out
- * once, and each is wired up with the feature it belongs to.
+ * Only shuffle, full screen and more options do anything so far. The rest are drawn so the strip
+ * is laid out once, and each is wired up with the feature it belongs to.
  *
  * @param isShuffleEnabled Whether the queue plays in shuffle order, which tints the button.
  * @param canShuffle Whether the queue is long enough to shuffle. When it is not, the button is
  * greyed out and does nothing, as in the live player.
+ * @param isFullScreen Whether the picture fills the screen, which selects the button's icon.
  */
 @Composable
 internal fun VideoPlayerToolbar(
     isShuffleEnabled: Boolean,
     canShuffle: Boolean,
+    isFullScreen: Boolean,
     onShuffleClick: () -> Unit,
+    onFullScreenClick: () -> Unit,
     onMoreOptionsClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -82,9 +85,15 @@ internal fun VideoPlayerToolbar(
             testTag = VIDEO_PLAYER_ROTATE_TEST_TAG,
         )
         ToolbarIcon(
-            icon = IconPack.Medium.Thin.Outline.Maximize02,
+            icon = if (isFullScreen) {
+                IconPack.Medium.Thin.Outline.Minimize02
+            } else {
+                IconPack.Medium.Thin.Outline.Maximize02
+            },
             contentDescription = "Full screen",
             testTag = VIDEO_PLAYER_FULL_SCREEN_TEST_TAG,
+            modifier = Modifier.semantics { selected = isFullScreen },
+            onClick = onFullScreenClick,
         )
         ToolbarIcon(
             icon = IconPack.Medium.Thin.Outline.MoreHorizontalCircle,

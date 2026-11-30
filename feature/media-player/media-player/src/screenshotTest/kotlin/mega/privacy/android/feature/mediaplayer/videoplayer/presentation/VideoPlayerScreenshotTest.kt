@@ -45,6 +45,7 @@ class VideoPlayerScreenshotTest {
                 onBackClick = {},
                 onMoreActionsClick = {},
                 onShuffleClick = {},
+                onFullScreenClick = {},
                 onMoreOptionsClick = {},
                 onMoreOptionsDismiss = {},
                 onPlayQueueClick = {},
@@ -78,6 +79,7 @@ class VideoPlayerScreenshotTest {
                 onBackClick = {},
                 onMoreActionsClick = {},
                 onShuffleClick = {},
+                onFullScreenClick = {},
                 onMoreOptionsClick = {},
                 onMoreOptionsDismiss = {},
                 onPlayQueueClick = {},
@@ -111,6 +113,7 @@ class VideoPlayerScreenshotTest {
                 onBackClick = {},
                 onMoreActionsClick = {},
                 onShuffleClick = {},
+                onFullScreenClick = {},
                 onMoreOptionsClick = {},
                 onMoreOptionsDismiss = {},
                 onPlayQueueClick = {},
@@ -155,6 +158,7 @@ class VideoPlayerScreenshotTest {
                 onBackClick = {},
                 onMoreActionsClick = {},
                 onShuffleClick = {},
+                onFullScreenClick = {},
                 onMoreOptionsClick = {},
                 onMoreOptionsDismiss = {},
                 onPlayQueueClick = {},
@@ -192,6 +196,7 @@ class VideoPlayerScreenshotTest {
                 onBackClick = {},
                 onMoreActionsClick = {},
                 onShuffleClick = {},
+                onFullScreenClick = {},
                 onMoreOptionsClick = {},
                 onMoreOptionsDismiss = {},
                 onPlayQueueClick = {},
@@ -234,6 +239,7 @@ class VideoPlayerScreenshotTest {
                 onBackClick = {},
                 onMoreActionsClick = {},
                 onShuffleClick = {},
+                onFullScreenClick = {},
                 onMoreOptionsClick = {},
                 onMoreOptionsDismiss = {},
                 onPlayQueueClick = {},
@@ -252,6 +258,41 @@ class VideoPlayerScreenshotTest {
      * The more options rows. Rendered without the sheet, which draws in a window of its own that
      * the screenshot engine cannot reach.
      */
+    @PreviewTest
+    @CombinedThemePreviews
+    @Composable
+    fun VideoPlayerFullScreen() {
+        AndroidThemeForPreviews {
+            VideoPlayerScreen(
+                uiState = videoState(isLoading = false, playWhenReady = true)
+                    .copy(isFullScreen = true, isZoomChipShown = true),
+                onSurfaceReady = {},
+                onSurfaceReleased = {},
+                onPlayPauseClick = {},
+                onSeekTo = {},
+                onPreviousClick = {},
+                onRewindClick = {},
+                onFastForwardClick = {},
+                onNextClick = {},
+                onPlayerTap = {},
+                onBackClick = {},
+                onMoreActionsClick = {},
+                onShuffleClick = {},
+                onFullScreenClick = {},
+                onMoreOptionsClick = {},
+                onMoreOptionsDismiss = {},
+                onPlayQueueClick = {},
+                onQueueBackClick = {},
+                onQueueSelectClick = {},
+                onQueueRemoveClick = {},
+                onQueueItemMove = { _, _ -> },
+                onQueueSearchModeChange = {},
+                onQueueSearchQueryChange = {},
+                onQueueItemClick = {},
+            )
+        }
+    }
+
     @PreviewTest
     @CombinedThemePreviews
     @Composable
@@ -296,6 +337,7 @@ class VideoPlayerScreenshotTest {
                 onBackClick = {},
                 onMoreActionsClick = {},
                 onShuffleClick = {},
+                onFullScreenClick = {},
                 onMoreOptionsClick = {},
                 onMoreOptionsDismiss = {},
                 onPlayQueueClick = {},
@@ -344,6 +386,7 @@ class VideoPlayerScreenshotTest {
                 onBackClick = {},
                 onMoreActionsClick = {},
                 onShuffleClick = {},
+                onFullScreenClick = {},
                 onMoreOptionsClick = {},
                 onMoreOptionsDismiss = {},
                 onPlayQueueClick = {},
@@ -394,6 +437,7 @@ class VideoPlayerScreenshotTest {
                 onBackClick = {},
                 onMoreActionsClick = {},
                 onShuffleClick = {},
+                onFullScreenClick = {},
                 onMoreOptionsClick = {},
                 onMoreOptionsDismiss = {},
                 onPlayQueueClick = {},
@@ -442,6 +486,7 @@ class VideoPlayerScreenshotTest {
                 onBackClick = {},
                 onMoreActionsClick = {},
                 onShuffleClick = {},
+                onFullScreenClick = {},
                 onMoreOptionsClick = {},
                 onMoreOptionsDismiss = {},
                 onPlayQueueClick = {},
@@ -485,6 +530,8 @@ private fun videoState(
     canFastForward = transportEnabled,
     isShuffleEnabled = false,
     canShuffle = false,
+    isFullScreen = false,
+    isZoomChipShown = false,
     queueItems = emptyList(),
     currentQueueIndex = 0,
     queueTitle = null,

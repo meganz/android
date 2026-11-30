@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.size
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.test.assertIsNotSelected
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.hasSetTextAction
@@ -67,6 +68,8 @@ class VideoPlayerScreenTest {
         canFastForward: Boolean = true,
         isShuffleEnabled: Boolean = false,
         canShuffle: Boolean = true,
+        isFullScreen: Boolean = false,
+        isZoomChipShown: Boolean = false,
         isMoreOptionsShown: Boolean = false,
         queueItems: List<VideoQueueItem> = emptyList(),
         currentQueueIndex: Int = 0,
@@ -95,6 +98,8 @@ class VideoPlayerScreenTest {
         canFastForward = canFastForward,
         isShuffleEnabled = isShuffleEnabled,
         canShuffle = canShuffle,
+        isFullScreen = isFullScreen,
+        isZoomChipShown = isZoomChipShown,
         queueItems = queueItems,
         currentQueueIndex = currentQueueIndex,
         queueTitle = queueTitle,
@@ -130,6 +135,7 @@ class VideoPlayerScreenTest {
         onBackClick: () -> Unit = {},
         onMoreActionsClick: () -> Unit = {},
         onShuffleClick: () -> Unit = {},
+        onFullScreenClick: () -> Unit = {},
         onMoreOptionsClick: () -> Unit = {},
         onMoreOptionsDismiss: () -> Unit = {},
         onPlayQueueClick: () -> Unit = {},
@@ -160,6 +166,7 @@ class VideoPlayerScreenTest {
                     onBackClick = onBackClick,
                     onMoreActionsClick = onMoreActionsClick,
                     onShuffleClick = onShuffleClick,
+                    onFullScreenClick = onFullScreenClick,
                     onMoreOptionsClick = onMoreOptionsClick,
                     onMoreOptionsDismiss = onMoreOptionsDismiss,
                     onPlayQueueClick = onPlayQueueClick,
@@ -609,7 +616,6 @@ class VideoPlayerScreenTest {
             VIDEO_PLAYER_SPEED_TEST_TAG,
             VIDEO_PLAYER_REPEAT_TEST_TAG,
             VIDEO_PLAYER_ROTATE_TEST_TAG,
-            VIDEO_PLAYER_FULL_SCREEN_TEST_TAG,
         ).forEach { composeTestRule.onNodeWithTag(it).performClick() }
 
         // The picture hides the controls on any tap that reaches it.
@@ -626,6 +632,48 @@ class VideoPlayerScreenTest {
             .performClick()
 
         assertThat(clicks).isEqualTo(1)
+    }
+
+    @Test
+    fun `test that the full screen button asks to switch full screen`() {
+        var clicks = 0
+        setScreen(data(isFullScreen = true), onFullScreenClick = { clicks++ })
+
+        composeTestRule.onNodeWithTag(VIDEO_PLAYER_FULL_SCREEN_TEST_TAG)
+            .assertIsSelected()
+            .performClick()
+
+        assertThat(clicks).isEqualTo(1)
+    }
+
+    @Test
+    fun `test that the full screen button is not selected outside full screen`() {
+        setScreen(data(isFullScreen = false))
+
+        composeTestRule.onNodeWithTag(VIDEO_PLAYER_FULL_SCREEN_TEST_TAG).assertIsNotSelected()
+    }
+
+    @Test
+    fun `test that the zoom chip names fill screen in full screen`() {
+        setScreen(data(isFullScreen = true, isZoomChipShown = true))
+
+        composeTestRule.onNodeWithText(sharedR.string.video_player_zoom_fill_screen)
+            .assertIsDisplayed()
+    }
+
+    @Test
+    fun `test that the zoom chip names fit to screen outside full screen`() {
+        setScreen(data(isFullScreen = false, isZoomChipShown = true))
+
+        composeTestRule.onNodeWithText(sharedR.string.video_player_zoom_fit_to_screen)
+            .assertIsDisplayed()
+    }
+
+    @Test
+    fun `test that no zoom chip is shown when it is not asked for`() {
+        setScreen(data(isFullScreen = true, isZoomChipShown = false))
+
+        composeTestRule.onNodeWithTag(VIDEO_PLAYER_ZOOM_CHIP_TEST_TAG).assertDoesNotExist()
     }
 
     @Test

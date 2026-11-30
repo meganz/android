@@ -108,6 +108,7 @@ internal fun VideoPlayerRoute(
         // laid out so the bar matches the one that will ship, and does nothing until they are.
         onMoreActionsClick = {},
         onShuffleClick = viewModel::onShuffleClick,
+        onFullScreenClick = viewModel::onFullScreenClick,
         onMoreOptionsClick = viewModel::onMoreOptionsClick,
         onMoreOptionsDismiss = viewModel::onMoreOptionsDismissed,
         onPlayQueueClick = viewModel::onPlayQueueClick,

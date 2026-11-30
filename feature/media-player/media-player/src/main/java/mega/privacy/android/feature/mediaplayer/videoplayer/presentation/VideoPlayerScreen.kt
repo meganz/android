@@ -1,5 +1,6 @@
 package mega.privacy.android.feature.mediaplayer.videoplayer.presentation
 
+import android.content.res.Configuration
 import android.view.TextureView
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
@@ -32,6 +33,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -42,6 +44,8 @@ import mega.android.core.ui.preview.CombinedThemePreviews
 import mega.android.core.ui.theme.AndroidTheme
 import mega.android.core.ui.theme.AndroidThemeForPreviews
 import mega.privacy.android.feature.mediaplayer.components.MediaPlayerLoadingIndicator
+import mega.privacy.android.feature.mediaplayer.components.VideoPlayerOverlayChip
+import mega.privacy.android.feature.mediaplayer.components.VideoPlayerOverlayChipState
 import mega.privacy.android.feature.mediaplayer.components.VideoPlayerSeekBar
 import mega.privacy.android.feature.mediaplayer.data.model.VideoQueueItem
 import mega.privacy.android.feature.mediaplayer.videoplayer.presentation.model.LARGEST_QUEUE_WITHOUT_PLAYLIST_ROW
@@ -77,6 +81,7 @@ internal fun VideoPlayerScreen(
     onBackClick: () -> Unit,
     onMoreActionsClick: () -> Unit,
     onShuffleClick: () -> Unit,
+    onFullScreenClick: () -> Unit,
     onMoreOptionsClick: () -> Unit,
     onMoreOptionsDismiss: () -> Unit,
     onPlayQueueClick: () -> Unit,
@@ -110,6 +115,7 @@ internal fun VideoPlayerScreen(
             onBackClick = onBackClick,
             onMoreActionsClick = onMoreActionsClick,
             onShuffleClick = onShuffleClick,
+            onFullScreenClick = onFullScreenClick,
             onMoreOptionsClick = onMoreOptionsClick,
             onMoreOptionsDismiss = onMoreOptionsDismiss,
             onPlayQueueClick = onPlayQueueClick,
@@ -141,6 +147,7 @@ private fun VideoPlayerContent(
     onBackClick: () -> Unit,
     onMoreActionsClick: () -> Unit,
     onShuffleClick: () -> Unit,
+    onFullScreenClick: () -> Unit,
     onMoreOptionsClick: () -> Unit,
     onMoreOptionsDismiss: () -> Unit,
     onPlayQueueClick: () -> Unit,
@@ -197,6 +204,7 @@ private fun VideoPlayerContent(
             VideoSurface(
                 videoWidth = uiState.videoWidth,
                 videoHeight = uiState.videoHeight,
+                isFullScreen = uiState.isFullScreen,
                 onSurfaceReady = onSurfaceReady,
                 onSurfaceReleased = onSurfaceReleased,
             )
@@ -250,11 +258,37 @@ private fun VideoPlayerContent(
                         VideoPlayerToolbar(
                             isShuffleEnabled = uiState.isShuffleEnabled,
                             canShuffle = uiState.canShuffle,
+                            isFullScreen = uiState.isFullScreen,
                             onShuffleClick = onShuffleClick,
+                            onFullScreenClick = onFullScreenClick,
                             onMoreOptionsClick = onMoreOptionsClick,
                             modifier = Modifier.padding(top = TOOLBAR_TOP_MARGIN),
                         )
                     }
+                }
+            }
+            if (uiState.isZoomChipShown) {
+                val isLandscape =
+                    LocalConfiguration.current.orientation == Configuration.ORIENTATION_LANDSCAPE
+                Box(
+                    modifier = Modifier
+                        .align(Alignment.BottomCenter)
+                        .padding(
+                            bottom = if (isLandscape) {
+                                ZOOM_CHIP_BOTTOM_MARGIN_LANDSCAPE
+                            } else {
+                                ZOOM_CHIP_BOTTOM_MARGIN_PORTRAIT
+                            }
+                        )
+                        .testTag(VIDEO_PLAYER_ZOOM_CHIP_TEST_TAG),
+                ) {
+                    VideoPlayerOverlayChip(
+                        state = if (uiState.isFullScreen) {
+                            VideoPlayerOverlayChipState.Zoom.FillScreen
+                        } else {
+                            VideoPlayerOverlayChipState.Zoom.FitToScreen
+                        }
+                    )
                 }
             }
             // Declared after the controls so it paints over their scrim. The scrim fills the
@@ -358,6 +392,8 @@ private fun VideoPlayerScreenExternalFilePreview() {
                 canFastForward = true,
                 isShuffleEnabled = false,
                 canShuffle = false,
+                isFullScreen = false,
+                isZoomChipShown = false,
                 queueItems = emptyList(),
                 currentQueueIndex = 0,
                 queueTitle = null,
@@ -379,6 +415,7 @@ private fun VideoPlayerScreenExternalFilePreview() {
             onBackClick = {},
             onMoreActionsClick = {},
             onShuffleClick = {},
+            onFullScreenClick = {},
             onMoreOptionsClick = {},
             onMoreOptionsDismiss = {},
             onPlayQueueClick = {},
@@ -395,6 +432,10 @@ private fun VideoPlayerScreenExternalFilePreview() {
 }
 
 private val LOADING_INDICATOR_SIZE = 48.dp
+
+/** Where the live player places the zoom chip above the bottom of the picture. */
+private val ZOOM_CHIP_BOTTOM_MARGIN_PORTRAIT = 145.dp
+private val ZOOM_CHIP_BOTTOM_MARGIN_LANDSCAPE = 110.dp
 
 /** What the live layout leaves between the scrub bar and the row of buttons under it. */
 private val TOOLBAR_TOP_MARGIN = 4.dp
@@ -414,6 +455,9 @@ private const val CONTROLS_FADE_DURATION_MS = 300
  * theme is, and the controls above it are white either way.
  */
 private val CONTROLS_SCRIM_COLOR = Color.Black.copy(alpha = 0.5f)
+
+/** The chip that names the zoom mode after the full screen button is pressed. */
+const val VIDEO_PLAYER_ZOOM_CHIP_TEST_TAG = "video_player:zoom_chip"
 
 /** The spinner shown while the launch is still being resolved. */
 const val VIDEO_PLAYER_LOADING_TEST_TAG = "video_player:loading"

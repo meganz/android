@@ -8,6 +8,7 @@ import dagger.assisted.Assisted
 import dagger.assisted.AssistedFactory
 import dagger.assisted.AssistedInject
 import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
@@ -41,7 +42,9 @@ import mega.privacy.android.feature.mediaplayer.videoplayer.presentation.model.V
 import mega.privacy.android.feature.mediaplayer.videoplayer.presentation.model.VideoPlayerLaunchSourceType
 import mega.privacy.android.feature.mediaplayer.videoplayer.presentation.model.VideoPlayerUiState
 import mega.privacy.android.feature.mediaplayer.videoplayer.presentation.model.VideoQueueTitle
+import mega.privacy.mobile.analytics.event.VideoPlayerFullScreenPressedEvent
 import mega.privacy.mobile.analytics.event.VideoPlayerOpenedWithShuffleOnEvent
+import mega.privacy.mobile.analytics.event.VideoPlayerOriginalPressedEvent
 import mega.privacy.mobile.analytics.event.VideoPlayerShuffleDisabledEvent
 import mega.privacy.mobile.analytics.event.VideoPlayerShuffleEnabledEvent
 import nz.mega.sdk.MegaApiJava.INVALID_HANDLE
@@ -121,6 +124,12 @@ internal class VideoPlayerViewModel @AssistedInject constructor(
     /** Whether the more options sheet is open. */
     private val moreOptionsShown = MutableStateFlow(false)
 
+    /** Whether the picture is zoomed to fill the screen. Kept for the whole launch. */
+    private val fullScreen = MutableStateFlow(false)
+
+    private val zoomChipShown = MutableStateFlow(false)
+    private var zoomChipJob: Job? = null
+
     /** Whether the play queue covers the player. */
     private val queueShown = MutableStateFlow(false)
 
@@ -147,9 +156,16 @@ internal class VideoPlayerViewModel @AssistedInject constructor(
                 controlsVisible,
                 moreOptionsShown,
                 queueShown,
-                combine(queueTitle, queueSelection, queueSearch, ::Triple),
-            ) { player, areControlsVisible, isMoreOptionsShown, isQueueShown, queue ->
-                val (title, selection, search) = queue
+                combine(
+                    queueTitle,
+                    queueSelection,
+                    queueSearch,
+                    fullScreen,
+                    zoomChipShown,
+                    ::QueueAndZoom,
+                ),
+            ) { player, areControlsVisible, isMoreOptionsShown, isQueueShown, extra ->
+                val (title, selection, search, isFullScreen, isZoomChipShown) = extra
                 val name = player.currentMediaName ?: resolved.currentPlayingItemName
                 resolved.copy(
                     areControlsVisible = areControlsVisible,
@@ -175,6 +191,8 @@ internal class VideoPlayerViewModel @AssistedInject constructor(
                     canFastForward = player.canFastForward,
                     isShuffleEnabled = player.isShuffleEnabled,
                     canShuffle = player.queueItems.size > LARGEST_QUEUE_WITHOUT_PLAYLIST_ROW,
+                    isFullScreen = isFullScreen,
+                    isZoomChipShown = isZoomChipShown,
                     queueItems = player.queueItems,
                     currentQueueIndex = player.currentQueueIndex,
                     queueTitle = title,
@@ -325,6 +343,28 @@ internal class VideoPlayerViewModel @AssistedInject constructor(
         Analytics.tracker.trackEvent(
             if (enable) VideoPlayerShuffleEnabledEvent else VideoPlayerShuffleDisabledEvent
         )
+        restartAutoHideIfRunning()
+    }
+
+    /**
+     * Zooms the picture to fill the screen, or back to the whole picture, and names the new mode
+     * in a chip for [ZOOM_CHIP_HIDE_DELAY], as the live player does.
+     */
+    fun onFullScreenClick() = withResolvedLaunch {
+        val enterFullScreen = fullScreen.updateAndGet { !it }
+        Analytics.tracker.trackEvent(
+            if (enterFullScreen) {
+                VideoPlayerFullScreenPressedEvent
+            } else {
+                VideoPlayerOriginalPressedEvent
+            }
+        )
+        zoomChipJob?.cancel()
+        zoomChipShown.value = true
+        zoomChipJob = viewModelScope.launch {
+            delay(ZOOM_CHIP_HIDE_DELAY)
+            zoomChipShown.value = false
+        }
         restartAutoHideIfRunning()
     }
 
@@ -491,6 +531,8 @@ internal class VideoPlayerViewModel @AssistedInject constructor(
                 canFastForward = false,
                 isShuffleEnabled = false,
                 canShuffle = false,
+                isFullScreen = false,
+                isZoomChipShown = false,
                 queueItems = emptyList(),
                 currentQueueIndex = 0,
                 queueTitle = null,
@@ -700,5 +742,17 @@ internal class VideoPlayerViewModel @AssistedInject constructor(
          */
         @VisibleForTesting
         val CONTROLS_AUTO_HIDE_DELAY = 3.seconds
+
+        /** How long the zoom chip stays on screen, matching the live player. */
+        @VisibleForTesting
+        val ZOOM_CHIP_HIDE_DELAY = 800.milliseconds
     }
 }
+
+private data class QueueAndZoom(
+    val title: VideoQueueTitle?,
+    val selection: Set<Long>?,
+    val search: String?,
+    val isFullScreen: Boolean,
+    val isZoomChipShown: Boolean,
+)

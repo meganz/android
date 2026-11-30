@@ -32,7 +32,9 @@ import mega.privacy.android.feature.mediaplayer.videoplayer.presentation.model.V
 import mega.privacy.android.feature.mediaplayer.videoplayer.presentation.model.VideoPlayerUiState
 import mega.privacy.android.feature.mediaplayer.videoplayer.presentation.model.VideoQueueTitle
 import mega.privacy.mobile.analytics.core.event.identifier.EventIdentifier
+import mega.privacy.mobile.analytics.event.VideoPlayerFullScreenPressedEvent
 import mega.privacy.mobile.analytics.event.VideoPlayerOpenedWithShuffleOnEvent
+import mega.privacy.mobile.analytics.event.VideoPlayerOriginalPressedEvent
 import mega.privacy.mobile.analytics.event.VideoPlayerShuffleDisabledEvent
 import mega.privacy.mobile.analytics.event.VideoPlayerShuffleEnabledEvent
 import nz.mega.sdk.MegaApiJava.INVALID_HANDLE
@@ -2119,6 +2121,112 @@ internal class VideoPlayerViewModelTest {
     }
 
     @Test
+    fun `test that onFullScreenClick switches between full screen and the whole picture`() =
+        runTest {
+            whenever(launchSourceHolder.peek(LAUNCH_ID)).thenReturn(launchSource())
+            initViewModel()
+
+            underTest.uiState.test {
+                assertThat(awaitUntilData { true }.isFullScreen).isFalse()
+                underTest.onFullScreenClick()
+                assertThat(awaitUntilData { it.isFullScreen }).isNotNull()
+                underTest.onFullScreenClick()
+                assertThat(awaitUntilData { !it.isFullScreen }).isNotNull()
+                cancelAndIgnoreRemainingEvents()
+            }
+        }
+
+    @Test
+    fun `test that onFullScreenClick shows the zoom chip for the delay`() = runTest {
+        whenever(launchSourceHolder.peek(LAUNCH_ID)).thenReturn(launchSource())
+        initViewModel()
+
+        underTest.uiState.test {
+            assertThat(awaitUntilData { true }.isZoomChipShown).isFalse()
+            underTest.onFullScreenClick()
+            assertThat(awaitUntilData { it.isZoomChipShown }).isNotNull()
+            advanceTimeBy(ZOOM_CHIP_HIDE_DELAY_MS - 1)
+            expectNoEvents()
+            advanceTimeBy(2)
+            assertThat(awaitUntilData { !it.isZoomChipShown }).isNotNull()
+            cancelAndIgnoreRemainingEvents()
+        }
+    }
+
+    @Test
+    fun `test that onFullScreenClick gives the zoom chip the full delay again on a second tap`() =
+        runTest {
+            whenever(launchSourceHolder.peek(LAUNCH_ID)).thenReturn(launchSource())
+            initViewModel()
+
+            underTest.uiState.test {
+                awaitUntilData { true }
+                underTest.onFullScreenClick()
+                awaitUntilData { it.isZoomChipShown && it.isFullScreen }
+                advanceTimeBy(ZOOM_CHIP_HIDE_DELAY_MS / 2)
+                underTest.onFullScreenClick()
+                awaitUntilData { !it.isFullScreen }
+                advanceTimeBy(ZOOM_CHIP_HIDE_DELAY_MS - 1)
+                expectNoEvents()
+                advanceTimeBy(2)
+                assertThat(awaitUntilData { !it.isZoomChipShown }).isNotNull()
+                cancelAndIgnoreRemainingEvents()
+            }
+        }
+
+    @Test
+    fun `test that onFullScreenClick gives the controls the full delay again`() = runTest {
+        whenever(launchSourceHolder.peek(LAUNCH_ID)).thenReturn(launchSource())
+        initViewModel()
+
+        underTest.uiState.test {
+            playerState.value = VideoControllerState(playWhenReady = true, isReady = true)
+            awaitUntilData { it.areControlsVisible }
+
+            advanceTimeBy(CONTROLS_AUTO_HIDE_DELAY_MS - 500)
+            underTest.onFullScreenClick()
+            advanceTimeBy(CONTROLS_AUTO_HIDE_DELAY_MS - 500)
+            assertThat((underTest.uiState.value as VideoPlayerUiState.Data).areControlsVisible)
+                .isTrue()
+
+            advanceTimeBy(1_000)
+            assertThat(awaitUntilData { !it.areControlsVisible }).isNotNull()
+            cancelAndIgnoreRemainingEvents()
+        }
+    }
+
+    @Test
+    fun `test that onFullScreenClick does nothing when the launch source is unusable`() = runTest {
+        whenever(launchSourceHolder.peek(LAUNCH_ID)).thenReturn(null)
+        initViewModel()
+
+        underTest.uiState.test {
+            while (awaitItem() !is VideoPlayerUiState.InvalidLaunchSource) Unit
+            underTest.onFullScreenClick()
+            expectNoEvents()
+        }
+
+        assertThat(trackedEvents).isEmpty()
+    }
+
+    @Test
+    fun `test that onFullScreenClick reports full screen and then the whole picture`() = runTest {
+        whenever(launchSourceHolder.peek(LAUNCH_ID)).thenReturn(launchSource())
+        initViewModel()
+
+        underTest.uiState.test {
+            awaitUntilData { true }
+            underTest.onFullScreenClick()
+            underTest.onFullScreenClick()
+            cancelAndIgnoreRemainingEvents()
+        }
+
+        assertThat(trackedEvents)
+            .containsExactly(VideoPlayerFullScreenPressedEvent, VideoPlayerOriginalPressedEvent)
+            .inOrder()
+    }
+
+    @Test
     fun `test that init reports the player opened with shuffle on when the setting is on`() =
         runTest {
             whenever(monitorVideoShuffleEnabledUseCase()).thenReturn(flowOf(true))
@@ -2274,5 +2382,6 @@ internal class VideoPlayerViewModelTest {
 
         val CONTROLS_AUTO_HIDE_DELAY_MS =
             VideoPlayerViewModel.CONTROLS_AUTO_HIDE_DELAY.inWholeMilliseconds
+        val ZOOM_CHIP_HIDE_DELAY_MS = VideoPlayerViewModel.ZOOM_CHIP_HIDE_DELAY.inWholeMilliseconds
     }
 }
