@@ -1019,9 +1019,9 @@
     <!-- Title shown when a folder link has expired -->
     <string name="folder_link_expired_title">Đường liên kết thư mục bạn đang cố truy&#160;cập không còn khả&#160;dụng nữa</string>
     <!-- Title of the dialog shown when the user needs to verify administrator credentials -->
-    <string name="unverified_business_account_dialog_title">Xác thực thông&#160;tin đăng&#160;nhập của quản&#160;trị viên để tiếp&#160;tục</string>
+    <string name="unverified_business_account_dialog_title">Xác thực bằng&#160;chứng của quản&#160;trị viên để tiếp&#160;tục</string>
     <!-- Description of the dialog explaining the need to verify administrator credentials -->
-    <string name="unverified_business_account_dialog_description">Bạn cần phải xác thực thông tin đăng nhập của quản trị viên tài khoản Doanh&#160;Nghiệp cho đúng trước khi tiếp tục. Hãy đăng nhập trong trình duyệt web trên máy tính để bàn để hoàn tất khâu xác thực chứng chỉ đăng nhập.</string>
+    <string name="unverified_business_account_dialog_description">Bạn cần phải xác thực bằng&#160;chứng minh của quản trị viên tài khoản Doanh&#160;Nghiệp cho đúng trước khi tiếp tục. Hãy đăng nhập trong trình duyệt web trên máy tính để bàn để hoàn tất khâu xác thực chứng&#160;minh.</string>
     <!-- Title shown when a file link is unavailable (general case) -->
     <string name="file_link_unavailable_title">Đường liên kết tệp tin bạn đang cố truy&#160;cập không có khả&#160;dụng</string>
     <!-- Bullet point shown when a file link is unavailable because the link has been disabled -->
@@ -1868,7 +1868,7 @@
     <string name="shares_screen_links_shares_tab_title">Liên kết</string>
     <string name="shares_screen_incoming_empty">[B]Không có [/B][A]thư mục chia sẻ nhận được[/A]</string>
     <string name="shares_screen_outgoing_empty">[B]Không có [/B][A]thư mục chia sẻ gửi đi[/A]</string>
-    <string name="incoming_shared_folder_contact_not_approved_alert_text">%s là mục được chia&#160;sẻ từ một tên liên lạc chưa được bạn xác&#160;thực tin&#160;tưởng. Để đảm&#160;bảo an&#160;toàn hơn, chúng tôi khuyên bạn nên xác&#160;thực chứng&#160;chỉ đăng&#160;nhập của họ trong Sổ Liên&#160;Lạc. Nhấn vào ba dấu chấm bên cạnh tên liên&#160;lạc bạn muốn xác&#160;thực và nhấn vào Thông&#160;tin.</string>
+    <string name="incoming_shared_folder_contact_not_approved_alert_text">%s là mục được chia&#160;sẻ từ một tên liên lạc chưa được bạn xác&#160;thực tin&#160;tưởng. Để đảm&#160;bảo an&#160;toàn hơn, chúng tôi khuyên bạn nên xác&#160;thực bằng&#160;chứng minh của họ trong Sổ Liên&#160;Lạc. Nhấn vào ba dấu chấm bên cạnh tên liên&#160;lạc bạn muốn xác&#160;thực và nhấn vào Thông&#160;tin.</string>
     <string name="homepage_favourites_empty_hint">[B]Không có[/B] [A]mục ưa thích[/A] [B]nào[/B]</string>
     <string name="general_create_label">Tạo</string>
     <string name="general_new_text_file">Tệp văn&#160;bản mới</string>
@@ -2509,7 +2509,7 @@
     <string name="file_type_name_audio">Âm thanh</string>
     <string name="contact_info_set_nickname">Đặt biệt&#160;danh</string>
     <string name="contact_info_edit_nickname">Sửa biệt&#160;danh</string>
-    <string name="contact_info_verify_credentials">Xác thực chứng&#160;thực</string>
+    <string name="contact_info_verify_credentials">Xác thực bằng&#160;chứng</string>
     <string name="contact_info_credentials_verified">Đã xác thực</string>
     <string name="contact_info_credentials_not_verified">Chưa có xác&#160;thực</string>
     <string name="contact_info_share_contact">Chia sẻ tên liên&#160;lạc</string>
@@ -2531,7 +2531,7 @@
     <plurals name="contact_info_retention_time_hours">
         <item quantity="other">%1$d giờ</item>
     </plurals>
-    <string name="add_contacts_unverified_contact_warning">Một&#160;số tên liên&#160;lạc mà bạn đang chia&#160;sẻ thông&#160;tin cùng chưa được bạn xác&#160;thực. Để đảm&#160;bảo an&#160;toàn hơn, chúng&#160;tôi khuyên bạn nên xác&#160;thực chứng&#160;chỉ đăng&#160;nhập của&#160;họ trong Sổ&#160;liên&#160;lạc. Nhấn vào ba dấu&#160;chấm bên cạnh tên liên&#160;lạc bạn muốn xác&#160;thực và nhấn vào Thông&#160;tin.</string>
+    <string name="add_contacts_unverified_contact_warning">Một&#160;số tên liên&#160;lạc mà bạn đang chia&#160;sẻ thông&#160;tin cùng chưa được bạn xác&#160;thực. Để đảm&#160;bảo an&#160;toàn hơn, chúng&#160;tôi khuyên bạn nên xác&#160;thực bằng&#160;chứng minh của&#160;họ trong Sổ&#160;liên&#160;lạc. Nhấn vào ba dấu&#160;chấm bên cạnh tên liên&#160;lạc bạn muốn xác&#160;thực và nhấn vào Thông&#160;tin.</string>
     <string name="contacts_qr_scan_action">Quét mã QR</string>
     <string name="share_link_access_password_description">Chỉ những người có mật&#160;khẩu mới có thể mở đường liên&#160;kết</string>
     <string name="share_link_password_copied_snackbar">Mật&#160;khẩu đã được ghi vào bảng&#160;nhớ&#160;tạm</string>
@@ -3324,7 +3324,7 @@
     <string name="chat_manage_history_clear_action_subtitle">Xóa tất&#160;cả tin&#160;nhắn và tệp&#160;tin đã chia&#160;sẻ trong cuộc trò&#160;chuyện này. Việc này không&#160;thể hoàn&#160;tác.</string>
     <string name="home_pinned_edit_subtitle">Kéo để xếp lại</string>
     <string name="home_pinned_edit_title">Sửa mục đã ghim</string>
-    <string name="zip_browser_error_insufficient_storage_description">Hãy giải&#160;phóng dung&#160;lượng trong thiết&#160;bị của&#160;bạn, sau đó mở lại tệp zip</string>
+    <string name="zip_browser_error_insufficient_storage_description">Hãy giải&#160;phóng dung&#160;lượng trong thiết&#160;bị, sau đó mở lại tệp ZIP</string>
     <string name="sync_card_details_hide">Ẩn chi tiết</string>
     <string name="zip_browser_not_enough_space_message">Hãy giải&#160;phóng ít&#160;nhất %1$s trong thiết&#160;bị của&#160;bạn để mở “%2$s”</string>
     <plurals name="home_pinned_items_pinned">
@@ -3439,9 +3439,9 @@
     <string name="chat_chatroom_first_message_header_authenticity_info_text">Các tin&#160;nhắn từ người gửi được hiển&#160;thị và không bị thay&#160;đổi trong quá&#160;trình truyền.</string>
     <string name="import_success_error">Đã không thể thêm tệp tin vào Ổ Mây</string>
     <string name="file_already_exists">Tệp tin có lưu sẵn cho ngoại tuyến rồi</string>
-    <string name="zip_browser_preview_error_title">Không thể xem trước tệp này</string>
+    <string name="zip_browser_preview_error_title">Đã không thể xem trước tệp này</string>
     <string name="zip_browser_preview_error_description">Đã có lỗi xảy ra khi tải bản xem&#160;trước này.</string>
-    <string name="zip_browser_preview_damaged_dialog_message">\“%1$s\“ bị hỏng và không mở được. Nếu ai đó gửi cho bạn tệp zip này, hãy yêu&#160;cầu họ gửi một bản&#160;sao mới.</string>
+    <string name="zip_browser_preview_damaged_dialog_message">\“%1$s\“ bị hỏng và không mở được. Nếu ai đó gửi cho bạn tệp ZIP này, hãy yêu&#160;cầu họ gửi một bản&#160;sao mới.</string>
     <string name="zip_browser_preparing_preview">Đang chuẩn bị bản xem trước</string>
     <string name="zip_browser_error_entry_failed_title">Không mở tệp tin này được</string>
     <string name="zip_browser_error_unreadable_name">Không mở tệp tin này vì không đọc được tên tệp tin</string>
@@ -3526,7 +3526,7 @@
     <string name="switch_account_free_limit_expired_dialog_title">Gói Pro hết&#160;hạn</string>
     <string name="switch_account_free_limit_remove_dialog_title">Loại %1$s ra?</string>
     <string name="switch_account_free_limit_dialog_title">Chỉ được có 1 tài&#160;khoản miễn&#160;phí trong bảng&#160;kê</string>
-    <string name="settings_section_header_file_versions">Phiên bản lưu tệp tin</string>
+    <string name="settings_section_header_file_versions">Phiên bản tệp tin</string>
     <string name="settings_section_header_storage">Lưu Trữ</string>
     <string name="video_player_more_options_snapshot_option">Chụp</string>
     <string name="video_player_more_options_subtitle_option">Tệp phụ đề</string>
@@ -3621,4 +3621,33 @@
     <string name="settings_about_code_link_title">Xem mã nguồn</string>
     <string name="camera_uploads_battery_optimised_banner_description">Đăng&#160;tải camêra đang bị chậm&#160;trễ vì thiết&#160;bị của&#160;bạn giới&#160;hạn MEGA trong&#160;nền. Hãy tắt tối&#160;ưu hoá pin đối với MEGA. Với Samsung, bỏ MEGA ra khỏi Pin → Giới&#160;hạn sử&#160;dụng dưới&#160;nền → Ứng&#160;dụng nghỉ.</string>
     <string name="camera_uploads_background_restricted_banner_description">Đăng&#160;tải camêra đang bị chậm&#160;trễ vì MEGA không chạy được trong&#160;nền. Đi tới Thông&#160;tin ứng&#160;dụng, và cho phép MEGA sử&#160;dụng trong&#160;nền. Với Samsung, bỏ MEGA ra khỏi Pin → Giới&#160;hạn sử&#160;dụng dưới&#160;nền → Ứng&#160;dụng nghỉ.</string>
+    <string name="invite_contacts_add_recipient_action">Thêm người nhận</string>
+    <string name="settings_files_and_media_title">Tệp&#160;tin và nội&#160;dung phương&#160;tiện</string>
+    <string name="settings_section_header_folder_view">Cách xem thư&#160;mục</string>
+    <plurals name="zip_browser_extract_all_failed_body_cloud_drive">
+        <item quantity="other">%1$d trong tổng %2$d mục đang được tải lên Ổ&#160;Mây.</item>
+    </plurals>
+    <plurals name="zip_browser_extract_all_failed_body_device">
+        <item quantity="other">%1$d trong&#160;tổng %2$d mục đã được lưu vào thiết&#160;bị.</item>
+    </plurals>
+    <string name="settings_section_header_recovery">Phục&#160;hồi</string>
+    <string name="batch_rename_mode_replace_text">Thay&#160;thế trong tên</string>
+    <string name="settings_section_header_mobile_data">Dữ&#160;liệu di&#160;động</string>
+    <string name="zip_browser_extract_all_stopped_upload">Các tệp&#160;tin đã không&#160;thể tải&#160;lên Ổ&#160;Mây của&#160;bạn được. Xin thử&#160;lại.</string>
+    <string name="zip_browser_extract_all_stopped_no_space">Không đủ dung&#160;lượng trong thiết&#160;bị của&#160;bạn để giải nén tệp ZIP này.</string>
+    <plurals name="batch_rename_file_extension_change_warning">
+        <item quantity="other">Tệp&#160;tin này có&#160;thể không mở được nếu bạn sửa phần đuôi mở&#160;rộng của tệp.</item>
+    </plurals>
+    <string name="settings_section_header_unsupported_files">Tệp&#160;tin không được hỗ&#160;trợ</string>
+    <plurals name="zip_browser_extract_all_reason_unsafe">
+        <item quantity="other">%1$s đã bỏ qua để giữ an&#160;toàn cho thiết&#160;bị của&#160;bạn.</item>
+    </plurals>
+    <string name="device_center_bottom_sheet_item_show_folders">Hiện thư mục</string>
+    <string name="file_info_audio_album_label">Αlbum</string>
+    <string name="file_info_audio_artist_label">Nghệ sĩ</string>
+    <string name="chat_location_picker_edit_title">Sửa vị&#160;trí</string>
+    <string name="settings_help_and_feedback_title">Trợ&#160;giúp và phản&#160;Hồi</string>
+    <string name="file_info_audio_title_label">Tiêu đề</string>
+    <string name="sync_node_menu_pause_sync">Tạm dừng đồng bộ</string>
+    <string name="sync_node_menu_pause_backup">Tạm dừng sao lưu</string>
 </resources>

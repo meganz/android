@@ -3334,7 +3334,7 @@
     <string name="zip_browser_error_unsupported_format_title">不支援此壓縮檔格式</string>
     <string name="zip_browser_error_unsupported_format_description">這裡只能開啟ZIP壓縮檔。請用其它應用程式開啟此檔案。</string>
     <string name="zip_browser_error_insufficient_storage_title">空間不足</string>
-    <string name="zip_browser_error_insufficient_storage_description">釋放您裝置上的空間，然後再次開啟zip檔案</string>
+    <string name="zip_browser_error_insufficient_storage_description">釋放您裝置上的空間，然後再次開啟ZIP檔案</string>
     <string name="zip_browser_error_offline_title">無法載入ZIP檔案</string>
     <string name="zip_browser_error_offline_description">請檢查您的網路連線，然後重試</string>
     <string name="zip_browser_error_damaged_title">無法開啟ZIP檔案</string>
@@ -3605,7 +3605,7 @@
     <string name="zip_browser_preview_error_title">無法預覽此檔案</string>
     <string name="zip_browser_preview_error_description">載入此預覽時發生錯誤。</string>
     <string name="zip_browser_preview_damaged_dialog_title">這個檔案已毀損</string>
-    <string name="zip_browser_preview_damaged_dialog_message">「%1$s」已毀損且無法開啟。若該zip檔為他人所傳送，請聯絡對方重新傳送一份。</string>
+    <string name="zip_browser_preview_damaged_dialog_message">「%1$s」已毀損且無法開啟。若該ZIP檔為他人所傳送，請聯絡對方重新傳送一份。</string>
     <string name="zip_browser_preparing_preview">預覽準備中</string>
     <plurals name="zip_browser_preview_position">
         <item quantity="other">第%1$d個，共%2$d個</item>

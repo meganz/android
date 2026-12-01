@@ -3863,4 +3863,9 @@
     <string name="settings_about_cookie_policy">Cookiebeleid</string>
     <string name="settings_about_terms_of_service">Algemene Voorwaarden</string>
     <string name="settings_about_code_link_title">Broncode weergeven</string>
+    <string name="sync_node_menu_pause_sync">Synchronisatie pauzeren</string>
+    <string name="sync_node_menu_pause_backup">Back-up pauzeren</string>
+    <string name="sync_node_menu_resume_sync">Synchronisatie hervatten</string>
+    <string name="sync_node_menu_resume_backup">Back-up hervatten</string>
+    <string name="media_preview_move_to_rubbish_bin_shared_folder_message">Dit bestand staat in een gedeelde map en wordt daarom verwijderd voor iedereen die toegang heeft.</string>
 </resources>

@@ -4235,4 +4235,10 @@
     <string name="settings_about_cookie_policy">Polityka “ciasteczek”</string>
     <string name="settings_about_terms_of_service">Regulamin serwisu</string>
     <string name="settings_about_code_link_title">Zobacz kod źródłowy</string>
+    <string name="device_center_bottom_sheet_item_show_folders">Pokaż foldery</string>
+    <string name="sync_node_menu_pause_sync">Wstrzymaj synchronizację</string>
+    <string name="sync_node_menu_pause_backup">Wstrzymaj tworzenie kopii zapasowej</string>
+    <string name="sync_node_menu_resume_sync">Wznów synchronizację</string>
+    <string name="sync_node_menu_resume_backup">Wznów tworzenie kopii zapasowej</string>
+    <string name="media_preview_move_to_rubbish_bin_shared_folder_message">Ten plik znajduje się w folderze udostępnionym, więc zostanie usunięty dla wszystkich osób z dostępem.</string>
 </resources>

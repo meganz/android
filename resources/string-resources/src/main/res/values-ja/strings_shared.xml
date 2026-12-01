@@ -3678,4 +3678,9 @@
     <string name="settings_about_cookie_policy">クッキーポリシー</string>
     <string name="settings_about_terms_of_service">ご利用規約</string>
     <string name="settings_about_code_link_title">ソースコードを表示</string>
+    <string name="sync_node_menu_pause_sync">同期を一時停止</string>
+    <string name="sync_node_menu_pause_backup">バックアップを一時停止</string>
+    <string name="sync_node_menu_resume_sync">同期を再開</string>
+    <string name="sync_node_menu_resume_backup">バックアップを再開</string>
+    <string name="media_preview_move_to_rubbish_bin_shared_folder_message">このファイルは共有フォルダ内にあるため、削除するとアクセス権を持つ全員がこのファイルにアクセスできなくなります。</string>
 </resources>

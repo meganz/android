@@ -4325,4 +4325,46 @@
     <string name="settings_about_privacy_policy">سياسة الخصوصية</string>
     <string name="settings_about_terms_of_service">شروط الخدمة</string>
     <string name="settings_about_code_link_title">عرض الرماز المصدري</string>
+    <plurals name="zip_browser_downloaded_items">
+        <item quantity="zero">لم يتم تنزيل أي عنصر إلى ”%2$s“</item>
+        <item quantity="one">تم تنزيل %1$d عنصر إلى ”%2$s“</item>
+        <item quantity="two">تم تنزيل %1$d عنصرين إلى ”%2$s“</item>
+        <item quantity="few">تم تنزيل %1$d عناصر إلى ”%2$s“</item>
+        <item quantity="many">تم تنزيل %1$d عنصر إلى ”%2$s“</item>
+        <item quantity="other">تم تنزيل %1$d عنصر إلى ”%2$s“</item>
+    </plurals>
+    <plurals name="zip_browser_items_not_extracted">
+        <item quantity="zero">لم يتعذّر استخراج أي عنصر</item>
+        <item quantity="one">تعذّر استخراج %1$d عنصر</item>
+        <item quantity="two">تعذّر استخراج %1$d عنصرين</item>
+        <item quantity="few">تعذّر استخراج %1$d عناصر</item>
+        <item quantity="many">تعذّر استخراج %1$d عنصر</item>
+        <item quantity="other">تعذّر استخراج %1$d عنصر</item>
+    </plurals>
+    <string name="zip_browser_opening_entry">جاري فتح %1$s</string>
+    <string name="non_format_call_ended_message">انتهت المكالمة. المدة: %1$s</string>
+    <string name="non_format_group_call_ended_message">انتهت المكالمة الجماعية. المدة: %1$s</string>
+    <string name="non_format_group_call_ended_no_duration_message">تم إنهاء المكالمة الجماعية</string>
+    <string name="non_format_call_rejected_messages">تم رفض الاتصال</string>
+    <string name="non_format_call_not_answered_messages">لم يجب أحد على الاتصال</string>
+    <string name="non_format_call_failed_messages">فشل الاتصال</string>
+    <string name="non_format_call_cancelled_messages">تم الغاء الاتصال</string>
+    <string name="non_format_chat_chat_room_message_updated_scheduled_meeting">قام %1$s بتحديث الاجتماع</string>
+    <plurals name="non_format_plural_call_ended_messages_minutes">
+        <item quantity="zero">%1$d دقيقة</item>
+        <item quantity="one">%1$d دقيقة</item>
+        <item quantity="two">%1$d دقيقتين</item>
+        <item quantity="few">%1$d دقائق</item>
+        <item quantity="many">%1$d دقيقة</item>
+        <item quantity="other">%1$d دقيقة</item>
+    </plurals>
+    <plurals name="non_format_plural_call_ended_messages_seconds">
+        <item quantity="zero">%1$d ثانية</item>
+        <item quantity="one">%1$d ثانية</item>
+        <item quantity="two">%1$d ثانيتين</item>
+        <item quantity="few">%1$d ثواني</item>
+        <item quantity="many">%1$d ثانية</item>
+        <item quantity="other">%1$d ثانية</item>
+    </plurals>
+    <string name="pdf_viewer_text_copied_snackbar">تم نسخ النص إلى الحافظة</string>
 </resources>

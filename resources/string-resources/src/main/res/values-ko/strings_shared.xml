@@ -2553,7 +2553,7 @@
     <string name="file_type_name_audio">음성</string>
     <string name="contact_info_set_nickname">별명 설정</string>
     <string name="contact_info_edit_nickname">별명 수정</string>
-    <string name="contact_info_verify_credentials">자격 증명 인증 중</string>
+    <string name="contact_info_verify_credentials">자격 증명 인증</string>
     <string name="contact_info_credentials_verified">인증됨</string>
     <string name="contact_info_credentials_not_verified">인증되지 않음</string>
     <string name="contact_info_share_contact">연락처 공유</string>

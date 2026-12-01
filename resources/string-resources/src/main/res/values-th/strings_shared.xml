@@ -3326,7 +3326,7 @@
     <string name="zip_browser_error_unsupported_format_title">ไม่รองรับรูปแบบไฟล์บีบอัดนี้</string>
     <string name="zip_browser_error_unsupported_format_description">เปิดได้เฉพาะไฟล์ ZIP เท่านั้น กรุณาใช้แอปอื่นเพื่อเปิดไฟล์นี้</string>
     <string name="zip_browser_error_insufficient_storage_title">พื้นที่ว่างไม่เพียงพอ</string>
-    <string name="zip_browser_error_insufficient_storage_description">เพิ่มพื้นที่ว่างบนอุปกรณ์ของคุณ แล้วลองเปิดไฟล์ ZIP อีกครั้ง</string>
+    <string name="zip_browser_error_insufficient_storage_description">เพิ่มพื้นที่ว่างบนอุปกรณ์แล้วเปิดไฟล์ ZIP ใหม่อีกครั้ง</string>
     <string name="zip_browser_error_offline_title">โหลดไฟล์ ZIP ไม่สำเร็จ</string>
     <string name="zip_browser_error_offline_description">กรุณาตรวจสอบการเชื่อมต่ออินเทอร์เน็ต แล้วลองใหม่อีกครั้ง</string>
     <string name="zip_browser_error_damaged_title">เปิดไฟล์ ZIP ไม่ได้</string>
@@ -3458,4 +3458,220 @@
     <string name="settings_about_cookie_policy">นโยบายคุกกี้</string>
     <string name="settings_about_terms_of_service">เงื่อนไขการให้บริการ</string>
     <string name="settings_about_code_link_title">ดูซอร์สโค้ด</string>
+    <string name="name_collision_folder_merge_blocked_message">รวม “%1$s” ไม่ได้เนื่องจากมีโฟลเดอร์ที่แชร์รวมอยู่ด้วย</string>
+    <string name="home_pinned_unavailable_dialog_title">รายการนี้ไม่พร้อมใช้งานแล้ว</string>
+    <string name="home_pinned_unavailable_dialog_message">รายการนี้อาจถูกลบหรือยกเลิกการแชร์กับคุณแล้ว</string>
+    <string name="home_pinned_unpin_button">เลิกปักหมุด</string>
+    <string name="home_pinned_unavailable_item_title">รายการไม่พร้อมใช้งาน</string>
+    <string name="upload_bottom_sheet_action_import_from_another_cloud">นำเข้าจากคลาวด์อื่น</string>
+    <string name="edit_profile_choose_picture_from_cloud_drive_option">นำเข้าจากคลาวด์อื่น</string>
+    <string name="switch_account_sheet_add_new_account_title">เลือกจากคลาวด์ไดร์ฟ</string>
+    <string name="switch_account_sheet_add_new_account_subtitle">สลับใช้งานบัญชีฟรีได้ครั้งละ 1 บัญชีเท่านั้น</string>
+    <string name="timeline_tab_enable_camera_uploads_description">เปิดใช้งานอัปโหลดจากกล้องเพื่อสำรองรูปถ่ายและวิดีโอไปยังคลาวด์ไดร์ฟ MEGA ของคุณโดยอัตโนมัติ</string>
+    <string name="sync_list_empty_state_title">ยังไม่มีรายการซิงค์หรือสำรองข้อมูล</string>
+    <string name="sync_list_empty_state_message">ซิงค์โฟลเดอร์ระหว่างอุปกรณ์ของคุณกับ MEGA หรือสำรองข้อมูลเพื่อเก็บสำเนาไว้บนคลาวด์</string>
+    <string name="settings_customise_navigation_too_many_items_title">เลือกจำนวนรายการเกินกำหนด</string>
+    <plurals name="settings_customise_navigation_too_many_items_body">
+        <item quantity="other">เลือกได้สูงสุด %1$d รายการ กรุณาปิดออก %2$d รายการเพื่อบันทึก</item>
+    </plurals>
+    <string name="error_meta_message_invalid">ไม่สามารถแสดงข้อความนี้ได้</string>
+    <string name="chat_chatroom_first_message_header_mega_info_text">MEGA ปกป้องการสื่อสารของคุณโดยเข้ารหัสด้วยวิธีซีโร่-นอว์เลจ พร้อมรับประกันความปลอดภัยดังนี้</string>
+    <string name="mega_confidentiality_empty_screen">มีเพียงผู้ส่งและผู้รับที่ระบุไว้เท่านั้นที่เปิดอ่านข้อความได้</string>
+    <string name="chat_chatroom_first_message_header_authenticity_info_text">ข้อความถูกส่งมาจากผู้ส่งที่ระบุไว้จริงและไม่ถูกแก้ไขระหว่างทาง</string>
+    <string name="chat_shared_files_item_subtitle">%1$s · %2$s</string>
+    <string name="import_success_error">เพิ่มไฟล์ไปยังคลาวด์ไดร์ฟไม่สำเร็จ</string>
+    <string name="file_already_exists">ไฟล์นี้บันทึกออฟไลน์ไว้แล้ว</string>
+    <plurals name="chat_shared_files_remove_confirmation">
+        <item quantity="other">ต้องการลบ %1$d ข้อความหรือไม่</item>
+    </plurals>
+    <plurals name="messages_forwarded_partial_error">
+        <item quantity="other">ส่งต่อ %1$d ข้อความไม่สำเร็จ</item>
+    </plurals>
+    <plurals name="messages_forwarded_error_not_available">
+        <item quantity="other">ส่งต่อข้อความไม่สำเร็จ เนื่องจากไฟล์ไม่พร้อมใช้งานแล้ว</item>
+    </plurals>
+    <plurals name="share_to_mega_upload_started_to_folder">
+        <item quantity="other">กำลังอัปโหลด %1$d รายการไปยัง “%2$s”</item>
+    </plurals>
+    <plurals name="share_to_mega_upload_started">
+        <item quantity="other">กำลังอัปโหลด %1$d รายการไปยัง MEGA</item>
+    </plurals>
+    <string name="zip_browser_preview_error_title">แสดงตัวอย่างไฟล์นี้ไม่ได้</string>
+    <string name="zip_browser_preview_error_description">เกิดข้อผิดพลาดขณะโหลดตัวอย่างไฟล์</string>
+    <string name="zip_browser_preview_damaged_dialog_title">ไฟล์นี้เสียหาย</string>
+    <string name="zip_browser_preview_damaged_dialog_message">ไฟล์ “%1$s” เสียหายจึงไม่สามารถเปิดได้ หากผู้อื่นส่งไฟล์ ZIP นี้มาให้ กรุณาขอให้ส่งไฟล์ฉบับใหม่มาอีกครั้ง</string>
+    <string name="zip_browser_preparing_preview">กำลังเตรียมตัวอย่างไฟล์</string>
+    <plurals name="zip_browser_preview_position">
+        <item quantity="other">%1$d จาก %2$d</item>
+    </plurals>
+    <string name="zip_browser_error_entry_failed_title">เปิดไฟล์นี้ไม่ได้</string>
+    <string name="zip_browser_error_unreadable_name">เปิดไฟล์นี้ไม่ได้เนื่องจากไม่สามารถอ่านชื่อไฟล์</string>
+    <string name="zip_browser_extract_stopped_offline">การแตกไฟล์หยุดชะงักเนื่องจากคุณออฟไลน์อยู่ กรุณาตรวจสอบการเชื่อมต่ออินเทอร์เน็ตแล้วลองใหม่อีกครั้ง</string>
+    <plurals name="zip_browser_downloaded_items">
+        <item quantity="other">ดาวน์โหลด %1$d รายการไปยัง “%2$s” เรียบร้อยแล้ว</item>
+    </plurals>
+    <plurals name="zip_browser_items_not_extracted">
+        <item quantity="other">แตกไฟล์ไม่สำเร็จ %1$d รายการ</item>
+    </plurals>
+    <string name="zip_browser_opening_entry">กำลังเปิด %1$s</string>
+    <string name="audio_player_double_tap_seek_label">%1$+d วิ</string>
+    <string name="switch_account_menu_button">สลับบัญชี</string>
+    <string name="system_call_display_name">สายโทร MEGA</string>
+    <string name="non_format_call_ended_message">วางสายแล้ว ระยะเวลา: %1$s</string>
+    <string name="non_format_group_call_ended_message">การโทรกลุ่มสิ้นสุดแล้ว ระยะเวลา: %1$s</string>
+    <string name="non_format_group_call_ended_no_duration_message">การโทรกลุ่มสิ้นสุดแล้ว</string>
+    <string name="non_format_call_rejected_messages">ปฏิเสธสายแล้ว</string>
+    <string name="non_format_call_not_answered_messages">ไม่มีผู้รับสาย</string>
+    <string name="non_format_call_failed_messages">โทรไม่สำเร็จ</string>
+    <string name="non_format_call_cancelled_messages">ยกเลิกการโทรแล้ว</string>
+    <string name="non_format_chat_chat_room_message_updated_scheduled_meeting">%1$s อัปเดตข้อมูลการประชุมแล้ว</string>
+    <plurals name="non_format_plural_call_ended_messages_minutes">
+        <item quantity="other">%1$d นาที</item>
+    </plurals>
+    <plurals name="non_format_plural_call_ended_messages_seconds">
+        <item quantity="other">%1$d วินาที</item>
+    </plurals>
+    <string name="pdf_viewer_text_copied_snackbar">คัดลอกข้อความไปยังคลิปบอร์ดแล้ว</string>
+    <string name="non_format_message_joined_public_chat_autoinvitation">%1$s เข้าร่วมแชทกลุ่มแล้ว</string>
+    <string name="notifications_file_request_added_files_and_folders">เพิ่ม %1$s และ %2$s แล้ว</string>
+    <string name="notifications_file_request_section">คำขอรับไฟล์</string>
+    <string name="notifications_link_activity_message">%1$s %2$s</string>
+    <string name="notifications_link_activity_section">ความเคลื่อนไหวของลิงก์</string>
+    <plurals name="notifications_file_request_added_files">
+        <item quantity="other">เพิ่ม %d ไฟล์แล้ว</item>
+    </plurals>
+    <plurals name="notifications_file_request_added_folders">
+        <item quantity="other">เพิ่ม %d โฟลเดอร์แล้ว</item>
+    </plurals>
+    <plurals name="notifications_link_activity_downloads">
+        <item quantity="other">ดาวน์โหลด %d ครั้ง</item>
+    </plurals>
+    <plurals name="notifications_link_activity_views">
+        <item quantity="other">ยอดดู %d ครั้ง</item>
+    </plurals>
+    <string name="remove_account_dialog_title">ลบบัญชีออก</string>
+    <string name="remove_account_dialog_description">การดำเนินการนี้จะนำบัญชีออกจากอุปกรณ์นี้เท่านั้น คุณสามารถเข้าสู่ระบบใหม่ได้ทุกเมื่อ</string>
+    <string name="switch_account_free_limit_dialog_title">เพิ่มบัญชีฟรีในตัวสลับบัญชีได้เพียง 1 บัญชีเท่านั้น</string>
+    <string name="switch_account_free_limit_dialog_description">หากต้องการใช้งานบัญชีนี้ ระบบจะนำบัญชีฟรีอีกบัญชีออกจากตัวสลับบัญชี หากต้องการเก็บไว้ทั้งคู่ กรุณาอัปเกรดบัญชีนี้เป็นแผน Pro</string>
+    <string name="switch_account_free_limit_expired_dialog_title">แผน Pro หมดอายุแล้ว</string>
+    <string name="switch_account_free_limit_expired_dialog_description">แผน Pro ของคุณหมดอายุแล้ว ทำให้ตอนนี้คุณมีบัญชีฟรีอยู่ 2 บัญชี แต่ตัวสลับบัญชีรองรับบัญชีฟรีได้เพียง 1 บัญชีเท่านั้น กรุณาต่ออายุแผน หรือนำบัญชีฟรีออก 1 บัญชีเพื่อสลับบัญชีใช้งานต่อ</string>
+    <string name="switch_account_free_limit_dialog_remove_other_free_account_button">นำบัญชีฟรีอื่นออก</string>
+    <string name="switch_account_free_limit_dialog_log_out_button">ออกจากระบบบัญชีนี้</string>
+    <string name="switch_account_free_limit_log_out_dialog_title">ต้องการออกจากระบบ %1$s หรือไม่</string>
+    <string name="switch_account_free_limit_log_out_dialog_description">ระบบจะพาคุณกลับไปยัง %1$s และนำบัญชีปัจจุบันของคุณออกจากตัวสลับบัญชี</string>
+    <string name="switch_account_free_limit_remove_dialog_title">ต้องการนำ %1$s ออกหรือไม่</string>
+    <string name="switch_account_free_limit_remove_dialog_description">ระบบจะออกจากระบบบัญชีนี้และนำออกจากตัวสลับบัญชี คุณสามารถเพิ่มกลับเข้ามาใหม่ได้ทุกเมื่อเพียงเข้าสู่ระบบอีกครั้ง</string>
+    <string name="zip_browser_extract_all_failed_names_one">“%1$s”</string>
+    <string name="zip_browser_extract_all_failed_names_two">“%1$s” และ “%2$s”</string>
+    <string name="zip_browser_extract_all_reason_damaged">%1$s อาจเสียหาย</string>
+    <string name="zip_browser_extract_all_reason_not_saved">บันทึก %1$s ไม่สำเร็จ</string>
+    <string name="zip_browser_extract_all_reason_other">แตกไฟล์ %1$s ไม่สำเร็จ</string>
+    <string name="zip_browser_extract_all_stopped_no_space">พื้นที่ว่างบนอุปกรณ์ไม่เพียงพอสำหรับแตกไฟล์ ZIP นี้</string>
+    <string name="zip_browser_extract_all_stopped_upload">อัปโหลดไฟล์ไปยังคลาวด์ไดร์ฟไม่สำเร็จ กรุณาลองอีกครั้ง</string>
+    <string name="zip_browser_extract_all_stopped_unreadable">อ่านไฟล์ ZIP นี้ไม่ได้</string>
+    <plurals name="zip_browser_extract_all_progress_device">
+        <item quantity="other">%1$d จาก %2$d รายการ &#8226; กำลังบันทึกลงอุปกรณ์</item>
+    </plurals>
+    <plurals name="zip_browser_extract_all_progress_cloud_drive">
+        <item quantity="other">%1$d จาก %2$d รายการ &#8226; กำลังบันทึกลงคลาวด์ไดร์ฟ</item>
+    </plurals>
+    <plurals name="zip_browser_extract_all_done_device">
+        <item quantity="other">บันทึก %1$d รายการลงในอุปกรณ์เรียบร้อยแล้ว</item>
+    </plurals>
+    <plurals name="zip_browser_extract_all_done_cloud_drive">
+        <item quantity="other">กำลังอัปโหลด %1$d รายการไปยังคลาวด์ไดร์ฟ</item>
+    </plurals>
+    <plurals name="zip_browser_extract_all_failed_title">
+        <item quantity="other">แตกไฟล์ไม่สำเร็จ %1$d รายการ</item>
+    </plurals>
+    <plurals name="zip_browser_extract_all_failed_body_device">
+        <item quantity="other">บันทึก %1$d จาก %2$d รายการลงในอุปกรณ์เรียบร้อยแล้ว</item>
+    </plurals>
+    <plurals name="zip_browser_extract_all_failed_body_cloud_drive">
+        <item quantity="other">กำลังอัปโหลด %1$d จาก %2$d รายการไปยังคลาวด์ไดร์ฟ</item>
+    </plurals>
+    <plurals name="zip_browser_extract_all_failed_names_more">
+        <item quantity="other">“%1$s” “%2$s” และอีก %3$d รายการ</item>
+    </plurals>
+    <plurals name="zip_browser_extract_all_reason_password">
+        <item quantity="other">%1$s มีการป้องกันด้วยรหัสผ่าน</item>
+    </plurals>
+    <plurals name="zip_browser_extract_all_reason_unsafe">
+        <item quantity="other">ข้าม %1$s เพื่อความปลอดภัยของอุปกรณ์คุณ</item>
+    </plurals>
+    <string name="settings_calls_system_call_integration_title">ใช้ตัวควบคุมการโทรของระบบ</string>
+    <string name="settings_calls_system_call_integration_body">จัดการสายโทร MEGA ได้จากหน้าจอล็อก อุปกรณ์บลูทูธ หรือในรถยนต์ โดยการเปลี่ยนแปลงจะมีผลตั้งแต่การโทรครั้งถัดไป</string>
+    <string name="zip_browser_extract_all_progress_title">กำลังแตกไฟล์ “%1$s”</string>
+    <string name="zip_browser_extract_all_done_title">แตกไฟล์ “%1$s” เรียบร้อยแล้ว</string>
+    <string name="zip_browser_extract_all_stopped_title">แตกไฟล์ “%1$s” ไม่สำเร็จ</string>
+    <string name="settings_section_header_account">บัญชี</string>
+    <string name="settings_section_header_general">ทั่วไป</string>
+    <string name="settings_section_header_support">ฝ่ายสนับสนุน</string>
+    <string name="settings_section_header_sign_in">การเข้าสู่ระบบ</string>
+    <string name="settings_section_header_recovery">การกู้คืนบัญชี</string>
+    <string name="settings_section_header_app_lock">ล็อกแอป</string>
+    <string name="settings_section_header_cookies_and_ads">คุกกี้และโฆษณา</string>
+    <string name="settings_section_header_folder_view">มุมมองโฟลเดอร์</string>
+    <string name="settings_section_header_unsupported_files">ไฟล์ที่ไม่รองรับ</string>
+    <string name="settings_section_header_downloads">ดาวน์โหลด</string>
+    <string name="settings_section_header_mobile_data">อินเทอร์เน็ตมือถือ</string>
+    <string name="settings_section_header_legal">ข้อมูลทางกฎหมาย</string>
+    <string name="settings_section_header_version">เวอร์ชัน</string>
+    <string name="settings_section_header_theme">ธีม</string>
+    <string name="settings_section_header_home_and_navigation">หน้าหลักและการนำทาง</string>
+    <string name="text_editor_rtf_not_valid_warning">ไฟล์นี้ไม่ใช่เอกสาร RTF ที่สมบูรณ์ ระบบจึงเปิดแสดงผลเป็นข้อความธรรมดาแทน</string>
+    <string name="text_editor_rtf_image_not_supported">ไม่รองรับรูปภาพ</string>
+    <string name="batch_rename_partial_failure_message">%1$s %2$s</string>
+    <plurals name="batch_rename_success_message">
+        <item quantity="other">เปลี่ยนชื่อ %1$d รายการเรียบร้อยแล้ว</item>
+    </plurals>
+    <plurals name="batch_rename_failed_count">
+        <item quantity="other">ดำเนินการไม่สำเร็จ %1$d รายการ</item>
+    </plurals>
+    <string name="zip_browser_action_extract_all">แตกไฟล์ทั้งหมด</string>
+    <string name="zip_browser_extract_all_to_device">แตกไฟล์ลงในอุปกรณ์</string>
+    <string name="zip_browser_extract_all_to_cloud_drive">แตกไฟล์ไปยังคลาวด์ไดร์ฟ</string>
+    <string name="zip_browser_extract_all_started">ระบบกำลังแตกไฟล์อยู่เบื้องหลัง คุณสามารถออกจากหน้าจอนี้ได้เลย</string>
+    <string name="zip_browser_extract_all_view_files">ดูไฟล์</string>
+    <string name="zip_browser_extract_all_view_files_unavailable">ไม่มีแอปที่รองรับการเปิดโฟลเดอร์นี้ โดยไฟล์ที่แตกแล้วจะถูกบันทึกไว้ในโฟลเดอร์ที่คุณเลือกไว้</string>
+    <plurals name="zip_browser_extract_all_sheet_subtitle">
+        <item quantity="other">%1$d รายการ &#8226; %2$s</item>
+    </plurals>
+    <string name="batch_rename_mode_replace_text">แทนที่ข้อความ</string>
+    <string name="batch_rename_mode_add_text">เพิ่มข้อความ</string>
+    <string name="batch_rename_find_label">ค้นหา</string>
+    <string name="batch_rename_replace_with_label">แทนที่ด้วย</string>
+    <string name="batch_rename_replace_with_placeholder">เว้นว่างไว้หากต้องการลบออก</string>
+    <string name="batch_rename_add_text_label">ข้อความ</string>
+    <string name="batch_rename_add_text_placeholder">ข้อความที่ต้องการเพิ่ม</string>
+    <string name="batch_rename_position_after_name">ต่อท้ายชื่อไฟล์</string>
+    <string name="batch_rename_position_before_name">นำหน้าชื่อไฟล์</string>
+    <string name="batch_rename_position_label">ตำแหน่งที่เพิ่ม</string>
+    <string name="batch_rename_example">ตัวอย่าง: %1$s</string>
+    <plurals name="batch_rename_dialog_title">
+        <item quantity="other">เปลี่ยนชื่อ %1$d รายการ</item>
+    </plurals>
+    <plurals name="batch_rename_file_extension_change_warning">
+        <item quantity="other">หากเปลี่ยนนามสกุลไฟล์ อาจทำให้เปิดไฟล์เหล่านี้ไม่ได้</item>
+    </plurals>
+    <string name="settings_security_and_privacy_title">ความปลอดภัยและความเป็นส่วนตัว</string>
+    <string name="camera_uploads_battery_optimised_banner_description">อัปโหลดจากกล้องล่าช้าเนื่องจากอุปกรณ์จำกัดการทำงานเบื้องหลังของ MEGA กรุณาปิดการเพิ่มประสิทธิภาพแบตเตอรี่สำหรับ MEGA และสำหรับอุปกรณ์ Samsung ให้ลบ MEGA ออกจาก แบตเตอรี่ → ขีดจำกัดการใช้งานในเบื้องหลัง → แอปที่พักการทำงาน ด้วย</string>
+    <string name="camera_uploads_background_restricted_banner_description">อัปโหลดจากกล้องล่าช้าเนื่องจาก MEGA ทำงานเบื้องหลังไม่ได้ กรุณาเข้าไปที่ข้อมูลแอปแล้วอนุญาตให้ MEGA ทำงานในเบื้องหลัง และสำหรับอุปกรณ์ Samsung ให้ลบ MEGA ออกจาก แบตเตอรี่ → ขีดจำกัดการใช้งานในเบื้องหลัง → แอปที่พักการทำงาน ด้วย</string>
+    <string name="camera_uploads_background_restriction_banner_action">เปิดการตั้งค่า</string>
+    <string name="name_collision_file_details_existing_file">ไฟล์ที่มีอยู่เดิม</string>
+    <string name="name_collision_file_details_new_file">ไฟล์ใหม่</string>
+    <string name="settings_files_and_media_title">ไฟล์และสื่อ</string>
+    <string name="settings_data_and_storage_title">ข้อมูลและพื้นที่จัดเก็บ</string>
+    <string name="invite_contacts_add_recipient_action">เพิ่มผู้รับ</string>
+    <string name="chat_location_picker_edit_title">แก้ไขตำแหน่งที่ตั้ง</string>
+    <string name="settings_help_and_feedback_title">ความช่วยเหลือและคำติชม</string>
+    <string name="file_info_audio_title_label">ชื่อเพลง</string>
+    <string name="file_info_audio_artist_label">ศิลปิน</string>
+    <string name="file_info_audio_album_label">อัลบั้ม</string>
+    <string name="device_center_bottom_sheet_item_show_folders">แสดงโฟลเดอร์</string>
+    <string name="sync_node_menu_pause_sync">หยุดซิงค์ชั่วคราว</string>
+    <string name="sync_node_menu_pause_backup">หยุดสำรองข้อมูลชั่วคราว</string>
+    <string name="sync_node_menu_resume_sync">ซิงค์ต่อ</string>
+    <string name="sync_node_menu_resume_backup">สำรองข้อมูลต่อ</string>
+    <string name="media_preview_move_to_rubbish_bin_shared_folder_message">เนื่องจากไฟล์นี้อยู่ในโฟลเดอร์ที่แชร์ ไฟล์จึงถูกลบออกสำหรับทุกคนที่มีสิทธิ์เข้าถึงด้วย</string>
 </resources>

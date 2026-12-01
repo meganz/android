@@ -1655,15 +1655,15 @@
     <!-- Button that permits user begin with the process of enable Two-Factor Authentication -->
     <string name="button_setup_2fa">Rozpocznij instalację</string>
     <!-- Text that explain how to do with Two-Factor Authentication QR -->
-    <string name="explain_qr_seed_2fa_1">Zeskanuj lub skopiuj materiał siewny do aplikacji uwierzytelniającego.</string>
+    <string name="explain_qr_seed_2fa_1">Zeskanuj lub skopiuj klucz losowy do aplikacji uwierzytelniającej.</string>
     <!-- Text that explain how to do with Two-Factor Authentication seed -->
-    <string name="explain_qr_seed_2fa_2">Pamiętaj, aby wykonać kopię zapasową tego materiału siewnego w bezpieczne miejsce na wypadek utraty urządzenia.</string>
+    <string name="explain_qr_seed_2fa_2">Zapisz kopię tego klucza losowego w bezpiecznym miejscu na wypadek utraty urządzenia.</string>
     <!-- Text that explain how to confirm Two-Factor Authentication -->
     <string name="explain_confirm_2fa">Wprowadź 6-cyfrowy kod wygenerowany przez aplikację uwierzytelniającego.</string>
     <!-- Text button -->
     <string name="general_next">Dalej</string>
     <!-- Text of the alert dialog to inform the user when an error occurs when try to enable seed or QR of Two-Factor Authentication -->
-    <string name="qr_seed_text_error">Wystąpił błąd podczas generowania kodu źródłowego lub kodu QR. Spróbuj ponownie.</string>
+    <string name="qr_seed_text_error">Podczas generowania klucza losowego lub kodu QR wystąpił błąd. Spróbuj ponownie.</string>
     <!-- Title of the screen shown when the user enabled correctly Two-Factor Authentication -->
     <string name="title_2fa_enabled">Uwierzytelnianie dwuetapowe włączone</string>
     <!-- Description of the screen shown when the user enabled correctly Two-Factor Authentication -->
