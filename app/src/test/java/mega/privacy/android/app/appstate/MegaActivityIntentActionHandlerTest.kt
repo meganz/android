@@ -21,6 +21,7 @@ import mega.privacy.android.core.nodecomponents.sheet.home.HomeFabOption
 import mega.privacy.android.core.nodecomponents.sheet.home.HomeFabOptionsBottomSheetNavKey
 import mega.privacy.android.core.nodecomponents.shortcut.FolderShortcutManager
 import mega.privacy.android.domain.entity.ConnectivityState
+import mega.privacy.android.domain.entity.StorageState
 import mega.privacy.android.domain.entity.node.NodeId
 import mega.privacy.android.domain.entity.node.NodeLocation
 import mega.privacy.android.domain.entity.node.NodeSourceType
@@ -29,24 +30,32 @@ import mega.privacy.android.domain.entity.node.root.RefreshEvent
 import mega.privacy.android.domain.entity.uri.UriPath
 import mega.privacy.android.domain.usecase.GetNodeByIdUseCase
 import mega.privacy.android.domain.usecase.RootNodeExistsUseCase
+import mega.privacy.android.domain.usecase.account.GetCurrentStorageStateUseCase
 import mega.privacy.android.domain.usecase.contact.GetMyUserHandleUseCase
 import mega.privacy.android.domain.usecase.network.GetCurrentConnectivityStateUseCase
 import mega.privacy.android.domain.usecase.node.GetNodeLocationUseCase
 import mega.privacy.android.navigation.ACTION_PENDING_DEEP_LINK
+import mega.privacy.android.navigation.contract.NavOptions
 import mega.privacy.android.navigation.contract.navOptions
 import mega.privacy.android.navigation.contract.queue.NavigationEventQueue
 import mega.privacy.android.navigation.contract.queue.snackbar.SnackbarEventQueue
 import mega.privacy.android.navigation.destination.CloudDriveNavKey
 import mega.privacy.android.navigation.destination.DeepLinksDialogNavKey
 import mega.privacy.android.navigation.destination.PdfViewerNavKey
+import mega.privacy.android.navigation.destination.QuotaWarningUpgradeNavKey
 import mega.privacy.android.navigation.destination.ShareFilesToMegaNavKey
 import mega.privacy.android.navigation.destination.ShareTextToMegaNavKey
+import mega.privacy.android.navigation.payment.QuotaWarningTrigger
+import mega.privacy.android.navigation.payment.QuotaWarningType
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.TestInstance
 import org.junit.jupiter.api.extension.RegisterExtension
+import org.junit.jupiter.params.ParameterizedTest
+import org.junit.jupiter.params.provider.EnumSource
 import org.mockito.kotlin.any
 import org.mockito.kotlin.anyOrNull
+import org.mockito.kotlin.argumentCaptor
 import org.mockito.kotlin.doReturn
 import org.mockito.kotlin.eq
 import org.mockito.kotlin.mock
@@ -73,6 +82,7 @@ class MegaActivityIntentActionHandlerTest {
     private val getMyUserHandleUseCase = mock<GetMyUserHandleUseCase>()
     private val getNodeLocationUseCase = mock<GetNodeLocationUseCase>()
     private val folderShortcutManager = mock<FolderShortcutManager>()
+    private val getCurrentStorageStateUseCase = mock<GetCurrentStorageStateUseCase>()
 
     private val pdfNavKey = PdfViewerNavKey(
         localOrExternalUri = "content://x/1",
@@ -107,6 +117,7 @@ class MegaActivityIntentActionHandlerTest {
             getMyUserHandleUseCase,
             getNodeLocationUseCase,
             folderShortcutManager,
+            getCurrentStorageStateUseCase,
         )
         underTest = MegaActivityIntentActionHandler(
             activity = activity,
@@ -120,6 +131,7 @@ class MegaActivityIntentActionHandlerTest {
             getMyUserHandleUseCase = getMyUserHandleUseCase,
             getNodeLocationUseCase = getNodeLocationUseCase,
             folderShortcutManager = folderShortcutManager,
+            getCurrentStorageStateUseCase = getCurrentStorageStateUseCase,
         )
     }
 
@@ -334,12 +346,43 @@ class MegaActivityIntentActionHandlerTest {
             )
         }
 
+    @ParameterizedTest(name = "storage state {0}")
+    @EnumSource(value = StorageState::class, names = ["Red"], mode = EnumSource.Mode.EXCLUDE)
+    fun `test that handleAction navigates to upload when shortcut upload and storage is not full`(
+        storageState: StorageState,
+    ) = runTest {
+        val intent = shortcutUploadIntent()
+        whenever(rootNodeExistsUseCase()).thenReturn(true)
+        whenever(getCurrentStorageStateUseCase()).thenReturn(storageState)
+
+        underTest.handleAction(intent, {})
+
+        verify(navigationResultManager).returnResult(
+            HomeFabOptionsBottomSheetNavKey.KEY,
+            HomeFabOption.UploadFiles
+        )
+        verify(navigationEventQueue, never()).emit(any<NavKey>(), any(), anyOrNull())
+    }
+
     @Test
-    fun `test that handleAction navigates to upload when shortcut upload and connected`() =
+    fun `test that handleAction opens the storage quota warning instead of upload when shortcut upload and storage is full`() =
         runTest {
-            val intent = mock<Intent>()
-            whenever(intent.action).thenReturn(Constants.ACTION_SHORTCUT_UPLOAD)
-            whenever(getCurrentConnectivityStateUseCase()).thenReturn(ConnectivityState.Connected(isOnWifi = true))
+            val intent = shortcutUploadIntent()
+            whenever(rootNodeExistsUseCase()).thenReturn(true)
+            whenever(getCurrentStorageStateUseCase()).thenReturn(StorageState.Red)
+
+            underTest.handleAction(intent, {})
+
+            verifyStorageQuotaWarningOpened()
+            verify(navigationResultManager, never()).returnResult(any(), any<HomeFabOption>())
+        }
+
+    @Test
+    fun `test that handleAction navigates to upload when shortcut upload and getting the storage state fails`() =
+        runTest {
+            val intent = shortcutUploadIntent()
+            whenever(rootNodeExistsUseCase()).thenReturn(true)
+            whenever(getCurrentStorageStateUseCase()).thenAnswer { throw RuntimeException() }
 
             underTest.handleAction(intent, {})
 
@@ -348,6 +391,96 @@ class MegaActivityIntentActionHandlerTest {
                 HomeFabOption.UploadFiles
             )
         }
+
+    @Test
+    fun `test that handleAction does not open upload when shortcut upload and root node does not exist`() =
+        runTest {
+            val intent = shortcutUploadIntent()
+            whenever(rootNodeExistsUseCase()).thenReturn(false)
+
+            underTest.handleAction(intent, {})
+
+            verifyNoInteractions(getCurrentStorageStateUseCase)
+            verify(navigationResultManager, never()).returnResult(any(), any<HomeFabOption>())
+        }
+
+    @Test
+    fun `test that handlePendingDeepLinks opens the storage quota warning for a pending upload shortcut when storage is full`() =
+        runTest {
+            whenever(rootNodeExistsUseCase()).thenReturn(false)
+            underTest.handleAction(shortcutUploadIntent(), {})
+            whenever(getCurrentStorageStateUseCase()).thenReturn(StorageState.Red)
+
+            underTest.handlePendingDeepLinks(intent = mock(), rootNodeExists = true)
+
+            verifyStorageQuotaWarningOpened()
+            verify(navigationResultManager, never()).returnResult(any(), any<HomeFabOption>())
+        }
+
+    @Test
+    fun `test that handlePendingDeepLinks navigates to upload for a pending upload shortcut when storage is not full`() =
+        runTest {
+            whenever(rootNodeExistsUseCase()).thenReturn(false)
+            underTest.handleAction(shortcutUploadIntent(), {})
+            whenever(getCurrentStorageStateUseCase()).thenReturn(StorageState.Green)
+
+            underTest.handlePendingDeepLinks(intent = mock(), rootNodeExists = true)
+            underTest.handlePendingDeepLinks(intent = mock(), rootNodeExists = true)
+
+            verify(navigationResultManager).returnResult(
+                HomeFabOptionsBottomSheetNavKey.KEY,
+                HomeFabOption.UploadFiles
+            )
+        }
+
+    @Test
+    fun `test that handlePendingDeepLinks navigates to upload for an upload shortcut restored from the bundle`() =
+        runTest {
+            val bundle = mock<Bundle> {
+                on { getBoolean(any(), any()) } doReturn true
+            }
+            whenever(getCurrentStorageStateUseCase()).thenReturn(StorageState.Green)
+            underTest.restorePendingDeepLinkFromBundle(bundle)
+
+            underTest.handlePendingDeepLinks(intent = mock(), rootNodeExists = true)
+
+            verify(navigationResultManager).returnResult(
+                HomeFabOptionsBottomSheetNavKey.KEY,
+                HomeFabOption.UploadFiles
+            )
+        }
+
+    @Test
+    fun `test that savePendingDeepLinkToBundle saves a pending upload shortcut`() = runTest {
+        whenever(rootNodeExistsUseCase()).thenReturn(false)
+        underTest.handleAction(shortcutUploadIntent(), {})
+        val bundle = mock<Bundle>()
+
+        underTest.savePendingDeepLinkToBundle(bundle)
+
+        verify(bundle).putBoolean(any(), eq(true))
+    }
+
+    private suspend fun shortcutUploadIntent(): Intent {
+        whenever(getCurrentConnectivityStateUseCase())
+            .thenReturn(ConnectivityState.Connected(isOnWifi = true))
+        return mock<Intent> { on { action } doReturn Constants.ACTION_SHORTCUT_UPLOAD }
+    }
+
+    private suspend fun verifyStorageQuotaWarningOpened() {
+        val navOptionsCaptor = argumentCaptor<NavOptions>()
+        verify(navigationEventQueue).emit(
+            navKey = eq(
+                QuotaWarningUpgradeNavKey(
+                    type = QuotaWarningType.Storage,
+                    trigger = QuotaWarningTrigger.Upload,
+                )
+            ),
+            priority = any(),
+            navOptions = navOptionsCaptor.capture(),
+        )
+        assertThat(navOptionsCaptor.firstValue.dropIfAlreadyShown).isTrue()
+    }
 
     @Test
     fun `test that handleAction shows snackbar when shortcut upload and not connected`() =

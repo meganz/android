@@ -22,6 +22,7 @@ import mega.privacy.android.core.nodecomponents.shortcut.FolderShortcutManager
 import mega.privacy.android.core.nodecomponents.shortcut.FolderShortcutManager.Companion.accountHandle
 import mega.privacy.android.core.sharedcomponents.parcelable
 import mega.privacy.android.core.sharedcomponents.parcelableArrayList
+import mega.privacy.android.domain.entity.StorageState
 import mega.privacy.android.domain.entity.node.NodeId
 import mega.privacy.android.domain.entity.node.NodeSourceType
 import mega.privacy.android.domain.entity.node.TypedFolderNode
@@ -29,17 +30,22 @@ import mega.privacy.android.domain.entity.node.root.RefreshEvent
 import mega.privacy.android.domain.entity.uri.UriPath
 import mega.privacy.android.domain.usecase.GetNodeByIdUseCase
 import mega.privacy.android.domain.usecase.RootNodeExistsUseCase
+import mega.privacy.android.domain.usecase.account.GetCurrentStorageStateUseCase
 import mega.privacy.android.domain.usecase.contact.GetMyUserHandleUseCase
 import mega.privacy.android.domain.usecase.network.GetCurrentConnectivityStateUseCase
 import mega.privacy.android.domain.usecase.node.GetNodeLocationUseCase
 import mega.privacy.android.navigation.ACTION_PENDING_DEEP_LINK
+import mega.privacy.android.navigation.contract.navOptions
 import mega.privacy.android.navigation.contract.queue.NavigationEventQueue
 import mega.privacy.android.navigation.contract.queue.snackbar.SnackbarEventQueue
 import mega.privacy.android.navigation.destination.ChatListNavKey
 import mega.privacy.android.navigation.destination.CloudDriveNavKey
 import mega.privacy.android.navigation.destination.DeepLinksDialogNavKey
+import mega.privacy.android.navigation.destination.QuotaWarningUpgradeNavKey
 import mega.privacy.android.navigation.destination.ShareFilesToMegaNavKey
 import mega.privacy.android.navigation.destination.ShareTextToMegaNavKey
+import mega.privacy.android.navigation.payment.QuotaWarningTrigger
+import mega.privacy.android.navigation.payment.QuotaWarningType
 import mega.privacy.mobile.analytics.event.ShortcutActionChatButtonPressedEvent
 import mega.privacy.mobile.analytics.event.ShortcutActionFolderButtonPressedEvent
 import mega.privacy.mobile.analytics.event.ShortcutActionScanDocumentButtonPressedEvent
@@ -61,10 +67,12 @@ class MegaActivityIntentActionHandler @Inject constructor(
     private val getMyUserHandleUseCase: GetMyUserHandleUseCase,
     private val getNodeLocationUseCase: GetNodeLocationUseCase,
     private val folderShortcutManager: FolderShortcutManager,
+    private val getCurrentStorageStateUseCase: GetCurrentStorageStateUseCase,
 ) {
 
     private var pendingRequest: IncomingRequest? = null
     private var pendingFolderShortcut: PendingFolderShortcut? = null
+    private var pendingUploadShortcut = false
 
     /**
      * Save the pending request from the current intent before it gets overwritten by a new intent.
@@ -86,6 +94,7 @@ class MegaActivityIntentActionHandler @Inject constructor(
                 outState.putLong(EXTRA_PENDING_FOLDER_SHORTCUT_ACCOUNT, accountHandle)
             }
         }
+        if (pendingUploadShortcut) outState.putBoolean(EXTRA_PENDING_UPLOAD_SHORTCUT, true)
     }
 
     /**
@@ -102,6 +111,8 @@ class MegaActivityIntentActionHandler @Inject constructor(
                         ?.getLong(EXTRA_PENDING_FOLDER_SHORTCUT_ACCOUNT),
                 )
             }
+        pendingUploadShortcut =
+            savedInstanceState?.getBoolean(EXTRA_PENDING_UPLOAD_SHORTCUT, false) == true
     }
 
     /**
@@ -113,6 +124,10 @@ class MegaActivityIntentActionHandler @Inject constructor(
         pendingFolderShortcut?.let {
             pendingFolderShortcut = null
             openFolderShortcut(it)
+        }
+        if (pendingUploadShortcut) {
+            pendingUploadShortcut = false
+            openUploadShortcut()
         }
         val currentRequest = if (isPendingDeepLinkAction(intent)) {
             incomingRequestRouter.fromIntent(intent).also {
@@ -195,10 +210,11 @@ class MegaActivityIntentActionHandler @Inject constructor(
                 Timber.d("Shortcut upload action received")
                 Analytics.tracker.trackEvent(ShortcutActionUploadButtonPressedEvent)
                 handleIfConnected {
-                    navigationResultManager.returnResult(
-                        HomeFabOptionsBottomSheetNavKey.KEY,
-                        HomeFabOption.UploadFiles
-                    )
+                    if (rootNodeExistsUseCase()) {
+                        openUploadShortcut()
+                    } else {
+                        pendingUploadShortcut = true
+                    }
                 }
                 intent.action = null
             }
@@ -361,6 +377,36 @@ class MegaActivityIntentActionHandler @Inject constructor(
         )
     }
 
+    /**
+     * Opens the file picker for the upload shortcut, or the storage quota warning when the storage
+     * is full.
+     *
+     * The upload flow checks the storage state only after the user picks files. The shortcut must
+     * check it before it opens the picker, because the picker is a separate activity: it opens on
+     * top of the storage quota warning that the app shows at login, and the user then sees a second
+     * storage quota warning after picking files. The storage state is read from the server, because
+     * the local state is [StorageState.Unknown] until the first storage event arrives.
+     */
+    private suspend fun openUploadShortcut() {
+        val storageState = runCatching { getCurrentStorageStateUseCase() }
+            .onFailure { Timber.e(it, "Could not get the storage state for the upload shortcut") }
+            .getOrDefault(StorageState.Unknown)
+        if (storageState == StorageState.Red) {
+            navigationEventQueue.emit(
+                navKey = QuotaWarningUpgradeNavKey(
+                    type = QuotaWarningType.Storage,
+                    trigger = QuotaWarningTrigger.Upload,
+                ),
+                navOptions = navOptions { dropIfAlreadyShown = true },
+            )
+        } else {
+            navigationResultManager.returnResult(
+                HomeFabOptionsBottomSheetNavKey.KEY,
+                HomeFabOption.UploadFiles
+            )
+        }
+    }
+
     private suspend fun PendingFolderShortcut.belongsToAnotherAccount(): Boolean {
         val pinnedFrom = accountHandle ?: return false
         return runCatching { getMyUserHandleUseCase() }
@@ -385,5 +431,6 @@ class MegaActivityIntentActionHandler @Inject constructor(
         private const val EXTRA_PENDING_REQUEST = "pendingRequest"
         private const val EXTRA_PENDING_FOLDER_SHORTCUT_HANDLE = "pendingFolderShortcutHandle"
         private const val EXTRA_PENDING_FOLDER_SHORTCUT_ACCOUNT = "pendingFolderShortcutAccount"
+        private const val EXTRA_PENDING_UPLOAD_SHORTCUT = "pendingUploadShortcut"
     }
 }
