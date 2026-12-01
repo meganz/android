@@ -12,6 +12,7 @@ import mega.privacy.android.feature.settings.presentation.about.SourceCodeSettin
 import mega.privacy.android.feature.settings.presentation.about.TermsOfServiceSettingsItem
 import mega.privacy.android.feature.settings.presentation.advanced.AdvancedSettingsItem
 import mega.privacy.android.feature.settings.presentation.appearance.AppearanceSettingsItem
+import mega.privacy.android.feature.settings.presentation.appearance.HideRecentActivitySettingsItem
 import mega.privacy.android.feature.settings.presentation.filemanagement.EmptyRubbishBinSettingsItem
 import mega.privacy.android.feature.settings.presentation.filemanagement.FileManagementSettingsItem
 import mega.privacy.android.feature.settings.presentation.filemanagement.FileVersioningSettingsItem
@@ -22,6 +23,7 @@ import mega.privacy.android.feature.settings.presentation.helpandfeedback.RateUs
 import mega.privacy.android.feature.settings.presentation.security.CookieSettingsItem
 import mega.privacy.android.feature.settings.presentation.security.SecuritySettingsItem
 import mega.privacy.android.navigation.contract.settings.AboutSettings
+import mega.privacy.android.navigation.contract.settings.AppearanceSettings
 import mega.privacy.android.navigation.contract.settings.FileManagementSettings
 import mega.privacy.android.navigation.contract.settings.HelpAndFeedbackSettings
 import mega.privacy.android.navigation.contract.settings.RootSettings
@@ -114,4 +116,9 @@ object ContributedSettingsItemModule {
     @IntoSet
     @AboutSettings
     fun provideSourceCodeSettingsItem(): SettingsItem = SourceCodeSettingsItem
+
+    @Provides
+    @IntoSet
+    @AppearanceSettings
+    fun provideHideRecentActivitySettingsItem(): SettingsItem = HideRecentActivitySettingsItem
 }
