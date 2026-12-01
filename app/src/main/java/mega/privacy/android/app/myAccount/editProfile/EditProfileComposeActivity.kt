@@ -26,7 +26,6 @@ import mega.privacy.android.app.activities.contract.SelectProfilePictureActivity
 import mega.privacy.android.app.interfaces.SnackbarShower
 import mega.privacy.android.app.modalbottomsheet.ModalBottomSheetUtil.isBottomSheetDialogShown
 import mega.privacy.android.app.modalbottomsheet.PhoneNumberBottomSheetDialogFragment
-import mega.privacy.android.app.modalbottomsheet.PhotoBottomSheetDialogFragment
 import mega.privacy.android.app.myAccount.ChangeEmailRequestResult
 import mega.privacy.android.app.myAccount.MyAccountViewModel
 import mega.privacy.android.app.presentation.changepassword.ChangePasswordActivity
@@ -55,7 +54,7 @@ import javax.inject.Inject
  * when the `ApiFeatures.EditProfileComposeUI` feature flag is enabled.
  */
 @AndroidEntryPoint
-class EditProfileComposeActivity : PasscodeActivity(), PhotoBottomSheetDialogFragment.PhotoCallback,
+class EditProfileComposeActivity : PasscodeActivity(),
     PhoneNumberBottomSheetDialogFragment.PhoneNumberCallback, SnackbarShower {
 
     private val viewModel by viewModels<MyAccountViewModel>()
@@ -70,7 +69,6 @@ class EditProfileComposeActivity : PasscodeActivity(), PhotoBottomSheetDialogFra
 
     private val snackbarHostState = SnackbarHostState()
 
-    private var photoBottomSheet: PhotoBottomSheetDialogFragment? = null
     private var phoneNumberBottomSheet: PhoneNumberBottomSheetDialogFragment? = null
 
     private val selectPhotoLauncher =
@@ -135,6 +133,8 @@ class EditProfileComposeActivity : PasscodeActivity(), PhotoBottomSheetDialogFra
                         canEditNameAndEmail = editProfileState.canEditNameAndEmail,
                         isPhoneNumberRegistered = myAccountState.verifiedPhoneNumber != null,
                         canAddPhoneNumber = canAddPhoneNumber,
+                        canChoosePictureFromCloudDrive = editProfileState.isCloudExplorerEnabled,
+                        canDeletePicture = editProfileState.avatarFileExists,
                         offlineFilesExist = editProfileState.offlineFilesExist,
                         transfersExist = editProfileState.transfersExist,
                         isLoading = myAccountState.isLoading,
@@ -144,7 +144,6 @@ class EditProfileComposeActivity : PasscodeActivity(), PhotoBottomSheetDialogFra
                         onChangeNameClick = {
                             editProfileViewModel.showDialog(EditProfileDialog.ChangeName)
                         },
-                        onChangePictureClick = ::showPhotoBottomSheet,
                         onChangeEmailClick = {
                             viewModel.checkMultiFactorAuthenticationState()
                             editProfileViewModel.showDialog(EditProfileDialog.ChangeEmail)
@@ -153,6 +152,18 @@ class EditProfileComposeActivity : PasscodeActivity(), PhotoBottomSheetDialogFra
                             startActivity(Intent(this, ChangePasswordActivity::class.java))
                         },
                         onPhoneNumberClick = { onPhoneNumberClick(canAddPhoneNumber) },
+                        onTakePictureClick = { viewModel.capturePhoto(this) },
+                        onChoosePictureClick = {
+                            selectPhotoLauncher.launch(
+                                PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
+                            )
+                        },
+                        onChoosePictureFromCloudDriveClick = {
+                            selectPhotoFromCloudDriveLauncher.launch(Unit)
+                        },
+                        onDeletePictureClick = {
+                            editProfileViewModel.showDialog(EditProfileDialog.DeletePhoto)
+                        },
                         onBackUpRecoveryKeyClick = {
                             startActivity(Intent(this, ExportRecoveryKeyActivity::class.java))
                         },
@@ -212,14 +223,6 @@ class EditProfileComposeActivity : PasscodeActivity(), PhotoBottomSheetDialogFra
         editProfileViewModel.dismissDialog()
     }
 
-    private fun showPhotoBottomSheet() {
-        if (photoBottomSheet.isBottomSheetDialogShown()) return
-
-        photoBottomSheet = PhotoBottomSheetDialogFragment().also {
-            it.show(supportFragmentManager, it.tag)
-        }
-    }
-
     private fun onPhoneNumberClick(canAddPhoneNumber: Boolean) {
         if (canAddPhoneNumber) {
             startActivity(Intent(this, SMSVerificationActivity::class.java))
@@ -255,22 +258,6 @@ class EditProfileComposeActivity : PasscodeActivity(), PhotoBottomSheetDialogFra
                 showSnackbar(getString(R.string.denied_write_permissions))
             }
         }
-    }
-
-    override fun capturePhoto() {
-        viewModel.capturePhoto(this)
-    }
-
-    override fun choosePhoto() {
-        selectPhotoLauncher.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
-    }
-
-    override fun choosePhotoFromCloudDrive() {
-        selectPhotoFromCloudDriveLauncher.launch(Unit)
-    }
-
-    override fun deletePhoto() {
-        editProfileViewModel.showDialog(EditProfileDialog.DeletePhoto)
     }
 
     override fun showRemovePhoneNumberConfirmation(isModify: Boolean) {

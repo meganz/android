@@ -180,7 +180,8 @@ class EditProfileViewModel @Inject constructor(
             state.copy(
                 avatarFile = avatarFile,
                 avatarColor = color,
-                avatarFileLastModified = avatarFile?.lastModified() ?: 0L
+                avatarFileLastModified = avatarFile?.lastModified() ?: 0L,
+                avatarFileExists = avatarFile?.exists() == true,
             )
         }
     }
@@ -188,7 +189,7 @@ class EditProfileViewModel @Inject constructor(
     /**
      * Whether my avatar exists or not
      */
-    fun existsMyAvatar(): Boolean = state.value.avatarFile?.exists() == true
+    fun existsMyAvatar(): Boolean = state.value.avatarFileExists
 
     /**
      * Get first name

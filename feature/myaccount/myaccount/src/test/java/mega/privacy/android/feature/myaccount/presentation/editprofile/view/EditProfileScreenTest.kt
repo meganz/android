@@ -21,7 +21,9 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.mockito.kotlin.mock
+import org.mockito.kotlin.times
 import org.mockito.kotlin.verify
+import org.mockito.kotlin.verifyNoInteractions
 
 @RunWith(AndroidJUnit4::class)
 class EditProfileScreenTest {
@@ -31,10 +33,13 @@ class EditProfileScreenTest {
 
     private val onNavigateBack = mock<() -> Unit>()
     private val onChangeNameClick = mock<() -> Unit>()
-    private val onChangePictureClick = mock<() -> Unit>()
     private val onChangeEmailClick = mock<() -> Unit>()
     private val onChangePasswordClick = mock<() -> Unit>()
     private val onPhoneNumberClick = mock<() -> Unit>()
+    private val onTakePictureClick = mock<() -> Unit>()
+    private val onChoosePictureClick = mock<() -> Unit>()
+    private val onChoosePictureFromCloudDriveClick = mock<() -> Unit>()
+    private val onDeletePictureClick = mock<() -> Unit>()
     private val onBackUpRecoveryKeyClick = mock<() -> Unit>()
     private val onLogoutClick = mock<() -> Unit>()
     private val onConfirmRemovePhoneNumber = mock<(Boolean) -> Unit>()
@@ -85,7 +90,6 @@ class EditProfileScreenTest {
         setContent(canAddPhoneNumber = true)
 
         composeTestRule.onNodeWithTag(EDIT_PROFILE_CHANGE_NAME_TAG).performScrollTo().performClick()
-        composeTestRule.onNodeWithTag(EDIT_PROFILE_CHANGE_PICTURE_TAG).performScrollTo().performClick()
         composeTestRule.onNodeWithTag(EDIT_PROFILE_CHANGE_EMAIL_TAG).performScrollTo().performClick()
         composeTestRule.onNodeWithTag(EDIT_PROFILE_CHANGE_PASSWORD_TAG).performScrollTo().performClick()
         composeTestRule.onNodeWithTag(EDIT_PROFILE_PHONE_NUMBER_TAG).performScrollTo().performClick()
@@ -93,12 +97,83 @@ class EditProfileScreenTest {
         composeTestRule.onNodeWithTag(LOGOUT_SECTION_BUTTON_TAG).performScrollTo().performClick()
 
         verify(onChangeNameClick).invoke()
-        verify(onChangePictureClick).invoke()
         verify(onChangeEmailClick).invoke()
         verify(onChangePasswordClick).invoke()
         verify(onPhoneNumberClick).invoke()
         verify(onBackUpRecoveryKeyClick).invoke()
         verify(onLogoutClick).invoke()
+    }
+
+    @Test
+    fun `test that the picture sheet is displayed when change picture is clicked`() {
+        setContent()
+
+        composeTestRule.onNodeWithTag(EDIT_PROFILE_PICTURE_SHEET_TAG).assertDoesNotExist()
+        composeTestRule.onNodeWithTag(EDIT_PROFILE_CHANGE_PICTURE_TAG).performScrollTo().performClick()
+
+        composeTestRule.onNodeWithTag(EDIT_PROFILE_PICTURE_SHEET_TAG).assertIsDisplayed()
+    }
+
+    @Test
+    fun `test that onTakePictureClick is invoked and the picture sheet closes when take picture is clicked`() {
+        setContent()
+
+        composeTestRule.onNodeWithTag(EDIT_PROFILE_CHANGE_PICTURE_TAG).performScrollTo().performClick()
+        composeTestRule.onNodeWithTag(EDIT_PROFILE_PICTURE_TAKE_TAG).performClick()
+        composeTestRule.waitForIdle()
+
+        verify(onTakePictureClick).invoke()
+        composeTestRule.onNodeWithTag(EDIT_PROFILE_PICTURE_SHEET_TAG).assertDoesNotExist()
+    }
+
+    @Test
+    fun `test that onDeletePictureClick is invoked when delete picture is clicked`() {
+        setContent(canDeletePicture = true)
+
+        composeTestRule.onNodeWithTag(EDIT_PROFILE_CHANGE_PICTURE_TAG).performScrollTo().performClick()
+        composeTestRule.onNodeWithTag(EDIT_PROFILE_PICTURE_DELETE_TAG).performClick()
+        composeTestRule.waitForIdle()
+
+        verify(onDeletePictureClick).invoke()
+    }
+
+    @Test
+    fun `test that onChoosePictureClick is invoked when choose picture is clicked`() {
+        setContent(canChoosePictureFromCloudDrive = true)
+
+        composeTestRule.onNodeWithTag(EDIT_PROFILE_CHANGE_PICTURE_TAG).performScrollTo().performClick()
+        composeTestRule.onNodeWithTag(EDIT_PROFILE_PICTURE_CHOOSE_TAG).performClick()
+        composeTestRule.waitForIdle()
+
+        verify(onChoosePictureClick).invoke()
+        verifyNoInteractions(onChoosePictureFromCloudDriveClick)
+    }
+
+    @Test
+    fun `test that onChoosePictureFromCloudDriveClick is invoked when choose from cloud drive is clicked`() {
+        setContent(canChoosePictureFromCloudDrive = true)
+
+        composeTestRule.onNodeWithTag(EDIT_PROFILE_CHANGE_PICTURE_TAG).performScrollTo().performClick()
+        composeTestRule.onNodeWithTag(EDIT_PROFILE_PICTURE_CLOUD_DRIVE_TAG).performClick()
+        composeTestRule.waitForIdle()
+
+        verify(onChoosePictureFromCloudDriveClick).invoke()
+        verifyNoInteractions(onChoosePictureClick)
+    }
+
+    @Test
+    fun `test that onTakePictureClick is invoked once when take picture is clicked twice`() {
+        setContent()
+
+        composeTestRule.onNodeWithTag(EDIT_PROFILE_CHANGE_PICTURE_TAG).performScrollTo().performClick()
+        composeTestRule.onNodeWithTag(EDIT_PROFILE_PICTURE_TAKE_TAG).assertIsDisplayed()
+        composeTestRule.mainClock.autoAdvance = false
+        composeTestRule.onNodeWithTag(EDIT_PROFILE_PICTURE_TAKE_TAG).performClick()
+        composeTestRule.onNodeWithTag(EDIT_PROFILE_PICTURE_TAKE_TAG).performClick()
+        composeTestRule.mainClock.autoAdvance = true
+        composeTestRule.waitForIdle()
+
+        verify(onTakePictureClick, times(1)).invoke()
     }
 
     @Test
@@ -183,6 +258,8 @@ class EditProfileScreenTest {
         canEditNameAndEmail: Boolean = true,
         isPhoneNumberRegistered: Boolean = false,
         canAddPhoneNumber: Boolean = false,
+        canDeletePicture: Boolean = false,
+        canChoosePictureFromCloudDrive: Boolean = false,
         isLoading: Boolean = false,
         dialog: EditProfileDialog? = null,
         changeEmailResult: Result<String>? = null,
@@ -200,6 +277,8 @@ class EditProfileScreenTest {
                     canEditNameAndEmail = canEditNameAndEmail,
                     isPhoneNumberRegistered = isPhoneNumberRegistered,
                     canAddPhoneNumber = canAddPhoneNumber,
+                    canChoosePictureFromCloudDrive = canChoosePictureFromCloudDrive,
+                    canDeletePicture = canDeletePicture,
                     offlineFilesExist = false,
                     transfersExist = false,
                     isLoading = isLoading,
@@ -207,10 +286,13 @@ class EditProfileScreenTest {
                     changeEmailResult = changeEmailResult,
                     onNavigateBack = onNavigateBack,
                     onChangeNameClick = onChangeNameClick,
-                    onChangePictureClick = onChangePictureClick,
                     onChangeEmailClick = onChangeEmailClick,
                     onChangePasswordClick = onChangePasswordClick,
                     onPhoneNumberClick = onPhoneNumberClick,
+                    onTakePictureClick = onTakePictureClick,
+                    onChoosePictureClick = onChoosePictureClick,
+                    onChoosePictureFromCloudDriveClick = onChoosePictureFromCloudDriveClick,
+                    onDeletePictureClick = onDeletePictureClick,
                     onBackUpRecoveryKeyClick = onBackUpRecoveryKeyClick,
                     onLogoutClick = onLogoutClick,
                     onConfirmChangeName = { _, _ -> },

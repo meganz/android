@@ -5449,4 +5449,10 @@
     <string name="settings_hide_recent_activity_description">Hide recent activity in Home section.</string>
     <!-- Label of the folder option for a folder that syncs on this device. It opens a short menu with the exclusions of the sync and the sync settings. Keep it to a single short word if the language allows -->
     <string name="sync_node_menu_manage">Manage</string>
+    <!-- Option of the bottom sheet to change the profile picture. It opens the camera to take a new picture -->
+    <string name="edit_profile_take_picture_option">Capture</string>
+    <!-- Option of the bottom sheet to change the profile picture by choosing an image from the device -->
+    <string name="edit_profile_choose_picture_option">Choose picture</string>
+    <!-- Option of the bottom sheet to change the profile picture. It asks the user to confirm the deletion of the current profile picture -->
+    <string name="edit_profile_delete_picture_option">Delete picture</string>
 </resources>

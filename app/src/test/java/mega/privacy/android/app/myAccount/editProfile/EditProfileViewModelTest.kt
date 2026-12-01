@@ -180,6 +180,39 @@ internal class EditProfileViewModelTest {
         }
 
     @Test
+    fun `test that avatarFileExists is true when the emitted avatar file exists`() = runTest {
+        val testViewModel = createViewModel()
+        monitorMyAvatarFileFlow.emit(mock<File> { on { exists() } doReturn true })
+        testViewModel.state.test {
+            assertThat(awaitItem().avatarFileExists).isTrue()
+        }
+    }
+
+    @Test
+    fun `test that avatarFileExists becomes false when the emitted avatar file does not exist`() =
+        runTest {
+            val testViewModel = createViewModel()
+            monitorMyAvatarFileFlow.emit(mock<File> { on { exists() } doReturn true })
+            testViewModel.state.test {
+                assertThat(awaitItem().avatarFileExists).isTrue()
+                monitorMyAvatarFileFlow.emit(mock<File> { on { exists() } doReturn false })
+                assertThat(awaitItem().avatarFileExists).isFalse()
+            }
+        }
+
+    @Test
+    fun `test that avatarFileExists becomes false when the emitted avatar file is null`() =
+        runTest {
+            val testViewModel = createViewModel()
+            monitorMyAvatarFileFlow.emit(mock<File> { on { exists() } doReturn true })
+            testViewModel.state.test {
+                assertThat(awaitItem().avatarFileExists).isTrue()
+                monitorMyAvatarFileFlow.emit(null)
+                assertThat(awaitItem().avatarFileExists).isFalse()
+            }
+        }
+
+    @Test
     internal fun `test that an exception on get last name is not propagated`() =
         withCoroutineExceptions {
             runTest {

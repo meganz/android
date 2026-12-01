@@ -13,6 +13,10 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -48,6 +52,9 @@ import java.io.File
  * @param isPhoneNumberRegistered true if the account has a verified phone number
  * @param canAddPhoneNumber true if the user can verify a phone number. The phone number option is
  * hidden when this value and [isPhoneNumberRegistered] are both false.
+ * @param canChoosePictureFromCloudDrive true to show the option to choose the profile picture from
+ * the Cloud Drive
+ * @param canDeletePicture true to show the option to delete the profile picture
  * @param offlineFilesExist true to show the warning that logout deletes the Offline files
  * @param transfersExist true to show the warning that logout cancels the transfers
  * @param isLoading true to show the loading indicator
@@ -55,10 +62,13 @@ import java.io.File
  * @param changeEmailResult result of the last email change, or null if there is no result to show
  * @param onNavigateBack
  * @param onChangeNameClick
- * @param onChangePictureClick
  * @param onChangeEmailClick
  * @param onChangePasswordClick
  * @param onPhoneNumberClick
+ * @param onTakePictureClick
+ * @param onChoosePictureClick
+ * @param onChoosePictureFromCloudDriveClick
+ * @param onDeletePictureClick
  * @param onBackUpRecoveryKeyClick
  * @param onLogoutClick
  * @param onConfirmChangeName invoked with the new first name and last name
@@ -82,6 +92,8 @@ fun EditProfileScreen(
     canEditNameAndEmail: Boolean,
     isPhoneNumberRegistered: Boolean,
     canAddPhoneNumber: Boolean,
+    canChoosePictureFromCloudDrive: Boolean,
+    canDeletePicture: Boolean,
     offlineFilesExist: Boolean,
     transfersExist: Boolean,
     isLoading: Boolean,
@@ -89,10 +101,13 @@ fun EditProfileScreen(
     changeEmailResult: Result<String>?,
     onNavigateBack: () -> Unit,
     onChangeNameClick: () -> Unit,
-    onChangePictureClick: () -> Unit,
     onChangeEmailClick: () -> Unit,
     onChangePasswordClick: () -> Unit,
     onPhoneNumberClick: () -> Unit,
+    onTakePictureClick: () -> Unit,
+    onChoosePictureClick: () -> Unit,
+    onChoosePictureFromCloudDriveClick: () -> Unit,
+    onDeletePictureClick: () -> Unit,
     onBackUpRecoveryKeyClick: () -> Unit,
     onLogoutClick: () -> Unit,
     onConfirmChangeName: (firstName: String, lastName: String) -> Unit,
@@ -103,6 +118,7 @@ fun EditProfileScreen(
     onChangeEmailResultShown: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    var showPictureSheet by rememberSaveable { mutableStateOf(false) }
     val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
     val statusBarHeight = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
     val collapseRangePx = with(LocalDensity.current) {
@@ -149,7 +165,7 @@ fun EditProfileScreen(
                 EditProfileOption(
                     modifier = Modifier.testTag(EDIT_PROFILE_CHANGE_PICTURE_TAG),
                     text = stringResource(sharedR.string.edit_profile_change_profile_picture_option),
-                    onClick = onChangePictureClick,
+                    onClick = { showPictureSheet = true },
                 )
                 if (canEditNameAndEmail) {
                     EditProfileOption(
@@ -189,6 +205,18 @@ fun EditProfileScreen(
                 )
             }
         }
+    }
+
+    if (showPictureSheet) {
+        EditProfilePictureBottomSheet(
+            canChooseFromCloudDrive = canChoosePictureFromCloudDrive,
+            canDeletePicture = canDeletePicture,
+            onDismiss = { showPictureSheet = false },
+            onTakePictureClick = onTakePictureClick,
+            onChoosePictureClick = onChoosePictureClick,
+            onChooseFromCloudDriveClick = onChoosePictureFromCloudDriveClick,
+            onDeletePictureClick = onDeletePictureClick,
+        )
     }
 
     EditProfileDialogs(
@@ -299,6 +327,8 @@ internal fun EditProfileScreenForPreview(
         canEditNameAndEmail = canEditNameAndEmail,
         isPhoneNumberRegistered = isPhoneNumberRegistered,
         canAddPhoneNumber = canAddPhoneNumber,
+        canChoosePictureFromCloudDrive = true,
+        canDeletePicture = true,
         offlineFilesExist = offlineFilesExist,
         transfersExist = false,
         isLoading = false,
@@ -306,10 +336,13 @@ internal fun EditProfileScreenForPreview(
         changeEmailResult = null,
         onNavigateBack = {},
         onChangeNameClick = {},
-        onChangePictureClick = {},
         onChangeEmailClick = {},
         onChangePasswordClick = {},
         onPhoneNumberClick = {},
+        onTakePictureClick = {},
+        onChoosePictureClick = {},
+        onChoosePictureFromCloudDriveClick = {},
+        onDeletePictureClick = {},
         onBackUpRecoveryKeyClick = {},
         onLogoutClick = {},
         onConfirmChangeName = { _, _ -> },

@@ -8,6 +8,7 @@ import java.io.File
  * @property avatarFile to display avatar, it can be null
  * @property avatarColor extract color from bitmap, use default color if bitmap is null
  * @property avatarFileLastModified Avatar file last modified timestamp that will be updated when the avatar file changes.
+ * @property avatarFileExists true when the avatar file exists, so that the user can delete it
  * @property firstName
  * @property lastName
  * @property offlineFilesExist
@@ -22,6 +23,7 @@ data class EditProfileState(
     val avatarFile: File? = null,
     val avatarColor: Int = 0,
     val avatarFileLastModified: Long = 0L,
+    val avatarFileExists: Boolean = false,
     val firstName: String = "",
     val lastName: String = "",
     val offlineFilesExist: Boolean = false,
