@@ -310,6 +310,17 @@ data class SyncNewFolderNavKey(
             "isFromDeviceCenter=$isFromDeviceCenter, remoteFolderHandle=$remoteFolderHandle)"
 }
 
+/**
+ * The exclusions of one sync, for a caller outside the sync feature that knows only the sync id.
+ * The sync feature reads the local root of the sync.
+ *
+ * @property syncId The id of the sync
+ */
+@Serializable
+data class SyncExclusionsNavKey(
+    val syncId: Long,
+) : NavKey
+
 @Serializable
 data class SyncSelectStopBackupDestinationNavKey(
     val folderName: String? = null,

@@ -4,6 +4,7 @@ import com.google.common.truth.Truth.assertThat
 import dagger.Lazy
 import kotlinx.coroutines.test.runTest
 import mega.android.core.ui.model.menu.MenuActionWithIcon
+import mega.privacy.android.core.nodecomponents.menu.menuaction.ManageSyncMenuAction
 import mega.privacy.android.core.nodecomponents.menu.menuaction.MoveMenuAction
 import mega.privacy.android.core.nodecomponents.menu.menuaction.PauseBackupMenuAction
 import mega.privacy.android.core.nodecomponents.menu.menuaction.PauseSyncMenuAction
@@ -14,6 +15,7 @@ import mega.privacy.android.core.nodecomponents.menu.menuaction.ResumeSyncMenuAc
 import mega.privacy.android.core.nodecomponents.menu.menuaction.StopBackupMenuAction
 import mega.privacy.android.core.nodecomponents.menu.menuaction.StopSyncMenuAction
 import mega.privacy.android.core.nodecomponents.menu.menuaction.SyncMenuAction
+import mega.privacy.android.core.nodecomponents.menu.menuitem.ManageSyncBottomSheetMenuItem
 import mega.privacy.android.core.nodecomponents.menu.menuitem.MoveBottomSheetMenuItem
 import mega.privacy.android.core.nodecomponents.menu.menuitem.PauseBackupBottomSheetMenuItem
 import mega.privacy.android.core.nodecomponents.menu.menuitem.PauseSyncBottomSheetMenuItem
@@ -84,6 +86,9 @@ class DeviceCenterMenuOptionsProvidersTest {
 
     private val thisDeviceProvider = DeviceCenterMenuOptionsProvider(
         cloudDriveOptions = { cloudDriveOptions },
+        manageSyncMenuItem = {
+            ManageSyncBottomSheetMenuItem(ManageSyncMenuAction(), getControllableSyncUseCase)
+        },
     )
     private val otherDeviceProvider = OtherDeviceFolderMenuOptionsProvider(
         cloudDriveOptions = { cloudDriveOptions },
@@ -125,6 +130,7 @@ class DeviceCenterMenuOptionsProvidersTest {
                     MoveMenuAction::class,
                     PauseSyncMenuAction::class,
                     StopSyncMenuAction::class,
+                    ManageSyncMenuAction::class,
                 )
         }
 

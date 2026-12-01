@@ -1,5 +1,14 @@
 package mega.privacy.android.feature.sync.navigation
 
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation3.runtime.EntryProviderScope
 import androidx.navigation3.runtime.NavKey
 import kotlinx.serialization.Serializable
@@ -11,7 +20,10 @@ import mega.privacy.android.feature.sync.ui.exclusion.AddSyncExclusionRuleRoute
 import mega.privacy.android.feature.sync.ui.exclusion.EditSyncExclusionRuleRoute
 import mega.privacy.android.feature.sync.ui.exclusion.EditSyncSizeExclusionRoute
 import mega.privacy.android.feature.sync.ui.exclusion.ManageSyncExclusionsRoute
+import mega.privacy.android.feature.sync.ui.exclusion.SyncLocalRootState
+import mega.privacy.android.feature.sync.ui.exclusion.SyncLocalRootViewModel
 import mega.privacy.android.navigation.contract.NavigationHandler
+import mega.privacy.android.navigation.destination.SyncExclusionsNavKey
 
 /**
  * Full-screen destination listing everything one sync leaves out, or, while a folder pair is
@@ -132,44 +144,39 @@ data class EditSyncSizeExclusionNavKey(
  * sync rescans. The Add, Edit and size destinations hand back what the user authored, which the
  * Manage screen stages alongside its own edits, so a single save covers a whole visit however many
  * screens it passed through.
+ *
+ * [SyncExclusionsNavKey] opens the Manage destination for a caller outside this feature that has
+ * only the sync id; the destination reads the local root first, and closes with an error snackbar
+ * if the sync is gone.
  */
 fun EntryProviderScope<NavKey>.syncExclusionScreens(
     navigationHandler: NavigationHandler,
 ) {
     entry<ManageSyncExclusionsNavKey> { navKey ->
-        ManageSyncExclusionsRoute(
+        ManageSyncExclusionsEntry(
             syncId = navKey.syncId,
             localRoot = navKey.localRoot,
             staged = navKey.staged,
-            monitorResult = navigationHandler::monitorResult,
-            clearResult = navigationHandler::clearResult,
-            onFinished = { navigationHandler.back() },
-            onAddExclusion = { syncId, staged ->
-                navigationHandler.navigate(AddSyncExclusionRuleNavKey(syncId, staged))
-            },
-            onEditRule = { row ->
-                navigationHandler.navigate(
-                    EditSyncExclusionRuleNavKey(
-                        ruleIndex = row.ruleIndex,
-                        rule = row.rule,
-                        syncId = navKey.syncId,
-                    ),
-                )
-            },
-            onEditSize = { exclusion ->
-                navigationHandler.navigate(
-                    EditSyncSizeExclusionNavKey(exclusion, navKey.syncId),
-                )
-            },
-            // returning a result pops the destination itself, so this does not also ask to go
-            // back
-            onReviewSaved = {
-                navigationHandler.returnResult(
-                    ManageSyncExclusionsNavKey.RESULT,
-                    ManageSyncExclusionsResult(it),
-                )
-            },
+            navigationHandler = navigationHandler,
         )
+    }
+
+    entry<SyncExclusionsNavKey> { navKey ->
+        val viewModel =
+            hiltViewModel<SyncLocalRootViewModel, SyncLocalRootViewModel.Factory>(
+                creationCallback = { it.create(navKey.syncId) }
+            )
+        when (val state = viewModel.state.collectAsStateWithLifecycle().value) {
+            SyncLocalRootState.Loading -> SyncLocalRootLoading()
+            is SyncLocalRootState.Found -> ManageSyncExclusionsEntry(
+                syncId = navKey.syncId,
+                localRoot = state.localRoot,
+                staged = null,
+                navigationHandler = navigationHandler,
+            )
+
+            SyncLocalRootState.NotFound -> LaunchedEffect(Unit) { navigationHandler.remove(navKey) }
+        }
     }
 
     // returning a result pops the destination itself, so none of these also asks to go back
@@ -220,4 +227,56 @@ fun EntryProviderScope<NavKey>.syncExclusionScreens(
             onDismiss = { navigationHandler.back() },
         )
     }
+}
+
+/**
+ * Shown while the local root of the sync is read
+ */
+@Composable
+private fun SyncLocalRootLoading() {
+    Box(modifier = Modifier.fillMaxSize()) {
+        CircularProgressIndicator(modifier = Modifier.align(Alignment.Center))
+    }
+}
+
+@Composable
+private fun ManageSyncExclusionsEntry(
+    syncId: Long?,
+    localRoot: UriPath,
+    staged: ParsedMegaIgnore?,
+    navigationHandler: NavigationHandler,
+) {
+    ManageSyncExclusionsRoute(
+        syncId = syncId,
+        localRoot = localRoot,
+        staged = staged,
+        monitorResult = navigationHandler::monitorResult,
+        clearResult = navigationHandler::clearResult,
+        onFinished = { navigationHandler.back() },
+        onAddExclusion = { ruleSyncId, stagedRules ->
+            navigationHandler.navigate(AddSyncExclusionRuleNavKey(ruleSyncId, stagedRules))
+        },
+        onEditRule = { row ->
+            navigationHandler.navigate(
+                EditSyncExclusionRuleNavKey(
+                    ruleIndex = row.ruleIndex,
+                    rule = row.rule,
+                    syncId = syncId,
+                ),
+            )
+        },
+        onEditSize = { exclusion ->
+            navigationHandler.navigate(
+                EditSyncSizeExclusionNavKey(exclusion, syncId),
+            )
+        },
+        // returning a result pops the destination itself, so this does not also ask to go
+        // back
+        onReviewSaved = {
+            navigationHandler.returnResult(
+                ManageSyncExclusionsNavKey.RESULT,
+                ManageSyncExclusionsResult(it),
+            )
+        },
+    )
 }

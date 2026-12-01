@@ -19,6 +19,7 @@ import mega.privacy.android.navigation.contract.NavigationHandler
 import mega.privacy.android.navigation.contract.TransferHandler
 import mega.privacy.android.shared.nodes.dialog.stopbackup.stopBackupDialog
 import mega.privacy.android.shared.nodes.dialog.stopsync.stopSyncDialog
+import mega.privacy.android.shared.nodes.sheet.managesync.manageSyncBottomSheet
 
 class NodeComponentsFeatureDestination : FeatureDestination {
     override val navigationGraph: EntryProviderScope<NavKey>.(NavigationHandler, TransferHandler) -> Unit =
@@ -49,6 +50,10 @@ class NodeComponentsFeatureDestination : FeatureDestination {
                 returnResult = navigationHandler::returnResult
             )
             changeLabelBottomSheetNavigation(navigationHandler::back)
+            manageSyncBottomSheet(
+                remove = navigationHandler::remove,
+                navigate = { navigationHandler.navigate(it) },
+            )
             homeFabOptionsBottomSheetNavigation(
                 returnResult = navigationHandler::returnResult
             )

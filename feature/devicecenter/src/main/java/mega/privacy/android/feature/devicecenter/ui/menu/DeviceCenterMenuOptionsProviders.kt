@@ -2,6 +2,7 @@ package mega.privacy.android.feature.devicecenter.ui.menu
 
 import dagger.Lazy
 import mega.android.core.ui.model.menu.MenuActionWithIcon
+import mega.privacy.android.core.nodecomponents.menu.menuitem.ManageSyncBottomSheetMenuItem
 import mega.privacy.android.core.nodecomponents.menu.provider.NodeMenuOptionsProvider
 import mega.privacy.android.core.nodecomponents.model.NodeBottomSheetMenuItem
 import mega.privacy.android.core.nodecomponents.model.NodeSelectionMenuItem
@@ -14,23 +15,24 @@ import javax.inject.Inject
 /**
  * Options of a folder row of this device. The Cloud drive options are used so that a folder gets
  * the same menu in Device centre and in Cloud drive or Backups: each option hides itself for a
- * folder in Backups.
+ * folder in Backups. "Manage" is added for the root of a sync of this device.
  */
 class DeviceCenterMenuOptionsProvider @Inject constructor(
     @CloudDrive private val cloudDriveOptions: Lazy<Set<@JvmSuppressWildcards NodeBottomSheetMenuItem<MenuActionWithIcon>>>,
+    private val manageSyncMenuItem: Lazy<ManageSyncBottomSheetMenuItem>,
 ) : NodeMenuOptionsProvider {
     override val supportedSourceType: NodeSourceType = NodeSourceType.DEVICE_CENTER
 
     override fun getBottomSheetOptions(): Set<@JvmSuppressWildcards NodeBottomSheetMenuItem<MenuActionWithIcon>> =
-        cloudDriveOptions.get()
+        cloudDriveOptions.get() + manageSyncMenuItem.get()
 
     override fun getSelectionModeOptions(): Set<@JvmSuppressWildcards NodeSelectionMenuItem<MenuActionWithIcon>> =
         emptySet()
 }
 
 /**
- * Options of a folder row of another device: the options of [DeviceCenterMenuOptionsProvider]
- * and "Remove connection".
+ * Options of a folder row of another device: the Cloud drive options and "Remove connection". A
+ * folder of another device never syncs on this device, so it gets no "Manage".
  */
 class OtherDeviceFolderMenuOptionsProvider @Inject constructor(
     @CloudDrive private val cloudDriveOptions: Lazy<Set<@JvmSuppressWildcards NodeBottomSheetMenuItem<MenuActionWithIcon>>>,
