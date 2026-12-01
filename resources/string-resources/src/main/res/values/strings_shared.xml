@@ -5435,4 +5435,14 @@
     <string name="settings_2fa_seed_copied_message">Copied to clipboard</string>
     <!-- Body of the confirmation dialog in the media preview when the user taps Move to Rubbish bin on a file in a shared folder. The file is removed for all the users who have access to the shared folder. -->
     <string name="media_preview_move_to_rubbish_bin_shared_folder_message">This file is in a shared folder, so it’s removed for everyone with access.</string>
+    <!-- Label of the folder option for a folder in Backups that no backup of any device uses any more. It opens a dialog to move the folder to Cloud drive or to delete it from MEGA -->
+    <string name="sync_remove_backup_folder_button">Remove backup folder</string>
+    <!-- Title of the dialog that asks the user to move a backup folder that no backup uses any more to Cloud drive, or to delete it from MEGA -->
+    <string name="sync_remove_backup_folder_confirm_dialog_title">Remove backup folder</string>
+    <!-- Text of the dialog that asks the user to move a backup folder that no backup uses any more to Cloud drive, or to delete it from MEGA -->
+    <string name="sync_remove_backup_folder_confirm_dialog_text">This folder is no longer backed up. To remove it from Backups, you need to either move it or delete it</string>
+    <!-- Snackbar message shown after a backup folder that no backup used any more was moved. %1$s is the name of the destination folder -->
+    <string name="sync_snackbar_message_backup_folder_moved">Folder was moved to %1$s</string>
+    <!-- Snackbar message shown after a backup folder that no backup used any more was deleted from MEGA -->
+    <string name="sync_snackbar_message_backup_folder_deleted">Folder deleted from MEGA.</string>
 </resources>

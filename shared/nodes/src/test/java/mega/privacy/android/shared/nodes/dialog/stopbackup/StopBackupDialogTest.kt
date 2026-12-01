@@ -44,6 +44,7 @@ class StopBackupDialogTest {
     )
 
     private fun setContent(
+        navKey: StopBackupDialogNavKey = this.navKey,
         uiState: StopBackupDialogUiState = StopBackupDialogUiState(),
         lifecycleState: Lifecycle.State = Lifecycle.State.RESUMED,
         onSelectDestination: (Boolean) -> Unit = {},
@@ -115,6 +116,33 @@ class StopBackupDialogTest {
         ).performClick()
 
         verify(viewModel).onDeleteClicked(navKey)
+    }
+
+    @Test
+    fun `test that the dialog shows the stop backup text when a backup uses the folder`() {
+        setContent()
+
+        composeTestRule.onNodeWithText(
+            context.getString(sharedR.string.sync_stop_backup_confirm_dialog_text)
+        ).assertExists()
+        composeTestRule.onNodeWithText(
+            context.getString(sharedR.string.sync_remove_backup_folder_confirm_dialog_text)
+        ).assertDoesNotExist()
+    }
+
+    @Test
+    fun `test that the dialog shows the remove backup folder text when no backup uses the folder`() {
+        setContent(navKey = navKey.copy(syncId = null))
+
+        composeTestRule.onNodeWithText(
+            context.getString(sharedR.string.sync_remove_backup_folder_confirm_dialog_title)
+        ).assertExists()
+        composeTestRule.onNodeWithText(
+            context.getString(sharedR.string.sync_remove_backup_folder_confirm_dialog_text)
+        ).assertExists()
+        composeTestRule.onNodeWithText(
+            context.getString(sharedR.string.sync_stop_backup_confirm_dialog_title)
+        ).assertDoesNotExist()
     }
 
     @Test

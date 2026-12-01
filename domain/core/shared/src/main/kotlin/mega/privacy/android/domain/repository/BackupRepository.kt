@@ -51,6 +51,15 @@ interface BackupRepository {
     suspend fun getBackupInfo(): List<BackupInfo>
 
     /**
+     * Retrieves the root folder of every Backup Centre record of the User, for all devices. No
+     * record is left out, also a record that [getBackupInfo] cannot map.
+     *
+     * @return The root folders. Empty only when the User has no records.
+     * @throws Exception when the request fails or the SDK returns no list.
+     */
+    suspend fun getBackupRootNodeIds(): List<NodeId>
+
+    /**
      * Registers a backup to display in Device Centre
      * @param backupType [Int]
      * @param targetNode [Long]

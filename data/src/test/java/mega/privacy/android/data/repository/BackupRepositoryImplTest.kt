@@ -19,6 +19,7 @@ import mega.privacy.android.domain.entity.backup.BackupInfoType
 import mega.privacy.android.domain.entity.node.NodeId
 import mega.privacy.android.domain.exception.MegaException
 import nz.mega.sdk.MegaApiJava
+import nz.mega.sdk.MegaBackupInfo
 import nz.mega.sdk.MegaBackupInfoList
 import nz.mega.sdk.MegaError
 import nz.mega.sdk.MegaRequest
@@ -327,6 +328,89 @@ internal class BackupRepositoryImplTest {
 
         verifyNoInteractions(backupInfoListMapper)
         assertThrows<MegaException> { underTest.getBackupInfo() }
+    }
+
+    @Test
+    fun `test that getBackupRootNodeIds returns the root of every record also when its type and state are unknown`() =
+        runTest {
+            val knownRecord = mock<MegaBackupInfo> {
+                on { type() }.thenReturn(MegaApiJava.BACKUP_TYPE_BACKUP_UPLOAD)
+                on { root() }.thenReturn(10L)
+            }
+            val unknownRecord = mock<MegaBackupInfo> {
+                on { type() }.thenReturn(999)
+                on { state() }.thenReturn(999)
+                on { status() }.thenReturn(999)
+                on { root() }.thenReturn(20L)
+            }
+            val testMegaBackupInfoList = mock<MegaBackupInfoList> {
+                on { size() }.thenReturn(2L)
+                on { get(0L) }.thenReturn(knownRecord)
+                on { get(1L) }.thenReturn(unknownRecord)
+            }
+            setGetBackupInfoResponse(MegaError.API_OK, testMegaBackupInfoList)
+
+            assertThat(underTest.getBackupRootNodeIds())
+                .containsExactly(NodeId(10L), NodeId(20L))
+            verifyNoInteractions(backupInfoListMapper)
+        }
+
+    @Test
+    fun `test that getBackupRootNodeIds returns an empty list when the user has no records`() =
+        runTest {
+            val testMegaBackupInfoList = mock<MegaBackupInfoList> {
+                on { size() }.thenReturn(0L)
+            }
+            setGetBackupInfoResponse(MegaError.API_OK, testMegaBackupInfoList)
+
+            assertThat(underTest.getBackupRootNodeIds()).isEmpty()
+        }
+
+    @Test
+    fun `test that getBackupRootNodeIds throws when the sdk returns no list`() = runTest {
+        setGetBackupInfoResponse(MegaError.API_OK, null)
+
+        assertThrows<IllegalStateException> { underTest.getBackupRootNodeIds() }
+    }
+
+    @Test
+    fun `test that getBackupRootNodeIds throws when the sdk returns no record at an index`() =
+        runTest {
+            val testMegaBackupInfoList = mock<MegaBackupInfoList> {
+                on { size() }.thenReturn(1L)
+                on { get(0L) }.thenReturn(null)
+            }
+            setGetBackupInfoResponse(MegaError.API_OK, testMegaBackupInfoList)
+
+            assertThrows<IllegalStateException> { underTest.getBackupRootNodeIds() }
+        }
+
+    @Test
+    fun `test that getBackupRootNodeIds throws when the sdk returns an error`() = runTest {
+        setGetBackupInfoResponse(MegaError.API_EFAILED, mock<MegaBackupInfoList>())
+
+        assertThrows<MegaException> { underTest.getBackupRootNodeIds() }
+    }
+
+    private fun setGetBackupInfoResponse(
+        megaErrorCode: Int,
+        testMegaBackupInfoList: MegaBackupInfoList?,
+    ) {
+        val megaRequest = mock<MegaRequest> {
+            on { type }.thenReturn(MegaRequest.TYPE_BACKUP_INFO)
+            on { megaBackupInfoList }.thenReturn(testMegaBackupInfoList)
+        }
+        val megaResponse = mock<MegaError> {
+            on { errorCode }.thenReturn(megaErrorCode)
+            on { errorString }.thenReturn("")
+        }
+        whenever(megaApiGateway.getBackupInfo(any())).thenAnswer {
+            ((it.arguments[0] as MegaRequestListenerInterface)).onRequestFinish(
+                api = mock(),
+                request = megaRequest,
+                e = megaResponse,
+            )
+        }
     }
 
     /**

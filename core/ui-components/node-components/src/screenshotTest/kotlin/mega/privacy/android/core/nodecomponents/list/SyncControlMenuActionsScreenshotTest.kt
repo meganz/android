@@ -10,6 +10,7 @@ import mega.android.core.ui.theme.AndroidThemeForPreviews
 import mega.android.core.ui.tokens.theme.DSTokens
 import mega.privacy.android.core.nodecomponents.menu.menuaction.PauseBackupMenuAction
 import mega.privacy.android.core.nodecomponents.menu.menuaction.PauseSyncMenuAction
+import mega.privacy.android.core.nodecomponents.menu.menuaction.RemoveBackupFolderMenuAction
 import mega.privacy.android.core.nodecomponents.menu.menuaction.ResumeBackupMenuAction
 import mega.privacy.android.core.nodecomponents.menu.menuaction.ResumeSyncMenuAction
 import mega.privacy.android.core.nodecomponents.menu.menuaction.StopBackupMenuAction
@@ -34,6 +35,20 @@ class SyncControlMenuActionsScreenshotTest {
                 NodeActionListTile(menuAction = PauseBackupMenuAction())
                 NodeActionListTile(menuAction = ResumeBackupMenuAction())
                 NodeActionListTile(menuAction = StopBackupMenuAction())
+            }
+        }
+    }
+
+    /**
+     * The option of a folder in Backups that no backup uses any more.
+     */
+    @PreviewTest
+    @CombinedThemeScreenshotPreviews
+    @Composable
+    fun RemoveBackupFolderMenuActionTile() {
+        AndroidThemeForPreviews {
+            Column(modifier = Modifier.background(DSTokens.colors.background.pageBackground)) {
+                NodeActionListTile(menuAction = RemoveBackupFolderMenuAction())
             }
         }
     }

@@ -31,6 +31,7 @@ import mega.privacy.android.core.nodecomponents.menu.menuitem.OpenWithBottomShee
 import mega.privacy.android.core.nodecomponents.menu.menuitem.PauseBackupBottomSheetMenuItem
 import mega.privacy.android.core.nodecomponents.menu.menuitem.PauseSyncBottomSheetMenuItem
 import mega.privacy.android.core.nodecomponents.menu.menuitem.RemoveAvailableOfflineBottomSheetMenuItem
+import mega.privacy.android.core.nodecomponents.menu.menuitem.RemoveBackupFolderBottomSheetMenuItem
 import mega.privacy.android.core.nodecomponents.menu.menuitem.RemoveFavouriteBottomSheetMenuItem
 import mega.privacy.android.core.nodecomponents.menu.menuitem.RemoveLinkBottomSheetMenuItem
 import mega.privacy.android.core.nodecomponents.menu.menuitem.RemoveRecentlyWatchedVideoBottomSheetItem
@@ -173,6 +174,7 @@ abstract class NodeActionsBottomSheetModule {
             resumeBackupBottomSheetMenuItem: ResumeBackupBottomSheetMenuItem,
             stopSyncBottomSheetMenuItem: StopSyncBottomSheetMenuItem,
             stopBackupBottomSheetMenuItem: StopBackupBottomSheetMenuItem,
+            removeBackupFolderBottomSheetMenuItem: RemoveBackupFolderBottomSheetMenuItem,
         ): Set<NodeBottomSheetMenuItem<MenuActionWithIcon>> {
             return baseItems + setOf(
                 editMenuAction,
@@ -190,6 +192,7 @@ abstract class NodeActionsBottomSheetModule {
                 resumeBackupBottomSheetMenuItem,
                 stopSyncBottomSheetMenuItem,
                 stopBackupBottomSheetMenuItem,
+                removeBackupFolderBottomSheetMenuItem,
             )
         }
 
@@ -300,6 +303,7 @@ abstract class NodeActionsBottomSheetModule {
             pauseBackupBottomSheetMenuItem: PauseBackupBottomSheetMenuItem,
             resumeBackupBottomSheetMenuItem: ResumeBackupBottomSheetMenuItem,
             stopBackupBottomSheetMenuItem: StopBackupBottomSheetMenuItem,
+            removeBackupFolderBottomSheetMenuItem: RemoveBackupFolderBottomSheetMenuItem,
         ): Set<NodeBottomSheetMenuItem<MenuActionWithIcon>> {
             return baseItems + setOf(
                 editMenuAction,
@@ -311,6 +315,7 @@ abstract class NodeActionsBottomSheetModule {
                 pauseBackupBottomSheetMenuItem,
                 resumeBackupBottomSheetMenuItem,
                 stopBackupBottomSheetMenuItem,
+                removeBackupFolderBottomSheetMenuItem,
             )
         }
 

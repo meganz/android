@@ -22,6 +22,7 @@ import mega.privacy.android.domain.qualifier.IoDispatcher
 import mega.privacy.android.domain.repository.BackupRepository
 import mega.privacy.android.domain.repository.BackupRepository.Companion.BACKUPS_FOLDER_DEFAULT_NAME
 import nz.mega.sdk.MegaApiJava
+import nz.mega.sdk.MegaBackupInfoList
 import nz.mega.sdk.MegaError
 import nz.mega.sdk.MegaRequest
 import timber.log.Timber
@@ -108,6 +109,21 @@ internal class BackupRepositoryImpl @Inject constructor(
             megaApiGateway.getBackupInfo(listener)
         }.let {
             backupInfoListMapper(it)
+        }
+    }
+
+    // Reads the raw list, because a record that the mappers cannot map must still count as in use.
+    override suspend fun getBackupRootNodeIds(): List<NodeId> = withContext(ioDispatcher) {
+        val backupInfoList = suspendCancellableCoroutine<MegaBackupInfoList?> { continuation ->
+            val listener = continuation.getRequestListener("getBackupRootNodeIds") {
+                it.megaBackupInfoList
+            }
+            megaApiGateway.getBackupInfo(listener)
+        } ?: throw IllegalStateException("The SDK returned no backup info list")
+        (0 until backupInfoList.size()).map { index ->
+            val backupInfo = backupInfoList.get(index)
+                ?: throw IllegalStateException("The SDK returned no backup info at index $index")
+            NodeId(backupInfo.root())
         }
     }
 

@@ -28,6 +28,7 @@ import mega.privacy.android.core.nodecomponents.action.clickhandler.MoveToRubbis
 import mega.privacy.android.core.nodecomponents.action.clickhandler.MultiNodeAction
 import mega.privacy.android.core.nodecomponents.action.clickhandler.OpenWithActionClickHandler
 import mega.privacy.android.core.nodecomponents.action.clickhandler.PauseSyncActionClickHandler
+import mega.privacy.android.core.nodecomponents.action.clickhandler.RemoveBackupFolderActionClickHandler
 import mega.privacy.android.core.nodecomponents.action.clickhandler.RemoveFavouriteActionClickHandler
 import mega.privacy.android.core.nodecomponents.action.clickhandler.RemoveLinkActionClickHandler
 import mega.privacy.android.core.nodecomponents.action.clickhandler.RemoveOfflineActionClickHandler
@@ -100,6 +101,7 @@ object NodeActionHandlerModule {
         resumeSyncAction: ResumeSyncActionClickHandler,
         stopSyncAction: StopSyncActionClickHandler,
         stopBackupAction: StopBackupActionClickHandler,
+        removeBackupFolderAction: RemoveBackupFolderActionClickHandler,
         addToActionClickHandler: AddToActionClickHandler,
         addToAlbumActionClickHandler: AddToAlbumActionClickHandler,
         addToPlaylistAction: AddToPlaylistActionClickHandler,
@@ -143,6 +145,7 @@ object NodeActionHandlerModule {
             resumeSyncAction,
             stopSyncAction,
             stopBackupAction,
+            removeBackupFolderAction,
             addToActionClickHandler,
             addToAlbumActionClickHandler,
             addToPlaylistAction,

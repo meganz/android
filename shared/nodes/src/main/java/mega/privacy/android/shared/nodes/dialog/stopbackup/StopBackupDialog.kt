@@ -54,6 +54,7 @@ internal fun StopBackupDialog(
 
     if (!uiState.isSelectingDestination) {
         StopBackupConfirmationDialogBody(
+            isDeconfigured = navKey.syncId == null,
             onMoveClicked = viewModel::onMoveClicked,
             onDeleteClicked = { viewModel.onDeleteClicked(navKey) },
             onDismiss = onDismiss,
@@ -61,17 +62,34 @@ internal fun StopBackupDialog(
     }
 }
 
+/**
+ * @param isDeconfigured True when no backup uses the folder any more, so that the text does not
+ * offer to stop a backup.
+ */
 @Composable
 internal fun StopBackupConfirmationDialogBody(
     onMoveClicked: () -> Unit,
     onDeleteClicked: () -> Unit,
     onDismiss: () -> Unit,
     modifier: Modifier = Modifier,
+    isDeconfigured: Boolean = false,
 ) {
     BasicDialog(
         modifier = modifier.testTag(STOP_BACKUP_CONFIRMATION_DIALOG_BODY_TEST_TAG),
-        title = stringResource(id = sharedR.string.sync_stop_backup_confirm_dialog_title),
-        description = stringResource(sharedR.string.sync_stop_backup_confirm_dialog_text),
+        title = stringResource(
+            id = if (isDeconfigured) {
+                sharedR.string.sync_remove_backup_folder_confirm_dialog_title
+            } else {
+                sharedR.string.sync_stop_backup_confirm_dialog_title
+            }
+        ),
+        description = stringResource(
+            if (isDeconfigured) {
+                sharedR.string.sync_remove_backup_folder_confirm_dialog_text
+            } else {
+                sharedR.string.sync_stop_backup_confirm_dialog_text
+            }
+        ),
         buttons = persistentListOf(
             BasicDialogButton(
                 text = stringResource(sharedR.string.sync_stop_backup_confirm_dialog_move_cloud_drive),
@@ -115,6 +133,19 @@ private fun StopBackupConfirmationDialogBodyPreview() {
             onMoveClicked = {},
             onDeleteClicked = {},
             onDismiss = {},
+        )
+    }
+}
+
+@CombinedThemePreviews
+@Composable
+private fun DeconfiguredBackupFolderDialogBodyPreview() {
+    AndroidThemeForPreviews {
+        StopBackupConfirmationDialogBody(
+            onMoveClicked = {},
+            onDeleteClicked = {},
+            onDismiss = {},
+            isDeconfigured = true,
         )
     }
 }

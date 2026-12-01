@@ -4,6 +4,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import de.palm.composestateevents.consumed
 import de.palm.composestateevents.triggered
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.async
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -17,6 +18,7 @@ import mega.privacy.android.domain.entity.sync.StopBackupFolderAction
 import mega.privacy.android.domain.entity.sync.StopBackupResult
 import mega.privacy.android.domain.qualifier.ApplicationScope
 import mega.privacy.android.domain.usecase.GetNodeByIdUseCase
+import mega.privacy.android.domain.usecase.backup.IsDeconfiguredBackupFolderUseCase
 import mega.privacy.android.domain.usecase.featureflag.GetFeatureFlagValueUseCase
 import mega.privacy.android.domain.usecase.sync.ConsumeSelectedSyncFolderUseCase
 import mega.privacy.android.domain.usecase.sync.StopBackupUseCase
@@ -38,6 +40,7 @@ class StopBackupDialogViewModel @Inject constructor(
     private val consumeSelectedSyncFolderUseCase: ConsumeSelectedSyncFolderUseCase,
     private val getNodeByIdUseCase: GetNodeByIdUseCase,
     private val getFeatureFlagValueUseCase: GetFeatureFlagValueUseCase,
+    private val isDeconfiguredBackupFolderUseCase: IsDeconfiguredBackupFolderUseCase,
     private val snackbarEventQueue: SnackbarEventQueue,
     @ApplicationScope private val applicationScope: CoroutineScope,
 ) : ViewModel() {
@@ -113,28 +116,58 @@ class StopBackupDialogViewModel @Inject constructor(
         close()
         // `viewModelScope` is cancelled when the dialog closes, and the backup must still stop.
         applicationScope.launch {
+            val isDeconfigured = navKey.syncId == null
             runCatching {
+                if (isDeconfigured && folderAction == StopBackupFolderAction.Delete) {
+                    check(isStillDeconfigured(navKey.rootNodeId)) {
+                        "A backup uses the folder, so it is not deleted"
+                    }
+                }
                 val result = stopBackupUseCase(
                     syncId = navKey.syncId,
                     rootNodeId = navKey.rootNodeId,
                     folderAction = folderAction,
                 )
-                queueResultMessage(result, folderAction)
-            }.onFailure { Timber.e(it) }
+                queueResultMessage(
+                    result = result,
+                    folderAction = folderAction,
+                    isDeconfigured = isDeconfigured,
+                )
+            }.onFailure { error ->
+                if (error is CancellationException) throw error
+                Timber.e(error)
+                // With a sync id the use case reports most failures as a stopped backup.
+                if (isDeconfigured) {
+                    snackbarEventQueue.queueMessage(sharedR.string.general_text_error)
+                }
+            }
         }
     }
+
+    // A delete is permanent, so the folder is checked again just before it.
+    private suspend fun isStillDeconfigured(rootNodeId: NodeId): Boolean =
+        getNodeByIdUseCase(rootNodeId)?.let { isDeconfiguredBackupFolderUseCase(it) } == true
 
     private suspend fun queueResultMessage(
         result: StopBackupResult,
         folderAction: StopBackupFolderAction,
+        isDeconfigured: Boolean,
     ) = when (result) {
         StopBackupResult.Moved -> snackbarEventQueue.queueMessage(
-            sharedR.string.sync_snackbar_message_confirm_backup_moved,
+            if (isDeconfigured) {
+                sharedR.string.sync_snackbar_message_backup_folder_moved
+            } else {
+                sharedR.string.sync_snackbar_message_confirm_backup_moved
+            },
             (folderAction as? StopBackupFolderAction.MoveTo)?.destination?.name().orEmpty(),
         )
 
         StopBackupResult.Deleted -> snackbarEventQueue.queueMessage(
-            sharedR.string.sync_snackbar_message_confirm_backup_deleted
+            if (isDeconfigured) {
+                sharedR.string.sync_snackbar_message_backup_folder_deleted
+            } else {
+                sharedR.string.sync_snackbar_message_confirm_backup_deleted
+            }
         )
 
         StopBackupResult.DestinationHasSameName -> snackbarEventQueue.queueMessage(

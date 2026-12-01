@@ -5,6 +5,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.tooling.preview.Preview
 import com.android.tools.screenshot.PreviewTest
 import mega.android.core.ui.preview.CombinedThemePreviews
+import mega.android.core.ui.preview.CombinedThemeScreenshotPreviews
 import mega.android.core.ui.theme.AndroidThemeForPreviews
 import mega.privacy.android.shared.nodes.dialog.stopsync.StopSyncConfirmDialog
 
@@ -37,6 +38,20 @@ class StopConfirmationDialogsScreenshotTest {
                 onMoveClicked = {},
                 onDeleteClicked = {},
                 onDismiss = {},
+            )
+        }
+    }
+
+    @PreviewTest
+    @CombinedThemeScreenshotPreviews
+    @Composable
+    fun DeconfiguredBackupFolderConfirmation() {
+        AndroidThemeForPreviews {
+            StopBackupConfirmationDialogBody(
+                onMoveClicked = {},
+                onDeleteClicked = {},
+                onDismiss = {},
+                isDeconfigured = true,
             )
         }
     }

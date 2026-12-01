@@ -13,6 +13,7 @@ import mega.privacy.android.domain.entity.node.TypedFolderNode
 import mega.privacy.android.domain.entity.sync.StopBackupFolderAction
 import mega.privacy.android.domain.entity.sync.StopBackupResult
 import mega.privacy.android.domain.usecase.GetNodeByIdUseCase
+import mega.privacy.android.domain.usecase.backup.IsDeconfiguredBackupFolderUseCase
 import mega.privacy.android.domain.usecase.featureflag.GetFeatureFlagValueUseCase
 import mega.privacy.android.domain.usecase.sync.ConsumeSelectedSyncFolderUseCase
 import mega.privacy.android.domain.usecase.sync.StopBackupUseCase
@@ -47,6 +48,7 @@ class StopBackupDialogViewModelTest {
     private val consumeSelectedSyncFolderUseCase = mock<ConsumeSelectedSyncFolderUseCase>()
     private val getNodeByIdUseCase = mock<GetNodeByIdUseCase>()
     private val getFeatureFlagValueUseCase = mock<GetFeatureFlagValueUseCase>()
+    private val isDeconfiguredBackupFolderUseCase = mock<IsDeconfiguredBackupFolderUseCase>()
     private val snackbarEventQueue = mock<SnackbarEventQueue>()
 
     private val navKey = StopBackupDialogNavKey(
@@ -54,6 +56,8 @@ class StopBackupDialogViewModelTest {
         rootNodeId = NodeId(30L),
         folderName = "Backup",
     )
+    private val deconfiguredNavKey = navKey.copy(syncId = null)
+    private val deconfiguredFolder = mock<TypedFolderNode>()
     private val destination = NodeId(40L)
 
     @BeforeEach
@@ -63,6 +67,7 @@ class StopBackupDialogViewModelTest {
             consumeSelectedSyncFolderUseCase,
             getNodeByIdUseCase,
             getFeatureFlagValueUseCase,
+            isDeconfiguredBackupFolderUseCase,
             snackbarEventQueue,
         )
     }
@@ -73,6 +78,7 @@ class StopBackupDialogViewModelTest {
             consumeSelectedSyncFolderUseCase = consumeSelectedSyncFolderUseCase,
             getNodeByIdUseCase = getNodeByIdUseCase,
             getFeatureFlagValueUseCase = getFeatureFlagValueUseCase,
+            isDeconfiguredBackupFolderUseCase = isDeconfiguredBackupFolderUseCase,
             snackbarEventQueue = snackbarEventQueue,
             applicationScope = CoroutineScope(UnconfinedTestDispatcher()),
         )
@@ -225,6 +231,116 @@ class StopBackupDialogViewModelTest {
 
         assertThat(underTest.uiState.value.closeEvent).isEqualTo(triggered)
         verifyNoInteractions(snackbarEventQueue)
+    }
+
+    @Test
+    fun `test that onShown moves a folder with no backup and queues the folder moved message`() =
+        runTest {
+            initViewModel()
+            underTest.onMoveClicked()
+            whenever(consumeSelectedSyncFolderUseCase()).thenReturn(destination)
+            whenever(
+                stopBackupUseCase(null, NodeId(30L), StopBackupFolderAction.MoveTo(destination))
+            ).thenReturn(StopBackupResult.Moved)
+            val folder = mock<TypedFolderNode> { on { name }.thenReturn("Cloud drive") }
+            whenever(getNodeByIdUseCase(destination)).thenReturn(folder)
+
+            underTest.onShown(deconfiguredNavKey)
+
+            verify(snackbarEventQueue).queueMessage(
+                sharedR.string.sync_snackbar_message_backup_folder_moved,
+                "Cloud drive",
+            )
+        }
+
+    @Test
+    fun `test that onDeleteClicked deletes a folder with no backup and queues the folder deleted message`() =
+        runTest {
+            initViewModel()
+            stubFolderIsDeconfigured(true)
+            whenever(stopBackupUseCase(null, NodeId(30L), StopBackupFolderAction.Delete))
+                .thenReturn(StopBackupResult.Deleted)
+
+            underTest.onDeleteClicked(deconfiguredNavKey)
+
+            assertThat(underTest.uiState.value.closeEvent).isEqualTo(triggered)
+            verify(snackbarEventQueue).queueMessage(
+                sharedR.string.sync_snackbar_message_backup_folder_deleted
+            )
+        }
+
+    @Test
+    fun `test that onDeleteClicked does not delete a folder with no backup when a backup now uses it`() =
+        runTest {
+            initViewModel()
+            stubFolderIsDeconfigured(false)
+
+            underTest.onDeleteClicked(deconfiguredNavKey)
+
+            assertThat(underTest.uiState.value.closeEvent).isEqualTo(triggered)
+            verify(stopBackupUseCase, never()).invoke(anyOrNull(), any(), any())
+            verify(snackbarEventQueue).queueMessage(sharedR.string.general_text_error)
+        }
+
+    @Test
+    fun `test that onDeleteClicked does not delete a folder with no backup when the check fails`() =
+        runTest {
+            initViewModel()
+            whenever(getNodeByIdUseCase(NodeId(30L))).thenReturn(deconfiguredFolder)
+            whenever(isDeconfiguredBackupFolderUseCase(deconfiguredFolder))
+                .thenThrow(RuntimeException())
+
+            underTest.onDeleteClicked(deconfiguredNavKey)
+
+            verify(stopBackupUseCase, never()).invoke(anyOrNull(), any(), any())
+            verify(snackbarEventQueue).queueMessage(sharedR.string.general_text_error)
+        }
+
+    @Test
+    fun `test that onDeleteClicked does not delete a folder with no backup when the folder is not found`() =
+        runTest {
+            initViewModel()
+            whenever(getNodeByIdUseCase(NodeId(30L))).thenReturn(null)
+
+            underTest.onDeleteClicked(deconfiguredNavKey)
+
+            verify(stopBackupUseCase, never()).invoke(anyOrNull(), any(), any())
+            verifyNoInteractions(isDeconfiguredBackupFolderUseCase)
+            verify(snackbarEventQueue).queueMessage(sharedR.string.general_text_error)
+        }
+
+    @Test
+    fun `test that onDeleteClicked queues the error message when deleting a folder with no backup fails`() =
+        runTest {
+            initViewModel()
+            stubFolderIsDeconfigured(true)
+            whenever(stopBackupUseCase(null, NodeId(30L), StopBackupFolderAction.Delete))
+                .thenThrow(RuntimeException())
+
+            underTest.onDeleteClicked(deconfiguredNavKey)
+
+            verify(snackbarEventQueue).queueMessage(sharedR.string.general_text_error)
+        }
+
+    @Test
+    fun `test that onShown queues the error message when moving a folder with no backup fails`() =
+        runTest {
+            initViewModel()
+            underTest.onMoveClicked()
+            whenever(consumeSelectedSyncFolderUseCase()).thenReturn(destination)
+            whenever(
+                stopBackupUseCase(null, NodeId(30L), StopBackupFolderAction.MoveTo(destination))
+            ).thenThrow(RuntimeException())
+
+            underTest.onShown(deconfiguredNavKey)
+
+            verify(snackbarEventQueue).queueMessage(sharedR.string.general_text_error)
+            verifyNoInteractions(isDeconfiguredBackupFolderUseCase)
+        }
+
+    private suspend fun stubFolderIsDeconfigured(isDeconfigured: Boolean) {
+        whenever(getNodeByIdUseCase(NodeId(30L))).thenReturn(deconfiguredFolder)
+        whenever(isDeconfiguredBackupFolderUseCase(deconfiguredFolder)).thenReturn(isDeconfigured)
     }
 
     @Test
