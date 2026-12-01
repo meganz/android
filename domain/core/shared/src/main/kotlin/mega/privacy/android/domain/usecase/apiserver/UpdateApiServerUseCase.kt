@@ -18,32 +18,20 @@ class UpdateApiServerUseCase @Inject constructor(
     /**
      * Invoke
      *
-     * @param currentApi [ApiServer], null if want to set the server when MegaApplication is created.
-     * @param newApi [ApiServer], null if want to set the server when MegaApplication is created.
+     * @param currentApi The current [ApiServer], or null to read the stored server.
+     * @param newApi The [ApiServer] to switch to, or null when the app starts and applies the stored server.
      */
     suspend operator fun invoke(currentApi: ApiServer? = null, newApi: ApiServer? = null) {
         val storedApi = currentApi ?: getCurrentApiServerUseCase()
 
         if (storedApi == newApi || (newApi == null && storedApi == ApiServer.Production)) return
 
-        var disablePkp = false
-        var setPkp: Boolean? = null
-
-        when {
-            newApi != null && (storedApi == ApiServer.Sandbox3 || storedApi == ApiServer.Bt1444) -> {
-                setPkp = true
-            }
-
-            newApi == ApiServer.Sandbox3 || newApi == ApiServer.Bt1444 -> {
-                setPkp = false
-                disablePkp = true
-            }
-        }
-
+        // Pinning must depend only on targetApi, because newApi is null on a cold start.
+        val targetApi = newApi ?: storedApi
         with(apiServerRepository) {
-            setPkp?.let { setPublicKeyPinning(it) }
-            changeApi(newApi?.url ?: storedApi.url, disablePkp)
-            setNewApi(newApi ?: storedApi)
+            setPublicKeyPinning(targetApi.supportsKeyPinning)
+            changeApi(targetApi.url, !targetApi.supportsKeyPinning)
+            setNewApi(targetApi)
         }
     }
 }

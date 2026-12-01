@@ -19,6 +19,7 @@ import mega.privacy.android.data.gateway.preferences.CredentialsPreferencesGatew
 import mega.privacy.android.data.gateway.preferences.LogoutCleanupPreferencesGateway
 import mega.privacy.android.data.listener.OptionalMegaRequestListenerInterface
 import mega.privacy.android.data.mapper.login.FetchNodesUpdateMapper
+import mega.privacy.android.data.mapper.login.LoginExceptionMapper
 import mega.privacy.android.data.mapper.login.TemporaryWaitingErrorMapper
 import mega.privacy.android.domain.entity.Progress
 import mega.privacy.android.domain.entity.login.FetchNodesUpdate
@@ -99,6 +100,7 @@ class DefaultLoginRepositoryTest {
             setLogoutFlagWrapper = setLogoutFlagWrapper,
             credentialsPreferencesGateway = { credentialsPreferencesGateway },
             logoutCleanupPreferencesGateway = logoutCleanupPreferencesGateway,
+            loginExceptionMapper = LoginExceptionMapper(),
         )
     }
 

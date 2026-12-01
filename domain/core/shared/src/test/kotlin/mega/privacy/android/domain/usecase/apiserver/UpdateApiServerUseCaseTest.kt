@@ -38,66 +38,72 @@ class UpdateApiServerUseCaseTest {
     }
 
     @ParameterizedTest(name = " if current api is {0}, stored api is {1} and new api is {2} ")
-    @MethodSource("provideParameters")
-    fun `test that update api server invokes the correct repository methods`(
+    @MethodSource("provideNoChangeParameters")
+    fun `test that update api server does nothing when the server does not change`(
         currentApi: ApiServer?,
         storedApi: ApiServer,
         newApi: ApiServer?,
     ) = runTest {
-        val expectedStoredApi = currentApi ?: storedApi
-        if (currentApi == null) {
-            whenever(getCurrentApiServerUseCase()).thenReturn(storedApi)
-        }
+        whenever(getCurrentApiServerUseCase()).thenReturn(storedApi)
+
         underTest.invoke(currentApi, newApi)
 
-        if (expectedStoredApi == newApi || (newApi == null && expectedStoredApi == ApiServer.Production)) {
-            verifyNoInteractions(apiServerRepository)
-        } else {
-            var disablePkp = false
-            var setPkp: Boolean? = null
-
-            when {
-                newApi != null && (expectedStoredApi == ApiServer.Sandbox3 || expectedStoredApi == ApiServer.Bt1444) -> {
-                    setPkp = true
-                }
-
-                newApi == ApiServer.Sandbox3 || newApi == ApiServer.Bt1444 -> {
-                    setPkp = false
-                    disablePkp = true
-                }
-            }
-
-            setPkp?.let { verify(apiServerRepository).setPublicKeyPinning(it) }
-            verify(apiServerRepository).changeApi(newApi?.url ?: expectedStoredApi.url, disablePkp)
-            verify(apiServerRepository).setNewApi(newApi ?: expectedStoredApi)
-            verifyNoMoreInteractions(apiServerRepository)
-        }
+        verifyNoInteractions(apiServerRepository)
     }
 
-    private fun provideParameters(): Stream<Arguments> = Stream.of(
+    @ParameterizedTest(name = " if current api is {0}, stored api is {1} and new api is {2}, pinning is {4} for {3} ")
+    @MethodSource("provideChangeParameters")
+    fun `test that update api server sets the pinning of the target server`(
+        currentApi: ApiServer?,
+        storedApi: ApiServer,
+        newApi: ApiServer?,
+        expectedApi: ApiServer,
+        expectedPinning: Boolean,
+    ) = runTest {
+        whenever(getCurrentApiServerUseCase()).thenReturn(storedApi)
+
+        underTest.invoke(currentApi, newApi)
+
+        verify(apiServerRepository).setPublicKeyPinning(expectedPinning)
+        verify(apiServerRepository).changeApi(expectedApi.url, !expectedPinning)
+        verify(apiServerRepository).setNewApi(expectedApi)
+        verifyNoMoreInteractions(apiServerRepository)
+        if (currentApi != null) verifyNoInteractions(getCurrentApiServerUseCase)
+    }
+
+    private fun provideNoChangeParameters(): Stream<Arguments> = Stream.of(
         Arguments.of(ApiServer.Production, ApiServer.Production, ApiServer.Production),
-        Arguments.of(ApiServer.Production, ApiServer.Production, ApiServer.Staging),
-        Arguments.of(ApiServer.Production, ApiServer.Production, ApiServer.Bt1444),
-        Arguments.of(ApiServer.Production, ApiServer.Production, ApiServer.Sandbox3),
         Arguments.of(ApiServer.Production, ApiServer.Production, null),
-        Arguments.of(ApiServer.Staging, ApiServer.Staging, ApiServer.Production),
         Arguments.of(ApiServer.Staging, ApiServer.Staging, ApiServer.Staging),
-        Arguments.of(ApiServer.Staging, ApiServer.Staging, ApiServer.Bt1444),
-        Arguments.of(ApiServer.Staging, ApiServer.Staging, ApiServer.Sandbox3),
-        Arguments.of(ApiServer.Staging, ApiServer.Staging, null),
-        Arguments.of(ApiServer.Bt1444, ApiServer.Bt1444, ApiServer.Production),
-        Arguments.of(ApiServer.Bt1444, ApiServer.Bt1444, ApiServer.Staging),
         Arguments.of(ApiServer.Bt1444, ApiServer.Bt1444, ApiServer.Bt1444),
-        Arguments.of(ApiServer.Bt1444, ApiServer.Bt1444, ApiServer.Sandbox3),
-        Arguments.of(ApiServer.Bt1444, ApiServer.Bt1444, null),
-        Arguments.of(ApiServer.Sandbox3, ApiServer.Sandbox3, ApiServer.Production),
-        Arguments.of(ApiServer.Sandbox3, ApiServer.Sandbox3, ApiServer.Staging),
-        Arguments.of(ApiServer.Sandbox3, ApiServer.Sandbox3, ApiServer.Bt1444),
         Arguments.of(ApiServer.Sandbox3, ApiServer.Sandbox3, ApiServer.Sandbox3),
-        Arguments.of(ApiServer.Sandbox3, ApiServer.Sandbox3, null),
         Arguments.of(null, ApiServer.Production, null),
-        Arguments.of(null, ApiServer.Staging, null),
-        Arguments.of(null, ApiServer.Bt1444, null),
-        Arguments.of(null, ApiServer.Sandbox3, null),
+    )
+
+    private fun provideChangeParameters(): Stream<Arguments> = Stream.of(
+        // Switch in the app.
+        Arguments.of(ApiServer.Production, ApiServer.Production, ApiServer.Staging, ApiServer.Staging, true),
+        Arguments.of(ApiServer.Production, ApiServer.Production, ApiServer.Bt1444, ApiServer.Bt1444, false),
+        Arguments.of(ApiServer.Production, ApiServer.Production, ApiServer.Sandbox3, ApiServer.Sandbox3, false),
+        Arguments.of(ApiServer.Staging, ApiServer.Staging, ApiServer.Production, ApiServer.Production, true),
+        Arguments.of(ApiServer.Staging, ApiServer.Staging, ApiServer.Bt1444, ApiServer.Bt1444, false),
+        Arguments.of(ApiServer.Staging, ApiServer.Staging, ApiServer.Sandbox3, ApiServer.Sandbox3, false),
+        Arguments.of(ApiServer.Bt1444, ApiServer.Bt1444, ApiServer.Production, ApiServer.Production, true),
+        Arguments.of(ApiServer.Bt1444, ApiServer.Bt1444, ApiServer.Staging, ApiServer.Staging, true),
+        Arguments.of(ApiServer.Bt1444, ApiServer.Bt1444, ApiServer.Sandbox3, ApiServer.Sandbox3, false),
+        Arguments.of(ApiServer.Sandbox3, ApiServer.Sandbox3, ApiServer.Production, ApiServer.Production, true),
+        Arguments.of(ApiServer.Sandbox3, ApiServer.Sandbox3, ApiServer.Staging, ApiServer.Staging, true),
+        Arguments.of(ApiServer.Sandbox3, ApiServer.Sandbox3, ApiServer.Bt1444, ApiServer.Bt1444, false),
+        // currentApi is used instead of the stored server.
+        Arguments.of(ApiServer.Staging, ApiServer.Production, ApiServer.Bt1444, ApiServer.Bt1444, false),
+        // The stored server is read when currentApi is null.
+        Arguments.of(null, ApiServer.Sandbox3, ApiServer.Production, ApiServer.Production, true),
+        // App start with the stored server.
+        Arguments.of(null, ApiServer.Staging, null, ApiServer.Staging, true),
+        Arguments.of(null, ApiServer.Bt1444, null, ApiServer.Bt1444, false),
+        Arguments.of(null, ApiServer.Sandbox3, null, ApiServer.Sandbox3, false),
+        Arguments.of(ApiServer.Staging, ApiServer.Staging, null, ApiServer.Staging, true),
+        Arguments.of(ApiServer.Bt1444, ApiServer.Bt1444, null, ApiServer.Bt1444, false),
+        Arguments.of(ApiServer.Sandbox3, ApiServer.Sandbox3, null, ApiServer.Sandbox3, false),
     )
 }

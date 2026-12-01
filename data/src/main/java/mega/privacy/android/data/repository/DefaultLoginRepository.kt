@@ -27,20 +27,13 @@ import mega.privacy.android.data.gateway.preferences.LogoutCleanupPreferencesGat
 import mega.privacy.android.data.listener.OptionalMegaRequestListenerInterface
 import mega.privacy.android.data.listener.SessionTransferURLListenerInterface
 import mega.privacy.android.data.mapper.login.FetchNodesUpdateMapper
+import mega.privacy.android.data.mapper.login.LoginExceptionMapper
 import mega.privacy.android.data.mapper.login.TemporaryWaitingErrorMapper
 import mega.privacy.android.domain.entity.login.FetchNodesUpdate
 import mega.privacy.android.domain.entity.login.LoginStatus
 import mega.privacy.android.domain.exception.ChatLoggingOutException
 import mega.privacy.android.domain.exception.ChatNotInitializedErrorStatus
 import mega.privacy.android.domain.exception.ChatNotInitializedUnknownStatus
-import mega.privacy.android.domain.exception.LoginBlockedAccount
-import mega.privacy.android.domain.exception.LoginLoggedOutFromOtherLocation
-import mega.privacy.android.domain.exception.LoginMultiFactorAuthRequired
-import mega.privacy.android.domain.exception.LoginRequireValidation
-import mega.privacy.android.domain.exception.LoginTooManyAttempts
-import mega.privacy.android.domain.exception.LoginUnknownStatus
-import mega.privacy.android.domain.exception.LoginWrongEmailOrPassword
-import mega.privacy.android.domain.exception.LoginWrongMultiFactorAuth
 import mega.privacy.android.domain.exception.account.CreateAccountException
 import mega.privacy.android.domain.exception.login.FetchNodesBlockedAccount
 import mega.privacy.android.domain.exception.login.FetchNodesErrorAccess
@@ -77,6 +70,7 @@ internal class DefaultLoginRepository @Inject constructor(
     private val setLogoutFlagWrapper: SetLogoutFlagWrapper,
     private val credentialsPreferencesGateway: Lazy<CredentialsPreferencesGateway>,
     private val logoutCleanupPreferencesGateway: LogoutCleanupPreferencesGateway,
+    private val loginExceptionMapper: LoginExceptionMapper,
 ) : LoginRepository {
 
     override suspend fun initMegaChat(session: String) =
@@ -275,45 +269,7 @@ internal class DefaultLoginRepository @Inject constructor(
                         close()
                     }
 
-                    MegaError.API_ESID -> {
-                        Timber.w("Logged out from other location.")
-                        close(LoginLoggedOutFromOtherLocation())
-                    }
-
-                    MegaError.API_EFAILED, MegaError.API_EEXPIRED -> {
-                        Timber.w("Wrong 2FA code.")
-                        close(LoginWrongMultiFactorAuth())
-                    }
-
-                    MegaError.API_EMFAREQUIRED -> {
-                        Timber.w("Require 2FA.")
-                        close(LoginMultiFactorAuthRequired())
-                    }
-
-                    MegaError.API_ENOENT -> {
-                        Timber.w("Wrong email or password")
-                        close(LoginWrongEmailOrPassword())
-                    }
-
-                    MegaError.API_ETOOMANY -> {
-                        Timber.w("Too many attempts")
-                        close(LoginTooManyAttempts())
-                    }
-
-                    MegaError.API_EINCOMPLETE -> {
-                        Timber.w("Account not validated")
-                        close(LoginRequireValidation())
-                    }
-
-                    MegaError.API_EBLOCKED -> {
-                        Timber.w("Blocked account")
-                        close(LoginBlockedAccount())
-                    }
-
-                    else -> {
-                        Timber.w("MegaRequest.TYPE_LOGIN error $error")
-                        close(LoginUnknownStatus(error.toException("loginRequest")))
-                    }
+                    else -> close(loginExceptionMapper(error, "loginRequest"))
                 }
             }
         )

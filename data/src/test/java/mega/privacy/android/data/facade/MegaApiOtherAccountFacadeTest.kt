@@ -10,6 +10,7 @@ import mega.privacy.android.data.gateway.preferences.AppPreferencesGateway
 import mega.privacy.android.data.mapper.apiserver.ApiServerMapper
 import mega.privacy.android.data.mapper.login.LoginExceptionMapper
 import mega.privacy.android.data.preferences.API_SERVER
+import mega.privacy.android.data.preferences.ApiServerPreference
 import mega.privacy.android.domain.entity.account.AccountSession
 import mega.privacy.android.domain.entity.apiserver.ApiServer
 import mega.privacy.android.domain.exception.LoginLoggedOutFromOtherLocation
@@ -29,7 +30,8 @@ import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.assertThrows
 import org.junit.jupiter.api.extension.ExtendWith
 import org.junit.jupiter.params.ParameterizedTest
-import org.junit.jupiter.params.provider.EnumSource
+import org.junit.jupiter.params.provider.Arguments
+import org.junit.jupiter.params.provider.MethodSource
 import org.mockito.kotlin.any
 import org.mockito.kotlin.doAnswer
 import org.mockito.kotlin.doNothing
@@ -41,6 +43,7 @@ import org.mockito.kotlin.times
 import org.mockito.kotlin.verify
 import org.mockito.kotlin.whenever
 import java.util.concurrent.TimeoutException
+import java.util.stream.Stream
 
 @ExtendWith(CoroutineMainDispatcherExtension::class)
 class MegaApiOtherAccountFacadeTest {
@@ -71,8 +74,7 @@ class MegaApiOtherAccountFacadeTest {
         underTest = MegaApiOtherAccountFacade(
             megaApiOtherAccountLazy = Lazy { megaApiCreations++; megaApi },
             megaChatApiOtherAccountLazy = Lazy { megaChatApiCreations++; megaChatApi },
-            appPreferencesGateway = appPreferencesGateway,
-            apiServerMapper = ApiServerMapper(),
+            apiServerPreference = ApiServerPreference(appPreferencesGateway, ApiServerMapper()),
             loginExceptionMapper = LoginExceptionMapper(),
             ioDispatcher = UnconfinedTestDispatcher(),
         )
@@ -202,12 +204,12 @@ class MegaApiOtherAccountFacadeTest {
         }
 
     @ParameterizedTest(name = "when the selected server is {0}")
-    @EnumSource(ApiServer::class)
+    @MethodSource("provideKeyPinningByServer")
     fun `test that validateSession applies the selected API server before its request`(
         apiServer: ApiServer,
+        supportsKeyPinning: Boolean,
     ) = runTest {
         stubApiServer(apiServer)
-        val supportsKeyPinning = apiServer != ApiServer.Sandbox3 && apiServer != ApiServer.Bt1444
 
         underTest.validateSession(SESSION)
 
@@ -413,5 +415,13 @@ class MegaApiOtherAccountFacadeTest {
         const val PIN = "123456"
         const val SESSION = "session"
         const val HANDLE = 111L
+
+        @JvmStatic
+        fun provideKeyPinningByServer(): Stream<Arguments> = Stream.of(
+            Arguments.of(ApiServer.Production, true),
+            Arguments.of(ApiServer.Staging, true),
+            Arguments.of(ApiServer.Bt1444, false),
+            Arguments.of(ApiServer.Sandbox3, false),
+        )
     }
 }

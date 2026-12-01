@@ -3,7 +3,6 @@ package mega.privacy.android.data.facade
 import dagger.Lazy
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.NonCancellable
-import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -11,15 +10,12 @@ import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import mega.privacy.android.data.extensions.toException
 import mega.privacy.android.data.gateway.api.MegaApiOtherAccountGateway
-import mega.privacy.android.data.gateway.preferences.AppPreferencesGateway
 import mega.privacy.android.data.listener.OptionalMegaChatRequestListenerInterface
 import mega.privacy.android.data.listener.OptionalMegaRequestListenerInterface
-import mega.privacy.android.data.mapper.apiserver.ApiServerMapper
 import mega.privacy.android.data.mapper.login.LoginExceptionMapper
-import mega.privacy.android.data.preferences.API_SERVER
+import mega.privacy.android.data.preferences.ApiServerPreference
 import mega.privacy.android.data.qualifier.MegaApiOtherAccount
 import mega.privacy.android.domain.entity.account.AccountSession
-import mega.privacy.android.domain.entity.apiserver.ApiServer
 import mega.privacy.android.domain.qualifier.IoDispatcher
 import nz.mega.sdk.MegaApiAndroid
 import nz.mega.sdk.MegaChatApi
@@ -44,8 +40,7 @@ import kotlin.time.Duration.Companion.seconds
 internal class MegaApiOtherAccountFacade @Inject constructor(
     @MegaApiOtherAccount private val megaApiOtherAccountLazy: Lazy<MegaApiAndroid>,
     @MegaApiOtherAccount private val megaChatApiOtherAccountLazy: Lazy<MegaChatApiAndroid>,
-    private val appPreferencesGateway: AppPreferencesGateway,
-    private val apiServerMapper: ApiServerMapper,
+    private val apiServerPreference: ApiServerPreference,
     private val loginExceptionMapper: LoginExceptionMapper,
     @IoDispatcher private val ioDispatcher: CoroutineDispatcher,
 ) : MegaApiOtherAccountGateway {
@@ -175,13 +170,9 @@ internal class MegaApiOtherAccountFacade @Inject constructor(
      * that created it, and the selection can change between calls.
      */
     private suspend fun applyApiServer() {
-        val apiServer = apiServerMapper(
-            appPreferencesGateway.monitorInt(API_SERVER, ApiServer.Production.value).first()
-        )
-        // Same rule as UpdateApiServerUseCase.
-        val supportsKeyPinning = apiServer != ApiServer.Sandbox3 && apiServer != ApiServer.Bt1444
-        megaApi.setPublicKeyPinning(supportsKeyPinning)
-        megaApi.changeApiUrl(apiServer.url, !supportsKeyPinning)
+        val apiServer = apiServerPreference.get()
+        megaApi.setPublicKeyPinning(apiServer.supportsKeyPinning)
+        megaApi.changeApiUrl(apiServer.url, !apiServer.supportsKeyPinning)
     }
 
     /**

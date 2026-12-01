@@ -10,6 +10,7 @@ import mega.privacy.android.data.gateway.api.MegaApiGateway
 import mega.privacy.android.data.gateway.preferences.AppPreferencesGateway
 import mega.privacy.android.data.mapper.apiserver.ApiServerMapper
 import mega.privacy.android.data.preferences.API_SERVER
+import mega.privacy.android.data.preferences.ApiServerPreference
 import mega.privacy.android.data.repository.apiserver.ApiServerRepositoryImpl
 import mega.privacy.android.domain.entity.apiserver.ApiServer
 import mega.privacy.android.domain.repository.apiserver.ApiServerRepository
@@ -41,9 +42,8 @@ internal class ApiServerRepositoryImplTest {
         underTest = ApiServerRepositoryImpl(
             megaApiGateway = megaApiGateway,
             megaApiFolderGateway = megaApiFolderGateway,
-            apiServerMapper = apiServerMapper,
             ioDispatcher = UnconfinedTestDispatcher(),
-            appPreferencesGateway = appPreferencesGateway,
+            apiServerPreference = ApiServerPreference(appPreferencesGateway, apiServerMapper),
         )
     }
 
