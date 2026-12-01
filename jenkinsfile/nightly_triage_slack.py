@@ -8,12 +8,13 @@ change the test, because a test change hides the defect that the test found. The
 says that a person must check the AI triage before acting on it.
 
 Jira keys and commit hashes become links. The author of a suspect commit becomes a Slack mention
-when the pipeline gives the Slack user of the author's email with --slack-user.
+when the pipeline gives the Slack user of the author's email with --slack-user. A cause that an
+open Jira ticket tracks links that ticket when the pipeline gives its key with --ticket.
 
 Usage:
     python3 jenkinsfile/nightly_triage_slack.py <triage.json> --author-emails
     python3 jenkinsfile/nightly_triage_slack.py <triage.json> --job-url <url> [--blocks]
-            [--slack-user <email>=<user id> ...]
+            [--slack-user <email>=<user id> ...] [--ticket <cause id>=<Jira key> ...]
 
 --author-emails prints the email of each suspect and related commit author, one per line. Run it
 in the repository, because it reads the emails with `git log`.
@@ -51,6 +52,7 @@ COMMIT_URL = "https://code.developers.mega.co.nz/mobile/android/android/-/commit
 JIRA_KEY = re.compile(r"\b(?:AND|MEET|ATT|SDK|CC|TRAN)-\d+\b")
 # A hash has at least one digit and one letter, so that words and numbers are not links.
 COMMIT_HASH = re.compile(r"\b(?=[0-9a-f]*[0-9])(?=[0-9a-f]*[a-f])[0-9a-f]{7,40}\b")
+TICKET_KEY = re.compile(r"^[A-Z][A-Z0-9]*-\d+$")
 # Text that already is a link, a mention or code, which must not change.
 PROTECTED = re.compile(r"(`[^`]*`|<[^>]*>)")
 
@@ -142,15 +144,17 @@ def group_failures(failures):
 
 class Formatter:
 
-    def __init__(self, triage, job_url, mentions=None, is_commit=commit_exists):
+    def __init__(self, triage, job_url, mentions=None, is_commit=commit_exists, tickets=None):
         '''
         :param mentions: Slack user ID by full commit SHA, for the authors to mention.
+        :param tickets: Jira key of the ticket that tracks a cause, by cause ID.
         :param is_commit: tells whether a hash in free text is a commit of the repository.
         '''
         self.triage = triage
         self.job_url = job_url
         self.mentions = mentions or {}
         self.is_commit = is_commit
+        self.tickets = tickets or {}
         self.causes = {cause.get("id"): cause for cause in triage.get("causes") or [] if isinstance(cause, dict)}
 
     def text(self, value):
@@ -199,7 +203,11 @@ class Formatter:
         category = first.get("category") or "unknown"
         confidence = f" ({first['confidence']})" if first.get("confidence") else ""
         cause = self.text(cause_of(first, self.causes)).rstrip(".")
-        return f"• *{category}*{confidence}: {shown}. {cause}. {self.action_of(first)}"
+        line = f"• *{category}*{confidence}: {shown}. {cause}. {self.action_of(first)}"
+        key = self.tickets.get(first.get("cause_id"))
+        if key:
+            line = line.rstrip(".") + f". Tracked in <{JIRA_BROWSE_URL}{key}|{key}>."
+        return line
 
     def run_lines(self):
         run = self.triage.get("run") or {}
@@ -297,6 +305,16 @@ def load_triage(path):
     return triage
 
 
+def parse_tickets(values):
+    '''Maps each cause ID to its Jira key. A value that is not a Jira key is ignored.'''
+    tickets = {}
+    for value in values or []:
+        cause_id, _, key = value.partition("=")
+        if cause_id and TICKET_KEY.match(key):
+            tickets[cause_id] = key
+    return tickets
+
+
 def parse_slack_users(values):
     users = {}
     for value in values or []:
@@ -313,6 +331,7 @@ def main(argv=None):
     parser.add_argument("--blocks", action="store_true")
     parser.add_argument("--author-emails", action="store_true")
     parser.add_argument("--slack-user", action="append", metavar="EMAIL=USER_ID")
+    parser.add_argument("--ticket", action="append", metavar="CAUSE_ID=JIRA_KEY")
     args = parser.parse_args(argv)
     try:
         triage = load_triage(args.triage_json)
@@ -330,7 +349,7 @@ def main(argv=None):
     if not args.job_url:
         parser.error("--job-url is required")
     mentions = mentions_by_commit(triage, parse_slack_users(args.slack_user))
-    lines = Formatter(triage, args.job_url, mentions).lines()
+    lines = Formatter(triage, args.job_url, mentions, tickets=parse_tickets(args.ticket)).lines()
     print(json.dumps(blocks_payload(lines)) if args.blocks else "\n".join(lines))
     return 0
 

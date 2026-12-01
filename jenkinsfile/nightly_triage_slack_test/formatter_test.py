@@ -155,6 +155,22 @@ class FormatterTest(unittest.TestCase):
         mentions = formatter.mentions_by_commit(triage, {"jane.doe@mega.co.nz": "U9"}, emails.get)
         self.assertEqual(mentions, {"b41d9e7c2a5f8e0d1b3c6a9f4e2d7c8b5a1f0e3d": "U9"})
 
+    def test_that_a_tracked_cause_links_its_ticket(self):
+        triage = {"causes": [{"id": "load", "summary": "The list stays loading"}]}
+        failure = {"test": "a.T#m", "cause_id": "load", "category": "flaky", "evidence": ["race"],
+                   "fix": {"summary": "Wait for the list."}}
+        line = formatter.Formatter(triage, JOB_URL, is_commit=no_commits, tickets={"load": "TEST-123"}).group_line([failure])
+        self.assertTrue(line.endswith(f"Wait for the list. Tracked in <{JIRA_URL}TEST-123|TEST-123>."), line)
+
+    def test_that_a_cause_without_a_ticket_has_no_ticket_link(self):
+        failure = {"test": "a.T#m", "cause_id": "other", "category": "flaky", "evidence": ["race"], "fix": {}}
+        line = formatter.Formatter({}, JOB_URL, is_commit=no_commits, tickets={"load": "TEST-123"}).group_line([failure])
+        self.assertNotIn("Tracked in", line)
+
+    def test_that_ticket_arguments_that_are_not_jira_keys_are_ignored(self):
+        self.assertEqual(formatter.parse_tickets(["load=TEST-123", "bad=x'; rm", "=TEST-1", "noequals"]),
+                         {"load": "TEST-123"})
+
 
 class BlocksTest(unittest.TestCase):
 

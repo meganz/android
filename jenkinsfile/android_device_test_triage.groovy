@@ -14,6 +14,11 @@
  * the triage could not run and links this build, because silence in the thread reads as "nothing
  * found".
  *
+ * A cause that also failed in an earlier nightly build gets an open Jira ticket, because a Slack
+ * reply alone does not give the failure an owner. jenkinsfile/nightly_triage_jira.py finds the
+ * open ticket of the cause or creates one, assigned to the author of the related change, and the
+ * reply links the ticket. A Jira error only removes the link from the reply.
+ *
  * Jenkins setup (an admin must do these steps once):
  *
  *   1. Create the pipeline job Android-Device-Test-Nightly-Triage (`NIGHTLY_TRIAGE_JOB` in
@@ -32,12 +37,45 @@
  *      thread reply.
  *   5. Optional: give the Slack bot the `users:read.email` scope, so that the reply mentions the
  *      authors of the suspect commits. Without it, the reply shows their names.
+ *   6. Give the job the Jira credentials of the shared Jira account that android_release.groovy
+ *      uses: JIRA_TOKEN (personal access token) and JIRA_API_URL (the REST API root, which ends
+ *      with /rest/api/2). Also create the secret text credential NIGHTLY_TRIAGE_JIRA_CONFIG. Its
+ *      value is a JSON object, which is not in this file because the repository is public:
+ *        {"project": "<project key>", "issue_type": "<issue type name>",
+ *         "fields": {"<custom field ID>": {"value": "<option>"}},
+ *         "fallback_assignee": "<Jira user name>"}
+ *      "project" and "fallback_assignee" are required. "issue_type" is Story when it is not set.
+ *      "fields" holds the other fields that the create screen of the project requires, and is
+ *      empty when it is not set. The fallback assignee gets the tickets that have no clear owner
+ *      and assigns them by hand. The account must be able to create and assign tickets in the
+ *      project. If the credential is missing or not valid, the console log shows an error and the
+ *      reply has no ticket links.
+ *   7. Set the global environment variable NIGHTLY_TRIAGE_JIRA_MODE (Manage Jenkins > System >
+ *      Global properties) to one of:
+ *        off     no Jira calls.
+ *        shadow  search for open tickets and link the ones found; log the tickets that the job
+ *                would create, but create none. This is the value when the variable is not set.
+ *        on      also create the missing tickets.
+ *      Another value is the same as off, with a warning in the console log.
  */
 
 /**
  * Agents that run the triage. The triage needs no emulator, so any Android Mac agent is enough.
  */
 NODE_LABELS = 'mac-jenkins-slave-android'
+
+/**
+ * The nightly device test job, in the same folder as this job. The Jira ticket links its builds.
+ */
+NIGHTLY_JOB = 'Android-Device-Test-Nightly'
+
+/**
+ * The values of the global environment variable NIGHTLY_TRIAGE_JIRA_MODE, and the value when it is
+ * not set. Shadow is the default, so that a new installation creates no ticket before a person
+ * checks what the job would create.
+ */
+JIRA_MODES = ['off', 'shadow', 'on']
+DEFAULT_JIRA_MODE = 'shadow'
 
 /**
  * Claude Code version run with `npx`. The version is pinned so that a new release cannot change
@@ -272,7 +310,7 @@ private void replyWithTriage() {
     try {
         String output = sh(
                 script: "python3 jenkinsfile/nightly_triage_slack.py '${triageJsonPath()}' --job-url '${env.BUILD_URL}' --blocks" +
-                        slackUserArguments(),
+                        slackUserArguments() + ticketArguments(),
                 returnStdout: true,
         ).trim()
         reply = parseJson(output)
@@ -315,6 +353,75 @@ private String slackUserArguments() {
         println("[WARNING] Failed to find the Slack users of the suspect authors: ${e.message}")
     }
     return arguments
+}
+
+/**
+ * The `--ticket` arguments that let the formatter link the Jira ticket of each cause that also
+ * failed in an earlier nightly build. nightly_triage_jira.py finds or creates the tickets. A
+ * ticket that the shadow mode would create has no key, so it gets no link. A Jira error gives no
+ * arguments, so that the reply is posted without the links.
+ */
+private String ticketArguments() {
+    String mode = jiraMode()
+    if (mode == 'off') {
+        return ""
+    }
+    String arguments = ""
+    try {
+        String output
+        withCredentials([
+                string(credentialsId: 'JIRA_TOKEN', variable: 'JIRA_TOKEN'),
+                string(credentialsId: 'JIRA_API_URL', variable: 'JIRA_API_URL'),
+                string(credentialsId: 'NIGHTLY_TRIAGE_JIRA_CONFIG', variable: 'NIGHTLY_TRIAGE_JIRA_CONFIG'),
+        ]) {
+            output = sh(
+                    script: "python3 jenkinsfile/nightly_triage_jira.py '${triageJsonPath()}' --mode ${mode}" +
+                            " --nightly-job-url '${nightlyJobUrl()}' --triage-job-url '${env.BUILD_URL}'",
+                    returnStdout: true,
+            ).trim()
+        }
+        Map tickets = parseJson(output)
+        for (String causeId : tickets.keySet()) {
+            Map ticket = tickets[causeId] as Map
+            String key = ticket.key as String
+            boolean linked = ticket.action == 'found' || ticket.action == 'created'
+            if (!linked || !key) {
+                continue
+            }
+            // The values go into a shell command, so only plain IDs and Jira keys are used.
+            if (causeId ==~ /[A-Za-z0-9._-]+/ && key ==~ /[A-Z][A-Z0-9]*-\d+/) {
+                arguments += " --ticket '${causeId}=${key}'"
+            } else {
+                println("[WARNING] The reply does not link ticket '${key}' of cause '${causeId}', because the cause ID or the key has unsafe characters")
+            }
+        }
+    } catch (Exception e) {
+        println("[WARNING] Failed to find or create the Jira tickets of the repeated causes: ${e.message}")
+    }
+    return arguments
+}
+
+/**
+ * The value of the global environment variable NIGHTLY_TRIAGE_JIRA_MODE. An unknown value turns
+ * the Jira calls off, because a typing error must not create tickets.
+ */
+private String jiraMode() {
+    String mode = (env.NIGHTLY_TRIAGE_JIRA_MODE ?: '').trim().toLowerCase()
+    if (!mode) {
+        return DEFAULT_JIRA_MODE
+    }
+    if (!JIRA_MODES.contains(mode)) {
+        println("[WARNING] Unknown NIGHTLY_TRIAGE_JIRA_MODE '${mode}', so the Jira tickets are off. Use one of ${JIRA_MODES}")
+        return 'off'
+    }
+    return mode
+}
+
+/**
+ * URL of NIGHTLY_JOB, from the URL of this job, because both jobs are in the same folder.
+ */
+private String nightlyJobUrl() {
+    return (env.JOB_URL as String).replaceFirst(/[^\/]+\/?$/, "${NIGHTLY_JOB}/")
 }
 
 /**
