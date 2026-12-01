@@ -3,6 +3,7 @@ package mega.privacy.android.data.test.stub
 import nz.mega.sdk.MegaNode
 import nz.mega.sdk.MegaNodeList
 import nz.mega.sdk.MegaStringList
+import nz.mega.sdk.StubMegaNodeBase
 
 /**
  * In-memory stub of [MegaNode] that is safe to use in unit tests.
@@ -36,7 +37,7 @@ class StubMegaNode(
     private val restoreHandle: Long = -1L,
     private val publicHandle: Long = -1L,
     private val changes: Long = 0L,
-) : MegaNode(0, false) {
+) : StubMegaNodeBase() {
 
     override fun delete() = Unit
 
