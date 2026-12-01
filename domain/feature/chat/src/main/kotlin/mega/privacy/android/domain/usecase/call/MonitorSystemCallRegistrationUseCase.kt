@@ -134,7 +134,10 @@ class MonitorSystemCallRegistrationUseCase @Inject constructor(
                 SystemCallRegistrationChange.Answer(chatId, isVideo = call.hasLocalVideo)
             )
 
-            phase == Phase.Connecting && call.status == ChatCallStatus.InProgress ->
+            // A call in the waiting room is set active immediately, because the system
+            // disconnects a call that stays in the dialing state for more than 2 minutes, and
+            // the moderator can wait longer before admitting the local user.
+            phase == Phase.Connecting && call.status in answeredStatuses ->
                 registered.update(
                     chatId,
                     Phase.Active,

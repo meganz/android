@@ -278,15 +278,22 @@ class MonitorSystemCallRegistrationUseCaseTest {
         }
 
     @Test
-    fun `test that invoke sets the outgoing call active when the local user is admitted from the waiting room`() =
+    fun `test that invoke sets the outgoing call active when the local user enters the waiting room`() =
         runMonitorTest {
             callUpdates.emit(statusCall(ChatCallStatus.Connecting))
             callUpdates.emit(statusCall(ChatCallStatus.WaitingRoom))
 
             assertThat(operations).containsExactly(
                 SystemCallRegistrationChange.Register(CHAT_ID, SystemCallDirection.Outgoing, isVideo = false),
-            )
+                SystemCallRegistrationChange.SetActive(CHAT_ID),
+            ).inOrder()
+        }
 
+    @Test
+    fun `test that invoke does not set the call active again when the local user is admitted from the waiting room`() =
+        runMonitorTest {
+            callUpdates.emit(statusCall(ChatCallStatus.Connecting))
+            callUpdates.emit(statusCall(ChatCallStatus.WaitingRoom))
             callUpdates.emit(statusCall(ChatCallStatus.Joining))
             callUpdates.emit(statusCall(ChatCallStatus.InProgress))
 
@@ -338,6 +345,7 @@ class MonitorSystemCallRegistrationUseCaseTest {
 
         assertThat(operations).containsExactly(
             SystemCallRegistrationChange.Register(CHAT_ID, SystemCallDirection.Outgoing, isVideo = false),
+            SystemCallRegistrationChange.SetActive(CHAT_ID),
             SystemCallRegistrationChange.Disconnect(CHAT_ID, expected),
         ).inOrder()
     }
