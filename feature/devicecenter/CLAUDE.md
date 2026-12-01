@@ -25,7 +25,7 @@ Follows the standard layering under `mega.privacy.android.feature.devicecenter`:
 - **UI**: `DeviceCenterScreen` / `DeviceCenterScreenM3`, `DeviceCenterContent`, app bars, empty/no-network/nothing-setup states, list items, loading screen, bottom sheet bodies + action tiles, `RenameDeviceDialog`, and `DeviceCenterInfoScreen`.
 
 ## Module Dependencies
-Project modules: `:domain`, `:data`, `:navigation`, `:core:navigation-contract`, `:core:formatter`, `:core:analytics:analytics-tracker`, `:shared:original-core-ui`, `:shared:sync`, `:legacy-core-ui`, `:resources:string-resources`, `:resources:icon-pack`, `:lint` (lintChecks). Tests use `:core-test`, `:core-ui-test`.
+Project modules: `:domain`, `:data`, `:navigation`, `:core:navigation-contract`, `:core:formatter`, `:core:analytics:analytics-tracker`, `:core:coroutine`, `:core:ui-components:node-components`, `:shared:original-core-ui`, `:shared:sync`, `:legacy-core-ui`, `:resources:string-resources`, `:resources:icon-pack`, `:lint` (lintChecks). Tests use `:core-test`, `:core-ui-test`.
 
 Plugins: `mega.android.library`, `mega.android.library.compose`, `mega.android.hilt`, Kotlin serialization. Notable external libs: Jetpack Compose (BOM + Material3), Navigation3 runtime, Hilt navigation, Lifecycle (viewmodel/service/runtime-compose), `mega.analytics`, Timber, `compose.state.events`, and the prebuilt MEGA SDK (`preBuiltSdkDependency`).
 
@@ -39,4 +39,5 @@ Run: `./gradlew feature:devicecenter:testDebugUnitTest`
 - Two UI variants exist (legacy and `*M3`/Material3, e.g. `DeviceCenterScreenM3`, `DeviceCenterAppBarM3`, `DeviceCenterInfoScreenM3`); confirm which path you are modifying.
 - Navigation uses Navigation3 (`EntryProviderScope`/`NavKey`) and the shared `DeviceCenterNavKey` from `:navigation` — register destinations via the feature destination, not hardcoded routes.
 - The Hilt module (`DeviceCenterModule`) is an `internal interface` mixing `@Binds` and `@Provides`; keep bindings `internal`.
+- A folder row with a node opens the shared node options sheet (`NodeOptionsBottomSheetNavKey`) with the module's own node sources `DEVICE_CENTER` / `DEVICE_CENTER_OTHER_DEVICE` (`di/DeviceCenterNodeSourceModule`, `ui/menu/`). Only a row without a node opens `DeviceFolderBottomSheetBody`.
 - Lint check `CoroutineCreationDuringComposition` is disabled and `abortOnError = true`, so other lint failures break the build.

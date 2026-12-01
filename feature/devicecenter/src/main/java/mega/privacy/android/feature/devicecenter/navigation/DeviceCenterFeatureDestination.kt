@@ -13,17 +13,21 @@ import mega.privacy.android.navigation.destination.SyncNewFolderNavKey
 
 class DeviceCenterFeatureDestination : FeatureDestination {
     override val navigationGraph: EntryProviderScope<NavKey>.(NavigationHandler, TransferHandler) -> Unit =
-        { navigationHandler, _ ->
-            deviceCenterGraph(navigationHandler)
+        { navigationHandler, transferHandler ->
+            deviceCenterGraph(navigationHandler, transferHandler)
         }
 }
 
 /**
  * Registers the Device centre entry with the destinations that it opens.
  */
-internal fun EntryProviderScope<NavKey>.deviceCenterGraph(navigationHandler: NavigationHandler) {
+internal fun EntryProviderScope<NavKey>.deviceCenterGraph(
+    navigationHandler: NavigationHandler,
+    transferHandler: TransferHandler,
+) {
     deviceCenterScreen(
         navigationHandler = navigationHandler,
+        transferHandler = transferHandler,
         onNavigateToBackupFolder = { handle, errorMessage ->
             navigationHandler.navigate(CloudDriveNavKey(handle))
         },

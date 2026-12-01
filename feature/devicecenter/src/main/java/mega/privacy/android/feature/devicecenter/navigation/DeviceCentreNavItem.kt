@@ -33,8 +33,8 @@ class DeviceCentreNavItem : MainNavItem, Flagged {
     override val feature: Feature = ApiFeatures.CustomisableBottomNavigation
     override val destination: MainNavItemNavKey = DeviceCenterNavKey
     override val screen: EntryProviderScope<NavKey>.(NavigationHandler, NavigationUiController, TransferHandler) -> Unit =
-        { navigationHandler, _, _ ->
-            deviceCenterGraph(navigationHandler)
+        { navigationHandler, _, transferHandler ->
+            deviceCenterGraph(navigationHandler, transferHandler)
         }
 
     override val icon: ImageVector = IconPack.Medium.Thin.Outline.Devices

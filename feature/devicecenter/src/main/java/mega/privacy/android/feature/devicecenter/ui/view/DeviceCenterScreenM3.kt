@@ -32,6 +32,7 @@ import mega.privacy.android.feature.devicecenter.ui.model.DeviceCenterUINode
 import mega.privacy.android.feature.devicecenter.ui.model.DeviceCenterUiState
 import mega.privacy.android.feature.devicecenter.ui.model.DeviceFolderUINode
 import mega.privacy.android.feature.devicecenter.ui.model.DeviceUINode
+import mega.privacy.android.feature.devicecenter.ui.model.FolderMenu
 import mega.privacy.android.feature.devicecenter.ui.model.NonBackupDeviceFolderUINode
 import mega.privacy.android.feature.devicecenter.ui.model.OwnDeviceUINode
 import mega.privacy.android.feature.devicecenter.ui.renamedevice.RenameDeviceDialog
@@ -49,6 +50,9 @@ import mega.privacy.android.shared.resources.R as sharedR
  * @param onDeviceMenuClicked Lambda that performs a specific action when a Device's Menu Icon is clicked
  * @param onBackupFolderClicked Lambda that performs a specific action when a Backup Folder is clicked
  * @param onNonBackupFolderClicked Lambda that performs a specific action when a Non Backup Folder is clicked
+ * @param onFolderMenuClicked Lambda that performs a specific action when a Folder's Menu Icon is clicked
+ * @param onFolderNodeOptionsRequested Lambda that opens the node options sheet of a Folder
+ * @param onFolderMenuEventConsumed Lambda that acknowledges [DeviceCenterUiState.folderMenuEvent]
  * @param onCameraUploadsClicked Lambda that performs a specific action when Camera Uploads is clicked
  * @param onInfoOptionClicked Lambda that performs a specific action when the User clicks the "Info" Bottom Dialog Option
  * @param onShowFoldersOptionClicked Lambda that performs a specific action when the User clicks the "Show folders" Bottom Dialog Option
@@ -85,6 +89,8 @@ internal fun DeviceCenterScreenM3(
     onBackPressHandled: () -> Unit,
     onFeatureExited: () -> Unit,
     paddingValues: PaddingValues = PaddingValues(),
+    onFolderNodeOptionsRequested: (FolderMenu.NodeOptions) -> Unit = {},
+    onFolderMenuEventConsumed: () -> Unit = {},
 ) {
     val selectedDevice = uiState.selectedDevice
     val onBackPressedDispatcher = LocalOnBackPressedDispatcherOwner.current?.onBackPressedDispatcher
@@ -129,6 +135,19 @@ internal fun DeviceCenterScreenM3(
                     sharedR.string.device_center_snackbar_message_connection_removed
                 )
             )
+        },
+    )
+
+    EventEffect(
+        event = uiState.folderMenuEvent,
+        onConsumed = onFolderMenuEventConsumed,
+        action = { menu ->
+            when (menu) {
+                is FolderMenu.NodeOptions -> onFolderNodeOptionsRequested(menu)
+                // show() can move the sheet to PartiallyExpanded after the taller device sheet.
+                // The short folder sheet has no PartiallyExpanded state, so the sheet then crashes.
+                FolderMenu.Fallback -> if (!modalSheetState.isVisible) modalSheetState.expand()
+            }
         },
     )
 
@@ -178,11 +197,6 @@ internal fun DeviceCenterScreenM3(
                     onFolderMenuClicked = { folderNode ->
                         keyboardController?.hide()
                         onFolderMenuClicked(folderNode)
-                        if (!modalSheetState.isVisible) {
-                            // show() can move the sheet to PartiallyExpanded after the taller device sheet.
-                            // The short folder sheet has no PartiallyExpanded state, so the sheet then crashes.
-                            coroutineScope.launch { modalSheetState.expand() }
-                        }
                     },
                     onInfoClicked = onInfoOptionClicked,
                 )

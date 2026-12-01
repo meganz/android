@@ -27,7 +27,7 @@ class SyncBottomSheetMenuItem @Inject constructor(
         isConnected: Boolean,
         nodeSourceType: NodeSourceType,
     ): Boolean =
-        isConnected &&
+        isConnected && !isInBackups &&
                 node is TypedFolderNode &&
                 !node.isTakenDown &&
                 !node.isSynced &&

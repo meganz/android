@@ -15,9 +15,15 @@ import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.shareIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import mega.privacy.android.core.coroutine.logAndSwallowExceptions
+import mega.privacy.android.domain.entity.node.NodeId
+import mega.privacy.android.domain.entity.node.NodeSourceType
+import mega.privacy.android.domain.usecase.GetNodeByIdUseCase
 import mega.privacy.android.domain.usecase.backup.RemoveDeviceFolderConnectionUseCase
 import mega.privacy.android.domain.usecase.camerauploads.IsCameraUploadsEnabledUseCase
 import mega.privacy.android.domain.usecase.network.MonitorConnectivityUseCase
+import mega.privacy.android.feature.devicecenter.domain.entity.DEVICE_CENTER
+import mega.privacy.android.feature.devicecenter.domain.entity.DEVICE_CENTER_OTHER_DEVICE
 import mega.privacy.android.feature.devicecenter.domain.usecase.GetDevicesUseCase
 import mega.privacy.android.feature.devicecenter.ui.DeviceCenterViewModel.Companion.GET_DEVICES_REFRESH_INTERVAL
 import mega.privacy.android.feature.devicecenter.ui.mapper.DeviceUINodeListMapper
@@ -25,7 +31,9 @@ import mega.privacy.android.feature.devicecenter.ui.model.DeviceCenterUINode
 import mega.privacy.android.feature.devicecenter.ui.model.DeviceCenterUiState
 import mega.privacy.android.feature.devicecenter.ui.model.DeviceFolderUINode
 import mega.privacy.android.feature.devicecenter.ui.model.DeviceUINode
+import mega.privacy.android.feature.devicecenter.ui.model.FolderMenu
 import mega.privacy.android.feature.devicecenter.ui.model.NonBackupDeviceFolderUINode
+import mega.privacy.android.feature.devicecenter.ui.model.OtherDeviceUINode
 import mega.privacy.android.feature.devicecenter.ui.model.OwnDeviceUINode
 import mega.privacy.android.legacy.core.ui.model.SearchWidgetState
 import timber.log.Timber
@@ -40,6 +48,7 @@ import javax.inject.Inject
  * @property deviceUINodeListMapper [DeviceUINodeListMapper]
  * @property monitorConnectivityUseCase [MonitorConnectivityUseCase]
  * @property removeDeviceFolderConnectionUseCase [RemoveDeviceFolderConnectionUseCase]
+ * @property getNodeByIdUseCase [GetNodeByIdUseCase]
  */
 @HiltViewModel
 internal class DeviceCenterViewModel @Inject constructor(
@@ -48,6 +57,7 @@ internal class DeviceCenterViewModel @Inject constructor(
     private val deviceUINodeListMapper: DeviceUINodeListMapper,
     private val monitorConnectivityUseCase: MonitorConnectivityUseCase,
     private val removeDeviceFolderConnectionUseCase: RemoveDeviceFolderConnectionUseCase,
+    private val getNodeByIdUseCase: GetNodeByIdUseCase,
 ) : ViewModel() {
 
     private val _state = MutableStateFlow(DeviceCenterUiState())
@@ -196,6 +206,60 @@ internal class DeviceCenterViewModel @Inject constructor(
                 menuClickedDevice = null
             )
         }
+
+    /**
+     * Opens the menu of a folder row. A folder with a node opens the node options sheet, so that
+     * the folder gets the same options as in Cloud drive. A folder without a node, or a failed
+     * lookup, opens the Device centre folder sheet.
+     *
+     * @param folder The [DeviceFolderUINode] whose Context Menu is clicked
+     */
+    fun onFolderMenuClicked(folder: DeviceFolderUINode) {
+        setMenuClickedFolder(folder)
+        val selectedDevice = _state.value.selectedDevice ?: return
+        viewModelScope.launch {
+            val hasNode = runCatching { getNodeByIdUseCase(NodeId(folder.rootHandle)) != null }
+                .logAndSwallowExceptions()
+                .getOrDefault(false)
+            // The device decides the options, so a menu for a device the user has left is dropped.
+            if (_state.value.selectedDevice?.id != selectedDevice.id) return@launch
+            val menu = if (hasNode) {
+                FolderMenu.NodeOptions(
+                    nodeHandle = folder.rootHandle,
+                    nodeSourceType = if (selectedDevice is OwnDeviceUINode) {
+                        NodeSourceType.DEVICE_CENTER
+                    } else {
+                        NodeSourceType.DEVICE_CENTER_OTHER_DEVICE
+                    },
+                )
+            } else {
+                FolderMenu.Fallback
+            }
+            _state.update { it.copy(folderMenuEvent = triggered(menu)) }
+        }
+    }
+
+    /**
+     * Acknowledges that [DeviceCenterUiState.folderMenuEvent] has been consumed
+     */
+    fun onFolderMenuEventConsumed() = _state.update { it.copy(folderMenuEvent = consumed()) }
+
+    /**
+     * Removes the connection of the folder row whose node options sheet returned the action. Only
+     * a row of another device that is still in its folder list is accepted, because on this device
+     * the connection belongs to a sync that still runs.
+     *
+     * @param nodeId The node of the folder in the node options sheet
+     */
+    fun removeConnectionOfFolderNode(nodeId: NodeId) {
+        val state = _state.value
+        val device = state.selectedDevice as? OtherDeviceUINode ?: return
+        state.menuClickedFolder
+            ?.takeIf { folder ->
+                folder.rootHandle == nodeId.longValue && device.folders.any { it.id == folder.id }
+            }
+            ?.let { removeFolderConnection(it) }
+    }
 
     /**
      * Updates the value of [DeviceCenterUiState.deviceToRename]

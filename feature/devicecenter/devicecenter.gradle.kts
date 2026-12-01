@@ -24,6 +24,8 @@ dependencies {
 
     implementation(project(":core:navigation-contract"))
     implementation(project(":core:analytics:analytics-tracker"))
+    implementation(project(":core:coroutine"))
+    implementation(project(":core:ui-components:node-components"))
     implementation(project(":domain:core:shared"))
     implementation(project(":domain:feature:camerauploads"))
     implementation(project(":navigation"))
@@ -36,6 +38,7 @@ dependencies {
 
     testImplementation(project(":core-test"))
     testImplementation(project(":core-ui-test"))
+    testImplementation(project(":domain:feature:node"))
 
     implementation(lib.mega.analytics)
     implementation(lib.kotlin.ktx)

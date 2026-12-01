@@ -4,18 +4,29 @@ import app.cash.turbine.test
 import com.google.common.truth.Truth.assertThat
 import de.palm.composestateevents.consumed
 import de.palm.composestateevents.triggered
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.test.runTest
 import mega.privacy.android.core.test.extension.CoroutineMainDispatcherExtension
+import mega.privacy.android.domain.entity.node.NodeId
+import mega.privacy.android.domain.entity.node.NodeSourceType
+import mega.privacy.android.domain.entity.node.TypedFolderNode
+import mega.privacy.android.domain.entity.node.TypedNode
+import mega.privacy.android.domain.usecase.GetNodeByIdUseCase
 import mega.privacy.android.domain.usecase.backup.RemoveDeviceFolderConnectionUseCase
 import mega.privacy.android.domain.usecase.camerauploads.IsCameraUploadsEnabledUseCase
 import mega.privacy.android.domain.usecase.network.MonitorConnectivityUseCase
+import mega.privacy.android.feature.devicecenter.domain.entity.DEVICE_CENTER
+import mega.privacy.android.feature.devicecenter.domain.entity.DEVICE_CENTER_OTHER_DEVICE
 import mega.privacy.android.feature.devicecenter.domain.entity.DeviceNode
 import mega.privacy.android.feature.devicecenter.domain.entity.OwnDeviceNode
 import mega.privacy.android.feature.devicecenter.domain.usecase.GetDevicesUseCase
 import mega.privacy.android.feature.devicecenter.ui.mapper.DeviceUINodeListMapper
+import mega.privacy.android.feature.devicecenter.ui.model.BackupDeviceFolderUINode
 import mega.privacy.android.feature.devicecenter.ui.model.DeviceUINode
+import mega.privacy.android.feature.devicecenter.ui.model.FolderMenu
+import mega.privacy.android.feature.devicecenter.ui.model.OtherDeviceUINode
 import mega.privacy.android.feature.devicecenter.ui.model.NonBackupDeviceFolderUINode
 import mega.privacy.android.feature.devicecenter.ui.model.OwnDeviceUINode
 import mega.privacy.android.feature.devicecenter.ui.model.icon.DeviceIconType
@@ -28,9 +39,13 @@ import org.junit.jupiter.api.TestInstance
 import org.junit.jupiter.api.extension.ExtendWith
 import org.mockito.kotlin.any
 import org.mockito.kotlin.doReturn
+import org.mockito.kotlin.doSuspendableAnswer
 import org.mockito.kotlin.mock
+import org.mockito.kotlin.never
 import org.mockito.kotlin.reset
+import org.mockito.kotlin.stub
 import org.mockito.kotlin.verify
+import org.mockito.kotlin.verifyNoInteractions
 import org.mockito.kotlin.whenever
 
 /**
@@ -46,6 +61,7 @@ internal class DeviceCenterViewModelTest {
     private val isCameraUploadsEnabledUseCase = mock<IsCameraUploadsEnabledUseCase>()
     private val deviceUINodeListMapper = mock<DeviceUINodeListMapper>()
     private val removeDeviceFolderConnectionUseCase = mock<RemoveDeviceFolderConnectionUseCase>()
+    private val getNodeByIdUseCase = mock<GetNodeByIdUseCase>()
 
     private val monitorConnectivityFlow = MutableSharedFlow<Boolean>(replay = 1)
     private val monitorConnectivityUseCase: MonitorConnectivityUseCase = mock {
@@ -60,6 +76,20 @@ internal class DeviceCenterViewModelTest {
         status = DeviceCenterUINodeStatus.UpToDate,
         rootHandle = 789012L,
         localFolderPath = "storage/emulated/0/DCIM/Camera",
+    )
+    private val otherDeviceFolderUINode = BackupDeviceFolderUINode(
+        id = "654321",
+        name = "Mega Backup",
+        icon = FolderIconType.Folder,
+        status = DeviceCenterUINodeStatus.UpToDate,
+        rootHandle = 345678L,
+    )
+    private val otherDeviceUINode = OtherDeviceUINode(
+        id = "9012-3456",
+        name = "Other Device",
+        icon = DeviceIconType.Mac,
+        status = DeviceCenterUINodeStatus.UpToDate,
+        folders = listOf(otherDeviceFolderUINode),
     )
     private val ownDeviceUINode = OwnDeviceUINode(
         id = "1234-5678",
@@ -76,6 +106,7 @@ internal class DeviceCenterViewModelTest {
             isCameraUploadsEnabledUseCase,
             deviceUINodeListMapper,
             removeDeviceFolderConnectionUseCase,
+            getNodeByIdUseCase,
         )
 
         underTest = DeviceCenterViewModel(
@@ -84,6 +115,7 @@ internal class DeviceCenterViewModelTest {
             deviceUINodeListMapper = deviceUINodeListMapper,
             monitorConnectivityUseCase = monitorConnectivityUseCase,
             removeDeviceFolderConnectionUseCase = removeDeviceFolderConnectionUseCase,
+            getNodeByIdUseCase = getNodeByIdUseCase,
         )
     }
 
@@ -577,4 +609,163 @@ internal class DeviceCenterViewModelTest {
             assertThat(state.exitFeature).isEqualTo(consumed)
         }
     }
+    @Test
+    fun `test that a folder of this device with a node opens the node options of this device`() =
+        runTest {
+            underTest.showDeviceFolders(ownDeviceUINode)
+            whenever(getNodeByIdUseCase(NodeId(ownDeviceFolderUINode.rootHandle)))
+                .thenReturn(mock<TypedFolderNode>())
+
+            underTest.onFolderMenuClicked(ownDeviceFolderUINode)
+
+            underTest.state.test {
+                val state = awaitItem()
+                assertThat(state.menuClickedFolder).isEqualTo(ownDeviceFolderUINode)
+                assertThat(state.folderMenuEvent).isEqualTo(
+                    triggered(
+                        FolderMenu.NodeOptions(
+                            nodeHandle = ownDeviceFolderUINode.rootHandle,
+                            nodeSourceType = NodeSourceType.DEVICE_CENTER,
+                        )
+                    )
+                )
+            }
+        }
+
+    @Test
+    fun `test that a folder of another device with a node opens the node options of another device`() =
+        runTest {
+            underTest.showDeviceFolders(otherDeviceUINode)
+            whenever(getNodeByIdUseCase(NodeId(otherDeviceFolderUINode.rootHandle)))
+                .thenReturn(mock<TypedFolderNode>())
+
+            underTest.onFolderMenuClicked(otherDeviceFolderUINode)
+
+            underTest.state.test {
+                assertThat(awaitItem().folderMenuEvent).isEqualTo(
+                    triggered(
+                        FolderMenu.NodeOptions(
+                            nodeHandle = otherDeviceFolderUINode.rootHandle,
+                            nodeSourceType = NodeSourceType.DEVICE_CENTER_OTHER_DEVICE,
+                        )
+                    )
+                )
+            }
+        }
+
+    @Test
+    fun `test that a folder without a node opens the fallback sheet`() = runTest {
+        underTest.showDeviceFolders(otherDeviceUINode)
+        whenever(getNodeByIdUseCase(NodeId(otherDeviceFolderUINode.rootHandle))).thenReturn(null)
+
+        underTest.onFolderMenuClicked(otherDeviceFolderUINode)
+
+        underTest.state.test {
+            val state = awaitItem()
+            assertThat(state.menuClickedFolder).isEqualTo(otherDeviceFolderUINode)
+            assertThat(state.folderMenuEvent).isEqualTo(triggered(FolderMenu.Fallback))
+        }
+    }
+
+    @Test
+    fun `test that a folder opens the fallback sheet when the node lookup fails`() = runTest {
+        underTest.showDeviceFolders(otherDeviceUINode)
+        whenever(getNodeByIdUseCase(NodeId(otherDeviceFolderUINode.rootHandle)))
+            .thenThrow(RuntimeException())
+
+        underTest.onFolderMenuClicked(otherDeviceFolderUINode)
+
+        underTest.state.test {
+            assertThat(awaitItem().folderMenuEvent).isEqualTo(triggered(FolderMenu.Fallback))
+        }
+    }
+
+    @Test
+    fun `test that onFolderMenuEventConsumed consumes the folder menu event`() = runTest {
+        underTest.showDeviceFolders(otherDeviceUINode)
+        whenever(getNodeByIdUseCase(NodeId(otherDeviceFolderUINode.rootHandle))).thenReturn(null)
+        underTest.onFolderMenuClicked(otherDeviceFolderUINode)
+
+        underTest.onFolderMenuEventConsumed()
+
+        underTest.state.test {
+            assertThat(awaitItem().folderMenuEvent).isEqualTo(consumed())
+        }
+    }
+
+    @Test
+    fun `test that removeConnectionOfFolderNode removes the connection of a folder of another device`() =
+        runTest {
+            underTest.showDeviceFolders(otherDeviceUINode)
+            underTest.setMenuClickedFolder(otherDeviceFolderUINode)
+
+            underTest.removeConnectionOfFolderNode(NodeId(otherDeviceFolderUINode.rootHandle))
+
+            underTest.state.test {
+                assertThat(awaitItem().removeFolderConnectionSuccess).isEqualTo(triggered)
+            }
+            verify(removeDeviceFolderConnectionUseCase).invoke(otherDeviceFolderUINode.id.toLong())
+        }
+
+    @Test
+    fun `test that removeConnectionOfFolderNode does nothing for a folder of this device`() =
+        runTest {
+            underTest.showDeviceFolders(ownDeviceUINode)
+            underTest.setMenuClickedFolder(ownDeviceFolderUINode)
+
+            underTest.removeConnectionOfFolderNode(NodeId(ownDeviceFolderUINode.rootHandle))
+
+            verifyNoInteractions(removeDeviceFolderConnectionUseCase)
+        }
+
+    @Test
+    fun `test that removeConnectionOfFolderNode does nothing when the node is not the selected folder`() =
+        runTest {
+            underTest.showDeviceFolders(otherDeviceUINode)
+            underTest.setMenuClickedFolder(otherDeviceFolderUINode)
+
+            underTest.removeConnectionOfFolderNode(NodeId(999L))
+
+            verify(removeDeviceFolderConnectionUseCase, never()).invoke(any())
+        }
+    @Test
+    fun `test that the folder menu is dropped when the selected device changes during the node lookup`() =
+        runTest {
+            val lookup = CompletableDeferred<TypedNode?>()
+            underTest.showDeviceFolders(otherDeviceUINode)
+            getNodeByIdUseCase.stub {
+                onBlocking { invoke(NodeId(otherDeviceFolderUINode.rootHandle), false) } doSuspendableAnswer {
+                    lookup.await()
+                }
+            }
+
+            underTest.onFolderMenuClicked(otherDeviceFolderUINode)
+            underTest.showDeviceFolders(ownDeviceUINode)
+            lookup.complete(mock<TypedFolderNode>())
+
+            underTest.state.test {
+                assertThat(awaitItem().folderMenuEvent).isEqualTo(consumed())
+            }
+        }
+
+    @Test
+    fun `test that removeConnectionOfFolderNode does nothing when no device is selected`() =
+        runTest {
+            underTest.setMenuClickedFolder(otherDeviceFolderUINode)
+
+            underTest.removeConnectionOfFolderNode(NodeId(otherDeviceFolderUINode.rootHandle))
+
+            verifyNoInteractions(removeDeviceFolderConnectionUseCase)
+        }
+
+    @Test
+    fun `test that removeConnectionOfFolderNode does nothing when the folder is not in the list of the selected device`() =
+        runTest {
+            underTest.showDeviceFolders(otherDeviceUINode.copy(folders = emptyList()))
+            underTest.setMenuClickedFolder(otherDeviceFolderUINode)
+
+            underTest.removeConnectionOfFolderNode(NodeId(otherDeviceFolderUINode.rootHandle))
+
+            verifyNoInteractions(removeDeviceFolderConnectionUseCase)
+        }
 }

@@ -1,6 +1,7 @@
 package mega.privacy.android.feature.devicecenter.ui.model
 
 import de.palm.composestateevents.StateEvent
+import de.palm.composestateevents.StateEventWithContent
 import de.palm.composestateevents.consumed
 import mega.privacy.android.domain.entity.Feature
 import mega.privacy.android.legacy.core.ui.model.SearchWidgetState
@@ -26,6 +27,8 @@ import mega.privacy.android.legacy.core.ui.model.SearchWidgetState
  * @property searchWidgetState The state of the search widget
  * @property infoSelectedItem The item selected to show its Info
  * @property enabledFlags Enabled flags
+ * @property menuClickedFolder The Device Folder whose Context Menu is selected
+ * @property folderMenuEvent State Event that opens the menu of [menuClickedFolder]
  */
 data class DeviceCenterUiState(
     val devices: List<DeviceCenterUINode> = emptyList(),
@@ -44,6 +47,7 @@ data class DeviceCenterUiState(
     val enabledFlags: Set<Feature> = emptySet(),
     val menuClickedFolder: DeviceFolderUINode? = null,
     val removeFolderConnectionSuccess: StateEvent = consumed,
+    val folderMenuEvent: StateEventWithContent<FolderMenu> = consumed(),
 ) {
     val itemsToDisplay: List<DeviceCenterUINode> = selectedDevice?.folders ?: devices
 }

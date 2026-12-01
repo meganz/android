@@ -6,6 +6,7 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
@@ -21,12 +22,19 @@ import androidx.navigation3.runtime.NavKey
 import kotlinx.coroutines.launch
 import mega.android.core.ui.components.MegaScaffoldWithTopAppBarScrollBehavior
 import mega.privacy.android.analytics.Analytics
+import mega.privacy.android.core.nodecomponents.action.NodeOptionsActionViewModel
+import mega.privacy.android.core.nodecomponents.action.rememberSingleNodeActionHandler
+import mega.privacy.android.core.nodecomponents.sheet.options.HandleNodeOptionsActionResult
+import mega.privacy.android.core.nodecomponents.sheet.options.NodeOptionsBottomSheetNavKey
+import mega.privacy.android.domain.entity.node.NodeSourceType
 import mega.privacy.android.domain.entity.sync.SyncType
+import mega.privacy.android.feature.devicecenter.domain.entity.DEVICE_CENTER
 import mega.privacy.android.feature.devicecenter.ui.DeviceCenterViewModel
 import mega.privacy.android.feature.devicecenter.ui.model.DeviceMenuAction
 import mega.privacy.android.feature.devicecenter.ui.view.DeviceCenterAppBarM3
 import mega.privacy.android.feature.devicecenter.ui.view.DeviceCenterScreenM3
 import mega.privacy.android.navigation.contract.NavigationHandler
+import mega.privacy.android.navigation.contract.TransferHandler
 import mega.privacy.android.navigation.destination.DeviceCenterNavKey
 import mega.privacy.mobile.analytics.event.AndroidSyncNavigationItemEvent
 import mega.privacy.mobile.analytics.event.DeviceCenterDeviceOptionsButtonEvent
@@ -36,6 +44,7 @@ import mega.privacy.mobile.analytics.event.DeviceCenterItemClickedEvent
 @OptIn(ExperimentalMaterial3Api::class)
 fun EntryProviderScope<NavKey>.deviceCenterScreen(
     navigationHandler: NavigationHandler,
+    transferHandler: TransferHandler,
     onNavigateToBackupFolder: (handle: Long, errorMessage: Int?) -> Unit,
     onNavigateToNonBackupFolder: (handle: Long, errorMessage: Int?) -> Unit,
     onNavigateToSyncs: () -> Unit,
@@ -47,6 +56,26 @@ fun EntryProviderScope<NavKey>.deviceCenterScreen(
         val uiState by viewModel.state.collectAsStateWithLifecycle()
         val lifecycleOwner = LocalLifecycleOwner.current
         val coroutineScope = rememberCoroutineScope()
+        val nodeOptionsActionViewModel =
+            hiltViewModel<NodeOptionsActionViewModel, NodeOptionsActionViewModel.Factory>(
+                creationCallback = { it.create(NodeSourceType.DEVICE_CENTER) }
+            )
+        val baseNodeActionHandler = rememberSingleNodeActionHandler(
+            viewModel = nodeOptionsActionViewModel,
+            navigationHandler = navigationHandler,
+        )
+        val nodeActionHandler = remember(baseNodeActionHandler, viewModel) {
+            deviceCenterNodeActionHandler(
+                baseHandler = baseNodeActionHandler,
+                onRemoveConnection = viewModel::removeConnectionOfFolderNode,
+            )
+        }
+        HandleNodeOptionsActionResult(
+            nodeOptionsActionViewModel = nodeOptionsActionViewModel,
+            navigationHandler = navigationHandler,
+            nodeActionHandler = nodeActionHandler,
+            onTransfer = transferHandler::setTransferEvent,
+        )
 
 
         LifecycleResumeEffect(Unit, lifecycleOwner = lifecycleOwner) {
@@ -159,7 +188,16 @@ fun EntryProviderScope<NavKey>.deviceCenterScreen(
                 },
                 onCameraUploadsClicked = onNavigateToCameraUploads,
                 onInfoOptionClicked = viewModel::onInfoClicked,
-                onFolderMenuClicked = viewModel::setMenuClickedFolder,
+                onFolderMenuClicked = viewModel::onFolderMenuClicked,
+                onFolderNodeOptionsRequested = { menu ->
+                    navigationHandler.navigate(
+                        NodeOptionsBottomSheetNavKey(
+                            nodeHandle = menu.nodeHandle,
+                            nodeSourceType = menu.nodeSourceType,
+                        )
+                    )
+                },
+                onFolderMenuEventConsumed = viewModel::onFolderMenuEventConsumed,
                 onRemoveConnectionClicked = viewModel::removeFolderConnection,
                 onShowFoldersOptionClicked = { device ->
                     Analytics.tracker.trackEvent(
