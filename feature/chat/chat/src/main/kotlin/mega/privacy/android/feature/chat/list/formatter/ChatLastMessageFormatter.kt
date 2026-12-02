@@ -199,29 +199,36 @@ internal class ChatLastMessageFormatter @Inject constructor(
     private suspend fun retentionTimePreview(message: ChatMessage, chatId: Long): String {
         val actorName = resolveName(message.userHandle, chatId)
         val duration = retentionDuration(message.retentionTime)
-        return if (duration == null) {
+        val text = if (duration == null) {
             context.getString(sharedR.string.retention_history_disabled, actorName)
         } else {
             context.getString(sharedR.string.retention_history_changed_by, actorName, duration)
         }
+        return stripFormatMarkers(text)
     }
 
     private suspend fun publicHandleCreatePreview(message: ChatMessage, chatId: Long): String =
-        context.getString(
-            sharedR.string.message_created_chat_link,
-            resolveName(message.userHandle, chatId),
+        stripFormatMarkers(
+            context.getString(
+                sharedR.string.message_created_chat_link,
+                resolveName(message.userHandle, chatId),
+            )
         )
 
     private suspend fun publicHandleDeletePreview(message: ChatMessage, chatId: Long): String =
-        context.getString(
-            sharedR.string.message_deleted_chat_link,
-            resolveName(message.userHandle, chatId),
+        stripFormatMarkers(
+            context.getString(
+                sharedR.string.message_deleted_chat_link,
+                resolveName(message.userHandle, chatId),
+            )
         )
 
     private suspend fun setPrivateModePreview(message: ChatMessage, chatId: Long): String =
-        context.getString(
-            sharedR.string.message_set_chat_private,
-            resolveName(message.userHandle, chatId),
+        stripFormatMarkers(
+            context.getString(
+                sharedR.string.message_set_chat_private,
+                resolveName(message.userHandle, chatId),
+            )
         )
 
     private suspend fun callStartedPreview(chatId: Long): String =

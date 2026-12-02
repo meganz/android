@@ -700,19 +700,99 @@ class ChatLastMessageFormatterTest {
             whenever(getMyUserHandleUseCase()) doReturn MY_HANDLE
             whenever(getMyFullNameUseCase()) doReturn "My Name"
 
-            val result = ChatLastMessageFormatter(
-                context = markedUpContext,
-                getChatListItemUseCase = getChatListItemUseCase,
-                getChatMessageUseCase = getChatMessageUseCase,
-                getMessageSenderNameUseCase = getMessageSenderNameUseCase,
-                getMyUserHandleUseCase = getMyUserHandleUseCase,
-                getMyFullNameUseCase = getMyFullNameUseCase,
-                getChatRoomUseCase = getChatRoomUseCase,
-                emojiShortcodeConverter = emojiShortcodeConverter,
-            )(CHAT_ID)
+            val result = formatterWith(markedUpContext)(CHAT_ID)
 
             assertThat(result).isEqualTo("My Name cleared the chat history")
         }
+
+    @Test
+    fun `test that invoke strips format markers from a retention time change`() = runTest {
+        val markedUpContext = mock<Context> {
+            on { resources } doReturn context.resources
+            on { getString(sharedR.string.retention_history_changed_by, "Alice", "1 year") } doReturn
+                "[A]Alice[/A][B] changed the message clearing time to [/B][A]1 year[/A][B].[/B]"
+        }
+        stubManagementMessage(
+            type = ChatRoomLastMessage.SetRetentionTime,
+            message = managementMessage(
+                userHandle = ACTOR_HANDLE,
+                retentionTime = SECONDS_IN_YEAR,
+            ),
+        )
+        whenever(getMyUserHandleUseCase()) doReturn MY_HANDLE
+        whenever(getMessageSenderNameUseCase(ACTOR_HANDLE, CHAT_ID)) doReturn "Alice"
+
+        assertThat(formatterWith(markedUpContext)(CHAT_ID))
+            .isEqualTo("Alice changed the message clearing time to 1 year.")
+    }
+
+    @Test
+    fun `test that invoke strips format markers from a disabled retention time`() = runTest {
+        val markedUpContext = mock<Context> {
+            on { getString(sharedR.string.retention_history_disabled, "Alice") } doReturn
+                "[A]Alice[/A][B] disabled message clearing.[/B]"
+        }
+        stubManagementMessage(
+            type = ChatRoomLastMessage.SetRetentionTime,
+            message = managementMessage(userHandle = ACTOR_HANDLE, retentionTime = 0L),
+        )
+        whenever(getMyUserHandleUseCase()) doReturn MY_HANDLE
+        whenever(getMessageSenderNameUseCase(ACTOR_HANDLE, CHAT_ID)) doReturn "Alice"
+
+        assertThat(formatterWith(markedUpContext)(CHAT_ID))
+            .isEqualTo("Alice disabled message clearing.")
+    }
+
+    @Test
+    fun `test that invoke strips format markers from a set private mode message`() = runTest {
+        val markedUpContext = mock<Context> {
+            on { getString(sharedR.string.message_set_chat_private, "Alice") } doReturn
+                "[A]Alice[/A][B] enabled encryption key rotation.[/B]"
+        }
+        stubManagementMessage(
+            type = ChatRoomLastMessage.SetPrivateMode,
+            message = managementMessage(userHandle = ACTOR_HANDLE),
+        )
+        whenever(getMyUserHandleUseCase()) doReturn MY_HANDLE
+        whenever(getMessageSenderNameUseCase(ACTOR_HANDLE, CHAT_ID)) doReturn "Alice"
+
+        assertThat(formatterWith(markedUpContext)(CHAT_ID))
+            .isEqualTo("Alice enabled encryption key rotation.")
+    }
+
+    @Test
+    fun `test that invoke strips format markers from a chat link creation message`() = runTest {
+        val markedUpContext = mock<Context> {
+            on { getString(sharedR.string.message_created_chat_link, "Alice") } doReturn
+                "[A]Alice[/A][B] created a chat link.[/B]"
+        }
+        stubManagementMessage(
+            type = ChatRoomLastMessage.PublicHandleCreate,
+            message = managementMessage(userHandle = ACTOR_HANDLE),
+        )
+        whenever(getMyUserHandleUseCase()) doReturn MY_HANDLE
+        whenever(getMessageSenderNameUseCase(ACTOR_HANDLE, CHAT_ID)) doReturn "Alice"
+
+        assertThat(formatterWith(markedUpContext)(CHAT_ID))
+            .isEqualTo("Alice created a chat link.")
+    }
+
+    @Test
+    fun `test that invoke strips format markers from a chat link deletion message`() = runTest {
+        val markedUpContext = mock<Context> {
+            on { getString(sharedR.string.message_deleted_chat_link, "Alice") } doReturn
+                "[A]Alice[/A][B] removed the chat link.[/B]"
+        }
+        stubManagementMessage(
+            type = ChatRoomLastMessage.PublicHandleDelete,
+            message = managementMessage(userHandle = ACTOR_HANDLE),
+        )
+        whenever(getMyUserHandleUseCase()) doReturn MY_HANDLE
+        whenever(getMessageSenderNameUseCase(ACTOR_HANDLE, CHAT_ID)) doReturn "Alice"
+
+        assertThat(formatterWith(markedUpContext)(CHAT_ID))
+            .isEqualTo("Alice removed the chat link.")
+    }
 
     @Test
     fun `test that invoke formats a retention time change`() = runTest {
@@ -1184,6 +1264,17 @@ class ChatLastMessageFormatterTest {
         webpSize = 0,
         width = 0,
         height = 0,
+    )
+
+    private fun formatterWith(context: Context) = ChatLastMessageFormatter(
+        context = context,
+        getChatListItemUseCase = getChatListItemUseCase,
+        getChatMessageUseCase = getChatMessageUseCase,
+        getMessageSenderNameUseCase = getMessageSenderNameUseCase,
+        getMyUserHandleUseCase = getMyUserHandleUseCase,
+        getMyFullNameUseCase = getMyFullNameUseCase,
+        getChatRoomUseCase = getChatRoomUseCase,
+        emojiShortcodeConverter = emojiShortcodeConverter,
     )
 
     private suspend fun stubManagementMessage(type: ChatRoomLastMessage, message: ChatMessage) {
