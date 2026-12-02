@@ -8,14 +8,13 @@ import android.widget.Toast
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.systemBarsPadding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
-import androidx.constraintlayout.compose.ConstraintLayout
-import androidx.constraintlayout.compose.Dimension
 import androidx.core.content.FileProvider
 import androidx.core.net.toUri
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -181,28 +180,19 @@ class ZipBrowserComposeActivity : PasscodeActivity() {
 
     @Composable
     private fun ZipBrowserContent() {
-        ConstraintLayout(
+        Column(
             modifier = Modifier
                 .systemBarsPadding()
                 .fillMaxSize()
         ) {
-            val (audioPlayer, audioSectionComposeView) = createRefs()
-            MiniAudioPlayerHost(
-                modifier = Modifier
-                    .constrainAs(audioPlayer) {
-                        bottom.linkTo(parent.bottom)
-                    }
-                    .fillMaxWidth(),
-            )
             ZipBrowserScreen(
                 modifier = Modifier
-                    .constrainAs(audioSectionComposeView) {
-                        top.linkTo(parent.top)
-                        bottom.linkTo(audioPlayer.top)
-                        height = Dimension.fillToConstraints
-                    }
+                    .weight(1f)
                     .fillMaxWidth(),
                 viewModel = viewModel
+            )
+            MiniAudioPlayerHost(
+                modifier = Modifier.fillMaxWidth(),
             )
         }
     }
