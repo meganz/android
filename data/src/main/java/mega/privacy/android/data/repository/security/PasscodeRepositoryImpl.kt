@@ -2,13 +2,14 @@ package mega.privacy.android.data.repository.security
 
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.combine
-import kotlinx.coroutines.flow.emitAll
-import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.emptyFlow
+import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.firstOrNull
-import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
@@ -26,6 +27,7 @@ import timber.log.Timber
 import java.io.IOException
 import javax.inject.Inject
 
+@OptIn(ExperimentalCoroutinesApi::class)
 internal class PasscodeRepositoryImpl @Inject constructor(
     @IoDispatcher private val ioDispatcher: CoroutineDispatcher,
     private val passcodeStoreGateway: PasscodeStoreGateway,
@@ -39,6 +41,19 @@ internal class PasscodeRepositoryImpl @Inject constructor(
     private val isLockStateEvaluated = MutableStateFlow(false)
 
     private val lockState = currentLockState()
+        .stateIn(applicationScope, SharingStarted.Eagerly, null)
+
+    /**
+     * Null until the lock state of this process is evaluated. When the evaluation ends,
+     * [currentLockState] is collected again instead of [lockState], because [lockState] can still
+     * hold the value from before the evaluation wrote the lock state. This flow is shared, so that
+     * a collector that starts after the evaluation gets the lock state immediately and does not
+     * wait for a store read.
+     */
+    private val evaluatedLockState = isLockStateEvaluated
+        .flatMapLatest { isEvaluated ->
+            if (isEvaluated) currentLockState().map { it == true } else emptyFlow()
+        }
         .stateIn(applicationScope, SharingStarted.Eagerly, null)
 
     private fun currentLockState() = combine(
@@ -84,14 +99,7 @@ internal class PasscodeRepositoryImpl @Inject constructor(
         isLockStateEvaluated.value = true
     }
 
-    /**
-     * Collects the store again instead of [lockState], because [lockState] can still hold the
-     * value from before the evaluation wrote the lock state.
-     */
-    override fun monitorEvaluatedLockState() = flow {
-        isLockStateEvaluated.first { it }
-        emitAll(currentLockState())
-    }
+    override fun monitorEvaluatedLockState() = evaluatedLockState.filterNotNull()
 
     override suspend fun setLastPausedTime(lastPausedUTCTimestamp: Long?) =
         withContext(ioDispatcher) {

@@ -436,5 +436,40 @@ internal class PasscodeRepositoryImplTest {
             }
         }
 
+    @Test
+    internal fun `test that monitorEvaluatedLockState emits the current lock state at once to a new collector`() =
+        runTest(dispatcher) {
+            underTest.setLockStateEvaluated()
+            lockStateFlow.emit(true)
+
+            underTest.monitorEvaluatedLockState().test {
+                assertThat(awaitItem()).isTrue()
+            }
+        }
+
+    @Test
+    internal fun `test that monitorEvaluatedLockState does not emit the store value from before the evaluation`() =
+        runTest(dispatcher) {
+            lockStateFlow.emit(false)
+
+            underTest.monitorEvaluatedLockState().test {
+                underTest.setLockStateEvaluated()
+                expectNoEvents()
+                lockStateFlow.emit(true)
+                assertThat(awaitItem()).isTrue()
+            }
+        }
+
+    @Test
+    internal fun `test that monitorEvaluatedLockState emits false when the store has no lock state`() =
+        runTest(dispatcher) {
+            underTest.setLockStateEvaluated()
+            lockStateFlow.emit(null)
+
+            underTest.monitorEvaluatedLockState().test {
+                assertThat(awaitItem()).isFalse()
+            }
+        }
+
     private fun diskFullException() = IOException("write failed: ENOSPC (No space left on device)")
 }
