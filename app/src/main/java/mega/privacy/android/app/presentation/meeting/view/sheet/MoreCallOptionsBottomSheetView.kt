@@ -48,20 +48,22 @@ internal fun MoreCallOptionsBottomSheetView(
     content: (@Composable () -> Unit)? = null,
 ) {
     val coroutineScope = rememberCoroutineScope()
-    val modalSheetState =
-        rememberModalBottomSheetState(initialValue = ModalBottomSheetValue.Expanded,
-            confirmValueChange = {
-                if (it == ModalBottomSheetValue.Hidden) {
-                    inMeetingViewModel.moreCallOptionsBottomPanelDismiss()
-                }
-                true
-            })
     val roundedCornerRadius = 12.dp
 
     val uiState by inMeetingViewModel.state.collectAsStateWithLifecycle()
     val meetingState by meetingViewModel.state.collectAsStateWithLifecycle()
 
     if (uiState.showCallOptionsBottomSheet) {
+        // Create `modalSheetState` each time the sheet opens, because a state that an option hid
+        // stays `Hidden`, and the sheet then does not show when it opens again.
+        val modalSheetState =
+            rememberModalBottomSheetState(initialValue = ModalBottomSheetValue.Expanded,
+                confirmValueChange = {
+                    if (it == ModalBottomSheetValue.Hidden) {
+                        inMeetingViewModel.moreCallOptionsBottomPanelDismiss()
+                    }
+                    true
+                })
         ModalBottomSheetLayout(
             modifier = Modifier
                 .navigationBarsPadding()

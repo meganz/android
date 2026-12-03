@@ -33,8 +33,12 @@ interface CallAudioRouteRepository {
      * session. It only replaces the preferred device.
      *
      * @param preferredDevice The device to use first. Must not be [AudioDevice.None].
+     * @param isSystemCallExpected True if the system call integration adds the call of this
+     * session. The session then waits a limited time for the system call before it starts, because
+     * on some devices the system ignores the routes of the call when the app has set the audio
+     * mode first.
      */
-    suspend fun startSession(preferredDevice: AudioDevice)
+    suspend fun startSession(preferredDevice: AudioDevice, isSystemCallExpected: Boolean = false)
 
     /**
      * Routes call audio to [device].

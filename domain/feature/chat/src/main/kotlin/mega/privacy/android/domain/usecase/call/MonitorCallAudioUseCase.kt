@@ -38,6 +38,7 @@ class MonitorCallAudioUseCase @Inject constructor(
     private val startCallRingbackUseCase: StartCallRingbackUseCase,
     private val stopCallRingbackUseCase: StopCallRingbackUseCase,
     private val stopIncomingCallAlertUseCase: StopIncomingCallAlertUseCase,
+    private val isSystemCallIntegrationEnabledUseCase: IsSystemCallIntegrationEnabledUseCase,
 ) {
 
     /**
@@ -61,7 +62,7 @@ class MonitorCallAudioUseCase @Inject constructor(
                     val previousSession = previous.session
                     when {
                         session != null && sessionJob == null ->
-                            sessionJob = launch { route(session.defaultDevice) }
+                            sessionJob = launch { route(session) }
 
                         session == null && sessionJob != null -> {
                             // The previous session must end before a new session starts,
@@ -101,8 +102,14 @@ class MonitorCallAudioUseCase @Inject constructor(
         }
     }
 
-    private suspend fun route(defaultDevice: AudioDevice) =
-        runLogged("Call audio routing failed") { routeCallAudioUseCase(defaultDevice) }
+    private suspend fun route(session: CallAudioSession) =
+        runLogged("Call audio routing failed") {
+            // The system call integration adds each call that the user joins, but the meeting
+            // onboarding screen has no call.
+            val isSystemCallExpected =
+                session.isStartedByCall && isSystemCallIntegrationEnabledUseCase()
+            routeCallAudioUseCase(session.defaultDevice, isSystemCallExpected)
+        }
 
     private fun CallAudioSession.isDefaultChanged(previous: CallAudioSession) =
         isDefaultReevaluated && !previous.isDefaultReevaluated &&

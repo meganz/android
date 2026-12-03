@@ -37,11 +37,13 @@ class RouteCallAudioUseCase @Inject constructor(
      * end of the previous session ends the new session too.
      *
      * @param defaultDevice The device from [GetDefaultCallAudioDeviceUseCase].
+     * @param isSystemCallExpected True if the system call integration adds the call of this
+     * session.
      * @throws IllegalArgumentException if [defaultDevice] is [AudioDevice.None].
      */
-    suspend operator fun invoke(defaultDevice: AudioDevice) {
+    suspend operator fun invoke(defaultDevice: AudioDevice, isSystemCallExpected: Boolean = false) {
         try {
-            startCallAudioSessionUseCase(defaultDevice)
+            startCallAudioSessionUseCase(defaultDevice, isSystemCallExpected)
             var previousRoute: AudioRoute? = null
             monitorCallAudioRouteUseCase().collect { route ->
                 if (needsNewDevice(previousRoute, route)) {

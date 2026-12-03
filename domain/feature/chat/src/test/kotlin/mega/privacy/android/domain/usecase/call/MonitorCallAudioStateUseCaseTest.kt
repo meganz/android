@@ -85,7 +85,11 @@ class MonitorCallAudioStateUseCaseTest {
             onboardingUpdates.emit(true)
 
             assertThat(emissions.last().session).isEqualTo(
-                CallAudioSession(AudioDevice.SpeakerPhone, isDefaultReevaluated = false)
+                CallAudioSession(
+                    AudioDevice.SpeakerPhone,
+                    isDefaultReevaluated = false,
+                    isStartedByCall = false,
+                )
             )
         }
 
@@ -110,7 +114,11 @@ class MonitorCallAudioStateUseCaseTest {
         callUpdates.emit(call(status))
 
         assertThat(emissions.last().session).isEqualTo(
-            CallAudioSession(AudioDevice.Earpiece, isDefaultReevaluated = false)
+            CallAudioSession(
+                AudioDevice.Earpiece,
+                isDefaultReevaluated = false,
+                isStartedByCall = true,
+            )
         )
     }
 
@@ -120,7 +128,11 @@ class MonitorCallAudioStateUseCaseTest {
             callUpdates.emit(call(ChatCallStatus.Joining, hasLocalVideo = true))
 
             assertThat(emissions.last().session).isEqualTo(
-                CallAudioSession(AudioDevice.SpeakerPhone, isDefaultReevaluated = false)
+                CallAudioSession(
+                    AudioDevice.SpeakerPhone,
+                    isDefaultReevaluated = false,
+                    isStartedByCall = true,
+                )
             )
         }
 
@@ -130,7 +142,11 @@ class MonitorCallAudioStateUseCaseTest {
             callUpdates.emit(call(ChatCallStatus.InProgress))
 
             assertThat(emissions.last().session).isEqualTo(
-                CallAudioSession(AudioDevice.Earpiece, isDefaultReevaluated = true)
+                CallAudioSession(
+                    AudioDevice.Earpiece,
+                    isDefaultReevaluated = true,
+                    isStartedByCall = true,
+                )
             )
         }
 
@@ -143,8 +159,16 @@ class MonitorCallAudioStateUseCaseTest {
 
             assertThat(emissions.map { it.session }).containsExactly(
                 null,
-                CallAudioSession(AudioDevice.Earpiece, isDefaultReevaluated = false),
-                CallAudioSession(AudioDevice.SpeakerPhone, isDefaultReevaluated = true),
+                CallAudioSession(
+                    AudioDevice.Earpiece,
+                    isDefaultReevaluated = false,
+                    isStartedByCall = true,
+                ),
+                CallAudioSession(
+                    AudioDevice.SpeakerPhone,
+                    isDefaultReevaluated = true,
+                    isStartedByCall = true,
+                ),
             ).inOrder()
         }
 
@@ -158,7 +182,11 @@ class MonitorCallAudioStateUseCaseTest {
             callUpdates.emit(call(ChatCallStatus.InProgress))
 
             assertThat(emissions.last().session).isEqualTo(
-                CallAudioSession(AudioDevice.SpeakerPhone, isDefaultReevaluated = true)
+                CallAudioSession(
+                    AudioDevice.SpeakerPhone,
+                    isDefaultReevaluated = true,
+                    isStartedByCall = true,
+                )
             )
         }
 
@@ -173,7 +201,11 @@ class MonitorCallAudioStateUseCaseTest {
 
             assertThat(emissions.map { it.session }).containsExactly(
                 null,
-                CallAudioSession(AudioDevice.SpeakerPhone, isDefaultReevaluated = false),
+                CallAudioSession(
+                    AudioDevice.SpeakerPhone,
+                    isDefaultReevaluated = false,
+                    isStartedByCall = false,
+                ),
             ).inOrder()
         }
 
@@ -203,7 +235,11 @@ class MonitorCallAudioStateUseCaseTest {
         )
 
         assertThat(emissions.last().session).isEqualTo(
-            CallAudioSession(AudioDevice.Earpiece, isDefaultReevaluated = false)
+            CallAudioSession(
+                AudioDevice.Earpiece,
+                isDefaultReevaluated = false,
+                isStartedByCall = true,
+            )
         )
     }
 
@@ -264,7 +300,11 @@ class MonitorCallAudioStateUseCaseTest {
             backgroundScope.launch { underTest().toList(emissions) }
 
             assertThat(emissions.last().session).isEqualTo(
-                CallAudioSession(AudioDevice.SpeakerPhone, isDefaultReevaluated = true)
+                CallAudioSession(
+                    AudioDevice.SpeakerPhone,
+                    isDefaultReevaluated = true,
+                    isStartedByCall = true,
+                )
             )
         }
 
@@ -291,7 +331,11 @@ class MonitorCallAudioStateUseCaseTest {
         callUpdates.emit(call(ChatCallStatus.Joining))
 
         assertThat(emissions.last().session).isEqualTo(
-            CallAudioSession(AudioDevice.Earpiece, isDefaultReevaluated = false)
+            CallAudioSession(
+                AudioDevice.Earpiece,
+                isDefaultReevaluated = false,
+                isStartedByCall = true,
+            )
         )
     }
 

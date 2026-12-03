@@ -21,6 +21,7 @@ import org.junit.jupiter.api.assertThrows
 import org.junit.jupiter.params.ParameterizedTest
 import org.junit.jupiter.params.provider.Arguments
 import org.junit.jupiter.params.provider.MethodSource
+import org.junit.jupiter.params.provider.ValueSource
 import org.mockito.kotlin.any
 import org.mockito.kotlin.argumentCaptor
 import org.mockito.kotlin.atLeastOnce
@@ -77,6 +78,18 @@ class RouteCallAudioUseCaseTest {
                 verify(endCallAudioSessionUseCase).invoke()
             }
         }
+
+    @ParameterizedTest(name = "isSystemCallExpected {0}")
+    @ValueSource(booleans = [true, false])
+    fun `test that invoke passes isSystemCallExpected to the session start`(
+        isSystemCallExpected: Boolean,
+    ) = runTest {
+        stubRoutes()
+
+        underTest(SpeakerPhone, isSystemCallExpected)
+
+        verify(startCallAudioSessionUseCase).invoke(SpeakerPhone, isSystemCallExpected)
+    }
 
     @Test
     fun `test that invoke ends the session when the coroutine is cancelled`() = runTest {

@@ -13,8 +13,11 @@ package mega.privacy.android.domain.entity.call
  * started the session reached [ChatCallStatus.InProgress] for the first time. A call that is
  * answered with video can have no local video until that point. [defaultDevice] does not change
  * after this value is true, or in a session that the meeting onboarding screen started.
+ * @property isStartedByCall True if a call started the session, false if the meeting onboarding
+ * screen started it.
  */
 data class CallAudioSession(
     val defaultDevice: AudioDevice,
     val isDefaultReevaluated: Boolean,
+    val isStartedByCall: Boolean,
 )

@@ -110,7 +110,7 @@ class CallAudioRoutingControllerTest {
 
     @Test
     fun `test that start does not crash when the routing fails`() = runTest {
-        whenever(routeCallAudioUseCase(any())).thenThrow(IllegalStateException())
+        whenever(routeCallAudioUseCase(any(), any())).thenThrow(IllegalStateException())
 
         underTest.start(CallAudioScenario.VideoCall)
 
@@ -118,7 +118,7 @@ class CallAudioRoutingControllerTest {
     }
 
     private suspend fun stubRoutingUntilCancelled() {
-        whenever(routeCallAudioUseCase(any())).doSuspendableAnswer {
+        whenever(routeCallAudioUseCase(any(), any())).doSuspendableAnswer {
             activeSessions++
             maxActiveSessions = maxOf(maxActiveSessions, activeSessions)
             try {

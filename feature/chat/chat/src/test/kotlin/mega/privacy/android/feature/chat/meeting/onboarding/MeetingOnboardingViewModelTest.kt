@@ -483,7 +483,7 @@ class MeetingOnboardingViewModelTest {
         runTest {
             var isRoutingEnded = false
             routeCallAudioUseCase.stub {
-                onBlocking { invoke(any()) } doSuspendableAnswer {
+                onBlocking { invoke(any(), any()) } doSuspendableAnswer {
                     try {
                         awaitCancellation()
                     } finally {

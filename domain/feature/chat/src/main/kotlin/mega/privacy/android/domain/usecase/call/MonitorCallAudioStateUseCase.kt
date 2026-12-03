@@ -100,6 +100,7 @@ class MonitorCallAudioStateUseCase @Inject constructor(
                     defaultDevice = defaultDeviceFor(call),
                     originChatId = chatId,
                     isDefaultReevaluated = call.status == ChatCallStatus.InProgress,
+                    isStartedByCall = true,
                 )
             )
 
@@ -128,6 +129,7 @@ class MonitorCallAudioStateUseCase @Inject constructor(
                     defaultDevice = getDefaultCallAudioDeviceUseCase(CallAudioScenario.MeetingOnboarding),
                     originChatId = null,
                     isDefaultReevaluated = false,
+                    isStartedByCall = false,
                 )
             )
 
@@ -147,11 +149,13 @@ class MonitorCallAudioStateUseCase @Inject constructor(
      * meeting onboarding screen started the session, or when that call is no longer active, because
      * then no call can change the default.
      * @property isDefaultReevaluated See [CallAudioSession.isDefaultReevaluated].
+     * @property isStartedByCall See [CallAudioSession.isStartedByCall].
      */
     private data class SessionState(
         val defaultDevice: AudioDevice,
         val originChatId: Long?,
         val isDefaultReevaluated: Boolean,
+        val isStartedByCall: Boolean,
     )
 
     /**
@@ -178,6 +182,7 @@ class MonitorCallAudioStateUseCase @Inject constructor(
                 CallAudioSession(
                     defaultDevice = it.defaultDevice,
                     isDefaultReevaluated = it.isDefaultReevaluated,
+                    isStartedByCall = it.isStartedByCall,
                 )
             },
             isRingbackNeeded = ringingOutChatIds.isNotEmpty(),

@@ -2,10 +2,15 @@ package mega.privacy.android.data.repository.call
 
 import app.cash.turbine.test
 import com.google.common.truth.Truth.assertThat
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
+import kotlinx.coroutines.test.advanceTimeBy
+import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import mega.privacy.android.data.gateway.call.CallAudioDeviceGateway
 import mega.privacy.android.data.gateway.call.CallAudioModeGateway
@@ -27,6 +32,7 @@ import org.mockito.kotlin.times
 import org.mockito.kotlin.verify
 import org.mockito.kotlin.verifyNoInteractions
 import org.mockito.kotlin.whenever
+import kotlin.time.Duration.Companion.seconds
 
 @TestInstance(TestInstance.Lifecycle.PER_CLASS)
 class CallAudioRouteRepositoryImplTest {
@@ -58,14 +64,16 @@ class CallAudioRouteRepositoryImplTest {
         activeSystemCallAudioControl = MutableStateFlow(null)
         whenever(systemCallGateway.monitorCallAudioControl()).thenReturn(activeSystemCallAudioControl)
         applicationScope = CoroutineScope(UnconfinedTestDispatcher())
-        underTest = CallAudioRouteRepositoryImpl(
-            callAudioDeviceGateway = callAudioDeviceGateway,
-            callAudioModeGateway = callAudioModeGateway,
-            systemCallGateway = systemCallGateway,
-            applicationScope = applicationScope,
-            ioDispatcher = UnconfinedTestDispatcher(),
-        )
+        underTest = createRepository(ioDispatcher = UnconfinedTestDispatcher())
     }
+
+    private fun createRepository(ioDispatcher: CoroutineDispatcher) = CallAudioRouteRepositoryImpl(
+        callAudioDeviceGateway = callAudioDeviceGateway,
+        callAudioModeGateway = callAudioModeGateway,
+        systemCallGateway = systemCallGateway,
+        applicationScope = applicationScope,
+        ioDispatcher = ioDispatcher,
+    )
 
     @AfterEach
     fun tearDown() {
@@ -391,6 +399,43 @@ class CallAudioRouteRepositoryImplTest {
             underTest.startSession(AudioDevice.Earpiece)
 
             verify(callAudioModeGateway, never()).enterCommunicationMode()
+        }
+
+    @Test
+    fun `test that startSession starts with the system call when the system adds the expected call`() =
+        runTest {
+            underTest = createRepository(ioDispatcher = StandardTestDispatcher(testScheduler))
+
+            val start = launch {
+                underTest.startSession(AudioDevice.SpeakerPhone, isSystemCallExpected = true)
+            }
+            runCurrent()
+            verify(callAudioModeGateway, never()).enterCommunicationMode()
+            activeSystemCallAudioControl.value = systemCallAudioControl
+            start.join()
+            runCurrent()
+
+            verify(callAudioModeGateway, never()).enterCommunicationMode()
+            verify(systemCallAudioControl).setDevice(AudioDevice.SpeakerPhone)
+            verify(callAudioDeviceGateway, never()).setDevice(any())
+        }
+
+    @Test
+    fun `test that startSession starts with the audio manager when the system does not add the expected call in time`() =
+        runTest {
+            underTest = createRepository(ioDispatcher = StandardTestDispatcher(testScheduler))
+
+            val start = launch {
+                underTest.startSession(AudioDevice.SpeakerPhone, isSystemCallExpected = true)
+            }
+            advanceTimeBy(4.seconds)
+            verify(callAudioModeGateway, never()).enterCommunicationMode()
+            advanceTimeBy(2.seconds)
+            start.join()
+            runCurrent()
+
+            verify(callAudioModeGateway).enterCommunicationMode()
+            verify(callAudioDeviceGateway).setDevice(AudioDevice.SpeakerPhone)
         }
 
     @Test

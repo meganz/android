@@ -41,6 +41,7 @@ class MonitorCallAudioUseCaseTest {
     private val startCallRingbackUseCase = mock<StartCallRingbackUseCase>()
     private val stopCallRingbackUseCase = mock<StopCallRingbackUseCase>()
     private val stopIncomingCallAlertUseCase = mock<StopIncomingCallAlertUseCase>()
+    private val isSystemCallIntegrationEnabledUseCase = mock<IsSystemCallIntegrationEnabledUseCase>()
 
     @BeforeAll
     fun setUp() {
@@ -52,6 +53,7 @@ class MonitorCallAudioUseCaseTest {
             startCallRingbackUseCase = startCallRingbackUseCase,
             stopCallRingbackUseCase = stopCallRingbackUseCase,
             stopIncomingCallAlertUseCase = stopIncomingCallAlertUseCase,
+            isSystemCallIntegrationEnabledUseCase = isSystemCallIntegrationEnabledUseCase,
         )
     }
 
@@ -65,14 +67,16 @@ class MonitorCallAudioUseCaseTest {
             startCallRingbackUseCase,
             stopCallRingbackUseCase,
             stopIncomingCallAlertUseCase,
+            isSystemCallIntegrationEnabledUseCase,
         )
         states = MutableSharedFlow()
         route = MutableStateFlow(AudioRoute(AudioDevice.None, emptySet()))
         sessionEvents = mutableListOf()
         whenever(monitorCallAudioStateUseCase()).thenReturn(states)
         whenever(monitorCallAudioRouteUseCase()).thenReturn(route)
+        isSystemCallIntegrationEnabledUseCase.stub { onBlocking { invoke() }.thenReturn(false) }
         routeCallAudioUseCase.stub {
-            onBlocking { invoke(any()) } doSuspendableAnswer {
+            onBlocking { invoke(any(), any()) } doSuspendableAnswer {
                 sessionEvents += "start ${it.arguments[0]}"
                 try {
                     awaitCancellation()
@@ -96,6 +100,36 @@ class MonitorCallAudioUseCaseTest {
             states.emit(sessionState(AudioDevice.Earpiece))
 
             assertThat(sessionEvents).containsExactly("start ${AudioDevice.Earpiece}")
+        }
+
+    @Test
+    fun `test that invoke expects a system call when a call starts the session and the integration is enabled`() =
+        runOwnerTest {
+            whenever(isSystemCallIntegrationEnabledUseCase()).thenReturn(true)
+
+            states.emit(sessionState(AudioDevice.Earpiece))
+
+            verify(routeCallAudioUseCase).invoke(AudioDevice.Earpiece, true)
+        }
+
+    @Test
+    fun `test that invoke does not expect a system call when the integration is disabled`() =
+        runOwnerTest {
+            whenever(isSystemCallIntegrationEnabledUseCase()).thenReturn(false)
+
+            states.emit(sessionState(AudioDevice.Earpiece))
+
+            verify(routeCallAudioUseCase).invoke(AudioDevice.Earpiece, false)
+        }
+
+    @Test
+    fun `test that invoke does not expect a system call when the meeting onboarding starts the session`() =
+        runOwnerTest {
+            whenever(isSystemCallIntegrationEnabledUseCase()).thenReturn(true)
+
+            states.emit(sessionState(AudioDevice.SpeakerPhone, isStartedByCall = false))
+
+            verify(routeCallAudioUseCase).invoke(AudioDevice.SpeakerPhone, false)
         }
 
     @Test
@@ -275,10 +309,12 @@ class MonitorCallAudioUseCaseTest {
     private fun sessionState(
         defaultDevice: AudioDevice,
         isDefaultReevaluated: Boolean = false,
+        isStartedByCall: Boolean = true,
     ) = idleState.copy(
         session = CallAudioSession(
             defaultDevice = defaultDevice,
             isDefaultReevaluated = isDefaultReevaluated,
+            isStartedByCall = isStartedByCall,
         )
     )
 

@@ -10,6 +10,7 @@ import org.junit.jupiter.api.TestInstance
 import org.junit.jupiter.api.assertThrows
 import org.junit.jupiter.params.ParameterizedTest
 import org.junit.jupiter.params.provider.EnumSource
+import org.junit.jupiter.params.provider.ValueSource
 import org.mockito.kotlin.mock
 import org.mockito.kotlin.reset
 import org.mockito.kotlin.verify
@@ -43,6 +44,16 @@ class StartCallAudioSessionUseCaseTest {
         underTest(preferredDevice)
 
         verify(callAudioRouteRepository).startSession(preferredDevice)
+    }
+
+    @ParameterizedTest(name = "isSystemCallExpected {0}")
+    @ValueSource(booleans = [true, false])
+    fun `test that invoke passes whether the system call integration adds the call`(
+        isSystemCallExpected: Boolean,
+    ) = runTest {
+        underTest(AudioDevice.Earpiece, isSystemCallExpected)
+
+        verify(callAudioRouteRepository).startSession(AudioDevice.Earpiece, isSystemCallExpected)
     }
 
     @Test

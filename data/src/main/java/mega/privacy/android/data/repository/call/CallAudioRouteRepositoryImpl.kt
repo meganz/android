@@ -22,6 +22,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 import mega.privacy.android.data.gateway.call.CallAudioDeviceGateway
 import mega.privacy.android.data.gateway.call.CallAudioModeGateway
 import mega.privacy.android.data.gateway.call.SystemCallAudioControl
@@ -33,6 +34,7 @@ import mega.privacy.android.domain.qualifier.IoDispatcher
 import mega.privacy.android.domain.repository.CallAudioRouteRepository
 import timber.log.Timber
 import javax.inject.Inject
+import kotlin.time.Duration.Companion.seconds
 
 /**
  * [CallAudioRouteRepository] implementation that routes call audio with the system call
@@ -75,8 +77,12 @@ internal class CallAudioRouteRepositoryImpl @Inject constructor(
 
     override fun monitorAudioRoute(): Flow<AudioRoute> = audioRoute
 
-    override suspend fun startSession(preferredDevice: AudioDevice): Unit =
+    override suspend fun startSession(
+        preferredDevice: AudioDevice,
+        isSystemCallExpected: Boolean,
+    ): Unit =
         withContext(ioDispatcher) {
+            if (isSystemCallExpected && backend.value == null) awaitSystemCall()
             mutex.withLock {
                 if (backend.value == null) {
                     val systemCallAudioControl = systemCallGateway.monitorCallAudioControl()
@@ -122,6 +128,22 @@ internal class CallAudioRouteRepositoryImpl @Inject constructor(
             exitCommunicationMode()
             backend.value = null
         }
+    }
+
+    /**
+     * Waits until the system adds the call, for at most [SYSTEM_CALL_TIMEOUT], so that the session
+     * starts on the [SystemCallBackend]. A session that starts on the [PlatformBackend] enters the
+     * communication mode, and the move to the [SystemCallBackend] exits that mode a short time
+     * later. On some devices, for example Samsung devices with API 35, the audio service then keeps
+     * the app as the owner of the audio mode, and the audio service ignores the routes that the
+     * system sets for the call.
+     */
+    private suspend fun awaitSystemCall() {
+        val systemCallAudioControl = systemCallGateway.monitorCallAudioControl()
+        if (systemCallAudioControl.value != null) return
+        withTimeoutOrNull(SYSTEM_CALL_TIMEOUT) {
+            systemCallAudioControl.first { it != null }
+        } ?: Timber.w("The system did not add the call in time, the session starts without it")
     }
 
     private fun moveTo(newBackend: RouteBackend) {
@@ -229,5 +251,10 @@ internal class CallAudioRouteRepositoryImpl @Inject constructor(
 
     private companion object {
         val noRoute = AudioRoute(current = AudioDevice.None, available = emptySet())
+
+        /**
+         * The time that core-telecom waits for the system to add a call before adding the call fails.
+         */
+        val SYSTEM_CALL_TIMEOUT = 5.seconds
     }
 }
