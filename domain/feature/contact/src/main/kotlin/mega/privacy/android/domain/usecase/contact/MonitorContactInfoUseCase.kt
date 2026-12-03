@@ -39,6 +39,8 @@ import javax.inject.Inject
  * notifications), the chat-scoped monitors attach to the new chat room automatically by
  * listening to the chat list item updates of the peer.
  *
+ * The contact is read from the local cache first, then from the backend when online.
+ *
  * @throws ContactDoesNotExistException when neither entry point resolves to a peer.
  */
 class MonitorContactInfoUseCase @Inject constructor(
@@ -68,12 +70,11 @@ class MonitorContactInfoUseCase @Inject constructor(
     }
 
     private suspend fun resolvePeer(email: String?, chatId: Long?): ResolvedPeer? {
-        val skipCache = isConnectedToInternetUseCase()
         return when {
             chatId != null -> {
                 val chatRoom = runCatching { getChatRoomUseCase(chatId) }.getOrNull()
                 val contact =
-                    runCatching { getContactFromChatUseCase(chatId, skipCache) }.getOrNull()
+                    runCatching { getContactFromChatUseCase(chatId, skipCache = false) }.getOrNull()
                 val userHandle = contact?.handle
                     ?: chatRoom?.peerHandlesList?.firstOrNull()
                     ?: return null
@@ -85,7 +86,7 @@ class MonitorContactInfoUseCase @Inject constructor(
                 )
             }
 
-            email != null -> getContactFromEmailUseCase(email, skipCache)?.let { contact ->
+            email != null -> getContactFromEmailUseCase(email, skipCache = false)?.let { contact ->
                 val chatRoom =
                     runCatching { getChatRoomByUserUseCase(contact.handle) }.getOrNull()
                 ResolvedPeer(
@@ -103,12 +104,19 @@ class MonitorContactInfoUseCase @Inject constructor(
     @OptIn(ExperimentalCoroutinesApi::class)
     private fun monitorPeer(peer: ResolvedPeer): Flow<ContactInfoState> {
         val contactFlow = peer.contact
-            ?.let { monitorContactItemUpdatesUseCase(it) }
+            ?.let { cached ->
+                refreshContact(cached)
+                    .distinctUntilChanged()
+                    .flatMapLatest { monitorContactItemUpdatesUseCase(it) }
+            }
             ?: flowOf(null)
         val chatStateFlow = monitorChatRoomId(peer).flatMapLatest { chatRoomId ->
             chatRoomId?.let { monitorChatState(it) } ?: flowOf(ChatState.NoChatRoom)
         }
-        val inSharesCountFlow = contactFlow
+        // Not built from `contactFlow`, because each collector of it reads the backend again.
+        // Only the email is needed here, and the backend read does not change it.
+        val inSharesCountFlow = (peer.contact?.let { monitorContactItemUpdatesUseCase(it) }
+            ?: flowOf(null))
             .map { it?.email }
             .distinctUntilChanged()
             .flatMapLatest { email ->
@@ -134,6 +142,13 @@ class MonitorContactInfoUseCase @Inject constructor(
                 hasOngoingCall = chatState.hasOngoingCall,
             )
         }.distinctUntilChanged()
+    }
+
+    private fun refreshContact(cached: ContactItem): Flow<ContactItem> = flow {
+        emit(cached)
+        if (!isConnectedToInternetUseCase()) return@flow
+        runCatching { getContactFromEmailUseCase(cached.email, skipCache = true) }
+            .getOrNull()?.let { emit(it) }
     }
 
     private fun monitorChatRoomId(peer: ResolvedPeer): Flow<Long?> =

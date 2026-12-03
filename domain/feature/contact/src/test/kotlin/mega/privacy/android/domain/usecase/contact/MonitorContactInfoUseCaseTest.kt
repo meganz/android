@@ -2,8 +2,10 @@ package mega.privacy.android.domain.usecase.contact
 
 import app.cash.turbine.test
 import com.google.common.truth.Truth.assertThat
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.test.runTest
 import mega.privacy.android.domain.entity.call.ChatCall
 import mega.privacy.android.domain.entity.call.ChatCallStatus
@@ -29,8 +31,11 @@ import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.TestInstance
 import org.mockito.kotlin.doReturn
+import org.mockito.kotlin.doSuspendableAnswer
 import org.mockito.kotlin.mock
+import org.mockito.kotlin.never
 import org.mockito.kotlin.reset
+import org.mockito.kotlin.times
 import org.mockito.kotlin.verify
 import org.mockito.kotlin.whenever
 
@@ -138,6 +143,7 @@ class MonitorContactInfoUseCaseTest {
     private suspend fun stubEmailEntry(withChatRoom: Boolean = true) {
         val chatRoom = if (withChatRoom) chatRoom() else null
         whenever(isConnectedToInternetUseCase()).thenReturn(true)
+        whenever(getContactFromEmailUseCase(email, false)).thenReturn(contactItem)
         whenever(getContactFromEmailUseCase(email, true)).thenReturn(contactItem)
         whenever(getChatRoomByUserUseCase(userHandle)).thenReturn(chatRoom)
     }
@@ -146,8 +152,9 @@ class MonitorContactInfoUseCaseTest {
         val chatRoom = chatRoom()
         whenever(isConnectedToInternetUseCase()).thenReturn(true)
         whenever(getChatRoomUseCase(chatId)).thenReturn(chatRoom)
-        whenever(getContactFromChatUseCase(chatId, true))
+        whenever(getContactFromChatUseCase(chatId, false))
             .thenReturn(if (withContact) contactItem else null)
+        whenever(getContactFromEmailUseCase(email, true)).thenReturn(contactItem)
     }
 
     private fun chatRoom(): ChatRoom = mock {
@@ -202,8 +209,6 @@ class MonitorContactInfoUseCaseTest {
     @Test
     fun `test that invoke throws ContactDoesNotExistException when no entry point is given`() =
         runTest {
-            whenever(isConnectedToInternetUseCase()).thenReturn(true)
-
             underTest(email = null, chatId = null).test {
                 assertThat(awaitError())
                     .isInstanceOf(ContactDoesNotExistException::class.java)
@@ -213,8 +218,7 @@ class MonitorContactInfoUseCaseTest {
     @Test
     fun `test that invoke throws ContactDoesNotExistException when the email cannot be resolved`() =
         runTest {
-            whenever(isConnectedToInternetUseCase()).thenReturn(true)
-            whenever(getContactFromEmailUseCase(email, true)).thenReturn(null)
+            whenever(getContactFromEmailUseCase(email, false)).thenReturn(null)
 
             underTest(email = email, chatId = null).test {
                 assertThat(awaitError())
@@ -225,9 +229,8 @@ class MonitorContactInfoUseCaseTest {
     @Test
     fun `test that invoke throws ContactDoesNotExistException when the chat has no resolvable peer`() =
         runTest {
-            whenever(isConnectedToInternetUseCase()).thenReturn(true)
             whenever(getChatRoomUseCase(chatId)).thenReturn(null)
-            whenever(getContactFromChatUseCase(chatId, true)).thenReturn(null)
+            whenever(getContactFromChatUseCase(chatId, false)).thenReturn(null)
 
             underTest(email = null, chatId = chatId).test {
                 assertThat(awaitError())
@@ -236,16 +239,70 @@ class MonitorContactInfoUseCaseTest {
         }
 
     @Test
-    fun `test that invoke passes the connectivity as skipCache when resolving the peer`() =
+    fun `test that invoke emits the cached contact before the backend contact when online`() =
         runTest {
-            val chatRoom = chatRoom()
+            stubEmailEntry()
+            val backendContact = contactItem.copy(areCredentialsVerified = true)
+            val backendResult = CompletableDeferred<ContactItem?>()
+            whenever(getContactFromEmailUseCase(email, true))
+                .doSuspendableAnswer { backendResult.await() }
+            whenever(monitorContactItemUpdatesUseCase(backendContact))
+                .thenReturn(flowOf(backendContact))
+
+            underTest(email = email, chatId = null).test {
+                assertThat(awaitItem().contactItem).isEqualTo(contactItem)
+                backendResult.complete(backendContact)
+                assertThat(awaitItem().contactItem).isEqualTo(backendContact)
+            }
+        }
+
+    @Test
+    fun `test that invoke refreshes the contact by email from the chat entry point when online`() =
+        runTest {
+            stubChatEntry()
+            val backendContact = contactItem.copy(areCredentialsVerified = true)
+            whenever(getContactFromEmailUseCase(email, true)).thenReturn(backendContact)
+            whenever(monitorContactItemUpdatesUseCase(backendContact))
+                .thenReturn(flowOf(backendContact))
+
+            underTest(email = null, chatId = chatId).test {
+                assertThat(expectMostRecentItem().contactItem).isEqualTo(backendContact)
+            }
+        }
+
+    @Test
+    fun `test that invoke does not read the contact from the backend when offline`() =
+        runTest {
+            stubEmailEntry()
             whenever(isConnectedToInternetUseCase()).thenReturn(false)
-            whenever(getContactFromEmailUseCase(email, false)).thenReturn(contactItem)
-            whenever(getChatRoomByUserUseCase(userHandle)).thenReturn(chatRoom)
+
+            underTest(email = email, chatId = null).test {
+                assertThat(awaitItem().contactItem).isEqualTo(contactItem)
+                verify(getContactFromEmailUseCase, never())(email, true)
+            }
+        }
+
+    @Test
+    fun `test that invoke reads the contact from the backend only once when online`() =
+        runTest {
+            stubEmailEntry()
 
             underTest(email = email, chatId = null).test {
                 awaitItem()
-                verify(getContactFromEmailUseCase)(email, false)
+                cancelAndIgnoreRemainingEvents()
+            }
+            verify(getContactFromEmailUseCase, times(1))(email, true)
+        }
+
+    @Test
+    fun `test that invoke keeps the cached contact when the backend read fails`() =
+        runTest {
+            stubEmailEntry()
+            whenever(getContactFromEmailUseCase(email, true)).thenThrow(RuntimeException())
+
+            underTest(email = email, chatId = null).test {
+                assertThat(awaitItem().contactItem).isEqualTo(contactItem)
+                expectNoEvents()
             }
         }
 
