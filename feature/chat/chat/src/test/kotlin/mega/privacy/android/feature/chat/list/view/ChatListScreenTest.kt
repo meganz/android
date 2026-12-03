@@ -379,6 +379,19 @@ class ChatListScreenTest {
     }
 
     @Test
+    fun `test that the create meeting tooltip is placed above the meeting fab`() {
+        setupPopulatedScreen(showMeetingTab = true, meetingTooltip = MeetingTooltipItem.CREATE)
+
+        val fab = composeRule.onNodeWithTag(CHAT_LIST_MEETING_FAB_TAG).fetchSemanticsNode()
+        val tooltip = composeRule.onNodeWithTag(CHAT_LIST_CREATE_MEETING_TOOLTIP_TAG)
+            .fetchSemanticsNode()
+
+        assertThat(tooltip.positionOnScreen.y + tooltip.size.height)
+            .isAtMost(fab.positionOnScreen.y)
+        assertThat(tooltip.positionOnScreen.y).isGreaterThan(0f)
+    }
+
+    @Test
     @Config(qualifiers = "w411dp-h891dp")
     fun `test that the create meeting tooltip is no wider than the other onboarding tooltips`() {
         setupPopulatedScreen(showMeetingTab = true, meetingTooltip = MeetingTooltipItem.CREATE)

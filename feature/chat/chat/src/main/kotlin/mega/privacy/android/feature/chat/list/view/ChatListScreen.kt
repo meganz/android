@@ -409,14 +409,16 @@ internal fun ChatListScreenContent(
                             .onGloballyPositioned { meetingTooltipAnchorCoordinates = it }
                             .testTag(CHAT_LIST_MEETING_TOOLTIP_ANCHOR_TAG),
                     )
-                }
-                if (isMeetingsTab && uiState.meetingTooltip == MeetingTooltipItem.CREATE) {
-                    CreateMeetingTooltip(
-                        anchorCoordinates = meetingTooltipAnchorCoordinates,
-                        onDismiss = {
-                            onMeetingTooltipShown(MeetingTooltipItem.RECURRING_OR_PENDING)
-                        },
-                    )
+                    // Scaffold does not place zero-size children of the FAB slot, so the popup
+                    // must be a child of this Box to receive a parent position.
+                    if (isMeetingsTab && uiState.meetingTooltip == MeetingTooltipItem.CREATE) {
+                        CreateMeetingTooltip(
+                            anchorCoordinates = meetingTooltipAnchorCoordinates,
+                            onDismiss = {
+                                onMeetingTooltipShown(MeetingTooltipItem.RECURRING_OR_PENDING)
+                            },
+                        )
+                    }
                 }
             }
         },
