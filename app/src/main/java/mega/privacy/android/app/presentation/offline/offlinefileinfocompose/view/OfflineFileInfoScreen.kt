@@ -18,6 +18,7 @@ import androidx.compose.ui.unit.dp
 import mega.privacy.android.app.MimeTypeThumbnail
 import mega.privacy.android.app.R
 import mega.privacy.android.app.presentation.offline.offlinefileinfocompose.model.OfflineFileInfoUiState
+import mega.privacy.android.domain.entity.mediaplayer.AudioMetadata
 import mega.privacy.android.domain.entity.offline.OfflineFileInformation
 import mega.privacy.android.domain.entity.offline.OfflineFolderInfo
 import mega.privacy.android.domain.entity.offline.OtherOfflineNodeInformation
@@ -78,7 +79,10 @@ internal fun OfflineFileInfoScreen(
                 },
                 headerSpacerHeight = if (iconResource != null) (MAX_HEADER_HEIGHT + APP_BAR_HEIGHT).dp else MAX_HEADER_HEIGHT.dp,
             ) {
-                OfflineFileInfoContent(offlineFileInformation = this) {
+                OfflineFileInfoContent(
+                    offlineFileInformation = this,
+                    audioMetadata = uiState.audioMetadata,
+                ) {
                     showRemoveFromOfflineDialog = true
                 }
             }
@@ -124,6 +128,7 @@ internal class OfflineFileInfoViewStatePreviewsProvider :
         get() = sequenceOf(
             uiStateFile,
             uiImageStateFile,
+            uiAudioStateFile,
             uiStateFolder,
         )
 
@@ -162,6 +167,29 @@ internal class OfflineFileInfoViewStatePreviewsProvider :
                 thumbnail = "/path",
             ),
             isLoading = false
+        )
+
+        val uiAudioStateFile = OfflineFileInfoUiState(
+            offlineFileInformation = OfflineFileInformation(
+                nodeInfo = OtherOfflineNodeInformation(
+                    id = 1,
+                    parentId = 0,
+                    handle = "1234",
+                    name = "12 american wedding.mp3",
+                    isFolder = false,
+                    lastModifiedTime = Instant.now().epochSecond - 10.days.inWholeSeconds,
+                    path = ""
+                ),
+                folderInfo = null,
+                totalSize = 10L * 1024 * 1024,
+                thumbnail = null,
+            ),
+            isLoading = false,
+            audioMetadata = AudioMetadata(
+                title = "American Wedding",
+                artist = "Frank Ocean",
+                album = "nostalgia,ULTRA",
+            ),
         )
 
         val uiStateFolder = OfflineFileInfoUiState(

@@ -419,6 +419,7 @@ private val NodeSourceType.shouldPartiallyExpand: Boolean
         NodeSourceType.MEDIA_PLAYER_VERSIONS,
         NodeSourceType.MEDIA_PLAYER_ZIP_FILE,
         NodeSourceType.MEDIA_PLAYER_IMAGE_VIEWER,
+        NodeSourceType.OFFLINE,
             -> false
 
         else -> true

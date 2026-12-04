@@ -7,9 +7,13 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import mega.privacy.android.app.utils.Util
+import mega.privacy.android.domain.entity.mediaplayer.AudioMetadata
 import mega.privacy.android.domain.entity.offline.OfflineFileInformation
+import mega.privacy.android.shared.resources.R as sharedR
 
 /**
  * To be used inside OfflineFIleInfoScreen
@@ -17,6 +21,7 @@ import mega.privacy.android.domain.entity.offline.OfflineFileInformation
 @Composable
 internal fun OfflineFileInfoContent(
     offlineFileInformation: OfflineFileInformation,
+    audioMetadata: AudioMetadata?,
     onRemoveFromOffline: () -> Unit,
 ) {
     Column {
@@ -45,6 +50,30 @@ internal fun OfflineFileInfoContent(
                 numberOfFolders = it.numFolders,
                 numberOfFiles = it.numFiles,
                 modifier = paddingHorizontal,
+            )
+        }
+
+        audioMetadata?.title?.let { title ->
+            OfflineFileInfoTitledText(
+                title = stringResource(sharedR.string.file_info_audio_title_label),
+                text = title,
+                modifier = paddingHorizontal.testTag(TEST_TAG_AUDIO_TITLE),
+            )
+        }
+
+        audioMetadata?.artist?.let { artist ->
+            OfflineFileInfoTitledText(
+                title = stringResource(sharedR.string.file_info_audio_artist_label),
+                text = artist,
+                modifier = paddingHorizontal.testTag(TEST_TAG_AUDIO_ARTIST),
+            )
+        }
+
+        audioMetadata?.album?.let { album ->
+            OfflineFileInfoTitledText(
+                title = stringResource(sharedR.string.file_info_audio_album_label),
+                text = album,
+                modifier = paddingHorizontal.testTag(TEST_TAG_AUDIO_ALBUM),
             )
         }
 

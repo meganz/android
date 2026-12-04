@@ -16,8 +16,10 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import mega.privacy.android.app.presentation.offline.offlinefileinfocompose.model.OfflineFileInfoUiState
 import mega.privacy.android.domain.entity.node.NodeId
+import mega.privacy.android.domain.entity.offline.OfflineFileInformation
 import mega.privacy.android.domain.qualifier.ApplicationScope
 import mega.privacy.android.domain.usecase.MonitorThemeModeUseCase
+import mega.privacy.android.domain.usecase.offline.GetOfflineAudioMetadataUseCase
 import mega.privacy.android.domain.usecase.offline.GetOfflineFileInformationByIdUseCase
 import mega.privacy.android.domain.usecase.offline.RemoveOfflineNodeUseCase
 import timber.log.Timber
@@ -29,6 +31,7 @@ import timber.log.Timber
 internal class OfflineFileInfoComposeViewModel @AssistedInject constructor(
     @Assisted nodeHandle: Long,
     private val getOfflineFileInformationByIdUseCase: GetOfflineFileInformationByIdUseCase,
+    private val getOfflineAudioMetadataUseCase: GetOfflineAudioMetadataUseCase,
     private val removeOfflineNodeUseCase: RemoveOfflineNodeUseCase,
     private val monitorThemeModeUseCase: MonitorThemeModeUseCase,
     @ApplicationScope private val applicationScope: CoroutineScope,
@@ -61,6 +64,7 @@ internal class OfflineFileInfoComposeViewModel @AssistedInject constructor(
                             offlineFileInformation = offlineFileInformation,
                         )
                     }
+                    loadAudioMetadata(offlineFileInformation)
                 } ?: run {
                     handleError()
                 }
@@ -68,6 +72,14 @@ internal class OfflineFileInfoComposeViewModel @AssistedInject constructor(
                 handleError()
                 Timber.e(it)
             }
+        }
+    }
+
+    private fun loadAudioMetadata(offlineFileInformation: OfflineFileInformation) {
+        viewModelScope.launch {
+            runCatching { getOfflineAudioMetadataUseCase(offlineFileInformation) }
+                .onSuccess { metadata -> _uiState.update { it.copy(audioMetadata = metadata) } }
+                .onFailure { Timber.e(it, "Failed to load the audio tags of the offline file") }
         }
     }
 

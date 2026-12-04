@@ -10,8 +10,12 @@ import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runTest
 import mega.privacy.android.core.test.extension.CoroutineMainDispatcherExtension
 import mega.privacy.android.domain.entity.ThemeMode
+import mega.privacy.android.domain.entity.mediaplayer.AudioMetadata
 import mega.privacy.android.domain.entity.node.NodeId
+import mega.privacy.android.domain.entity.offline.OfflineFileInformation
+import mega.privacy.android.domain.entity.offline.OtherOfflineNodeInformation
 import mega.privacy.android.domain.usecase.MonitorThemeModeUseCase
+import mega.privacy.android.domain.usecase.offline.GetOfflineAudioMetadataUseCase
 import mega.privacy.android.domain.usecase.offline.GetOfflineFileInformationByIdUseCase
 import mega.privacy.android.domain.usecase.offline.RemoveOfflineNodeUseCase
 import org.junit.jupiter.api.AfterEach
@@ -22,6 +26,7 @@ import org.junit.jupiter.api.extension.ExtendWith
 import org.junit.jupiter.api.io.TempDir
 import org.mockito.kotlin.any
 import org.mockito.kotlin.doReturn
+import org.mockito.kotlin.doThrow
 import org.mockito.kotlin.mock
 import org.mockito.kotlin.reset
 import org.mockito.kotlin.verify
@@ -34,6 +39,7 @@ internal class OfflineFileInfoComposeViewModelTest {
 
     private lateinit var underTest: OfflineFileInfoComposeViewModel
     private val getOfflineFileInformationByIdUseCase = mock<GetOfflineFileInformationByIdUseCase>()
+    private val getOfflineAudioMetadataUseCase = mock<GetOfflineAudioMetadataUseCase>()
     private val removeOfflineNodeUseCase = mock<RemoveOfflineNodeUseCase>()
     private val monitorThemeModeUseCase = mock<MonitorThemeModeUseCase>()
 
@@ -57,6 +63,7 @@ internal class OfflineFileInfoComposeViewModelTest {
         underTest = OfflineFileInfoComposeViewModel(
             nodeHandle = 1L,
             getOfflineFileInformationByIdUseCase = getOfflineFileInformationByIdUseCase,
+            getOfflineAudioMetadataUseCase = getOfflineAudioMetadataUseCase,
             removeOfflineNodeUseCase = removeOfflineNodeUseCase,
             monitorThemeModeUseCase = monitorThemeModeUseCase,
             applicationScope = this,
@@ -105,10 +112,52 @@ internal class OfflineFileInfoComposeViewModelTest {
         }
     }
 
+    @Test
+    fun `test that audio metadata is set when the offline file has audio tags`() = runTest {
+        val information = offlineFileInformation()
+        val metadata = AudioMetadata(title = "Title", artist = "Artist", album = "Album")
+        whenever(getOfflineFileInformationByIdUseCase(NodeId(1L), true)) doReturn information
+        whenever(getOfflineAudioMetadataUseCase(information)) doReturn metadata
+
+        initUnderTest()
+        advanceUntilIdle()
+
+        assertThat(underTest.uiState.value.audioMetadata).isEqualTo(metadata)
+    }
+
+    @Test
+    fun `test that the offline file is still shown when reading the audio tags fails`() = runTest {
+        val information = offlineFileInformation()
+        whenever(getOfflineFileInformationByIdUseCase(NodeId(1L), true)) doReturn information
+        whenever(getOfflineAudioMetadataUseCase(information)) doThrow RuntimeException()
+
+        initUnderTest()
+        advanceUntilIdle()
+
+        val state = underTest.uiState.value
+        assertThat(state.offlineFileInformation).isEqualTo(information)
+        assertThat(state.audioMetadata).isNull()
+        assertThat(state.errorEvent).isNotInstanceOf(StateEventWithContentTriggered::class.java)
+    }
+
+    private fun offlineFileInformation() = OfflineFileInformation(
+        nodeInfo = OtherOfflineNodeInformation(
+            id = 1,
+            path = "/",
+            name = "song.mp3",
+            handle = "1",
+            isFolder = false,
+            lastModifiedTime = null,
+            parentId = -1,
+        ),
+        absolutePath = "/data/offline/song.mp3",
+    )
+
     @AfterEach
     fun resetMocks() {
         reset(
             getOfflineFileInformationByIdUseCase,
+            getOfflineAudioMetadataUseCase,
             removeOfflineNodeUseCase,
             monitorThemeModeUseCase,
         )
