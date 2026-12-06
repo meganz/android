@@ -319,6 +319,16 @@ class CallChangesObserver @Inject constructor(
         val isFakeIncomingCall = getFakeIncomingCallStateUseCase(call.chatId)
         val isPendingHangUpCall = isPendingToHangUpUseCase(call.chatId)
 
+        if (!isRinging && callStatus == ChatCallStatus.UserNoPresent && isNotificationShown) {
+            // A group call or a meeting continues after it stops ringing, so the call status does
+            // not change and the incoming call notification must be removed here.
+            Timber.d("The call stopped ringing before the user joined it. Chat ID ${call.chatId}")
+            CallUtil.clearIncomingCallNotification(call.callId)
+            chatManagement.removeValues(call.chatId)
+            chatManagement.removeNotificationShown(call.chatId)
+            return
+        }
+
         if (!isNotificationShown &&
             (isFakeIncomingCall == null || isFakeIncomingCall == FakeIncomingCallState.Remove) &&
             !isPendingHangUpCall

@@ -151,9 +151,18 @@ class MonitorCallPushNotificationUseCase @Inject constructor(
                             } else {
                                 val isNotification =
                                     callRepository.getFakeIncomingCall(chatId = chatId) == FakeIncomingCallState.Notification
-                                val isConnected =
-                                    isChatStatusConnectedForCallUseCase(chatId = chatId)
-                                if (isConnected && isNotification) {
+                                val isRingingStopped =
+                                    contains(ChatCallChanges.RingingStatus) && !call.isRinging
+                                if (isNotification && isRingingStopped) {
+                                    // A group call or a meeting continues after it stops ringing,
+                                    // so the call status does not change. Set
+                                    // `FakeIncomingCallState.Remove` here because no other change
+                                    // removes the push notification.
+                                    setFakeIncomingCallUseCase(
+                                        chatId = chatId,
+                                        type = FakeIncomingCallState.Remove
+                                    )
+                                } else if (isNotification && isChatStatusConnectedForCallUseCase(chatId = chatId)) {
                                     result[chatId] =
                                         CallPushMessageNotificationActionType.Update
                                 }

@@ -37,6 +37,7 @@ import org.mockito.kotlin.mock
 import org.mockito.kotlin.never
 import org.mockito.kotlin.reset
 import org.mockito.kotlin.verify
+import org.mockito.kotlin.verifyNoInteractions
 import org.mockito.kotlin.whenever
 
 @TestInstance(TestInstance.Lifecycle.PER_CLASS)
@@ -566,6 +567,7 @@ class MonitorCallPushNotificationUseCaseTest {
                 chatId = chatId,
                 callId = callId,
                 status = ChatCallStatus.UserNoPresent,
+                isRinging = true,
                 changes = listOf(ChatCallChanges.RingingStatus)
             )
 
@@ -579,6 +581,52 @@ class MonitorCallPushNotificationUseCaseTest {
                 assertThat(item).isNotEmpty()
                 assertThat(item[chatId]).isEqualTo(CallPushMessageNotificationActionType.Update)
                 cancelAndIgnoreRemainingEvents()
+            }
+        }
+
+    @Test
+    fun `test that monitorChatCallUpdates removes the push notification when the call stops ringing and the user is not present`() =
+        runTest(defaultDispatcher) {
+            val call = ChatCall(
+                chatId = chatId,
+                callId = callId,
+                status = ChatCallStatus.UserNoPresent,
+                isRinging = false,
+                changes = listOf(ChatCallChanges.RingingStatus)
+            )
+
+            whenever(callRepository.monitorChatCallUpdates()).thenReturn(flowOf(call))
+            whenever(callRepository.isPendingToHangUp(chatId)).thenReturn(false)
+            whenever(callRepository.getFakeIncomingCall(chatId)).thenReturn(FakeIncomingCallState.Notification)
+            whenever(isChatStatusConnectedForCallUseCase(chatId)).thenReturn(true)
+
+            underTest().test {
+                awaitComplete()
+                verify(setFakeIncomingCallStateUseCase).invoke(
+                    chatId = chatId,
+                    type = FakeIncomingCallState.Remove
+                )
+            }
+        }
+
+    @Test
+    fun `test that monitorChatCallUpdates does not remove the push notification when the call stops ringing and no push notification is shown`() =
+        runTest(defaultDispatcher) {
+            val call = ChatCall(
+                chatId = chatId,
+                callId = callId,
+                status = ChatCallStatus.UserNoPresent,
+                isRinging = false,
+                changes = listOf(ChatCallChanges.RingingStatus)
+            )
+
+            whenever(callRepository.monitorChatCallUpdates()).thenReturn(flowOf(call))
+            whenever(callRepository.isPendingToHangUp(chatId)).thenReturn(false)
+            whenever(callRepository.getFakeIncomingCall(chatId)).thenReturn(null)
+
+            underTest().test {
+                awaitComplete()
+                verifyNoInteractions(setFakeIncomingCallStateUseCase)
             }
         }
 
