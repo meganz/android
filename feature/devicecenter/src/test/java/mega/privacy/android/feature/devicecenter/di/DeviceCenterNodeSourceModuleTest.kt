@@ -32,6 +32,8 @@ import mega.privacy.android.feature.devicecenter.domain.entity.DEVICE_CENTER
 import mega.privacy.android.feature.devicecenter.domain.entity.DEVICE_CENTER_OTHER_DEVICE
 import mega.privacy.android.feature.devicecenter.ui.menu.DeviceCenterMenuOptionsProvider
 import mega.privacy.android.feature.devicecenter.ui.menu.OtherDeviceFolderMenuOptionsProvider
+import mega.privacy.android.shared.nodes.policy.BuiltInNodeSourceUiPolicies
+import mega.privacy.android.shared.nodes.policy.NodeSourceUiPolicyRegistryImpl
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.TestInstance
 import org.junit.jupiter.params.ParameterizedTest
@@ -60,6 +62,19 @@ class DeviceCenterNodeSourceModuleTest {
         val underTest = NodeSourcePolicyRegistryImpl(
             BuiltInNodeSourcePolicies.policies +
                     DeviceCenterNodeSourceModule.provideDeviceCenterNodeSourcePolicies()
+        )
+
+        assertThat(underTest[type].type).isEqualTo(type)
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @MethodSource("sources")
+    fun `test that the node source ui policy registry returns a policy for the source`(
+        type: NodeSourceType,
+    ) {
+        val underTest = NodeSourceUiPolicyRegistryImpl(
+            BuiltInNodeSourceUiPolicies.policies +
+                    DeviceCenterNodeSourceModule.provideDeviceCenterNodeSourceUiPolicies()
         )
 
         assertThat(underTest[type].type).isEqualTo(type)

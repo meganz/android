@@ -32,6 +32,7 @@ dependencies {
     implementation(project(":data"))
     implementation(project(":shared:original-core-ui"))
     implementation(project(":shared:sync"))
+    implementation(project(":shared:nodes"))
     implementation(project(":resources:string-resources"))
     implementation(project(":legacy-core-ui"))
     implementation(project(":resources:icon-pack"))

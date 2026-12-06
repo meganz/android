@@ -57,6 +57,7 @@ import mega.privacy.android.domain.usecase.transfers.offline.MonitorOfflineDownl
 import mega.privacy.android.navigation.contract.queue.snackbar.SnackbarEventQueue
 import mega.privacy.android.shared.nodes.mapper.NodeViewItemMapper
 import mega.privacy.android.shared.nodes.model.NodeViewItem
+import mega.privacy.android.shared.nodes.policy.NodeSourceUiPolicyRegistry
 import timber.log.Timber
 
 /**
@@ -89,6 +90,7 @@ class NodeOptionsBottomSheetViewModel @AssistedInject constructor(
     private val snackbarEventQueue: SnackbarEventQueue,
     private val nodeMenuProviderRegistry: NodeMenuProviderRegistry,
     nodeSourcePolicyRegistry: NodeSourcePolicyRegistry,
+    nodeSourceUiPolicyRegistry: NodeSourceUiPolicyRegistry,
     nodeOptionsNodeLoaders: Set<@JvmSuppressWildcards NodeOptionsNodeLoader>,
     @Assisted private val nodeId: Long,
     @Assisted private val nodeSourceType: NodeSourceType,
@@ -119,7 +121,12 @@ class NodeOptionsBottomSheetViewModel @AssistedInject constructor(
             NodeBottomSheetState(
                 nodeId = nodeId,
                 nodeSourceType = nodeSourceType,
-                partiallyExpand = partiallyExpand,
+                // NodeSourceUiPolicy.optionsSheetExpandsPartially can only turn partial expansion
+                // off. Sources with few options turn it off, because the partially expanded state
+                // is removed when options shorter than half the screen load, and the sheet
+                // crashes if it opened in that state.
+                partiallyExpand = partiallyExpand &&
+                        nodeSourceUiPolicyRegistry[nodeSourceType].optionsSheetExpandsPartially,
             )
         )
 

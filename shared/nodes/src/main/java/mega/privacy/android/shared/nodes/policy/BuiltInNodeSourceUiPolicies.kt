@@ -98,6 +98,7 @@ object BuiltInNodeSourceUiPolicies {
         uiPolicy(
             type = NodeSourceType.OFFLINE,
             sortOptions = listOf(Name, Size, Modified),
+            optionsSheetExpandsPartially = false,
         ),
         uiPolicy(
             type = NodeSourceType.VIDEOS,
@@ -125,20 +126,23 @@ object BuiltInNodeSourceUiPolicies {
         uiPolicy(
             type = NodeSourceType.FOLDER_LINK,
             legacyViewType = NodeSourceTypeInt.FOLDER_LINK_ADAPTER,
+            optionsSheetExpandsPartially = false,
         ),
         uiPolicy(
             type = NodeSourceType.FILE_LINK,
             legacyViewType = NodeSourceTypeInt.FILE_LINK_ADAPTER,
+            optionsSheetExpandsPartially = false,
         ),
         uiPolicy(
             type = NodeSourceType.CHAT,
             legacyViewType = NodeSourceTypeInt.CHAT_ADAPTER,
+            optionsSheetExpandsPartially = false,
         ),
         uiPolicy(NodeSourceType.MEDIA_PLAYER_DEFAULT),
-        uiPolicy(NodeSourceType.MEDIA_PLAYER_VERSIONS),
+        uiPolicy(NodeSourceType.MEDIA_PLAYER_VERSIONS, optionsSheetExpandsPartially = false),
         uiPolicy(NodeSourceType.VERSIONS),
-        uiPolicy(NodeSourceType.MEDIA_PLAYER_IMAGE_VIEWER),
-        uiPolicy(NodeSourceType.MEDIA_PLAYER_ZIP_FILE),
+        uiPolicy(NodeSourceType.MEDIA_PLAYER_IMAGE_VIEWER, optionsSheetExpandsPartially = false),
+        uiPolicy(NodeSourceType.MEDIA_PLAYER_ZIP_FILE, optionsSheetExpandsPartially = false),
         uiPolicy(
             type = NodeSourceType.CONTINUE_WHERE_LEFT_OFF,
             sortOptions = listOf(Name, LastAccessed),

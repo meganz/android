@@ -21,6 +21,7 @@ import mega.privacy.android.feature.devicecenter.domain.entity.DEVICE_CENTER
 import mega.privacy.android.feature.devicecenter.domain.entity.DEVICE_CENTER_OTHER_DEVICE
 import mega.privacy.android.feature.devicecenter.ui.menu.DeviceCenterMenuOptionsProvider
 import mega.privacy.android.feature.devicecenter.ui.menu.OtherDeviceFolderMenuOptionsProvider
+import mega.privacy.android.shared.nodes.model.NodeSourceUiPolicy
 
 /**
  * Contributes the node sources of the Device centre folder rows. A row shows a cloud node, so both
@@ -42,6 +43,16 @@ internal object DeviceCenterNodeSourceModule {
     @ElementsIntoSet
     fun provideDeviceCenterNodeSourcePolicies(): Set<NodeSourcePolicy> =
         deviceCenterSources.map { cloudPolicy(it) }.toSet()
+
+    /**
+     * Provides the UI policies of the Device centre sources, which the node options sheet reads.
+     * The Device centre has no sort menu, search bar or upload, so the sort, search and upload
+     * fields are empty, `null` or `false`.
+     */
+    @Provides
+    @ElementsIntoSet
+    fun provideDeviceCenterNodeSourceUiPolicies(): Set<NodeSourceUiPolicy> =
+        deviceCenterSources.map { uiPolicy(it) }.toSet()
 
     /**
      * Provides the menu options of the folder rows of this device.
@@ -115,5 +126,17 @@ internal object DeviceCenterNodeSourceModule {
         searchesPublicNodes = false,
         accessCanChange = false,
         listCategory = null,
+    )
+
+    private fun uiPolicy(type: NodeSourceType) = NodeSourceUiPolicy(
+        type = type,
+        sortOptions = emptyList(),
+        folderSortOptions = emptyList(),
+        legacyViewType = null,
+        searchPlaceholder = null,
+        allowsUpload = false,
+        offersMediaDiscovery = false,
+        showsContactVerificationBanner = false,
+        offersImportFromAnotherCloud = false,
     )
 }

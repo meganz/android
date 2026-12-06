@@ -24,6 +24,7 @@ import mega.privacy.android.core.nodecomponents.sheet.options.loader.OfflineNode
 import mega.privacy.android.core.nodecomponents.sheet.options.loader.ZipFileNodeOptionsNodeLoader
 import mega.privacy.android.core.nodecomponents.di.NodeOptionsNodeLoaderModule
 import mega.privacy.android.core.nodecomponents.policy.builtInNodeSourcePolicyRegistry
+import mega.privacy.android.core.nodecomponents.policy.builtInNodeSourceUiPolicyRegistry
 import mega.privacy.android.core.test.extension.CoroutineMainDispatcherExtension
 import mega.privacy.android.domain.entity.node.NodeChanges
 import mega.privacy.android.domain.entity.node.NodeId
@@ -64,6 +65,7 @@ import org.junit.jupiter.api.TestInstance
 import org.junit.jupiter.api.extension.ExtendWith
 import org.junit.jupiter.params.ParameterizedTest
 import org.junit.jupiter.params.provider.MethodSource
+import org.junit.jupiter.params.provider.ValueSource
 import org.mockito.kotlin.any
 import org.mockito.kotlin.anyOrNull
 import org.mockito.kotlin.argThat
@@ -164,6 +166,7 @@ class NodeOptionsBottomSheetViewModelTest {
             nodeMenuProviderRegistry = nodeMenuProviderRegistry,
             isNodeDeletedFromBackupsUseCase = isNodeDeletedFromBackupsUseCase,
             nodeSourcePolicyRegistry = builtInNodeSourcePolicyRegistry(),
+            nodeSourceUiPolicyRegistry = builtInNodeSourceUiPolicyRegistry(),
             nodeOptionsNodeLoaders = builtInNodeOptionsNodeLoaders(),
             nodeId = nodeId,
             nodeSourceType = nodeSourceType,
@@ -270,6 +273,26 @@ class NodeOptionsBottomSheetViewModelTest {
             assertThat(state.node).isEqualTo(mockNodeUi)
             assertThat(state.actions).isNotEmpty()
         }
+    }
+
+    @ParameterizedTest(name = "source {0}")
+    @MethodSource("sourcesThatDoNotExpandPartially")
+    fun `test that init does not expand partially when the source policy forbids it`(
+        source: NodeSourceType,
+    ) = runTest {
+        initViewModel(nodeSourceType = source, partiallyExpand = true)
+
+        assertThat(viewModel.uiState.value.partiallyExpand).isFalse()
+    }
+
+    @ParameterizedTest(name = "requested {0}")
+    @ValueSource(booleans = [true, false])
+    fun `test that init keeps the requested partial expansion when the source policy allows it`(
+        requested: Boolean,
+    ) = runTest {
+        initViewModel(nodeSourceType = NodeSourceType.CLOUD_DRIVE, partiallyExpand = requested)
+
+        assertThat(viewModel.uiState.value.partiallyExpand).isEqualTo(requested)
     }
 
     @Test
@@ -1274,6 +1297,18 @@ class NodeOptionsBottomSheetViewModelTest {
         @JvmStatic
         fun builtInNodeSourceTypes(): List<NodeSourceType> =
             BuiltInNodeSourcePolicies.policies.map { it.type }
+
+        @JvmStatic
+        fun sourcesThatDoNotExpandPartially(): List<NodeSourceType> = listOf(
+            NodeSourceType.RUBBISH_BIN,
+            NodeSourceType.CHAT,
+            NodeSourceType.FILE_LINK,
+            NodeSourceType.FOLDER_LINK,
+            NodeSourceType.MEDIA_PLAYER_VERSIONS,
+            NodeSourceType.MEDIA_PLAYER_ZIP_FILE,
+            NodeSourceType.MEDIA_PLAYER_IMAGE_VIEWER,
+            NodeSourceType.OFFLINE,
+        )
     }
 
     /**

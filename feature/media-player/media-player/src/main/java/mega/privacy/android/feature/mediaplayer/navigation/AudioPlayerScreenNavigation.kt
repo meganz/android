@@ -407,23 +407,8 @@ private fun AudioPlayerUiState.Data.buildNodeOptionsNavKey(): DarkNodeOptionsBot
         localFilePath = localFilePath,
         chatId = chatId,
         msgId = msgId,
-        partiallyExpand = nodeSourceType.shouldPartiallyExpand,
     )
 }
-
-private val NodeSourceType.shouldPartiallyExpand: Boolean
-    get() = when (this) {
-        NodeSourceType.CHAT,
-        NodeSourceType.FILE_LINK,
-        NodeSourceType.FOLDER_LINK,
-        NodeSourceType.MEDIA_PLAYER_VERSIONS,
-        NodeSourceType.MEDIA_PLAYER_ZIP_FILE,
-        NodeSourceType.MEDIA_PLAYER_IMAGE_VIEWER,
-        NodeSourceType.OFFLINE,
-            -> false
-
-        else -> true
-    }
 
 /** The app FileProvider authority is the package name with this suffix. */
 private const val FILE_PROVIDER_SUFFIX = ".providers.fileprovider"
