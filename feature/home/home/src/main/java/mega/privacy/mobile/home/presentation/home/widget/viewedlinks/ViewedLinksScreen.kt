@@ -18,7 +18,8 @@ import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.rememberModalBottomSheetState
+import androidx.compose.material3.SheetValue
+import androidx.compose.material3.rememberBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -112,8 +113,14 @@ internal fun ViewedLinksScreen(
     onChangeViewTypeClick: () -> Unit,
     onBack: () -> Unit,
 ) {
-    val sortSheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
-    val optionsSheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    val sortSheetState = rememberBottomSheetState(
+        initialValue = SheetValue.Hidden,
+        enabledValues = setOf(SheetValue.Hidden, SheetValue.Expanded),
+    )
+    val optionsSheetState = rememberBottomSheetState(
+        initialValue = SheetValue.Hidden,
+        enabledValues = setOf(SheetValue.Hidden, SheetValue.Expanded),
+    )
     var showSortSheet by rememberSaveable { mutableStateOf(false) }
     var showOptionsSheet by rememberSaveable { mutableStateOf(false) }
     var showClearConfirmationDialog by rememberSaveable { mutableStateOf(false) }

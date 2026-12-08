@@ -11,7 +11,8 @@ import androidx.compose.foundation.lazy.grid.LazyGridState
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.rememberModalBottomSheetState
+import androidx.compose.material3.SheetValue
+import androidx.compose.material3.rememberBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -147,7 +148,10 @@ fun SelectVideosForPlaylistScreen(
     BackHandler(onBack = onBackPressed)
 
     var showSortBottomSheet by rememberSaveable { mutableStateOf(false) }
-    val sortBottomSheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    val sortBottomSheetState = rememberBottomSheetState(
+        initialValue = SheetValue.Hidden,
+        enabledValues = setOf(SheetValue.Hidden, SheetValue.Expanded),
+    )
 
     MegaScaffoldWithTopAppBarScrollBehavior(
         modifier = modifier

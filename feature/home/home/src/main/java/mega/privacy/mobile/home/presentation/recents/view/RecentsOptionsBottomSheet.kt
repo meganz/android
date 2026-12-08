@@ -2,7 +2,8 @@ package mega.privacy.mobile.home.presentation.recents.view
 
 import androidx.compose.foundation.layout.Column
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.rememberModalBottomSheetState
+import androidx.compose.material3.SheetValue
+import androidx.compose.material3.rememberBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -34,7 +35,10 @@ internal fun RecentsOptionsBottomSheet(
     onDismiss: () -> Unit,
 ) {
     val coroutineScope = rememberCoroutineScope()
-    val optionsBottomSheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    val optionsBottomSheetState = rememberBottomSheetState(
+        initialValue = SheetValue.Hidden,
+        enabledValues = setOf(SheetValue.Hidden, SheetValue.Expanded),
+    )
     var clearConfirmationDialogVisible by rememberSaveable { mutableStateOf(false) }
 
     if (isVisible) {

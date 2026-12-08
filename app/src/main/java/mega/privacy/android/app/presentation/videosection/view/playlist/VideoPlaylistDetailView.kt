@@ -23,7 +23,8 @@ import androidx.compose.material.MaterialTheme
 import androidx.compose.material.ScaffoldState
 import androidx.compose.material.rememberScaffoldState
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.rememberModalBottomSheetState
+import androidx.compose.material3.SheetValue
+import androidx.compose.material3.rememberBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
@@ -126,8 +127,14 @@ fun VideoPlaylistDetailView(
 
     var showCustomiseBottomSheet by rememberSaveable { mutableStateOf(false) }
     var showFavouritesBottomSheet by rememberSaveable { mutableStateOf(false) }
-    val customizeSheetState = rememberModalBottomSheetState(true)
-    val favouritesSheetState = rememberModalBottomSheetState(true)
+    val customizeSheetState = rememberBottomSheetState(
+        initialValue = SheetValue.Hidden,
+        enabledValues = setOf(SheetValue.Hidden, SheetValue.Expanded),
+    )
+    val favouritesSheetState = rememberBottomSheetState(
+        initialValue = SheetValue.Hidden,
+        enabledValues = setOf(SheetValue.Hidden, SheetValue.Expanded),
+    )
 
     val resources = LocalResources.current
     LaunchedEffect(numberOfAddedVideos) {

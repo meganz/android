@@ -40,9 +40,10 @@ import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.SheetValue
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
-import androidx.compose.material3.rememberModalBottomSheetState
+import androidx.compose.material3.rememberBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -240,7 +241,10 @@ internal fun VideoPlayerScreen(
     }
 
     val subtitleSheetState = key(subtitleSheetRows.size) {
-        rememberModalBottomSheetState(skipPartiallyExpanded = true)
+        rememberBottomSheetState(
+            initialValue = SheetValue.Hidden,
+            enabledValues = setOf(SheetValue.Hidden, SheetValue.Expanded),
+        )
     }
 
     val localSnackbarHostState = remember { SnackbarHostState() }
@@ -307,7 +311,7 @@ internal fun VideoPlayerScreen(
         }
     }
 
-    val moreOptionsSheetState = rememberModalBottomSheetState(skipPartiallyExpanded = false)
+    val moreOptionsSheetState = rememberBottomSheetState(initialValue = SheetValue.Hidden)
 
     val coroutineScope = rememberCoroutineScope()
     var autoHideJob by remember { mutableStateOf<Job?>(null) }
@@ -800,7 +804,7 @@ internal fun VideoPlayerScreen(
                         Analytics.tracker.trackEvent(SpeedSelectedDialogEvent)
                     }
                     val speedSheetState =
-                        rememberModalBottomSheetState(skipPartiallyExpanded = false)
+                        rememberBottomSheetState(initialValue = SheetValue.Hidden)
                     MegaModalBottomSheet(
                         bottomSheetBackground = MegaModalBottomSheetBackground.Surface1,
                         sheetState = speedSheetState,

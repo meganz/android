@@ -10,7 +10,8 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.rememberModalBottomSheetState
+import androidx.compose.material3.SheetValue
+import androidx.compose.material3.rememberBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -111,7 +112,10 @@ internal fun RubbishBinScreen(
     val nodeActionState by nodeOptionsActionViewModel.uiState.collectAsStateWithLifecycle()
 
     var showClearRubbishBinDialog by rememberSaveable { mutableStateOf(false) }
-    val sortBottomSheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    val sortBottomSheetState = rememberBottomSheetState(
+        initialValue = SheetValue.Hidden,
+        enabledValues = setOf(SheetValue.Hidden, SheetValue.Expanded),
+    )
     var showSortBottomSheet by rememberSaveable { mutableStateOf(false) }
     var selectedFile: TypedFileNode? by remember { mutableStateOf(null) }
 

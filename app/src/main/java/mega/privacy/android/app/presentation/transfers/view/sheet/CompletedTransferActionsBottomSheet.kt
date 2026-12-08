@@ -9,8 +9,9 @@ import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.SheetState
+import androidx.compose.material3.SheetValue
 import androidx.compose.material3.SnackbarHostState
-import androidx.compose.material3.rememberModalBottomSheetState
+import androidx.compose.material3.rememberBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -99,7 +100,7 @@ fun CompletedTransferActionsBottomSheet(
         onConsumeViewInFolder = viewModel::onConsumeViewInFolder,
         onDismissSheet = onDismissSheet,
         modifier = Modifier,
-        sheetState = rememberModalBottomSheetState(),
+        sheetState = rememberBottomSheetState(initialValue = SheetValue.Hidden),
     )
 }
 
@@ -125,7 +126,7 @@ fun CompletedTransferActionsBottomSheet(
     onConsumeViewInFolder: () -> Unit,
     onDismissSheet: () -> Unit,
     modifier: Modifier = Modifier,
-    sheetState: SheetState = rememberModalBottomSheetState(),
+    sheetState: SheetState = rememberBottomSheetState(initialValue = SheetValue.Hidden),
     showTransferDirection: Boolean = false,
 ) = with(completedTransfer) {
     val context = LocalContext.current

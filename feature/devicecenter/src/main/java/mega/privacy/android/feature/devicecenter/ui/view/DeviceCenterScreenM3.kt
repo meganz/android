@@ -9,8 +9,9 @@ import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.SheetValue
 import androidx.compose.material3.SnackbarHostState
-import androidx.compose.material3.rememberModalBottomSheetState
+import androidx.compose.material3.rememberBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.rememberCoroutineScope
@@ -98,9 +99,7 @@ internal fun DeviceCenterScreenM3(
     val localResources = LocalResources.current
 
     val coroutineScope = rememberCoroutineScope()
-    val modalSheetState = rememberModalBottomSheetState(
-        skipPartiallyExpanded = false,
-    )
+    val modalSheetState = rememberBottomSheetState(initialValue = SheetValue.Hidden)
 
     LaunchedEffect(key1 = selectedDevice == null) {
         if (modalSheetState.isVisible) {

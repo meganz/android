@@ -10,7 +10,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.SheetState
 import androidx.compose.material3.SheetValue
-import androidx.compose.material3.rememberModalBottomSheetState
+import androidx.compose.material3.rememberBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.rememberCoroutineScope
@@ -54,7 +54,7 @@ internal fun NodeMoreOptionsBottomSheet(
         modifier = modifier,
         onDismissRequest = onDismissRequest
     ) {
-        BackHandler(sheetState.currentValue == SheetValue.Expanded) {
+        BackHandler(sheetState.isVisible) {
             coroutineScope.launch {
                 sheetState.hide()
             }.invokeOnCompletion {
@@ -163,7 +163,10 @@ private fun NodeMoreOptionsBottomSheetPreview() {
     )
 
     AndroidThemeForPreviews {
-        val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+        val sheetState = rememberBottomSheetState(
+            initialValue = SheetValue.Hidden,
+            enabledValues = setOf(SheetValue.Hidden, SheetValue.Expanded),
+        )
 
         LaunchedEffect(Unit) {
             sheetState.show()

@@ -3,7 +3,8 @@ package mega.privacy.android.feature.clouddrive.presentation.shares.contactshare
 import android.annotation.SuppressLint
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.rememberModalBottomSheetState
+import androidx.compose.material3.SheetValue
+import androidx.compose.material3.rememberBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -59,7 +60,10 @@ internal fun ContactSharedFoldersScreen(
     ReportSelectionMode(isInSelectionMode = selection.isInSelectionMode)
     val sharesState = uiState.shares
 
-    val sortBottomSheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    val sortBottomSheetState = rememberBottomSheetState(
+        initialValue = SheetValue.Hidden,
+        enabledValues = setOf(SheetValue.Hidden, SheetValue.Expanded),
+    )
     var showSortBottomSheet by rememberSaveable { mutableStateOf(false) }
     MegaScaffoldWithTopAppBarScrollBehavior(
         modifier = Modifier

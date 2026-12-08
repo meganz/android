@@ -4,7 +4,8 @@ import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ModalBottomSheetProperties
-import androidx.compose.material3.rememberModalBottomSheetState
+import androidx.compose.material3.SheetValue
+import androidx.compose.material3.rememberBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.navigation3.runtime.NavEntry
@@ -31,7 +32,14 @@ class BottomSheetScene<T : Any>(
     @OptIn(ExperimentalMaterial3Api::class)
     override val content = @Composable {
         val sheetState =
-            rememberModalBottomSheetState(skipPartiallyExpanded = skipPartiallyExpanded)
+            rememberBottomSheetState(
+                initialValue = SheetValue.Hidden,
+                enabledValues = if (skipPartiallyExpanded) {
+                    setOf(SheetValue.Hidden, SheetValue.Expanded)
+                } else {
+                    setOf(SheetValue.Hidden, SheetValue.PartiallyExpanded, SheetValue.Expanded)
+                },
+            )
 
         BackHandler(enabled = sheetState.isVisible) {
             onBack()

@@ -1,7 +1,8 @@
 package mega.privacy.android.feature.photos.presentation.timeline.revamp.component
 
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.rememberModalBottomSheetState
+import androidx.compose.material3.SheetValue
+import androidx.compose.material3.rememberBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
@@ -35,7 +36,10 @@ internal fun TimelineRevampSortBottomSheet(
         modifier = modifier,
         title = stringResource(sharedR.string.action_sort_by_header),
         options = TimelineRevampSortOption.entries,
-        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+        sheetState = rememberBottomSheetState(
+            initialValue = SheetValue.Hidden,
+            enabledValues = setOf(SheetValue.Hidden, SheetValue.Expanded),
+        ),
         selectedSort = SortBottomSheetResult(
             sortOptionItem = selected.option,
             sortDirection = selected.direction,

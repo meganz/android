@@ -10,7 +10,8 @@ import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.material.ScaffoldState
 import androidx.compose.material.rememberScaffoldState
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.rememberModalBottomSheetState
+import androidx.compose.material3.SheetValue
+import androidx.compose.material3.rememberBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -93,9 +94,18 @@ internal fun VideoSectionComposeView(
     var showDurationBottomSheet by rememberSaveable { mutableStateOf(false) }
     var showPlaylistBottomSheet by rememberSaveable { mutableStateOf(false) }
 
-    val locationModalSheetState = rememberModalBottomSheetState(true)
-    val durationModalSheetState = rememberModalBottomSheetState(true)
-    val playlistModalSheetState = rememberModalBottomSheetState(true)
+    val locationModalSheetState = rememberBottomSheetState(
+        initialValue = SheetValue.Hidden,
+        enabledValues = setOf(SheetValue.Hidden, SheetValue.Expanded),
+    )
+    val durationModalSheetState = rememberBottomSheetState(
+        initialValue = SheetValue.Hidden,
+        enabledValues = setOf(SheetValue.Hidden, SheetValue.Expanded),
+    )
+    val playlistModalSheetState = rememberBottomSheetState(
+        initialValue = SheetValue.Hidden,
+        enabledValues = setOf(SheetValue.Hidden, SheetValue.Expanded),
+    )
 
     val allLazyListState = rememberLazyListState()
     val playlistsLazyListState = rememberLazyListState()

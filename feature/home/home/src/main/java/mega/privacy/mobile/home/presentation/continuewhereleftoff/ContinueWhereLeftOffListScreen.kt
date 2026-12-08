@@ -20,7 +20,8 @@ import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.rememberModalBottomSheetState
+import androidx.compose.material3.SheetValue
+import androidx.compose.material3.rememberBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -98,8 +99,14 @@ internal fun ContinueWhereLeftOffListScreen(
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     var openedFileNode by remember { mutableStateOf<TypedFileNode?>(null) }
-    val sortSheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
-    val optionsSheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    val sortSheetState = rememberBottomSheetState(
+        initialValue = SheetValue.Hidden,
+        enabledValues = setOf(SheetValue.Hidden, SheetValue.Expanded),
+    )
+    val optionsSheetState = rememberBottomSheetState(
+        initialValue = SheetValue.Hidden,
+        enabledValues = setOf(SheetValue.Hidden, SheetValue.Expanded),
+    )
     val isListView = uiState.currentViewType == ViewType.LIST
     // Same responsive span count the Cloud Drive grids use (CloudDriveContent), so the CWLO
     // grid matches the rest of the app: phone 2/4, tablet 3-8 by size and orientation. Cards

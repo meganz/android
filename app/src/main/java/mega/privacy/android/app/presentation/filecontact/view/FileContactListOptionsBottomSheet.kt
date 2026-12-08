@@ -3,7 +3,7 @@ package mega.privacy.android.app.presentation.filecontact.view
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.SheetState
 import androidx.compose.material3.SheetValue
-import androidx.compose.material3.rememberModalBottomSheetState
+import androidx.compose.material3.rememberBottomSheetState
 import androidx.compose.material3.rememberStandardBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.rememberCoroutineScope
@@ -30,7 +30,7 @@ fun FileContactListOptionsBottomSheet(
     removeShare: () -> Unit,
     coroutineScope: CoroutineScope,
     modifier: Modifier = Modifier,
-    sheetState: SheetState = rememberModalBottomSheetState(),
+    sheetState: SheetState = rememberBottomSheetState(initialValue = SheetValue.Hidden),
 ) {
     MegaModalBottomSheet(
         sheetState = sheetState,

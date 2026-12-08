@@ -8,7 +8,8 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.ExperimentalMaterialApi
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.SheetState
-import androidx.compose.material3.rememberModalBottomSheetState
+import androidx.compose.material3.SheetValue
+import androidx.compose.material3.rememberBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
@@ -68,7 +69,7 @@ private fun VideosLocationFilterBottomSheetPreview() {
         VideosFilterBottomSheet(
             modifier = Modifier,
             title = "Location",
-            sheetState = rememberModalBottomSheetState { true },
+            sheetState = rememberBottomSheetState(initialValue = SheetValue.Hidden),
             options = LocationFilterOption.entries.map { option ->
                 VideosFilterOptionEntity(
                     id = option.ordinal,
@@ -90,7 +91,7 @@ private fun VideosDurationFilterBottomSheetPreview() {
         VideosFilterBottomSheet(
             modifier = Modifier,
             title = "Duration",
-            sheetState = rememberModalBottomSheetState { true },
+            sheetState = rememberBottomSheetState(initialValue = SheetValue.Hidden),
             options = DurationFilterOption.entries.map { option ->
                 VideosFilterOptionEntity(
                     id = option.ordinal,

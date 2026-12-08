@@ -22,7 +22,7 @@ eclipse-jgit = "6.6.0.202305301015-r"
 json = "20260522"
 mega-telephoto = "0.16.1"
 telephoto = "0.19.0"
-mega-core-ui = "2.350.20261130030403"
+mega-core-ui = "2.355.20261208064835"
 kotlinx-collections-immutable = "0.5.1"
 commonmark-java = "0.29.0"
 ucropnedit = "4.1.6"
@@ -68,7 +68,7 @@ shimmerlayout = 'io.supercharge:shimmerlayout:2.1.0'
 simplestorage = { module = "com.anggrayudi:storage", version.ref = "simplestorage" }
 vdurmont-emoji = 'com.vdurmont:emoji-java:5.1.1'
 compose-state-events = { module = "com.github.leonard-palm:compose-state-events", version.ref = "compose-state-events" }
-mega-analytics = "mega.privacy.mobile:analytics-events-android:20261201.031408"
+mega-analytics = "mega.privacy.mobile:analytics-events-android:+"
 kotlinpoet = { module = "com.squareup:kotlinpoet", version.ref = "kotlinpoet" }
 balloon = "com.github.skydoves:balloon-compose:1.7.6"
 xray = { module = "mega.privacy.android.xray:xray", version.ref = "xray" }

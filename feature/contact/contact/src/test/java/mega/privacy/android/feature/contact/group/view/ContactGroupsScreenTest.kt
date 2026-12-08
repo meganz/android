@@ -110,6 +110,7 @@ class ContactGroupsScreenTest {
 
         composeTestRule.onNode(searchActionMatcher).performClick()
         composeTestRule.onNode(hasSetTextAction()).performTextInput("alp")
+        composeTestRule.waitForIdle()
 
         assert(lastQuery == "alp")
     }

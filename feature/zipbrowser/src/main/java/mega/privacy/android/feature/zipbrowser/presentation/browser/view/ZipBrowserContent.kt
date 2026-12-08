@@ -8,7 +8,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.rememberModalBottomSheetState
+import androidx.compose.material3.SheetValue
+import androidx.compose.material3.rememberBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -56,7 +57,10 @@ internal fun ZipBrowserContent(
 ) {
     val isListView = (listState as? ZipBrowserListState.Data)?.currentViewType != ViewType.GRID
     val spanCount = rememberDynamicSpanCount(isListView = isListView)
-    val sortSheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    val sortSheetState = rememberBottomSheetState(
+        initialValue = SheetValue.Hidden,
+        enabledValues = setOf(SheetValue.Hidden, SheetValue.Expanded),
+    )
     var showSortSheet by rememberSaveable { mutableStateOf(false) }
 
     Column(modifier = modifier.padding(contentPadding.excludingBottomPadding())) {

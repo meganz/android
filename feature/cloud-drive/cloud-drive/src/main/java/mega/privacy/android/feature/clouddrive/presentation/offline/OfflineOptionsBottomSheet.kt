@@ -5,7 +5,8 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.SheetState
-import androidx.compose.material3.rememberModalBottomSheetState
+import androidx.compose.material3.SheetValue
+import androidx.compose.material3.rememberBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.rememberVectorPainter
@@ -42,9 +43,7 @@ fun OfflineOptionsBottomSheet(
     onDismiss: () -> Unit,
     modifier: Modifier = Modifier,
     isOnline: Boolean = false,
-    sheetState: SheetState = rememberModalBottomSheetState(
-        skipPartiallyExpanded = false,
-    )
+    sheetState: SheetState = rememberBottomSheetState(initialValue = SheetValue.Hidden)
 ) {
     if (offlineFileInformation != null) {
         MegaModalBottomSheet(

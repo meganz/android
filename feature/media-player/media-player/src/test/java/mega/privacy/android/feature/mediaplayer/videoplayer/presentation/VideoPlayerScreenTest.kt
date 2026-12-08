@@ -1074,6 +1074,7 @@ class VideoPlayerScreenTest {
         )
 
         composeTestRule.onNode(hasSetTextAction()).performTextInput("vid")
+        composeTestRule.waitForIdle()
 
         assertThat(query).isEqualTo("vid")
     }

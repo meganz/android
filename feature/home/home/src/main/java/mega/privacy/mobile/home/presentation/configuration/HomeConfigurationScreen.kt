@@ -10,7 +10,8 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.rememberModalBottomSheetState
+import androidx.compose.material3.SheetValue
+import androidx.compose.material3.rememberBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -67,7 +68,10 @@ fun HomeConfigurationScreen(
     onCustomiseNavigation: () -> Unit,
 ) {
     var showMenuBottomSheet by rememberSaveable { mutableStateOf(false) }
-    val menuSheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    val menuSheetState = rememberBottomSheetState(
+        initialValue = SheetValue.Hidden,
+        enabledValues = setOf(SheetValue.Hidden, SheetValue.Expanded),
+    )
     val coroutineScope = rememberCoroutineScope()
     val minimumWidgetErrorMessage =
         stringResource(sharedR.string.home_configuration_widget_removal_not_allowed_message)

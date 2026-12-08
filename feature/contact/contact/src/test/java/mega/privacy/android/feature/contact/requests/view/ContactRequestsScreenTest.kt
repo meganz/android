@@ -179,6 +179,7 @@ class ContactRequestsScreenTest {
 
         composeTestRule.onNode(searchActionMatcher).performClick()
         composeTestRule.onNode(hasSetTextAction()).performTextInput("ali")
+        composeTestRule.waitForIdle()
 
         assertThat(lastQuery).isEqualTo("ali")
     }
@@ -198,6 +199,7 @@ class ContactRequestsScreenTest {
         }
         composeTestRule.onNode(searchActionMatcher).performClick()
         composeTestRule.onNode(hasSetTextAction()).performTextInput("ali")
+        composeTestRule.waitForIdle()
         queries.clear()
 
         restorationTester.emulateSavedInstanceStateRestore()

@@ -354,6 +354,7 @@ class ContactListScreenTest {
 
         composeTestRule.onNode(searchActionMatcher).performClick()
         composeTestRule.onNode(hasSetTextAction()).performTextInput("ali")
+        composeTestRule.waitForIdle()
 
         assert(lastQuery == "ali")
     }

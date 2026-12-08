@@ -12,7 +12,8 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.LinearProgressIndicator
-import androidx.compose.material3.rememberModalBottomSheetState
+import androidx.compose.material3.SheetValue
+import androidx.compose.material3.rememberBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -95,7 +96,10 @@ fun SearchShellScaffold(
     val coroutineScope = rememberCoroutineScope()
     val localKeyboardController = LocalSoftwareKeyboardController.current
     val localFocusManager = LocalFocusManager.current
-    val filterBottomSheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    val filterBottomSheetState = rememberBottomSheetState(
+        initialValue = SheetValue.Hidden,
+        enabledValues = setOf(SheetValue.Hidden, SheetValue.Expanded),
+    )
     var selectedFilterId by rememberSaveable { mutableStateOf<String?>(null) }
 
     MegaScaffoldWithTopAppBarScrollBehavior(

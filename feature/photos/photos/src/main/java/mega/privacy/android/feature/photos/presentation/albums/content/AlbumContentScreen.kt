@@ -17,7 +17,8 @@ import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.rememberModalBottomSheetState
+import androidx.compose.material3.SheetValue
+import androidx.compose.material3.rememberBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -624,7 +625,7 @@ internal fun AlbumContentScreen(
                     .testTag(ALBUM_CONTENT_SCREEN_SORT_BOTTOM_SHEET),
                 options = AlbumSortOption.entries,
                 title = stringResource(sharedR.string.action_sort_by_header),
-                sheetState = rememberModalBottomSheetState(),
+                sheetState = rememberBottomSheetState(initialValue = SheetValue.Hidden),
                 selectedSort = SortBottomSheetResult(
                     sortOptionItem = uiState.albumSortConfiguration.sortOption,
                     sortDirection = uiState.albumSortConfiguration.sortDirection
@@ -698,7 +699,7 @@ internal fun AlbumOptionsBottomSheet(
     isVisible: Boolean = false,
     isDarkTheme: Boolean = isSystemInDarkTheme(),
 ) {
-    val sheetState = rememberModalBottomSheetState()
+    val sheetState = rememberBottomSheetState(initialValue = SheetValue.Hidden)
     val context = LocalContext.current
     val request = remember(albumUiState?.cover) {
         ImageRequest.Builder(context)

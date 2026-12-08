@@ -4,7 +4,8 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.rememberModalBottomSheetState
+import androidx.compose.material3.SheetValue
+import androidx.compose.material3.rememberBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -151,10 +152,16 @@ internal fun VideoPlaylistsTabScreen(
     val snackBarHostState = LocalSnackBarHostState.current
 
     var showSortBottomSheet by rememberSaveable { mutableStateOf(false) }
-    val sortBottomSheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    val sortBottomSheetState = rememberBottomSheetState(
+        initialValue = SheetValue.Hidden,
+        enabledValues = setOf(SheetValue.Hidden, SheetValue.Expanded),
+    )
 
     var showPlaylistBottomSheet by rememberSaveable { mutableStateOf(false) }
-    val playlistBottomSheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    val playlistBottomSheetState = rememberBottomSheetState(
+        initialValue = SheetValue.Hidden,
+        enabledValues = setOf(SheetValue.Hidden, SheetValue.Expanded),
+    )
     var selectedVideoPlaylist by remember { mutableStateOf<VideoPlaylistUiEntity?>(null) }
 
     var showRemovedDialog by rememberSaveable(showVideoPlaylistRemovedDialog) {
