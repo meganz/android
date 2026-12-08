@@ -12,6 +12,8 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -137,6 +139,7 @@ internal fun AudioPlayerRoute(
             }
         }
     }
+    ClearFocusOnEnterEffect()
 
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
 
@@ -396,6 +399,20 @@ private fun HandleAudioPlayerNodeOptions(
         // collects the ordinary key. Collecting that key here too would hand each result to both.
         resultKey = DarkNodeOptionsBottomSheetNavKey.RESULT,
     )
+}
+
+/**
+ * Clears the focus from the screen below the player. A search field on that screen requests the
+ * focus again when the activity is recreated, which opens the keyboard over the player.
+ */
+@Composable
+internal fun ClearFocusOnEnterEffect() {
+    val focusManager = LocalFocusManager.current
+    val keyboardController = LocalSoftwareKeyboardController.current
+    LaunchedEffect(Unit) {
+        focusManager.clearFocus(force = true)
+        keyboardController?.hide()
+    }
 }
 
 private fun AudioPlayerUiState.Data.buildNodeOptionsNavKey(): DarkNodeOptionsBottomSheetNavKey? {
