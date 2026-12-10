@@ -9,6 +9,9 @@ import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -148,12 +151,16 @@ internal class AddToAlbumViewModel @Inject constructor(
     }
 
     private suspend fun handleAlbums(albums: List<UserAlbum>) {
-        val albumPhotos = albums.map { album ->
-            val photos = getAlbumPhotos(
-                albumId = album.id,
-                refreshElements = true,
-            ).firstOrNull().orEmpty()
-            album to photos
+        val albumPhotos = coroutineScope {
+            albums.map { album ->
+                async {
+                    val photos = getAlbumPhotos(
+                        albumId = album.id,
+                        refreshElements = true,
+                    ).firstOrNull().orEmpty()
+                    album to photos
+                }
+            }.awaitAll()
         }
         albumsMap = albumPhotos.associate { (album, photos) ->
             album.id to photos

@@ -4,7 +4,9 @@ import androidx.lifecycle.SavedStateHandle
 import app.cash.turbine.test
 import com.google.common.truth.Truth.assertThat
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.flow.emptyFlow
+import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
@@ -86,7 +88,10 @@ internal class AddToAlbumViewModelTest {
             on { invoke() } doReturn emptyFlow()
         }
 
-        underTest = AddToAlbumViewModel(
+        underTest = createUnderTest()
+    }
+
+    private fun createUnderTest() = AddToAlbumViewModel(
             savedStateHandle = SavedStateHandle(),
             getUserAlbums = getUserAlbums,
             getAlbumPhotos = getAlbumPhotos,
@@ -106,8 +111,7 @@ internal class AddToAlbumViewModelTest {
             context = mock(),
             appScope = TestScope(),
             defaultDispatcher = UnconfinedTestDispatcher(),
-        )
-    }
+    )
 
     @AfterEach
     fun tearDown() {
@@ -138,4 +142,31 @@ internal class AddToAlbumViewModelTest {
             assertThat(state.albums).containsExactly(album to 2)
         }
     }
+
+    @Test
+    fun `test that init emits every album with its own photo count when the first album waits for the second one`() =
+        runTest {
+            val slowAlbum = album.copy(id = AlbumId(2L), creationTime = 2L)
+            val fastAlbum = album.copy(id = AlbumId(3L), creationTime = 3L)
+            getUserAlbums.stub {
+                on { invoke() } doReturn flowOf(listOf(slowAlbum, fastAlbum))
+            }
+            val fastAlbumRequested = CompletableDeferred<Unit>()
+            getAlbumPhotos.stub {
+                on { invoke(slowAlbum.id, true) } doReturn flow {
+                    fastAlbumRequested.await()
+                    emit(List(3) { mock<Photo.Image>() })
+                }
+                on { invoke(fastAlbum.id, true) } doReturn flow {
+                    fastAlbumRequested.complete(Unit)
+                    emit(listOf(mock<Photo.Image>()))
+                }
+            }
+
+            createUnderTest().stateFlow.test {
+                var state = awaitItem()
+                while (state.albums.isEmpty()) state = awaitItem()
+                assertThat(state.albums).containsExactly(fastAlbum to 1, slowAlbum to 3).inOrder()
+            }
+        }
 }

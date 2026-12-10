@@ -242,6 +242,39 @@ class DefaultAlbumRepositoryTest {
     }
 
     @Test
+    fun `test that getAlbumElementIDs does not throw when an album is added to a node while its albums are read`() =
+        runTest {
+            val nodeId = 1L
+            whenever(nodeRepository.isNodeInRubbishBin(NodeId(any()))).thenReturn(false)
+            whenever(megaApiGateway.getSetElements(any())).thenAnswer { invocation ->
+                val setId = invocation.getArgument<Long>(0)
+                val element = mock<MegaSetElement> {
+                    on { node() }.thenReturn(nodeId)
+                    on { id() }.thenReturn(nodeId)
+                    on { setId() }.thenReturn(setId)
+                }
+                mock<MegaSetElementList> {
+                    on { size() }.thenReturn(1L)
+                    on { get(any()) }.thenReturn(element)
+                }
+            }
+            val repository = createUnderTest(this)
+            repository.getAlbumElementIDs(AlbumId(1L), refresh = true)
+            repository.getAlbumElementIDs(AlbumId(2L), refresh = true)
+
+            val albumIds = repository.nodeSetsMap.getValue(NodeId(nodeId))
+            val readAlbumIds = mutableListOf<Long>()
+            for (albumId in albumIds) {
+                readAlbumIds += albumId
+                repository.getAlbumElementIDs(AlbumId(3L), refresh = true)
+            }
+
+            assertThat(readAlbumIds).isNotEmpty()
+            assertThat(repository.nodeSetsMap.getValue(NodeId(nodeId)))
+                .containsExactly(1L, 2L, 3L)
+        }
+
+    @Test
     fun `test that monitorUserSetsUpdate emits correct result`() = runTest {
         val expectedUserSets = (1..3L).map {
             createUserSet(

@@ -60,6 +60,8 @@ import nz.mega.sdk.MegaSet
 import nz.mega.sdk.MegaSetElement
 import timber.log.Timber
 import java.io.File
+import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.ConcurrentMap
 import javax.inject.Inject
 import javax.inject.Singleton
 import kotlin.coroutines.resume
@@ -85,7 +87,8 @@ internal class DefaultAlbumRepository @Inject constructor(
 ) : AlbumRepository {
     private val userSets: MutableMap<Long, UserSet> = mutableMapOf()
 
-    private val nodeSetsMap: MutableMap<NodeId, MutableSet<Long>> = mutableMapOf()
+    @VisibleForTesting
+    internal val nodeSetsMap: ConcurrentMap<NodeId, MutableSet<Long>> = ConcurrentHashMap()
 
     private val userSetsFlow: MutableSharedFlow<List<UserSet>> = MutableSharedFlow(replay = 1)
 
@@ -93,7 +96,7 @@ internal class DefaultAlbumRepository @Inject constructor(
     internal val userSetsElementsFlow: MutableSharedFlow<List<Pair<UserSet, List<AlbumPhotoId>>>> =
         MutableSharedFlow(replay = 1)
 
-    private val albumElements: MutableMap<AlbumId, List<AlbumPhotoId>> = mutableMapOf()
+    private val albumElements: ConcurrentMap<AlbumId, List<AlbumPhotoId>> = ConcurrentHashMap()
 
     private val albumPhotosAddingProgressPool: AlbumPhotosAddingProgressPool = mutableMapOf()
 
@@ -224,7 +227,7 @@ internal class DefaultAlbumRepository @Inject constructor(
             val elementList = megaApiGateway.getSetElements(sid = albumId.id)
             (0 until elementList.size()).mapNotNull { index ->
                 val element = elementList[index]
-                val sets = nodeSetsMap.getOrPut(NodeId(element.node())) { mutableSetOf() }
+                val sets = nodeSetsMap.getOrPut(NodeId(element.node())) { ConcurrentHashMap.newKeySet() }
                 sets.add(element.setId())
 
                 if (nodeRepository.isNodeInRubbishBin(NodeId(element.node()))) null
