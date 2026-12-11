@@ -59,6 +59,7 @@ import mega.android.core.ui.theme.AppTheme
 import mega.android.core.ui.theme.values.IconColor
 import mega.android.core.ui.theme.values.TextColor
 import mega.privacy.android.analytics.Analytics
+import mega.privacy.android.core.sharedcomponents.dialog.AlbumNameInputTransformation
 import mega.privacy.android.core.sharedcomponents.text.TextChangeEffect
 import mega.privacy.android.domain.entity.StorageState
 import mega.privacy.android.domain.entity.photos.Album
@@ -493,7 +494,8 @@ private fun RenameAlbumDialog(
         positiveButtonText = stringResource(id = sharedR.string.context_rename),
         onPositiveButtonClicked = { onRename(state.text.toString().trim()) },
         negativeButtonText = stringResource(id = sharedR.string.general_dialog_cancel_button),
-        onNegativeButtonClicked = onDismiss
+        onNegativeButtonClicked = onDismiss,
+        inputTransformation = AlbumNameInputTransformation,
     )
 }
 

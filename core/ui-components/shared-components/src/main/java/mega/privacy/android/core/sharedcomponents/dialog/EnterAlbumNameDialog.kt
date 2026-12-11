@@ -1,6 +1,8 @@
 package mega.privacy.android.core.sharedcomponents.dialog
 
+import androidx.compose.foundation.text.input.InputTransformation
 import androidx.compose.foundation.text.input.TextFieldState
+import androidx.compose.foundation.text.input.maxLength
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
@@ -56,6 +58,7 @@ fun EnterAlbumNameDialog(
         errorText = errorText,
         placeholder = defaultSuggestion(),
         capitalization = KeyboardCapitalization.Sentences,
+        inputTransformation = AlbumNameInputTransformation,
     )
 }
 
@@ -71,3 +74,15 @@ private fun EnterAlbumNameDialogPreview() {
         )
     }
 }
+
+/**
+ * Rejects an edit that makes an album name longer than [MAX_ALBUM_NAME_LENGTH] characters, the
+ * same as the legacy album dialog. Pass it as `inputTransformation` of `BasicInputDialog`.
+ */
+val AlbumNameInputTransformation: InputTransformation =
+    InputTransformation.maxLength(MAX_ALBUM_NAME_LENGTH)
+
+/**
+ * Maximum length of an album name, in characters
+ */
+const val MAX_ALBUM_NAME_LENGTH = 250

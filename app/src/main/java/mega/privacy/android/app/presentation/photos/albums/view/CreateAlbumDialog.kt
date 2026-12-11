@@ -52,6 +52,7 @@ import mega.android.core.ui.theme.values.TextColor
 import mega.privacy.android.analytics.Analytics
 import mega.privacy.android.app.R
 import mega.privacy.android.app.constants.StringsConstants
+import mega.privacy.android.core.sharedcomponents.dialog.MAX_ALBUM_NAME_LENGTH
 import mega.privacy.android.legacy.core.ui.controls.dialogs.MegaDialog
 import mega.privacy.android.shared.original.core.ui.controls.text.MegaText
 import mega.privacy.android.shared.original.core.ui.theme.accent_050
@@ -90,7 +91,7 @@ fun CreateNewAlbumDialog(
         Analytics.tracker.trackEvent(CreateNewAlbumDialogEvent)
     }
 
-    val maxCharacter = 250
+    val maxCharacter = MAX_ALBUM_NAME_LENGTH
     val textState = rememberTextFieldState(initialInputText())
     val currentOnDialogInputChange by rememberUpdatedState(onDialogInputChange)
     // The input change is reported before the length limit, so that a rejected edit at the

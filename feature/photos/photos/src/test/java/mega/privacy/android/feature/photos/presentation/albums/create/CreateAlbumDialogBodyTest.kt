@@ -9,6 +9,7 @@ import androidx.compose.ui.test.performTextInput
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.google.common.truth.Truth.assertThat
 import mega.android.core.ui.theme.AndroidThemeForPreviews
+import mega.privacy.android.core.sharedcomponents.dialog.MAX_ALBUM_NAME_LENGTH
 import mega.privacy.android.core.ui.test.onNodeWithText
 import mega.privacy.android.shared.resources.R as sharedResR
 import org.junit.Rule
@@ -76,5 +77,16 @@ class CreateAlbumDialogBodyTest {
             .assertIsEnabled()
             .performClick()
         assertThat(confirmedName).isEqualTo("  Trip  ")
+    }
+
+    @Test
+    fun `test that typed characters are rejected when the album name is at the maximum length`() {
+        setContent()
+
+        typeAlbumName("a".repeat(MAX_ALBUM_NAME_LENGTH))
+        typeAlbumName("bcdefghijk")
+
+        composeTestRule.onNodeWithText(sharedResR.string.general_create_label).performClick()
+        assertThat(confirmedName).isEqualTo("a".repeat(MAX_ALBUM_NAME_LENGTH))
     }
 }

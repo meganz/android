@@ -15,6 +15,7 @@ import mega.android.core.ui.components.dialogs.BasicInputDialog
 import mega.android.core.ui.components.dialogs.MegaDialogProperties
 import mega.android.core.ui.preview.CombinedThemePreviews
 import mega.android.core.ui.theme.AndroidThemeForPreviews
+import mega.privacy.android.core.sharedcomponents.dialog.AlbumNameInputTransformation
 import mega.privacy.android.core.sharedcomponents.text.TextChangeEffect
 import mega.privacy.android.navigation.destination.CreateAlbumDialogNavKey
 import mega.privacy.android.navigation.destination.CreateAlbumDialogResult
@@ -89,6 +90,7 @@ internal fun CreateAlbumDialogBody(
             errorText = errorText,
             placeholder = placeholder,
             capitalization = KeyboardCapitalization.Sentences,
+            inputTransformation = AlbumNameInputTransformation,
             // An empty name is accepted because `CreateAlbumDialogViewModel.createAlbum` replaces it
             // with the next default album name. A name with only whitespace is not accepted, the same
             // as on iOS and the web client.
