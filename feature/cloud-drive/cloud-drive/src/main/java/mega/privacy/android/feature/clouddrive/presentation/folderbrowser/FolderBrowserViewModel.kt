@@ -55,6 +55,7 @@ import mega.privacy.android.domain.usecase.folderpreference.MonitorFolderSortOrd
 import mega.privacy.android.domain.usecase.folderpreference.MonitorFolderViewTypeUseCase
 import mega.privacy.android.domain.usecase.folderpreference.SetFolderSortOrderUseCase
 import mega.privacy.android.domain.usecase.folderpreference.SetFolderViewTypeUseCase
+import mega.privacy.android.domain.usecase.login.IsMegaApiLoggedInUseCase
 import mega.privacy.android.domain.usecase.login.MonitorFetchNodesFinishUseCase
 import mega.privacy.android.domain.usecase.network.MonitorOfflineModeEnabledUseCase
 import mega.privacy.android.domain.usecase.node.GetFolderChildInfoUseCase
@@ -126,6 +127,7 @@ class FolderBrowserViewModel @AssistedInject constructor(
     private val setFolderSortOrderUseCase: SetFolderSortOrderUseCase,
     private val savedStateHandle: SavedStateHandle,
     private val monitorOfflineModeEnabledUseCase: MonitorOfflineModeEnabledUseCase,
+    private val isMegaApiLoggedInUseCase: IsMegaApiLoggedInUseCase,
     private val getFeatureFlagValueUseCase: GetFeatureFlagValueUseCase,
     nodeSourceUiPolicyRegistry: NodeSourceUiPolicyRegistry,
     nodeSourcePolicyRegistry: NodeSourcePolicyRegistry,
@@ -171,9 +173,20 @@ class FolderBrowserViewModel @AssistedInject constructor(
         monitorOfflineModeEnabledUseCase()
             .catch { Timber.e(it) }
             .collect { isOfflineMode ->
-                uiState.update { it.copy(isOfflineMode = isOfflineMode) }
+                val areNodesUnavailableOffline = isOfflineMode && !isMegaApiLoggedIn()
+                uiState.update {
+                    it.copy(
+                        isOfflineMode = isOfflineMode,
+                        areNodesUnavailableOffline = areNodesUnavailableOffline,
+                    )
+                }
             }
     }
+
+    private suspend fun isMegaApiLoggedIn(): Boolean =
+        runCatching { isMegaApiLoggedInUseCase() }
+            .logAndSwallowExceptions()
+            .getOrDefault(false)
 
     private suspend fun observeFolder(): Unit = coroutineScope {
         val folderId = resolveFolderId()

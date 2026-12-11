@@ -185,7 +185,8 @@ internal fun FolderBrowserContent(
             .verticalScroll(rememberScrollState())
             .padding(bottom = 56.dp)
         val isLoading = if (waitsForResultOffline) uiState.isFirstPageLoading else uiState.isLoading
-        if (uiState.isOfflineMode && folderId == null && !waitsForResultOffline) {
+        val waitsForRoot = waitsForResultOffline && !uiState.areNodesUnavailableOffline
+        if (uiState.isOfflineMode && folderId == null && !waitsForRoot) {
             // The root cannot be resolved without a connection, so the folder settles on its empty
             // layout instead of a skeleton that never resolves.
             if (emptyContent != null) {

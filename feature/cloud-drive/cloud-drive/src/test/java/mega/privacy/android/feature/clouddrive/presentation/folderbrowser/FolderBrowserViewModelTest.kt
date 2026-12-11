@@ -39,6 +39,7 @@ import mega.privacy.android.domain.usecase.node.backup.GetDeviceFolderNameUseCas
 import mega.privacy.android.domain.usecase.featureflag.GetFeatureFlagValueUseCase
 import mega.privacy.android.domain.usecase.network.MonitorOfflineModeEnabledUseCase
 import mega.privacy.android.domain.usecase.RootNodeExistsUseCase
+import mega.privacy.android.domain.usecase.login.IsMegaApiLoggedInUseCase
 import mega.privacy.android.domain.usecase.login.MonitorFetchNodesFinishUseCase
 import mega.privacy.android.domain.usecase.SetCloudSortOrder
 import mega.privacy.android.domain.usecase.contact.AreCredentialsVerifiedUseCase
@@ -138,6 +139,7 @@ class FolderBrowserViewModelTest {
     private val setFolderViewTypeUseCase = mock<SetFolderViewTypeUseCase>()
     private val setFolderSortOrderUseCase = mock<SetFolderSortOrderUseCase>()
     private val monitorOfflineModeEnabledUseCase = mock<MonitorOfflineModeEnabledUseCase>()
+    private val isMegaApiLoggedInUseCase = mock<IsMegaApiLoggedInUseCase>()
     private val getFeatureFlagValueUseCase = mock<GetFeatureFlagValueUseCase>()
     private val getDeviceFolderNameUseCase = mock<GetDeviceFolderNameUseCase>()
     private val nodeSourceUiPolicyRegistry =
@@ -173,7 +175,7 @@ class FolderBrowserViewModelTest {
             monitorSortCloudOrderUseCase, handleToBase64UseCase,
             monitorFolderViewTypeUseCase, monitorFolderSortOrderUseCase, setFolderViewTypeUseCase,
             setFolderSortOrderUseCase, monitorOfflineModeEnabledUseCase, getFeatureFlagValueUseCase,
-            getDeviceFolderNameUseCase,
+            getDeviceFolderNameUseCase, isMegaApiLoggedInUseCase,
         )
         pageRequests.clear()
         failNextPage = false
@@ -199,6 +201,7 @@ class FolderBrowserViewModelTest {
 
     private fun stubDefaults() {
         whenever(monitorOfflineModeEnabledUseCase()).thenReturn(offlineMode)
+        wheneverBlocking { isMegaApiLoggedInUseCase() }.thenReturn(true)
         wheneverBlocking { getFeatureFlagValueUseCase(any()) }.thenReturn(false)
         wheneverBlocking { rootNodeExistsUseCase() }.thenReturn(true)
         whenever(monitorFetchNodesFinishUseCase()).thenReturn(MutableSharedFlow())
@@ -314,6 +317,7 @@ class FolderBrowserViewModelTest {
         setFolderSortOrderUseCase = setFolderSortOrderUseCase,
         savedStateHandle = savedStateHandle,
         monitorOfflineModeEnabledUseCase = monitorOfflineModeEnabledUseCase,
+        isMegaApiLoggedInUseCase = isMegaApiLoggedInUseCase,
         getFeatureFlagValueUseCase = getFeatureFlagValueUseCase,
         nodeSourceUiPolicyRegistry = nodeSourceUiPolicyRegistry,
         nodeSourcePolicyRegistry = nodeSourcePolicyRegistry,
@@ -428,6 +432,68 @@ class FolderBrowserViewModelTest {
         assertThat(state.isOfflineMode).isFalse()
         assertThat(state.isLoading).isTrue()
     }
+
+    @Test
+    fun `test that areNodesUnavailableOffline is true when offline and the SDK is not logged in`() =
+        runTest {
+            wheneverBlocking { getNodeSourceParentIdUseCase(any(), any()) }.doSuspendableAnswer { CompletableDeferred<NodeId>().await() }
+            wheneverBlocking { isMegaApiLoggedInUseCase() }.thenReturn(false)
+            offlineMode.value = true
+            val underTest = createViewModel(currentFolderId = NodeId(-1L))
+            runCurrent()
+
+            assertThat(underTest.uiState.value.areNodesUnavailableOffline).isTrue()
+        }
+
+    @Test
+    fun `test that areNodesUnavailableOffline is false when offline and the SDK is logged in`() =
+        runTest {
+            wheneverBlocking { getNodeSourceParentIdUseCase(any(), any()) }.doSuspendableAnswer { CompletableDeferred<NodeId>().await() }
+            wheneverBlocking { isMegaApiLoggedInUseCase() }.thenReturn(true)
+            offlineMode.value = true
+            val underTest = createViewModel(currentFolderId = NodeId(-1L))
+            runCurrent()
+
+            assertThat(underTest.uiState.value.areNodesUnavailableOffline).isFalse()
+        }
+
+    @Test
+    fun `test that areNodesUnavailableOffline is false when online and the SDK is not logged in`() =
+        runTest {
+            wheneverBlocking { getNodeSourceParentIdUseCase(any(), any()) }.doSuspendableAnswer { CompletableDeferred<NodeId>().await() }
+            wheneverBlocking { isMegaApiLoggedInUseCase() }.thenReturn(false)
+            offlineMode.value = false
+            val underTest = createViewModel(currentFolderId = NodeId(-1L))
+            runCurrent()
+
+            assertThat(underTest.uiState.value.areNodesUnavailableOffline).isFalse()
+        }
+
+    @Test
+    fun `test that areNodesUnavailableOffline becomes false when the app goes online`() = runTest {
+        wheneverBlocking { getNodeSourceParentIdUseCase(any(), any()) }.doSuspendableAnswer { CompletableDeferred<NodeId>().await() }
+        wheneverBlocking { isMegaApiLoggedInUseCase() }.thenReturn(false)
+        offlineMode.value = true
+        val underTest = createViewModel(currentFolderId = NodeId(-1L))
+        runCurrent()
+
+        offlineMode.value = false
+        runCurrent()
+
+        assertThat(underTest.uiState.value.areNodesUnavailableOffline).isFalse()
+    }
+
+    @Test
+    fun `test that areNodesUnavailableOffline is true when offline and the logged-in check fails`() =
+        runTest {
+            wheneverBlocking { getNodeSourceParentIdUseCase(any(), any()) }.doSuspendableAnswer { CompletableDeferred<NodeId>().await() }
+            wheneverBlocking { isMegaApiLoggedInUseCase() }.thenThrow(RuntimeException())
+            offlineMode.value = true
+            val underTest = createViewModel(currentFolderId = NodeId(-1L))
+            runCurrent()
+
+            assertThat(underTest.uiState.value.areNodesUnavailableOffline).isTrue()
+        }
 
     @Test
     fun `test that the first page is requested at offset 0 with PAGE_SIZE rows and shown as fully loaded`() =

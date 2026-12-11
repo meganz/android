@@ -1,4 +1,4 @@
-package mega.privacy.android.domain.usecase.chat
+package mega.privacy.android.domain.usecase.login
 
 import mega.privacy.android.domain.repository.AccountRepository
 import javax.inject.Inject

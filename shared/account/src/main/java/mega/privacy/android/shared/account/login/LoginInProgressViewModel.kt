@@ -10,7 +10,7 @@ import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.sync.Mutex
 import mega.privacy.android.domain.qualifier.LoginMutex
-import mega.privacy.android.domain.usecase.chat.IsMegaApiLoggedInUseCase
+import mega.privacy.android.domain.usecase.login.IsMegaApiLoggedInUseCase
 import javax.inject.Inject
 
 /**

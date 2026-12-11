@@ -20,7 +20,9 @@ import mega.privacy.android.domain.entity.search.SearchCategory
 import mega.privacy.android.domain.entity.search.SearchParameters
 import mega.privacy.android.domain.entity.search.SearchTarget
 import mega.privacy.android.domain.usecase.SetCloudSortOrder
+import mega.privacy.android.domain.usecase.login.IsMegaApiLoggedInUseCase
 import mega.privacy.android.domain.usecase.login.MonitorFetchNodesFinishUseCase
+import mega.privacy.android.domain.usecase.network.MonitorOfflineModeEnabledUseCase
 import mega.privacy.android.domain.usecase.node.MonitorRootNodeLoadedUseCase
 import mega.privacy.android.domain.usecase.node.MonitorNodeUpdatesUseCase
 import mega.privacy.android.domain.usecase.node.hiddennode.MonitorHiddenNodesEnabledUseCase
@@ -55,6 +57,8 @@ class AudioViewModel @Inject constructor(
     private val nodeSourceUiPolicyRegistry: NodeSourceUiPolicyRegistry,
     private val monitorFetchNodesFinishUseCase: MonitorFetchNodesFinishUseCase,
     private val monitorRootNodeLoadedUseCase: MonitorRootNodeLoadedUseCase,
+    private val monitorOfflineModeEnabledUseCase: MonitorOfflineModeEnabledUseCase,
+    private val isMegaApiLoggedInUseCase: IsMegaApiLoggedInUseCase,
 ) : ViewModel() {
 
     private val sortOptions = nodeSourceUiPolicyRegistry[NodeSourceType.AUDIO].sortOptions
@@ -79,6 +83,17 @@ class AudioViewModel @Inject constructor(
         monitorOfflineNodeUpdatesUseCase().map { }.catch { Timber.e(it) },
         monitorFetchNodesFinishUseCase().map { }.catch { Timber.e(it) },
     ).onStart { emit(Unit) }
+
+    /**
+     * Emits true while the app is offline and the SDK is not logged in, so the nodes cannot load.
+     */
+    private fun nodesUnavailableOfflineFlow() = monitorOfflineModeEnabledUseCase()
+        .catch { Timber.e(it); emit(false) }
+        .map { isOfflineMode ->
+            isOfflineMode && !runCatching { isMegaApiLoggedInUseCase() }
+                .onFailure { Timber.e(it) }
+                .getOrDefault(false)
+        }
 
     private fun audioItemsFlow() = combine(
         monitorSortCloudOrderUseCase()
@@ -119,8 +134,11 @@ class AudioViewModel @Inject constructor(
             audioItemsFlow(),
             openedFileNode,
             monitorRootNodeLoadedUseCase().catch { Timber.e(it); emit(false) },
-        ) { viewType, (items, sortOrder), opened, isRootNodeLoaded ->
-            if (items.isEmpty() && !isRootNodeLoaded) return@combine AudioUiState.Loading
+            nodesUnavailableOfflineFlow(),
+        ) { viewType, (items, sortOrder), opened, isRootNodeLoaded, areNodesUnavailableOffline ->
+            if (items.isEmpty() && !isRootNodeLoaded && !areNodesUnavailableOffline) {
+                return@combine AudioUiState.Loading
+            }
             AudioUiState.Data(
                 items = items,
                 currentViewType = viewType,

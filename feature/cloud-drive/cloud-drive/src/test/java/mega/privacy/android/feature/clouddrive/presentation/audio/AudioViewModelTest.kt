@@ -25,7 +25,9 @@ import mega.privacy.android.domain.entity.search.SearchCategory
 import mega.privacy.android.domain.entity.search.SearchParameters
 import mega.privacy.android.domain.entity.search.SearchTarget
 import mega.privacy.android.domain.usecase.SetCloudSortOrder
+import mega.privacy.android.domain.usecase.login.IsMegaApiLoggedInUseCase
 import mega.privacy.android.domain.usecase.login.MonitorFetchNodesFinishUseCase
+import mega.privacy.android.domain.usecase.network.MonitorOfflineModeEnabledUseCase
 import mega.privacy.android.domain.usecase.node.MonitorRootNodeLoadedUseCase
 import mega.privacy.android.domain.usecase.node.MonitorNodeUpdatesUseCase
 import mega.privacy.android.domain.usecase.node.hiddennode.MonitorHiddenNodesEnabledUseCase
@@ -57,6 +59,7 @@ import org.mockito.kotlin.reset
 import org.mockito.kotlin.stub
 import org.mockito.kotlin.verify
 import org.mockito.kotlin.whenever
+import org.mockito.kotlin.wheneverBlocking
 
 @OptIn(ExperimentalCoroutinesApi::class)
 @TestInstance(TestInstance.Lifecycle.PER_CLASS)
@@ -79,6 +82,9 @@ class AudioViewModelTest {
     private val monitorRootNodeLoadedUseCase: MonitorRootNodeLoadedUseCase = mock()
     private val fetchNodesFinishFlow = MutableSharedFlow<Boolean>()
     private val rootNodeLoadedFlow = MutableStateFlow(true)
+    private val monitorOfflineModeEnabledUseCase: MonitorOfflineModeEnabledUseCase = mock()
+    private val offlineModeFlow = MutableStateFlow(false)
+    private val isMegaApiLoggedInUseCase: IsMegaApiLoggedInUseCase = mock()
     private val nodeSourceUiPolicyRegistry =
         NodeSourceUiPolicyRegistryImpl(BuiltInNodeSourceUiPolicies.policies)
 
@@ -101,6 +107,8 @@ class AudioViewModelTest {
             nodeSourceUiPolicyRegistry = nodeSourceUiPolicyRegistry,
             monitorFetchNodesFinishUseCase = monitorFetchNodesFinishUseCase,
             monitorRootNodeLoadedUseCase = monitorRootNodeLoadedUseCase,
+            monitorOfflineModeEnabledUseCase = monitorOfflineModeEnabledUseCase,
+            isMegaApiLoggedInUseCase = isMegaApiLoggedInUseCase,
         )
     }
 
@@ -120,6 +128,8 @@ class AudioViewModelTest {
             monitorOfflineNodeUpdatesUseCase,
             monitorFetchNodesFinishUseCase,
             monitorRootNodeLoadedUseCase,
+            monitorOfflineModeEnabledUseCase,
+            isMegaApiLoggedInUseCase,
         )
     }
 
@@ -131,9 +141,14 @@ class AudioViewModelTest {
         hiddenNodesEnabled: Boolean = false,
         showHiddenItems: Boolean = false,
         isRootNodeLoaded: Boolean = true,
+        isOfflineMode: Boolean = false,
+        isMegaApiLoggedIn: Boolean = true,
     ) {
         rootNodeLoadedFlow.value = isRootNodeLoaded
+        offlineModeFlow.value = isOfflineMode
+        wheneverBlocking { isMegaApiLoggedInUseCase() }.thenReturn(isMegaApiLoggedIn)
         whenever(monitorRootNodeLoadedUseCase()).thenReturn(rootNodeLoadedFlow)
+        whenever(monitorOfflineModeEnabledUseCase()).thenReturn(offlineModeFlow)
         whenever(monitorFetchNodesFinishUseCase()).thenReturn(fetchNodesFinishFlow)
         whenever(monitorNodeUpdatesUseCase()).thenReturn(
             flow {
@@ -207,6 +222,58 @@ class AudioViewModelTest {
             underTest.uiState.test {
                 assertThat(awaitItem()).isEqualTo(AudioUiState.Loading)
                 expectNoEvents()
+            }
+        }
+
+    @Test
+    fun `test that uiState stays loading when offline and the SDK is logged in before the root node is loaded`() =
+        runTest {
+            setupStubs(isRootNodeLoaded = false, isOfflineMode = true, isMegaApiLoggedIn = true)
+
+            underTest.uiState.test {
+                assertThat(awaitItem()).isEqualTo(AudioUiState.Loading)
+                expectNoEvents()
+            }
+        }
+
+    @Test
+    fun `test that uiState shows an empty result when offline and the SDK is not logged in`() =
+        runTest {
+            setupStubs(isRootNodeLoaded = false, isOfflineMode = true, isMegaApiLoggedIn = false)
+
+            underTest.uiState
+                .filterIsInstance<AudioUiState.Data>()
+                .test {
+                    assertThat(awaitItem().items).isEmpty()
+                }
+        }
+
+    @Test
+    fun `test that uiState shows an empty result when offline and the logged-in check fails`() =
+        runTest {
+            setupStubs(isRootNodeLoaded = false, isOfflineMode = true)
+            wheneverBlocking { isMegaApiLoggedInUseCase() }.thenThrow(RuntimeException())
+
+            underTest.uiState
+                .filterIsInstance<AudioUiState.Data>()
+                .test {
+                    assertThat(awaitItem().items).isEmpty()
+                }
+        }
+
+    @Test
+    fun `test that uiState returns to loading when the app goes online before the root node is loaded`() =
+        runTest {
+            setupStubs(isRootNodeLoaded = false, isOfflineMode = true, isMegaApiLoggedIn = false)
+
+            underTest.uiState.test {
+                var state = awaitItem()
+                while (state is AudioUiState.Loading) state = awaitItem()
+                assertThat(state).isInstanceOf(AudioUiState.Data::class.java)
+
+                offlineModeFlow.value = false
+
+                assertThat(awaitItem()).isEqualTo(AudioUiState.Loading)
             }
         }
 
