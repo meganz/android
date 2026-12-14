@@ -74,6 +74,7 @@ import mega.privacy.android.domain.usecase.billing.GetPaymentMethodUseCase
 import mega.privacy.android.domain.usecase.contact.GetCurrentUserEmail
 import mega.privacy.android.domain.usecase.file.GetFileVersionsOption
 import mega.privacy.android.domain.usecase.login.CheckPasswordReminderUseCase
+import mega.privacy.android.domain.usecase.network.IsConnectedToInternetUseCase
 import mega.privacy.android.domain.usecase.thumbnailpreview.GetPreviewUseCase
 import mega.privacy.android.domain.usecase.transfers.GetUsedTransferStatusUseCase
 import mega.privacy.android.domain.usecase.verification.MonitorVerificationStatusUseCase
@@ -91,6 +92,7 @@ import org.junit.jupiter.params.provider.MethodSource
 import org.mockito.ArgumentMatchers.anyBoolean
 import org.mockito.kotlin.any
 import org.mockito.kotlin.mock
+import org.mockito.kotlin.never
 import org.mockito.kotlin.reset
 import org.mockito.kotlin.times
 import org.mockito.kotlin.verify
@@ -146,6 +148,7 @@ internal class MyAccountViewModelTest {
     private val getBusinessStatusUseCase: GetBusinessStatusUseCase = mock()
     private val getUsedTransferStatusUseCase: GetUsedTransferStatusUseCase = mock()
     private val getPreviewUseCase: GetPreviewUseCase = mock()
+    private val isConnectedToInternetUseCase: IsConnectedToInternetUseCase = mock()
     private val accountDetailFlow = MutableStateFlow(AccountDetail())
     private val monitorAccountDetailUseCase: MonitorAccountDetailUseCase = mock()
 
@@ -171,6 +174,7 @@ internal class MyAccountViewModelTest {
 
     private suspend fun initializeStubbing() {
         whenever(context.getString(any())).thenReturn("")
+        whenever(isConnectedToInternetUseCase()).thenReturn(true)
         whenever(getNumberOfSubscription(any())).thenReturn(Random.nextLong())
         whenever(
             getCurrentUserFullName(
@@ -240,6 +244,7 @@ internal class MyAccountViewModelTest {
             monitorStorageStateUseCase = monitorStorageStateUseCase,
             getUsedTransferStatusUseCase = getUsedTransferStatusUseCase,
             getPreviewUseCase = getPreviewUseCase,
+            isConnectedToInternetUseCase = isConnectedToInternetUseCase,
             monitorMyAccountUpdateUseCase = monitorMyAccountUpdateUseCase,
         )
     }
@@ -946,6 +951,24 @@ internal class MyAccountViewModelTest {
         }
 
     @Test
+    fun `test that handleAvatarChange shows the no internet error and does not get the preview when offline`() =
+        runTest {
+            whenever(isConnectedToInternetUseCase()).thenReturn(false)
+
+            val nodeId = NodeId(1L)
+
+            underTest.handleAvatarChange(nodeId)
+
+            verify(snackBarHandler).postSnackbarMessage(
+                resId = sharedR.string.error_no_internet_title,
+                actionLabel = null,
+                snackbarDuration = MegaSnackbarDuration.Short,
+            )
+            verify(getNodeByIdUseCase, never()).invoke(nodeId)
+            verifyNoInteractions(getPreviewUseCase, setAvatarUseCase)
+        }
+
+    @Test
     fun `test that requestEmailChange returns SameAsCurrentEmail when the email does not change`() =
         runTest {
             whenever(getCurrentUserEmail()).thenReturn("current@example.com")
@@ -1031,6 +1054,7 @@ internal class MyAccountViewModelTest {
             monitorAccountDetailUseCase,
             getUsedTransferStatusUseCase,
             getPreviewUseCase,
+            isConnectedToInternetUseCase,
         )
     }
 }

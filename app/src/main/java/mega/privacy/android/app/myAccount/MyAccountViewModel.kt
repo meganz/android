@@ -107,6 +107,7 @@ import mega.privacy.android.domain.usecase.billing.GetPaymentMethodUseCase
 import mega.privacy.android.domain.usecase.contact.GetCurrentUserEmail
 import mega.privacy.android.domain.usecase.file.GetFileVersionsOption
 import mega.privacy.android.domain.usecase.login.CheckPasswordReminderUseCase
+import mega.privacy.android.domain.usecase.network.IsConnectedToInternetUseCase
 import mega.privacy.android.domain.usecase.thumbnailpreview.GetPreviewUseCase
 import mega.privacy.android.domain.usecase.transfers.GetUsedTransferStatusUseCase
 import mega.privacy.android.domain.usecase.verification.MonitorVerificationStatusUseCase
@@ -199,6 +200,7 @@ class MyAccountViewModel @Inject constructor(
     private val monitorStorageStateUseCase: MonitorStorageStateUseCase,
     private val getUsedTransferStatusUseCase: GetUsedTransferStatusUseCase,
     private val getPreviewUseCase: GetPreviewUseCase,
+    private val isConnectedToInternetUseCase: IsConnectedToInternetUseCase,
     monitorMyAccountUpdateUseCase: MonitorMyAccountUpdateUseCase,
 ) : ViewModel() {
 
@@ -756,11 +758,17 @@ class MyAccountViewModel @Inject constructor(
     /**
      * Sets the avatar to the image node [nodeId] from the Cloud drive. The function uses the preview
      * of the image, because the preview is much smaller than the original file and still larger than
-     * the avatar.
+     * the avatar. The function shows an error immediately when the device is offline, because the
+     * SDK does not fail the preview download but waits until the connection returns, and until then
+     * the user sees no message.
      *
      * @param nodeId Id of the image node to be set as avatar.
      */
     fun handleAvatarChange(nodeId: NodeId) {
+        if (!isConnectedToInternetUseCase()) {
+            snackBarHandler.postSnackbarMessage(resId = sharedR.string.error_no_internet_title)
+            return
+        }
         viewModelScope.launch {
             runCatching {
                 val node = requireNotNull(getNodeByIdUseCase(nodeId))
