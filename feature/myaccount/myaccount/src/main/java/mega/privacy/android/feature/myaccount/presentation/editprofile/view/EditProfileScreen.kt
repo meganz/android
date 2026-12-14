@@ -42,6 +42,7 @@ import java.io.File
  * Screen to edit the profile of the current user.
  *
  * @param avatarFile avatar image, or null to show only [avatarColor]
+ * @param avatarFileLastModified last modified time of [avatarFile], in milliseconds
  * @param avatarColor background color behind the avatar image, as an ARGB value
  * @param name full name of the current user
  * @param email email of the current user
@@ -83,6 +84,7 @@ import java.io.File
 @Composable
 fun EditProfileScreen(
     avatarFile: File?,
+    avatarFileLastModified: Long,
     avatarColor: Int,
     name: String,
     email: String,
@@ -136,6 +138,7 @@ fun EditProfileScreen(
         topBar = {
             EditProfileHeader(
                 avatarFile = avatarFile,
+                avatarFileLastModified = avatarFileLastModified,
                 avatarColor = Color(avatarColor),
                 name = name,
                 email = email,
@@ -318,6 +321,7 @@ internal fun EditProfileScreenForPreview(
 ) {
     EditProfileScreen(
         avatarFile = null,
+        avatarFileLastModified = 0L,
         avatarColor = 0xFF2E7D32.toInt(),
         name = name,
         email = email,

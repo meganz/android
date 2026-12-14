@@ -124,6 +124,7 @@ class EditProfileComposeActivity : PasscodeActivity(),
                 CompositionLocalProvider(LocalSnackBarHostState provides snackbarHostState) {
                     EditProfileScreen(
                         avatarFile = editProfileState.avatarFile,
+                        avatarFileLastModified = editProfileState.avatarFileLastModified,
                         avatarColor = editProfileState.avatarColor,
                         name = myAccountState.name,
                         email = myAccountState.email,

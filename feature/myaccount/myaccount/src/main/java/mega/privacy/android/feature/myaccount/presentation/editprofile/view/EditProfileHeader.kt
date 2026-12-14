@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.material3.IconButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
@@ -54,6 +55,7 @@ import java.io.File
  * bar and shows the name and the email next to the back button.
  *
  * @param avatarFile avatar image, or null to show only [avatarColor]
+ * @param avatarFileLastModified last modified time of [avatarFile], in milliseconds
  * @param avatarColor background color behind the avatar image
  * @param name full name of the current user
  * @param email email of the current user
@@ -66,6 +68,7 @@ import java.io.File
 @Composable
 internal fun EditProfileHeader(
     avatarFile: File?,
+    avatarFileLastModified: Long,
     avatarColor: Color,
     name: String,
     email: String,
@@ -92,12 +95,21 @@ internal fun EditProfileHeader(
                 .alpha(1f - fraction)
                 .background(avatarColor)
         ) {
-            avatarFile?.let {
-                AsyncImage(
-                    model = ImageRequest.Builder(LocalContext.current)
-                        .data(it)
+            avatarFile?.let { file ->
+                val context = LocalContext.current
+                // The avatar is always saved to the same path, so a new `File` is equal to the old
+                // `File`. `AsyncImage` loads again only when the request changes, and Coil reads
+                // the last modified time only during a load. So `avatarFileLastModified` must be a
+                // part of the request, otherwise the screen keeps the old avatar.
+                val request = remember(context, file, avatarFileLastModified) {
+                    ImageRequest.Builder(context)
+                        .data(file)
                         .addLastModifiedToFileCacheKey(true)
-                        .build(),
+                        .memoryCacheKeyExtra(LAST_MODIFIED_KEY, avatarFileLastModified.toString())
+                        .build()
+                }
+                AsyncImage(
+                    model = request,
                     contentDescription = null,
                     contentScale = ContentScale.Crop,
                     modifier = Modifier
@@ -194,6 +206,8 @@ private val AVATAR_GRADIENT_COLOR = Color(0xB3000000)
  */
 private const val ON_AVATAR_FRACTION_THRESHOLD = 0.5f
 
+private const val LAST_MODIFIED_KEY = "lastModified"
+
 internal const val EDIT_PROFILE_HEADER_TAG = "edit_profile_header"
 internal const val EDIT_PROFILE_HEADER_AVATAR_TAG = "edit_profile_header:image_avatar"
 internal const val EDIT_PROFILE_HEADER_BACK_TAG = "edit_profile_header:button_back"
@@ -206,6 +220,7 @@ private fun EditProfileHeaderExpandedPreview() {
     AndroidThemeForPreviews {
         EditProfileHeader(
             avatarFile = null,
+            avatarFileLastModified = 0L,
             avatarColor = Color(0xFF2E7D32),
             name = "Alice Anderson",
             email = "alice@example.com",
@@ -222,6 +237,7 @@ private fun EditProfileHeaderCollapsedPreview() {
     AndroidThemeForPreviews {
         EditProfileHeader(
             avatarFile = null,
+            avatarFileLastModified = 0L,
             avatarColor = Color(0xFF2E7D32),
             name = "Alice Anderson",
             email = "alice@example.com",

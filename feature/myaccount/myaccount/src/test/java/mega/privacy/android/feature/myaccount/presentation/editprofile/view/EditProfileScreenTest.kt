@@ -268,6 +268,7 @@ class EditProfileScreenTest {
             AndroidThemeForPreviews {
                 EditProfileScreen(
                     avatarFile = null,
+                    avatarFileLastModified = 0L,
                     avatarColor = 0xFF2E7D32.toInt(),
                     name = "Alice Anderson",
                     email = "alice@example.com",

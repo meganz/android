@@ -23,6 +23,7 @@ class EditProfileHeaderScreenshotTest {
         AndroidThemeForPreviews {
             EditProfileHeader(
                 avatarFile = null,
+                avatarFileLastModified = 0L,
                 avatarColor = Color(0xFF2E7D32),
                 name = "Alice Anderson",
                 email = "alice@example.com",
@@ -40,6 +41,7 @@ class EditProfileHeaderScreenshotTest {
         AndroidThemeForPreviews {
             EditProfileHeader(
                 avatarFile = null,
+                avatarFileLastModified = 0L,
                 avatarColor = Color(0xFF1565C0),
                 name = "Bob Brown with a very long name that needs more than one line to show",
                 email = "bob.brown.with.a.long.email@example.com",
@@ -57,6 +59,7 @@ class EditProfileHeaderScreenshotTest {
         AndroidThemeForPreviews {
             EditProfileHeader(
                 avatarFile = null,
+                avatarFileLastModified = 0L,
                 avatarColor = Color(0xFF2E7D32),
                 name = "Alice Anderson",
                 email = "alice@example.com",
