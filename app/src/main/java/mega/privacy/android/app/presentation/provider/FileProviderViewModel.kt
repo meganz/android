@@ -18,6 +18,8 @@ import mega.privacy.android.app.providers.AttachDownloadTracker
 import mega.privacy.android.domain.entity.StorageState
 import mega.privacy.android.domain.entity.camerauploads.CameraUploadsRestartMode
 import mega.privacy.android.domain.entity.node.NodeId
+import mega.privacy.android.domain.entity.node.TypedFileNode
+import mega.privacy.android.domain.entity.node.TypedNode
 import mega.privacy.android.domain.entity.transfer.TransferEvent
 import mega.privacy.android.domain.entity.transfer.event.TransferTriggerEvent
 import mega.privacy.android.domain.qualifier.ApplicationScope
@@ -25,8 +27,10 @@ import mega.privacy.android.domain.usecase.GetNodeByIdUseCase
 import mega.privacy.android.domain.usecase.GetRootNodeIdUseCase
 import mega.privacy.android.domain.usecase.account.MonitorStorageStateEventUseCase
 import mega.privacy.android.domain.usecase.account.SetUserHasLoggedInUseCase
+import mega.privacy.android.domain.usecase.filenode.IsValidNodeFileUseCase
 import mega.privacy.android.domain.usecase.network.IsConnectedToInternetUseCase
 import mega.privacy.android.domain.usecase.node.GetFilePreviewDownloadPathUseCase
+import mega.privacy.android.domain.usecase.node.GetNodePreviewFileUseCase
 import mega.privacy.android.domain.usecase.transfers.MonitorTransferEventsUseCase
 import mega.privacy.android.domain.usecase.workers.StopCameraUploadsUseCase
 import nz.mega.sdk.MegaApiJava.INVALID_HANDLE
@@ -46,6 +50,8 @@ class FileProviderViewModel @Inject constructor(
     private val setUserHasLoggedInUseCase: SetUserHasLoggedInUseCase,
     private val monitorTransferEventsUseCase: MonitorTransferEventsUseCase,
     private val getFilePreviewDownloadPathUseCase: GetFilePreviewDownloadPathUseCase,
+    private val getNodePreviewFileUseCase: GetNodePreviewFileUseCase,
+    private val isValidNodeFileUseCase: IsValidNodeFileUseCase,
     @ApplicationScope private val applicationScope: CoroutineScope,
 ) : ViewModel() {
 
@@ -124,34 +130,67 @@ class FileProviderViewModel @Inject constructor(
     ) {
         _uiState.update { it.copy(isAttachInProgress = true) }
         viewModelScope.launch {
-            val handles = nodeHandles.distinct()
-            val handlesToDownload = handles.filterNot { it in localFilePaths }
             isSingleFileAttach = isSingleFile
             attachFilePaths.clear()
+            val readyFilePaths = linkedMapOf<Long, String>()
+            val nodesToDownload = linkedMapOf<Long, TypedNode>()
+            for (handle in nodeHandles.distinct()) {
+                val readyPath = localFilePaths[handle]
+                if (readyPath != null) {
+                    readyFilePaths[handle] = readyPath
+                    continue
+                }
+                val node = getNode(handle) ?: continue
+                val localCopyPath = getValidLocalFilePath(node)
+                if (localCopyPath != null) {
+                    readyFilePaths[handle] = localCopyPath
+                } else {
+                    nodesToDownload[handle] = node
+                }
+            }
             val destinationFolder = runCatching { getFilePreviewDownloadPathUseCase() }
                 .onFailure { Timber.e(it, "Failed to get the attach download folder") }
                 .getOrNull()
             if (destinationFolder == null) {
                 attachDownloadTracker.cancel()
             } else {
-                attachDownloadTracker.start(handles, destinationFolder)
+                attachDownloadTracker.start(
+                    readyFilePaths.keys + nodesToDownload.keys,
+                    destinationFolder,
+                )
             }
-            handles.forEach { handle ->
-                localFilePaths[handle]?.let { path ->
-                    attachDownloadTracker.onLocalFileReady(handle)
-                    attachFilePaths.add(path)
-                }
+            readyFilePaths.forEach { (handle, path) ->
+                attachDownloadTracker.onLocalFileReady(handle)
+                attachFilePaths.add(path)
             }
             if (attachDownloadTracker.isAttachInProgress) {
-                startDownload(handlesToDownload.map { NodeId(it) })
+                startDownload(nodesToDownload.values.toList())
             } else {
                 finishAttach()
             }
         }
     }
 
-    private suspend fun startDownload(nodeIds: List<NodeId>) {
-        val nodes = nodeIds.mapNotNull { getNodeByIdUseCase(it) }
+    private suspend fun getNode(handle: Long): TypedNode? =
+        runCatching { getNodeByIdUseCase(NodeId(handle)) }
+            .onFailure { Timber.e(it, "Failed to get the selected node") }
+            .getOrNull()
+
+    /**
+     * Gets a local file of the node that the app already has, for example the offline copy.
+     * The file must have the same size and fingerprint as the node, so that an old copy is not
+     * returned instead of the selected file.
+     */
+    private suspend fun getValidLocalFilePath(node: TypedNode): String? {
+        val fileNode = node as? TypedFileNode ?: return null
+        return runCatching {
+            getNodePreviewFileUseCase(fileNode)
+                ?.takeIf { isValidNodeFileUseCase(fileNode, it) }
+                ?.path
+        }.onFailure { Timber.w(it, "Failed to get the local file of the node") }.getOrNull()
+    }
+
+    private fun startDownload(nodes: List<TypedNode>) {
         val triggerEvent = TransferTriggerEvent.StartDownloadForAttach(nodes = nodes)
         _uiState.update {
             it.copy(startDownloadEvent = triggered(triggerEvent))

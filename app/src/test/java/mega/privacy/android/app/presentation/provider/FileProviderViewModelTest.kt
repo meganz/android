@@ -25,7 +25,9 @@ import mega.privacy.android.domain.usecase.account.MonitorStorageStateEventUseCa
 import mega.privacy.android.domain.usecase.account.SetUserHasLoggedInUseCase
 import mega.privacy.android.domain.exception.MegaException
 import mega.privacy.android.domain.usecase.network.IsConnectedToInternetUseCase
+import mega.privacy.android.domain.usecase.filenode.IsValidNodeFileUseCase
 import mega.privacy.android.domain.usecase.node.GetFilePreviewDownloadPathUseCase
+import mega.privacy.android.domain.usecase.node.GetNodePreviewFileUseCase
 import mega.privacy.android.domain.usecase.transfers.MonitorTransferEventsUseCase
 import mega.privacy.android.domain.usecase.workers.StopCameraUploadsUseCase
 import org.junit.jupiter.api.BeforeAll
@@ -40,6 +42,7 @@ import org.mockito.kotlin.reset
 import org.mockito.kotlin.times
 import org.mockito.kotlin.verify
 import org.mockito.kotlin.whenever
+import java.io.File
 
 @ExperimentalCoroutinesApi
 @TestInstance(TestInstance.Lifecycle.PER_CLASS)
@@ -55,6 +58,8 @@ class FileProviderViewModelTest {
     private val setUserHasLoggedInUseCase = mock<SetUserHasLoggedInUseCase>()
     private val monitorTransferEventsUseCase = mock<MonitorTransferEventsUseCase>()
     private val getFilePreviewDownloadPathUseCase = mock<GetFilePreviewDownloadPathUseCase>()
+    private val getNodePreviewFileUseCase = mock<GetNodePreviewFileUseCase>()
+    private val isValidNodeFileUseCase = mock<IsValidNodeFileUseCase>()
     private val applicationScope = CoroutineScope(UnconfinedTestDispatcher())
     private lateinit var transferEvents: MutableSharedFlow<TransferEvent>
 
@@ -74,6 +79,8 @@ class FileProviderViewModelTest {
             setUserHasLoggedInUseCase,
             monitorTransferEventsUseCase,
             getFilePreviewDownloadPathUseCase,
+            getNodePreviewFileUseCase,
+            isValidNodeFileUseCase,
         )
         transferEvents = MutableSharedFlow()
         whenever(monitorTransferEventsUseCase()) doReturn transferEvents
@@ -90,7 +97,9 @@ class FileProviderViewModelTest {
         applicationScope = applicationScope,
         monitorTransferEventsUseCase = monitorTransferEventsUseCase,
         getFilePreviewDownloadPathUseCase = getFilePreviewDownloadPathUseCase,
-        )
+        getNodePreviewFileUseCase = getNodePreviewFileUseCase,
+        isValidNodeFileUseCase = isValidNodeFileUseCase,
+    )
 
     @Test
     fun `test that stopCameraUploads calls stopCameraUploadsUseCase with restartMode StopAndDisable`() =
@@ -197,6 +206,152 @@ class FileProviderViewModelTest {
                 triggered(TransferTriggerEvent.StartDownloadForAttach(nodes = listOf(node)))
             )
             verify(getNodeByIdUseCase, times(1)).invoke(NodeId(SELECTED_HANDLE))
+        }
+
+    @Test
+    fun `test that startAttach returns the local copy without a download when it matches the node`() =
+        runTest {
+            val node = stubNode(SELECTED_HANDLE)
+            stubLocalCopy(node, LOCAL_COPY_FILE_PATH, isValid = true)
+            stubDestinationFolder()
+
+            underTest.startAttach(
+                nodeHandles = listOf(SELECTED_HANDLE),
+                localFilePaths = emptyMap(),
+                isSingleFile = true,
+            )
+
+            val state = underTest.uiState.value
+            assertThat(state.startDownloadEvent).isEqualTo(consumed())
+            assertThat(state.isAttachInProgress).isFalse()
+            assertThat(state.attachResultEvent).isEqualTo(
+                triggered(AttachResult(filePaths = listOf(LOCAL_COPY_FILE_PATH), isSingleFile = true))
+            )
+        }
+
+    @Test
+    fun `test that startAttach downloads the file when its local copy does not match the node`() =
+        runTest {
+            val node = stubNode(SELECTED_HANDLE)
+            stubLocalCopy(node, LOCAL_COPY_FILE_PATH, isValid = false)
+            stubDestinationFolder()
+
+            underTest.startAttach(
+                nodeHandles = listOf(SELECTED_HANDLE),
+                localFilePaths = emptyMap(),
+                isSingleFile = true,
+            )
+
+            val state = underTest.uiState.value
+            assertThat(state.startDownloadEvent).isEqualTo(
+                triggered(TransferTriggerEvent.StartDownloadForAttach(nodes = listOf(node)))
+            )
+            assertThat(state.attachResultEvent).isEqualTo(consumed())
+        }
+
+    @Test
+    fun `test that startAttach downloads only the files without a local copy`() =
+        runTest {
+            val localCopyNode = stubNode(SELECTED_HANDLE)
+            val otherNode = stubNode(OTHER_SELECTED_HANDLE)
+            stubLocalCopy(localCopyNode, LOCAL_COPY_FILE_PATH, isValid = true)
+            stubDestinationFolder()
+            underTest.startAttach(
+                nodeHandles = listOf(SELECTED_HANDLE, OTHER_SELECTED_HANDLE),
+                localFilePaths = emptyMap(),
+                isSingleFile = false,
+            )
+
+            assertThat(underTest.uiState.value.startDownloadEvent).isEqualTo(
+                triggered(TransferTriggerEvent.StartDownloadForAttach(nodes = listOf(otherNode)))
+            )
+            transferEvents.emit(finishEvent(OTHER_SELECTED_HANDLE, OTHER_DOWNLOADED_FILE_PATH))
+
+            assertThat(underTest.uiState.value.attachResultEvent).isEqualTo(
+                triggered(
+                    AttachResult(
+                        filePaths = listOf(LOCAL_COPY_FILE_PATH, OTHER_DOWNLOADED_FILE_PATH),
+                        isSingleFile = false,
+                    )
+                )
+            )
+        }
+
+    @Test
+    fun `test that startAttach downloads the file when getting its local copy fails`() =
+        runTest {
+            val node = stubNode(SELECTED_HANDLE)
+            whenever(getNodePreviewFileUseCase(node)).thenThrow(RuntimeException())
+            stubDestinationFolder()
+
+            underTest.startAttach(
+                nodeHandles = listOf(SELECTED_HANDLE),
+                localFilePaths = emptyMap(),
+                isSingleFile = true,
+            )
+
+            assertThat(underTest.uiState.value.startDownloadEvent).isEqualTo(
+                triggered(TransferTriggerEvent.StartDownloadForAttach(nodes = listOf(node)))
+            )
+        }
+
+    @Test
+    fun `test that startAttach downloads the other files when getting a selected node fails`() =
+        runTest {
+            whenever(getNodeByIdUseCase(NodeId(SELECTED_HANDLE))).thenThrow(RuntimeException())
+            val otherNode = stubNode(OTHER_SELECTED_HANDLE)
+            stubDestinationFolder()
+
+            underTest.startAttach(
+                nodeHandles = listOf(SELECTED_HANDLE, OTHER_SELECTED_HANDLE),
+                localFilePaths = emptyMap(),
+                isSingleFile = false,
+            )
+
+            assertThat(underTest.uiState.value.startDownloadEvent).isEqualTo(
+                triggered(TransferTriggerEvent.StartDownloadForAttach(nodes = listOf(otherNode)))
+            )
+        }
+
+    @Test
+    fun `test that the attach finishes with the downloaded files when a selected node cannot be read`() =
+        runTest {
+            whenever(getNodeByIdUseCase(NodeId(SELECTED_HANDLE))).thenThrow(RuntimeException())
+            stubNode(OTHER_SELECTED_HANDLE)
+            stubDestinationFolder()
+            underTest.startAttach(
+                nodeHandles = listOf(SELECTED_HANDLE, OTHER_SELECTED_HANDLE),
+                localFilePaths = emptyMap(),
+                isSingleFile = false,
+            )
+
+            transferEvents.emit(finishEvent(OTHER_SELECTED_HANDLE, OTHER_DOWNLOADED_FILE_PATH))
+
+            val state = underTest.uiState.value
+            assertThat(state.isAttachInProgress).isFalse()
+            assertThat(state.attachResultEvent).isEqualTo(
+                triggered(
+                    AttachResult(filePaths = listOf(OTHER_DOWNLOADED_FILE_PATH), isSingleFile = false)
+                )
+            )
+        }
+
+    @Test
+    fun `test that the attach finishes without files when no selected node can be read`() =
+        runTest {
+            stubDestinationFolder()
+
+            underTest.startAttach(
+                nodeHandles = listOf(SELECTED_HANDLE),
+                localFilePaths = emptyMap(),
+                isSingleFile = true,
+            )
+
+            val state = underTest.uiState.value
+            assertThat(state.isAttachInProgress).isFalse()
+            assertThat(state.attachResultEvent).isEqualTo(
+                triggered(AttachResult(filePaths = emptyList(), isSingleFile = true))
+            )
         }
 
     @Test
@@ -356,6 +511,12 @@ class FileProviderViewModelTest {
         return node
     }
 
+    private suspend fun stubLocalCopy(node: TypedFileNode, path: String, isValid: Boolean) {
+        val file = File(path)
+        whenever(getNodePreviewFileUseCase(node)) doReturn file
+        whenever(isValidNodeFileUseCase(node, file)) doReturn isValid
+    }
+
     private suspend fun stubDestinationFolder() {
         whenever(getFilePreviewDownloadPathUseCase()) doReturn "$DESTINATION_FOLDER/"
     }
@@ -378,6 +539,7 @@ class FileProviderViewModelTest {
         private const val OTHER_SELECTED_HANDLE = 16L
         private const val DESTINATION_FOLDER = "/storage/cache"
         private const val LOCAL_FILE_PATH = "/data/cache/local.pdf"
+        private const val LOCAL_COPY_FILE_PATH = "/data/files/MEGA Offline/offline.pdf"
         private const val DOWNLOADED_FILE_PATH = "$DESTINATION_FOLDER/file.pdf"
         private const val OTHER_DOWNLOADED_FILE_PATH = "$DESTINATION_FOLDER/other.pdf"
     }
