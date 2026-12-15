@@ -10,6 +10,7 @@ import kotlinx.coroutines.test.runTest
 import mega.privacy.android.domain.entity.chat.PendingMessageState
 import mega.privacy.android.domain.entity.chat.messages.pending.UpdatePendingMessageStateRequest
 import mega.privacy.android.domain.entity.chat.messages.pending.UpdatePendingMessageTransferTagRequest
+import mega.privacy.android.domain.entity.node.FileNode
 import mega.privacy.android.domain.entity.node.NodeId
 import mega.privacy.android.domain.entity.transfer.Transfer
 import mega.privacy.android.domain.entity.transfer.TransferAppData
@@ -19,6 +20,7 @@ import mega.privacy.android.domain.entity.uri.UriPath
 import mega.privacy.android.domain.usecase.chat.message.AttachNodeWithPendingMessageUseCase
 import mega.privacy.android.domain.usecase.chat.message.UpdatePendingMessageUseCase
 import mega.privacy.android.domain.usecase.file.IsPdfFileUseCase
+import mega.privacy.android.domain.usecase.node.GetChildNodeUseCase
 import mega.privacy.android.domain.usecase.transfers.uploads.SetNodeAttributesAfterUploadUseCase
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.BeforeAll
@@ -51,6 +53,7 @@ class HandleChatTransferEventsUseCaseTest {
     private val updatePendingMessageUseCase = mock<UpdatePendingMessageUseCase>()
     private val setNodeAttributesAfterUploadUseCase = mock<SetNodeAttributesAfterUploadUseCase>()
     private val isPdfFileUseCase = mock<IsPdfFileUseCase>()
+    private val getChildNodeUseCase = mock<GetChildNodeUseCase>()
     private val applicationScheduler = TestCoroutineScheduler()
     private val applicationScope = CoroutineScope(UnconfinedTestDispatcher(applicationScheduler))
 
@@ -61,6 +64,7 @@ class HandleChatTransferEventsUseCaseTest {
             updatePendingMessageUseCase = updatePendingMessageUseCase,
             setNodeAttributesAfterUploadUseCase = setNodeAttributesAfterUploadUseCase,
             isPdfFileUseCase = isPdfFileUseCase,
+            getChildNodeUseCase = getChildNodeUseCase,
             applicationScope = applicationScope,
         )
     }
@@ -72,6 +76,7 @@ class HandleChatTransferEventsUseCaseTest {
             updatePendingMessageUseCase,
             setNodeAttributesAfterUploadUseCase,
             isPdfFileUseCase,
+            getChildNodeUseCase,
         )
         whenever(isPdfFileUseCase(any())) doReturn false
     }
@@ -173,6 +178,46 @@ class HandleChatTransferEventsUseCaseTest {
 
             verify(attachNodeWithPendingMessageUseCase).invoke(PENDING_MESSAGE_ID, NodeId(NODE_HANDLE))
         }
+
+    @Test
+    fun `test that invoke attaches the node with the transfer name in the parent folder when the finished transfer has no node handle`() =
+        runTest {
+            val transfer = createFinishedChatTransferWithoutNodeHandle()
+            val existingNode = mock<FileNode> {
+                on { id } doReturn NodeId(NODE_HANDLE)
+            }
+            whenever(getChildNodeUseCase(NodeId(PARENT_HANDLE), FILE_NAME)) doReturn existingNode
+
+            underTest(TransferEvent.TransferFinishEvent(transfer, null))
+
+            verify(attachNodeWithPendingMessageUseCase).invoke(PENDING_MESSAGE_ID, NodeId(NODE_HANDLE))
+        }
+
+    @Test
+    fun `test that invoke updates the pending message to error uploading when the finished transfer has no node handle and the node is not found`() =
+        runTest {
+            val transfer = createFinishedChatTransferWithoutNodeHandle()
+            whenever(getChildNodeUseCase(NodeId(PARENT_HANDLE), FILE_NAME)) doReturn null
+
+            underTest(TransferEvent.TransferFinishEvent(transfer, null))
+
+            verify(updatePendingMessageUseCase).invoke(
+                UpdatePendingMessageStateRequest(
+                    PENDING_MESSAGE_ID,
+                    PendingMessageState.ERROR_UPLOADING
+                )
+            )
+            verifyNoInteractions(attachNodeWithPendingMessageUseCase)
+        }
+
+    private fun createFinishedChatTransferWithoutNodeHandle() = mock<Transfer> {
+        on { transferType } doReturn TransferType.CHAT_UPLOAD
+        on { nodeHandle } doReturn -1L
+        on { parentHandle } doReturn PARENT_HANDLE
+        on { fileName } doReturn FILE_NAME
+        on { localPath } doReturn LOCAL_PATH
+        on { appData } doReturn listOf(TransferAppData.ChatUpload(PENDING_MESSAGE_ID))
+    }
 
     private fun createFinishedChatTransfer() = mock<Transfer> {
         on { transferType } doReturn TransferType.CHAT_UPLOAD
@@ -503,5 +548,7 @@ class HandleChatTransferEventsUseCaseTest {
         const val PENDING_MESSAGE_ID = 1230L
         const val NODE_HANDLE = 4560L
         const val LOCAL_PATH = "content://file.pdf"
+        const val PARENT_HANDLE = 7890L
+        const val FILE_NAME = "image.jpg"
     }
 }
