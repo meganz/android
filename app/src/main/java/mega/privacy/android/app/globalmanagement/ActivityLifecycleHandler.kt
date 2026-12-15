@@ -5,6 +5,9 @@ import android.app.Application
 import android.os.Bundle
 import dagger.Lazy
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -32,6 +35,21 @@ class ActivityLifecycleHandler @Inject constructor(
 ) : Application.ActivityLifecycleCallbacks {
     // The current App Activity
     private var currentActivity: Activity? = null
+
+    private val _isActivityResumed = MutableStateFlow(false)
+
+    /**
+     * True while an activity of the app is resumed. While it is true, [getCurrentActivity] is
+     * not null.
+     */
+    val isActivityResumed: StateFlow<Boolean> = _isActivityResumed.asStateFlow()
+
+    private val _isAppInForeground = MutableStateFlow(false)
+
+    /**
+     * True while at least one activity of the app is started.
+     */
+    val isAppInForeground: StateFlow<Boolean> = _isAppInForeground.asStateFlow()
 
     // Attributes to detect if app changes between background and foreground
     // Keep the count of number of Activities in the started state
@@ -68,6 +86,7 @@ class ActivityLifecycleHandler @Inject constructor(
             updateSyncWorker(shouldStart = false)
         }
 
+        _isAppInForeground.value = true
         if (++activityReferences == 1 && !isActivityChangingConfigurations) {
             Timber.i("App enters foreground")
             if (monitorStorageStateEventUseCase.getState() == StorageState.PayWall) {
@@ -84,6 +103,7 @@ class ActivityLifecycleHandler @Inject constructor(
     override fun onActivityResumed(activity: Activity) {
         Timber.d("onActivityResumed: %s", activity.javaClass.simpleName)
         currentActivity = activity
+        _isActivityResumed.value = true
     }
 
     /**
@@ -94,6 +114,7 @@ class ActivityLifecycleHandler @Inject constructor(
     override fun onActivityPaused(activity: Activity) {
         Timber.d("onActivityPaused: %s", activity.javaClass.simpleName)
         currentActivity = null
+        _isActivityResumed.value = false
     }
 
     /**
@@ -109,6 +130,7 @@ class ActivityLifecycleHandler @Inject constructor(
         }
 
         if (activityReferences == 0) {
+            _isAppInForeground.value = false
             Timber.i("Starting SyncWorker")
             updateSyncWorker(shouldStart = true)
         }

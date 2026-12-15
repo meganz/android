@@ -8,6 +8,9 @@ import dagger.multibindings.IntoSet
 import mega.privacy.android.app.appstate.global.initialisation.appstart.FileServiceReclaimOptionsInitialiser
 import mega.privacy.android.app.appstate.global.initialisation.appstart.DownloadOverQuotaInitialiser
 import mega.privacy.android.app.appstate.global.initialisation.appstart.MigrateVideoPlaybackInfoInitialiser
+import mega.privacy.android.app.appstate.global.initialisation.appstart.OverDiskQuotaPaywallInitialiser
+import mega.privacy.android.app.appstate.global.initialisation.appstart.OverDiskQuotaPaywallLauncher
+import mega.privacy.android.app.appstate.global.initialisation.appstart.OverDiskQuotaPaywallLauncherImpl
 import mega.privacy.android.app.appstate.global.initialisation.appstart.StreamOverQuotaInitialiser
 import mega.privacy.android.app.appstate.global.initialisation.appstart.TransferQuotaStateInitialiser
 import mega.privacy.android.app.appstate.global.initialisation.postlogin.BusinessAccountExpiredInitialiser
@@ -213,6 +216,15 @@ class InitialisersModule {
     @IntoSet
     fun provideDownloadOverQuotaInitialiser(initialiser: DownloadOverQuotaInitialiser): AppStartInitialiser =
         initialiser
+
+    @Provides
+    @IntoSet
+    fun provideOverDiskQuotaPaywallInitialiser(initialiser: OverDiskQuotaPaywallInitialiser): AppStartInitialiser =
+        initialiser
+
+    @Provides
+    fun provideOverDiskQuotaPaywallLauncher(launcher: OverDiskQuotaPaywallLauncherImpl): OverDiskQuotaPaywallLauncher =
+        launcher
 
     @Provides
     @IntoSet

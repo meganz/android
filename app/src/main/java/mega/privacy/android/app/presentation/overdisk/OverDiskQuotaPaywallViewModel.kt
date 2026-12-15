@@ -10,14 +10,12 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.firstOrNull
 import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.mapNotNull
 import kotlinx.coroutines.flow.merge
 import kotlinx.coroutines.flow.onEach
-import kotlinx.coroutines.flow.runningFold
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
@@ -35,7 +33,7 @@ import mega.privacy.android.domain.usecase.account.GetSpecificAccountDetailUseCa
 import mega.privacy.android.domain.usecase.account.GetUserDataUseCase
 import mega.privacy.android.domain.usecase.account.MonitorAccountDetailUseCase
 import mega.privacy.android.domain.usecase.account.MonitorMyAccountUpdateUseCase
-import mega.privacy.android.domain.usecase.account.MonitorStorageStateUseCase
+import mega.privacy.android.domain.usecase.account.MonitorStorageStateEventUseCase
 import mega.privacy.android.domain.usecase.account.MonitorUpdateUserDataUseCase
 import mega.privacy.android.domain.usecase.contact.GetCurrentUserEmail
 import timber.log.Timber
@@ -58,7 +56,7 @@ class OverDiskQuotaPaywallViewModel @Inject constructor(
     private val getNumberOfNodesUseCase: GetNumberOfNodesUseCase,
     private val getOverDiskQuotaDeadlineUseCase: GetOverDiskQuotaDeadlineUseCase,
     private val getOverDiskQuotaWarningTimestampsUseCase: GetOverDiskQuotaWarningTimestampsUseCase,
-    private val monitorStorageStateUseCase: MonitorStorageStateUseCase,
+    private val monitorStorageStateEventUseCase: MonitorStorageStateEventUseCase,
     monitorUpdateUserDataUseCase: MonitorUpdateUserDataUseCase,
     monitorMyAccountUpdateUseCase: MonitorMyAccountUpdateUseCase,
     monitorAccountDetailUseCase: MonitorAccountDetailUseCase,
@@ -103,21 +101,22 @@ class OverDiskQuotaPaywallViewModel @Inject constructor(
 
     /**
      * An upgrade made on another client is reported only as a storage state change, so the paywall
-     * must close itself when the storage state changes from [StorageState.PayWall] to another
-     * state.
+     * must close itself when the account leaves [StorageState.PayWall]. The paywall closes on the
+     * first [StorageState.Green], [StorageState.Orange] or [StorageState.Red] state from
+     * [MonitorStorageStateEventUseCase]. The paywall opens only when the same use case emits
+     * [StorageState.PayWall], so the paywall never reads a state that is older than the
+     * [StorageState.PayWall] state that opened it. The storage state user attribute is not used,
+     * because it reports [StorageState.Red] for an account in [StorageState.PayWall].
      */
     private fun monitorPaywallLifted() {
         viewModelScope.launch {
             runCatching {
-                monitorStorageStateUseCase()
-                    .filter { it != StorageState.Unknown && it != StorageState.Change }
-                    .runningFold(emptyList<StorageState>()) { recent, current ->
-                        (recent + current).takeLast(2)
-                    }
+                monitorStorageStateEventUseCase()
+                    .map { it.storageState }
                     .firstOrNull {
-                        it.size == 2 &&
-                                it[0] == StorageState.PayWall &&
-                                it[1] != StorageState.PayWall
+                        it == StorageState.Green ||
+                                it == StorageState.Orange ||
+                                it == StorageState.Red
                     }
             }.onSuccess { lifted ->
                 if (lifted != null) {

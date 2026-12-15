@@ -92,4 +92,25 @@ class MonitorStorageStateEventUseCaseTest {
             }
             assertThat(underTest().value.storageState).isEqualTo(StorageState.Orange)
         }
+
+    @Test
+    fun `test that a Change event does not replace the cached storage state`() = runTest {
+        whenever(notificationsRepository.monitorEvent()).thenReturn(
+            flowOf(
+                exampleStorageStateEvent.copy(storageState = StorageState.PayWall),
+                exampleStorageStateEvent.copy(storageState = StorageState.Change),
+            )
+        )
+        underTest = MonitorStorageStateEventUseCase(
+            notificationsRepository = notificationsRepository,
+            scope = this
+        )
+
+        underTest().test {
+            assertThat(awaitItem().storageState).isEqualTo(StorageState.Unknown)
+            assertThat(awaitItem().storageState).isEqualTo(StorageState.PayWall)
+            expectNoEvents()
+        }
+        assertThat(underTest().value.storageState).isEqualTo(StorageState.PayWall)
+    }
 }

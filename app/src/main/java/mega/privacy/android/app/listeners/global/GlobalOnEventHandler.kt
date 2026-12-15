@@ -6,7 +6,6 @@ import android.content.pm.PackageManager
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
-import mega.privacy.android.app.utils.AlertsAndWarnings
 import mega.privacy.android.data.mapper.StorageStateMapper
 import mega.privacy.android.data.wrapper.CookieEnabledCheckWrapper
 import mega.privacy.android.domain.entity.MyAccountUpdate
@@ -48,7 +47,10 @@ class GlobalOnEventHandler @Inject constructor(
                 Timber.d("EVENT_STORAGE: $state")
                 when (state) {
                     StorageState.Change -> refreshAccountDetail()
-                    StorageState.PayWall -> AlertsAndWarnings.showOverDiskQuotaPaywallWarning(appContext)
+                    // `OverDiskQuotaPaywallInitialiser` opens the paywall from
+                    // `MonitorStorageStateEventUseCase`, because the paywall screen uses the
+                    // same use case to close itself.
+                    StorageState.PayWall -> Unit
 
                     else -> sendMyAccountUpdateBroadcast(
                         MyAccountUpdate.Action.STORAGE_STATE_CHANGED,

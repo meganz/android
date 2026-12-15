@@ -116,4 +116,22 @@ internal class ActivityLifecycleHandlerTest {
 
         assertThat(underTest.getCurrentActivity()).isNull()
     }
+
+    @Test
+    fun `test that isActivityResumed is true on resume and false on pause`() {
+        underTest.onActivityResumed(activity)
+        assertThat(underTest.isActivityResumed.value).isTrue()
+
+        underTest.onActivityPaused(activity)
+        assertThat(underTest.isActivityResumed.value).isFalse()
+    }
+
+    @Test
+    fun `test that isAppInForeground is true while an activity is started`() {
+        underTest.onActivityStarted(activity)
+        assertThat(underTest.isAppInForeground.value).isTrue()
+
+        underTest.onActivityStopped(activity)
+        assertThat(underTest.isAppInForeground.value).isFalse()
+    }
 }
