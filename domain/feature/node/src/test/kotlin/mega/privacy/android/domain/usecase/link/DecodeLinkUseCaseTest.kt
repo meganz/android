@@ -76,5 +76,21 @@ class DecodeLinkUseCaseTest {
         assertThat(expected).isEqualTo(result)
     }
 
+    @ParameterizedTest
+    @MethodSource("domainProvider")
+    fun `test that invoke returns an https link without the trailing slash when an old format link has the mega scheme`(
+        domain: String,
+    ) {
+        whenever(getDomainNameUseCase()) doReturn domain
+
+        assertThat(undertest("mega://#!abcd1234!key/")).isEqualTo("https://$domain/#!abcd1234!key")
+        assertThat(undertest("mega://#F!abcd1234!key/")).isEqualTo("https://$domain/#F!abcd1234!key")
+    }
+
+    @Test
+    fun `test that invoke adds the https scheme when an old format link has no scheme`() {
+        assertThat(undertest("mega.nz/#F!abcd1234!key")).isEqualTo("https://mega.nz/#F!abcd1234!key")
+    }
+
     private fun domainProvider() = listOf("mega.nz", "mega.app")
 }
