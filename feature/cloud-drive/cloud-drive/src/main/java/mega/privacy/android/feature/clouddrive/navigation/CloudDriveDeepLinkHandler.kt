@@ -11,6 +11,7 @@ import mega.privacy.android.domain.entity.node.NodeId
 import mega.privacy.android.domain.entity.node.NodeSourceType
 import mega.privacy.android.domain.entity.node.TypedFileNode
 import mega.privacy.android.domain.usecase.GetNodeByIdUseCase
+import mega.privacy.android.domain.usecase.GetRootNodeIdUseCase
 import mega.privacy.android.domain.usecase.RootNodeExistsUseCase
 import mega.privacy.android.domain.usecase.node.GetFileNodeContentForFileNodeUseCase
 import mega.privacy.android.domain.usecase.node.GetNodeIdFromBase64UseCase
@@ -37,6 +38,7 @@ class CloudDriveDeepLinkHandler @Inject constructor(
     snackbarEventQueue: SnackbarEventQueue,
     private val rootNodeExistsUseCase: RootNodeExistsUseCase,
     private val getNodeLocationUseCase: GetNodeLocationUseCase,
+    private val getRootNodeIdUseCase: GetRootNodeIdUseCase,
 ) : DeepLinkHandler(snackbarEventQueue) {
 
     override suspend fun getNavKeys(
@@ -86,8 +88,10 @@ class CloudDriveDeepLinkHandler @Inject constructor(
                     val childDestinations = runCatching {
                         buildList {
                             if (node != null) {
-                                // Add the node itself as destination if it's a folder
-                                if (node is FolderNode) add(CloudDriveNavKey(nodeHandle = node.id.longValue))
+                                // DriveSyncNavKey already shows the cloud drive root
+                                if (node is FolderNode && node.id != getRootNodeIdUseCase()) {
+                                    add(CloudDriveNavKey(nodeHandle = node.id.longValue))
+                                }
                                 addAll(
                                     ancestorIds
                                         .mapIndexed { index, parentId ->

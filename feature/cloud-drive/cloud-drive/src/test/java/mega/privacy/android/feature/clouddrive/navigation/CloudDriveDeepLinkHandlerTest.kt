@@ -15,6 +15,7 @@ import mega.privacy.android.domain.entity.node.NodeSourceType
 import mega.privacy.android.domain.entity.node.TypedFileNode
 import mega.privacy.android.domain.entity.node.TypedFolderNode
 import mega.privacy.android.domain.usecase.GetNodeByIdUseCase
+import mega.privacy.android.domain.usecase.GetRootNodeIdUseCase
 import mega.privacy.android.domain.usecase.RootNodeExistsUseCase
 import mega.privacy.android.domain.usecase.node.GetFileNodeContentForFileNodeUseCase
 import mega.privacy.android.domain.usecase.node.GetNodeIdFromBase64UseCase
@@ -56,6 +57,7 @@ class CloudDriveDeepLinkHandlerTest {
     private val fileNodeContentToNavKeyMapper = mock<FileNodeContentToNavKeyMapper>()
     private val getNodeLocationUseCase = mock<GetNodeLocationUseCase>()
     private val rootNodeExistsUseCase = mock<RootNodeExistsUseCase>()
+    private val getRootNodeIdUseCase = mock<GetRootNodeIdUseCase>()
 
 
     @BeforeAll
@@ -68,6 +70,7 @@ class CloudDriveDeepLinkHandlerTest {
             snackbarEventQueue = snackbarEventQueue,
             rootNodeExistsUseCase = rootNodeExistsUseCase,
             getNodeLocationUseCase = getNodeLocationUseCase,
+            getRootNodeIdUseCase = getRootNodeIdUseCase,
         )
     }
 
@@ -81,8 +84,10 @@ class CloudDriveDeepLinkHandlerTest {
             snackbarEventQueue,
             rootNodeExistsUseCase,
             getNodeLocationUseCase,
+            getRootNodeIdUseCase,
         )
         wheneverBlocking { rootNodeExistsUseCase() } doReturn true
+        wheneverBlocking { getRootNodeIdUseCase() } doReturn rootId
     }
 
     @ParameterizedTest
@@ -204,6 +209,33 @@ class CloudDriveDeepLinkHandlerTest {
             verify(snackbarEventQueue).queueMessage(sharedR.string.general_alert_not_logged_in)
         }
     }
+
+    @Test
+    fun `test that getNavKeys returns only the Drive tab when the link has the handle of the cloud drive root`() =
+        runTest {
+            val base64Handle = "rootBase64"
+            val uri = mock<Uri> {
+                on { this.toString() } doReturn "mega://#$base64Handle/"
+                on { this.fragment } doReturn "$base64Handle/"
+            }
+            val rootNode = createMockFolderNode(id = rootId.longValue)
+            whenever(getNodeIdFromBase64UseCase(base64Handle)) doReturn rootId
+            whenever(getNodeByIdUseCase(rootId)) doReturn rootNode
+            whenever(getNodeLocationUseCase(rootNode)) doReturn NodeLocation(
+                node = rootNode,
+                ancestorIds = emptyList(),
+                nodeSourceType = NodeSourceType.CLOUD_DRIVE,
+            )
+
+            val actual = underTest.getNavKeysInternal(uri, RegexPatternType.HANDLE_LINK, true)
+
+            assertThat(actual).containsExactly(
+                createExpectedHomeScreensNavKey(
+                    actual = actual?.firstOrNull() as? HomeScreensNavKey,
+                    root = DriveSyncNavKey(),
+                )
+            )
+        }
 
     @ParameterizedTest
     @ValueSource(booleans = [true, false])
