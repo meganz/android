@@ -20,9 +20,9 @@ interface NotificationsRepository {
     /**
      * Monitor not seen user alerts count
      *
-     * @return a flow of not seen global user alerts
+     * @return a flow of the number of not seen user alerts, emitted on each user alerts update
      */
-    fun monitorNotSeenUserAlerts(): Flow<List<UserAlert>>
+    fun monitorNotSeenUserAlertsCount(): Flow<Int>
 
     /**
      * Enable request status monitor to receive REQSTAT_PROGRESS events
@@ -56,9 +56,9 @@ interface NotificationsRepository {
     /**
      * Get not seen user alerts count
      *
-     * @return list of current not seen user alerts
+     * @return the number of current not seen user alerts
      */
-    suspend fun getNotSeenUserAlerts(): List<UserAlert>
+    suspend fun getNotSeenUserAlertsCount(): Int
 
     /**
      * Acknowledge user alerts have been seen

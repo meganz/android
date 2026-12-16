@@ -6,6 +6,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.filterIsInstance
 import kotlinx.coroutines.flow.firstOrNull
 import kotlinx.coroutines.flow.flowOn
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.mapNotNull
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withContext
@@ -85,20 +86,20 @@ internal class DefaultNotificationsRepository @Inject constructor(
             }
         }.flowOn(dispatcher)
 
-    override fun monitorNotSeenUserAlerts() =
+    override fun monitorNotSeenUserAlertsCount() =
         megaApiGateway.globalUpdates
             .filterIsInstance<GlobalUpdate.OnUserAlertsUpdate>()
-            .mapNotNull { (newUserAlerts) ->
-                withContext(dispatcher) {
-                    getNotSeenUserAlerts()
-                }
-            }.flowOn(dispatcher)
+            .map { getNotSeenUserAlertsCount() }
+            .flowOn(dispatcher)
 
     private suspend fun Iterable<MegaUserAlert>.mapAndFilterMeetingIfNeeded(): List<UserAlert> {
+        // Many alerts can have the same user. The emails are kept for this list only, so that a
+        // failed request is not repeated for each alert but is tried again for the next list.
+        val emails = mutableMapOf<Long, String?>()
         val userAlerts = this.map { userAlert ->
             userAlertsMapper(
                 megaUserAlert = userAlert,
-                contactProvider = ::provideContact,
+                contactProvider = { userId, email -> provideContact(userId, email, emails) },
                 scheduledMeetingProvider = ::provideScheduledMeeting,
                 scheduledMeetingOccurrProvider = ::provideSchedMeetingOccurrences,
                 nodeProvider = megaApiGateway::getMegaNodeByHandle,
@@ -140,15 +141,21 @@ internal class DefaultNotificationsRepository @Inject constructor(
             megaApiGateway.getUserAlerts().mapAndFilterMeetingIfNeeded()
         }
 
-    override suspend fun getNotSeenUserAlerts(): List<UserAlert> =
+    // The alerts are counted without the mapper, because the mapper can send requests for each alert.
+    override suspend fun getNotSeenUserAlertsCount(): Int =
         withContext(dispatcher) {
-            megaApiGateway.getUserAlerts()
-                .filter { !it.seen }
-                .mapAndFilterMeetingIfNeeded()
+            val areMeetingsIncluded = areMeetingInvitationsEnabled()
+            megaApiGateway.getUserAlerts().count { alert ->
+                !alert.seen && (areMeetingsIncluded || alert.type !in scheduledMeetingAlertTypes)
+            }
         }
 
-    private suspend fun provideEmail(userId: Long): String? =
-        getEmailLocally(userId) ?: fetchAndCacheEmail(userId)
+    private suspend fun provideEmail(userId: Long, emails: MutableMap<Long, String?>): String? {
+        if (userId !in emails) {
+            emails[userId] = getEmailLocally(userId) ?: fetchAndCacheEmail(userId)
+        }
+        return emails[userId]
+    }
 
     private suspend fun fetchAndCacheEmail(userId: Long): String? =
         suspendCoroutine { continuation ->
@@ -171,8 +178,12 @@ internal class DefaultNotificationsRepository @Inject constructor(
     private suspend fun getEmailLocally(userId: Long) =
         localStorageGateway.getNonContactByHandle(userId)?.email
 
-    private suspend fun provideContact(userId: Long, email: String?): Contact {
-        val emailAddress = email ?: provideEmail(userId)
+    private suspend fun provideContact(
+        userId: Long,
+        email: String?,
+        emails: MutableMap<Long, String?>,
+    ): Contact {
+        val emailAddress = email ?: provideEmail(userId, emails)
         val nickname = localStorageGateway.getContactByEmail(emailAddress)?.nickname
         val visible = isContactVisible(emailAddress)
         val hasPendingRequest = emailAddressFoundInPendingRequests(emailAddress)
@@ -409,4 +420,12 @@ internal class DefaultNotificationsRepository @Inject constructor(
                 notificationsGateway.getLastReadNotificationId(listener)
             }
         }
+
+    private companion object {
+        val scheduledMeetingAlertTypes = setOf(
+            MegaUserAlert.TYPE_SCHEDULEDMEETING_NEW,
+            MegaUserAlert.TYPE_SCHEDULEDMEETING_UPDATED,
+            MegaUserAlert.TYPE_SCHEDULEDMEETING_DELETED,
+        )
+    }
 }

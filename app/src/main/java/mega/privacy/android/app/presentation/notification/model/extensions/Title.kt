@@ -179,6 +179,8 @@ internal fun UserAlert.title(): (Context) -> String = when (this) {
 
     is NewSharedNodesAlert -> { context ->
         when {
+            contact.nickname == null && contact.email == null -> countsText()(context)
+
             folderCount > 0 && fileCount > 0 -> {
                 val files =
                     context.resources.getQuantityString(

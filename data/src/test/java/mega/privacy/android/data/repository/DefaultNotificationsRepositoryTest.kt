@@ -23,6 +23,7 @@ import mega.privacy.android.data.model.chat.NonContactInfo
 import mega.privacy.android.domain.entity.CallsMeetingInvitations
 import mega.privacy.android.domain.entity.Contact
 import mega.privacy.android.domain.entity.ContactAlert
+import mega.privacy.android.domain.entity.NewSharedNodesAlert
 import mega.privacy.android.domain.entity.NodesCurrentEvent
 import mega.privacy.android.domain.entity.TakeDownAlert
 import mega.privacy.android.domain.entity.TakeDownReinstatedAlert
@@ -50,6 +51,8 @@ import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Nested
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.TestInstance
+import org.junit.jupiter.params.ParameterizedTest
+import org.junit.jupiter.params.provider.ValueSource
 import org.mockito.kotlin.any
 import org.mockito.kotlin.doReturn
 import org.mockito.kotlin.eq
@@ -1138,83 +1141,121 @@ class DefaultNotificationsRepositoryTest {
     }
 
     @Test
-    fun `test that getNotSeenUserAlerts only returns not seen alerts`() = runTest {
-        val notSeenId = 1423L
-        val seenId = notSeenId + 1L
-        val notSeenAlert = mock<MegaUserAlert> {
-            on { id }.thenReturn(notSeenId)
-            on { seen }.thenReturn(false)
-            on { type }.thenReturn(MegaUserAlert.TYPE_PAYMENT_SUCCEEDED)
+    fun `test that getUserAlerts requests the email once when alerts of the same user have no email`() =
+        runTest {
+            val alerts = List(3) { sharedNodesAlert() }
+            whenever(megaApiGateway.getUserAlerts()).thenReturn(alerts)
+            whenever(megaLocalStorageGateway.getNonContactByHandle(any())).thenReturn(null)
+            stubGetUserEmailFailure()
+
+            val result = underTest.getUserAlerts()
+
+            assertThat(result.map { (it as NewSharedNodesAlert).contact.email })
+                .containsExactly(null, null, null)
+            verify(megaApiGateway).getUserEmail(eq(userHandle), any())
         }
-        val seenAlert = mock<MegaUserAlert> {
-            on { id }.thenReturn(seenId)
-            on { seen }.thenReturn(true)
-            on { type }.thenReturn(MegaUserAlert.TYPE_NEWSHARE)
+
+    @Test
+    fun `test that getUserAlerts requests the email again when the previous call failed`() =
+        runTest {
+            val alerts = listOf(sharedNodesAlert())
+            whenever(megaApiGateway.getUserAlerts()).thenReturn(alerts)
+            whenever(megaLocalStorageGateway.getNonContactByHandle(any())).thenReturn(null)
+            stubGetUserEmailFailure()
+
+            underTest.getUserAlerts()
+            underTest.getUserAlerts()
+
+            verify(megaApiGateway, times(2)).getUserEmail(eq(userHandle), any())
         }
 
-        whenever(megaApiGateway.getUserAlerts()).thenReturn(listOf(notSeenAlert, seenAlert))
+    @Test
+    fun `test that getNotSeenUserAlertsCount counts only the not seen alerts`() = runTest {
+        val alerts = listOf(
+            userAlert(seen = false),
+            userAlert(seen = true),
+            userAlert(seen = false),
+        )
+        whenever(megaApiGateway.getUserAlerts()).thenReturn(alerts)
 
-        val result = underTest.getNotSeenUserAlerts()
-
-        assertThat(result).hasSize(1)
-        assertThat(result.first().id).isEqualTo(notSeenId)
-        verify(megaApiGateway, never()).getMegaNodeByHandle(seenId)
+        assertThat(underTest.getNotSeenUserAlertsCount()).isEqualTo(2)
     }
 
     @Test
-    fun `test that monitorNotSeenUserAlerts emits current not-seen count from API on each update`() =
+    fun `test that getNotSeenUserAlertsCount does not request the email when the user is unknown`() =
         runTest {
-            val alert1 = mock<MegaUserAlert> {
-                on { id }.thenReturn(1L)
-                on { seen }.thenReturn(false)
-                on { type }.thenReturn(MegaUserAlert.TYPE_PAYMENT_SUCCEEDED)
-            }
-            val alert2 = mock<MegaUserAlert> {
-                on { id }.thenReturn(2L)
-                on { seen }.thenReturn(false)
-                on { type }.thenReturn(MegaUserAlert.TYPE_PAYMENT_SUCCEEDED)
-            }
-            val seenAlert = mock<MegaUserAlert> {
-                on { id }.thenReturn(3L)
-                on { seen }.thenReturn(true)
-                on { type }.thenReturn(MegaUserAlert.TYPE_NEWSHARE)
-            }
+            val alerts = List(3) { sharedNodesAlert() }
+            whenever(megaApiGateway.getUserAlerts()).thenReturn(alerts)
 
-            whenever(megaApiGateway.getUserAlerts())
-                .thenReturn(
-                    listOf(alert1),
-                    listOf(alert1, alert2),
-                    listOf(alert1, alert2, seenAlert),
-                    listOf()
-                )
-
-            val updatesFlow = MutableStateFlow(GlobalUpdate.OnUserAlertsUpdate(arrayListOf()))
-            whenever(megaApiGateway.globalUpdates).thenReturn(updatesFlow)
-
-            underTest.monitorNotSeenUserAlerts().test {
-                val first = awaitItem()
-                assertThat(first).hasSize(1)
-                updatesFlow.emit(GlobalUpdate.OnUserAlertsUpdate(arrayListOf(alert2)))
-                assertThat(awaitItem()).hasSize(2)
-                updatesFlow.emit(GlobalUpdate.OnUserAlertsUpdate(arrayListOf(seenAlert)))
-                assertThat(awaitItem()).hasSize(2)
-                updatesFlow.emit(GlobalUpdate.OnUserAlertsUpdate(arrayListOf()))
-                assertThat(awaitItem()).isEmpty()
-                cancelAndConsumeRemainingEvents()
-            }
+            assertThat(underTest.getNotSeenUserAlertsCount()).isEqualTo(3)
+            verify(megaApiGateway, never()).getUserEmail(any(), any())
         }
+
+    @ParameterizedTest
+    @ValueSource(
+        ints = [
+            MegaUserAlert.TYPE_SCHEDULEDMEETING_NEW,
+            MegaUserAlert.TYPE_SCHEDULEDMEETING_UPDATED,
+            MegaUserAlert.TYPE_SCHEDULEDMEETING_DELETED,
+        ]
+    )
+    fun `test that getNotSeenUserAlertsCount counts meeting alerts only when meeting invitations are enabled`(
+        meetingAlertType: Int,
+    ) = runTest {
+        val alerts = listOf(
+            userAlert(seen = false),
+            userAlert(seen = false, type = meetingAlertType),
+        )
+        whenever(megaApiGateway.getUserAlerts()).thenReturn(alerts)
+
+        assertThat(underTest.getNotSeenUserAlertsCount()).isEqualTo(2)
+
+        whenever(callsPreferencesGateway.getCallsMeetingInvitationsPreference())
+            .thenReturn(flowOf(CallsMeetingInvitations.Disabled))
+
+        assertThat(underTest.getNotSeenUserAlertsCount()).isEqualTo(1)
+    }
 
     @Test
-    fun `test that monitorNotSeenUserAlerts emits empty list when getNotSeenUserAlerts returns empty`() =
+    fun `test that monitorNotSeenUserAlertsCount emits the current count on each update`() =
         runTest {
-            whenever(megaApiGateway.getUserAlerts()).thenReturn(emptyList())
-            whenever(megaApiGateway.globalUpdates).thenReturn(
-                flowOf(GlobalUpdate.OnUserAlertsUpdate(arrayListOf(mock())))
-            )
+            val notSeen = userAlert(seen = false)
+            val seen = userAlert(seen = true)
+            whenever(megaApiGateway.getUserAlerts())
+                .thenReturn(listOf(notSeen), listOf(notSeen, notSeen, seen), emptyList())
+            val update = GlobalUpdate.OnUserAlertsUpdate(arrayListOf())
+            whenever(megaApiGateway.globalUpdates).thenReturn(flowOf(update, update, update))
 
-            underTest.monitorNotSeenUserAlerts().test {
-                assertThat(awaitItem()).isEmpty()
-                cancelAndConsumeRemainingEvents()
+            underTest.monitorNotSeenUserAlertsCount().test {
+                assertThat(awaitItem()).isEqualTo(1)
+                assertThat(awaitItem()).isEqualTo(2)
+                assertThat(awaitItem()).isEqualTo(0)
+                awaitComplete()
             }
         }
+
+    private fun userAlert(
+        seen: Boolean,
+        type: Int = MegaUserAlert.TYPE_PAYMENT_SUCCEEDED,
+    ) = mock<MegaUserAlert> {
+        on { this.seen }.thenReturn(seen)
+        on { this.type }.thenReturn(type)
+    }
+
+    private fun sharedNodesAlert() = mock<MegaUserAlert> {
+        on { type }.thenReturn(MegaUserAlert.TYPE_NEWSHAREDNODES)
+        on { userHandle }.thenReturn(userHandle)
+        on { email }.thenReturn(null)
+    }
+
+    private suspend fun stubGetUserEmailFailure() {
+        val error = mock<MegaError> { on { errorCode }.thenReturn(MegaError.API_ENOENT) }
+        whenever(megaApiGateway.getUserEmail(any(), any())).thenAnswer {
+            (it.arguments[1] as MegaRequestListenerInterface).onRequestFinish(
+                mock<MegaApiJava>(),
+                mock<MegaRequest>(),
+                error,
+            )
+        }
+    }
 }

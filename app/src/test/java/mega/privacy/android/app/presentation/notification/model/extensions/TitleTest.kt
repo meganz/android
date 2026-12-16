@@ -3,8 +3,11 @@ package mega.privacy.android.app.presentation.notification.model.extensions
 import android.content.Context
 import android.content.res.Resources
 import com.google.common.truth.Truth.assertThat
+import mega.privacy.android.app.R
+import mega.privacy.android.domain.entity.Contact
 import mega.privacy.android.domain.entity.FileRequestUploadAlert
 import mega.privacy.android.domain.entity.LinkActivityAlert
+import mega.privacy.android.domain.entity.NewSharedNodesAlert
 import mega.privacy.android.domain.entity.PaymentFailedAlert
 import mega.privacy.android.domain.entity.PaymentReminderAlert
 import mega.privacy.android.domain.entity.PaymentSucceededAlert
@@ -59,6 +62,31 @@ class TitleTest {
         val actual = fileRequestUploadAlert(name = null).title()(context)
 
         assertThat(actual).isEqualTo(FILES)
+    }
+
+    @Test
+    fun `test that new shared nodes alert title is the added files without a name when the user is unknown`() {
+        stubFileRequestCounts()
+
+        val actual = newSharedNodesAlert(email = null).title()(context)
+
+        assertThat(actual).isEqualTo(FILES)
+    }
+
+    @Test
+    fun `test that new shared nodes alert title contains the email when the user is known`() {
+        whenever(
+            resources.getQuantityString(
+                R.plurals.subtitle_notification_added_files,
+                FILE_COUNT,
+                EMAIL,
+                FILE_COUNT,
+            )
+        ) doReturn EXPECTED
+
+        val actual = newSharedNodesAlert(email = EMAIL).title()(context)
+
+        assertThat(actual).isEqualTo(EXPECTED)
     }
 
     @Test
@@ -118,6 +146,18 @@ class TitleTest {
 
         assertThat(actual).isEqualTo(EXPECTED)
     }
+
+    private fun newSharedNodesAlert(email: String?) = NewSharedNodesAlert(
+        id = ID,
+        seen = false,
+        createdTime = CREATED_TIME,
+        isOwnChange = false,
+        nodeId = NODE_ID,
+        folderCount = 0,
+        fileCount = FILE_COUNT,
+        contact = Contact(userId = 1L, email = email),
+        destination = null,
+    )
 
     private fun paymentSucceededAlert(planName: String?) = PaymentSucceededAlert(
         id = ID,
@@ -213,6 +253,7 @@ class TitleTest {
         const val HALF_DAY_MARGIN = 43200L
         const val EXPECTED = "expected"
         const val PLAN_NAME = "Pro I"
+        const val EMAIL = "user@example.com"
         const val NODE_ID = 7L
         const val NODE_NAME = "photo.jpg"
         const val FOLDER_NAME = "Drop box"

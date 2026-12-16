@@ -5,9 +5,6 @@ import com.google.common.truth.Truth.assertThat
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.test.runTest
-import mega.privacy.android.domain.entity.NewShareAlert
-import mega.privacy.android.domain.entity.UserAlert
-import mega.privacy.android.domain.entity.UserAlertDestination
 import mega.privacy.android.domain.repository.NotificationsRepository
 import org.junit.jupiter.api.BeforeAll
 import org.junit.jupiter.api.BeforeEach
@@ -41,32 +38,14 @@ class MonitorNotSeenUserAlertsCountUseCaseTest {
             val current = 3
             val firstUpdate = 4
             val secondUpdate = 0
-            whenever(notificationsRepository.getNotSeenUserAlerts()) doReturn
-                    createUserAlerts(current)
-            val userAlertsFlow = MutableStateFlow(createUserAlerts(firstUpdate))
-            whenever(notificationsRepository.monitorNotSeenUserAlerts()) doReturn userAlertsFlow
+            whenever(notificationsRepository.getNotSeenUserAlertsCount()) doReturn current
+            val countFlow = MutableStateFlow(firstUpdate)
+            whenever(notificationsRepository.monitorNotSeenUserAlertsCount()) doReturn countFlow
             underTest.invoke().test {
                 assertThat(awaitItem()).isEqualTo(current)
                 assertThat(awaitItem()).isEqualTo(firstUpdate)
-                userAlertsFlow.emit(createUserAlerts(secondUpdate))
+                countFlow.emit(secondUpdate)
                 assertThat(awaitItem()).isEqualTo(secondUpdate)
-            }
-        }
-
-    private fun createUserAlerts(amount: Int = 10) =
-        buildList<UserAlert> {
-            repeat(amount) {
-                add(
-                    NewShareAlert(
-                        id = it.toLong(),
-                        seen = false,
-                        createdTime = 0L,
-                        isOwnChange = false,
-                        nodeId = null,
-                        contact = mock(),
-                        destination = UserAlertDestination.CloudDrive
-                    )
-                )
             }
         }
 }

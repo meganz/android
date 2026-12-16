@@ -1,6 +1,5 @@
 package mega.privacy.android.domain.usecase.notifications
 
-import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.onStart
 import mega.privacy.android.domain.repository.NotificationsRepository
 import javax.inject.Inject
@@ -16,7 +15,7 @@ class MonitorNotSeenUserAlertsCountUseCase @Inject constructor(
     /**
      * Invoke
      */
-    operator fun invoke() = notificationsRepository.monitorNotSeenUserAlerts().onStart {
-        emit(notificationsRepository.getNotSeenUserAlerts())
-    }.map { it.size }
+    operator fun invoke() = notificationsRepository.monitorNotSeenUserAlertsCount().onStart {
+        emit(notificationsRepository.getNotSeenUserAlertsCount())
+    }
 }

@@ -9,6 +9,7 @@ import com.google.common.truth.Truth.assertThat
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.awaitCancellation
+import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.filterIsInstance
 import kotlinx.coroutines.flow.flow
@@ -34,7 +35,9 @@ import mega.privacy.android.domain.usecase.network.MonitorConnectivityUseCase
 import mega.privacy.android.domain.usecase.network.MonitorIsAvailableOfflineUseCase
 import mega.privacy.android.domain.usecase.preference.MonitorNavigationItemsPreferenceUseCase
 import mega.privacy.android.domain.usecase.preference.MonitorStartScreenPreferenceDestinationUseCase
+import mega.privacy.android.navigation.contract.DefaultNumberBadge
 import mega.privacy.android.navigation.contract.MainNavItem
+import mega.privacy.android.navigation.contract.MainNavItemBadge
 import mega.privacy.android.navigation.contract.PreferredSlot
 import mega.privacy.android.navigation.contract.navkey.MainNavItemNavKey
 import org.junit.jupiter.api.AfterAll
@@ -131,6 +134,35 @@ class MainNavigationStateViewModelTest {
                 assertThat(awaitItem().mainNavItems.map { it.label }).containsExactlyElementsIn(
                     expected.map { it.label }
                 )
+                cancelAndIgnoreRemainingEvents()
+            }
+    }
+
+    @Test
+    fun `test that main nav items are returned without a badge until the badge is loaded`() = runTest {
+        stubConnectivity()
+        stubAllEnabledFlaggedItems()
+        stubEmptyStartScreenPreference()
+        val expectedBadge = DefaultNumberBadge(3)
+        val badgeFlow = MutableSharedFlow<MainNavItemBadge?>()
+        val mainNavItem = mock<MainNavItem> {
+            on { destination }.thenReturn(TestMainNavItemNavKey)
+            on { preferredSlot }.thenReturn(PreferredSlot.Ordered(1))
+            on { availableOffline }.thenReturn(true)
+            on { label }.thenReturn(androidR.string.ok)
+            on { analyticsEventIdentifier }.thenReturn(mock())
+            on { icon }.thenReturn(Icons.Default.Home)
+            on { badge }.thenReturn(badgeFlow)
+        }
+
+        initUnderTest(setOf(mainNavItem))
+
+        underTest.state
+            .filterIsInstance<MainNavState.Data>()
+            .test {
+                assertThat(awaitItem().mainNavItems.single().badge).isNull()
+                badgeFlow.emit(expectedBadge)
+                assertThat(awaitItem().mainNavItems.single().badge).isEqualTo(expectedBadge)
                 cancelAndIgnoreRemainingEvents()
             }
     }

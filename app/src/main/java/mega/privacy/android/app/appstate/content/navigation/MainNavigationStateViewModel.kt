@@ -19,6 +19,7 @@ import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.take
 import mega.privacy.android.app.appstate.content.mapper.ScreenPreferenceDestinationMapper
@@ -170,7 +171,9 @@ class MainNavigationStateViewModel @Inject constructor(
                 combine(
                     isConnected,
                     isAvailableOffline(mainNavItem),
-                    badgeFlow
+                    // A badge can need a long time to load. The navigation must not wait for it,
+                    // because the whole home screen stays blank until all the items are ready.
+                    badgeFlow.onStart { emit(null) }
                 ) { connected: Boolean, availableOffline: Boolean, badge: MainNavItemBadge? ->
                     mapToNavigationItem(
                         mainNavItem = mainNavItem,
