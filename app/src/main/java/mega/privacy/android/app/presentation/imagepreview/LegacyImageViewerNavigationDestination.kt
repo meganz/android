@@ -59,6 +59,7 @@ fun EntryProviderScope<NavKey>.legacyImageViewerScreen(
                         anchorImageNodeId = NodeId(key.nodeHandle),
                         isForeign = true,
                         params = params,
+                        publicLinkUrl = key.url,
                     )
                 }
 

@@ -272,6 +272,7 @@ internal fun FolderLinkScreen(
                         nodeHandle = uiState.currentFolderNode?.id?.longValue ?: -1L,
                         nodeName = uiState.title.get(context),
                         isFromFolderLink = true,
+                        folderLinkUrl = uiState.url,
                     )
                 )
             },

@@ -1448,6 +1448,17 @@ class ImagePreviewViewModelTest {
     }
 
     @Test
+    fun `test that isFromLink is true when fetcher source is FOLDER_LINK_MEDIA_DISCOVERY`() =
+        runTest {
+            whenever(savedStateHandle.get<ImagePreviewFetcherSource>(IMAGE_NODE_FETCHER_SOURCE))
+                .thenReturn(ImagePreviewFetcherSource.FOLDER_LINK_MEDIA_DISCOVERY)
+            initViewModel()
+            underTest.state.test {
+                assertThat(expectMostRecentItem().isFromLink).isTrue()
+            }
+        }
+
+    @Test
     fun `test that isFromLink is true when fetcher source is ALBUM_SHARING`() = runTest {
         whenever(savedStateHandle.get<ImagePreviewFetcherSource>(IMAGE_NODE_FETCHER_SOURCE))
             .thenReturn(ImagePreviewFetcherSource.ALBUM_SHARING)

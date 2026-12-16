@@ -259,6 +259,7 @@ class ImagePreviewViewModel @Inject constructor(
         viewModelScope.launch {
             val isFromLink = imagePreviewFetcherSource == ImagePreviewFetcherSource.FILE_LINK
                     || imagePreviewFetcherSource == ImagePreviewFetcherSource.FOLDER_LINK
+                    || imagePreviewFetcherSource == ImagePreviewFetcherSource.FOLDER_LINK_MEDIA_DISCOVERY
                     || imagePreviewFetcherSource == ImagePreviewFetcherSource.ALBUM_SHARING
                     || imagePreviewFetcherSource == ImagePreviewFetcherSource.PUBLIC_FILE
             val isLoggedIn = runCatching { isUserLoggedInUseCase() }.getOrDefault(false)

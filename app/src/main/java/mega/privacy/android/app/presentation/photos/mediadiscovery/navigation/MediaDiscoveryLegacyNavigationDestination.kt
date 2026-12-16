@@ -37,6 +37,7 @@ fun EntryProviderScope<NavKey>.mediaDiscoveryLegacyDestination(
                     FolderLinkMediaDiscoveryContent(
                         folderId = key.nodeHandle,
                         folderName = key.nodeName.orEmpty(),
+                        folderLinkUrl = key.folderLinkUrl,
                         navigationHandler = navigationHandler,
                         onTransfer = onTransfer,
                     )

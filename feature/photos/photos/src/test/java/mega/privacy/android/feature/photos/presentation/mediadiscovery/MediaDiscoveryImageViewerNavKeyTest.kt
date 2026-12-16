@@ -11,6 +11,7 @@ class MediaDiscoveryImageViewerNavKeyTest {
 
     private val nodeHandle = 2L
     private val folderId = 100L
+    private val folderLinkUrl = "https://mega.nz/folder/abc#def"
     private val displayedMediaIds = listOf(3L, 2L, 1L)
 
     @Test
@@ -19,6 +20,7 @@ class MediaDiscoveryImageViewerNavKeyTest {
             nodeHandle = nodeHandle,
             folderId = folderId,
             fromFolderLink = true,
+            folderLinkUrl = folderLinkUrl,
             displayedMediaIds = displayedMediaIds,
         )
 
@@ -28,6 +30,7 @@ class MediaDiscoveryImageViewerNavKeyTest {
                 parentNodeHandle = folderId,
                 nodeSourceType = NodeSourceTypeInt.FOLDER_LINK_ADAPTER,
                 nodeIds = displayedMediaIds,
+                url = folderLinkUrl,
                 preserveNodeIdsOrder = true,
             )
         )
@@ -39,6 +42,7 @@ class MediaDiscoveryImageViewerNavKeyTest {
             nodeHandle = nodeHandle,
             folderId = folderId,
             fromFolderLink = false,
+            folderLinkUrl = null,
             displayedMediaIds = displayedMediaIds,
         )
 

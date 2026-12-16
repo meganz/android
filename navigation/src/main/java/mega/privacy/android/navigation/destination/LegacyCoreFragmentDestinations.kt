@@ -19,12 +19,20 @@ data class RubbishBinNavKey(
 @Serializable
 data object NotificationsNavKey : NavKey
 
+/**
+ * Opens media discovery on a folder.
+ *
+ * @property folderLinkUrl URL of the folder link when [isFromFolderLink] is true. The image viewer
+ * and the video player need it to open the link again after a logged-out user logs in.
+ */
 @Serializable
 data class MediaDiscoveryNavKey(
     val nodeHandle: Long,
     val nodeName: String? = null,
     val isFromFolderLink: Boolean = false,
+    val folderLinkUrl: String? = null,
 ) : NoSessionNavKey.Optional {
     override fun toString() =
-        "MediaDiscoveryNavKey(nodeHandle=$nodeHandle, isFromFolderLink=$isFromFolderLink)"
+        "MediaDiscoveryNavKey(nodeHandle=$nodeHandle, isFromFolderLink=$isFromFolderLink, " +
+                "hasFolderLinkUrl=${folderLinkUrl != null})"
 }

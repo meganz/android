@@ -136,6 +136,7 @@ fun CloudDriveMediaDiscoveryRoute(
         ),
     scanDocumentViewModel: ScanDocumentViewModel = hiltViewModel(),
     contentPadding: PaddingValues = PaddingValues(0.dp),
+    folderLinkUrl: String? = null,
     onMoreOptionsClicked: () -> Unit = {},
 ) {
     val multiNodeActionHandler = rememberMultiNodeActionHandler(
@@ -221,6 +222,7 @@ fun CloudDriveMediaDiscoveryRoute(
                         nodeHandle = photo.id,
                         folderId = viewModel.folderId,
                         fromFolderLink = uiState.fromFolderLink,
+                        folderLinkUrl = folderLinkUrl,
                         displayedMediaIds = uiState.displayedMediaIds,
                     )
                 )
@@ -603,11 +605,14 @@ internal fun Photo.shouldDisputeTakenDownOnClick(isInSelectionMode: Boolean): Bo
  *
  * Folder link nodes are not in the logged-in session, so the viewer must read them through the
  * folder link API. The folder link source type and the parent [folderId] tell the viewer to do so.
+ * The viewer gives [folderLinkUrl] to the video player, which needs it to open the link again
+ * after a logged-out user logs in.
  */
 internal fun mediaDiscoveryImageViewerNavKey(
     nodeHandle: Long,
     folderId: Long,
     fromFolderLink: Boolean,
+    folderLinkUrl: String?,
     displayedMediaIds: List<Long>,
 ): LegacyImageViewerNavKey = if (fromFolderLink) {
     LegacyImageViewerNavKey(
@@ -615,6 +620,7 @@ internal fun mediaDiscoveryImageViewerNavKey(
         parentNodeHandle = folderId,
         nodeSourceType = NodeSourceTypeInt.FOLDER_LINK_ADAPTER,
         nodeIds = displayedMediaIds,
+        url = folderLinkUrl,
         preserveNodeIdsOrder = true,
     )
 } else {

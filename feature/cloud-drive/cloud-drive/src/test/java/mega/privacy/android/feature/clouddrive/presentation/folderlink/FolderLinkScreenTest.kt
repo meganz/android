@@ -115,6 +115,7 @@ class FolderLinkScreenTest {
                 sortOptions = emptyList(),
                 contentState = FolderLinkContentState.Loaded,
                 currentFolderNode = folder,
+                url = "https://mega.nz/folder/abc#def",
                 hasMediaItems = true,
                 paged = PagedNodes(
                     items = listOf(createNodeViewItem(id = 1L, name = "Folder 1")),
@@ -132,6 +133,7 @@ class FolderLinkScreenTest {
                 nodeHandle = 123L,
                 nodeName = "Photos",
                 isFromFolderLink = true,
+                folderLinkUrl = "https://mega.nz/folder/abc#def",
             )
         )
     }

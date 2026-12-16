@@ -627,6 +627,7 @@ fun EntryProviderScope<NavKey>.cloudDriveMediaDiscoveryScreen(
         MediaDiscoveryEntryContent(
             folderId = key.folderId,
             folderName = key.folderName,
+            folderLinkUrl = null,
             fromFolderLink = key.fromFolderLink,
             nodeSourceType = key.nodeSourceType,
             nodeOptionsSourceType = null,
@@ -642,6 +643,8 @@ fun EntryProviderScope<NavKey>.cloudDriveMediaDiscoveryScreen(
  *
  * @param folderId Handle of the folder link root folder
  * @param folderName Name of the folder link root folder
+ * @param folderLinkUrl URL of the folder link, which the image viewer and the video player need
+ * to open the link again after a logged-out user logs in
  * @param navigationHandler Navigation handler to handle navigation actions
  * @param onTransfer Callback to handle transfer events
  */
@@ -649,12 +652,14 @@ fun EntryProviderScope<NavKey>.cloudDriveMediaDiscoveryScreen(
 fun FolderLinkMediaDiscoveryContent(
     folderId: Long,
     folderName: String,
+    folderLinkUrl: String?,
     navigationHandler: NavigationHandler,
     onTransfer: (TransferTriggerEvent) -> Unit,
 ) {
     MediaDiscoveryEntryContent(
         folderId = folderId,
         folderName = folderName,
+        folderLinkUrl = folderLinkUrl,
         fromFolderLink = true,
         nodeSourceType = NodeSourceType.FOLDER_LINK,
         nodeOptionsSourceType = NodeSourceType.FOLDER_LINK,
@@ -668,6 +673,7 @@ fun FolderLinkMediaDiscoveryContent(
 private fun MediaDiscoveryEntryContent(
     folderId: Long,
     folderName: String,
+    folderLinkUrl: String?,
     fromFolderLink: Boolean,
     nodeSourceType: NodeSourceType,
     nodeOptionsSourceType: NodeSourceType?,
@@ -702,6 +708,7 @@ private fun MediaDiscoveryEntryContent(
         nodeOptionsActionViewModel = nodeOptionsActionViewModel,
         navigationHandler = navigationHandler,
         onTransfer = onTransfer,
+        folderLinkUrl = folderLinkUrl,
         onMoreOptionsClicked = {
             if (folderId != -1L) {
                 navigationHandler.navigate(

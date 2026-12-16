@@ -70,7 +70,7 @@ class NavKeyToStringTest {
                 nodeSourceType = NodeSourceType.CLOUD_DRIVE,
             ),
         ),
-        MediaDiscoveryNavKey(nodeHandle = 1L, nodeName = SENSITIVE),
+        MediaDiscoveryNavKey(nodeHandle = 1L, nodeName = SENSITIVE, folderLinkUrl = SENSITIVE),
         RecentsBucketScreenNavKey(
             identifier = SENSITIVE,
             isMediaBucket = false,

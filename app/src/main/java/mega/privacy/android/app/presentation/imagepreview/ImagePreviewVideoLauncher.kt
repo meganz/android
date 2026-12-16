@@ -36,8 +36,15 @@ class ImagePreviewVideoLauncher @Inject constructor(
             val viewType = when (source) {
                 ImagePreviewFetcherSource.ZIP -> VIEWER_FROM_ZIP_BROWSER
                 ImagePreviewFetcherSource.ALBUM_SHARING -> Constants.FROM_ALBUM_SHARING
+                // A folder link node must use this view type, because only then does the player
+                // read the node through the folder link API and play without a logged-in session.
+                ImagePreviewFetcherSource.FOLDER_LINK,
+                ImagePreviewFetcherSource.FOLDER_LINK_MEDIA_DISCOVERY,
+                    -> Constants.FOLDER_LINK_ADAPTER
+
                 else -> adapterType
             }
+            val isFolderLink = viewType == Constants.FOLDER_LINK_ADAPTER
             val isMediaQueueAvailable = source != ImagePreviewFetcherSource.ALBUM_SHARING
             contentUriResolver.getLocalFile(imageNode, source)?.let { file ->
                 val fileTypeInfo = getFileTypeInfoUseCase(file)
@@ -48,6 +55,7 @@ class ImagePreviewVideoLauncher @Inject constructor(
                     viewType = viewType,
                     handle = imageNode.id.longValue,
                     parentId = imageNode.parentId.longValue,
+                    isFolderLink = isFolderLink,
                     isMediaQueueAvailable = isMediaQueueAvailable,
                     collectionTitle = albumTitle,
                     collectionId = albumId,
@@ -67,6 +75,7 @@ class ImagePreviewVideoLauncher @Inject constructor(
                     contentUri = contentUri,
                     fileNode = typedFileNode,
                     viewType = viewType,
+                    isFolderLink = isFolderLink,
                     isMediaQueueAvailable = isMediaQueueAvailable,
                     collectionTitle = albumTitle,
                     collectionId = albumId,

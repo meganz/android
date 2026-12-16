@@ -16,6 +16,8 @@ import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.TestInstance
+import org.junit.jupiter.params.ParameterizedTest
+import org.junit.jupiter.params.provider.EnumSource
 import org.mockito.kotlin.any
 import org.mockito.kotlin.anyOrNull
 import org.mockito.kotlin.doReturn
@@ -80,7 +82,7 @@ class ImagePreviewVideoLauncherTest {
                 offlineParentId = anyOrNull(),
                 fileTypeInfo = eq(fileTypeInfo),
                 sortOrder = any(),
-                isFolderLink = any(),
+                isFolderLink = eq(false),
                 isMediaQueueAvailable = eq(true),
                 searchedItems = anyOrNull(),
                 mediaQueueTitle = anyOrNull(),
@@ -127,6 +129,28 @@ class ImagePreviewVideoLauncherTest {
             )
         }
 
+    @ParameterizedTest(name = "source: {0}")
+    @EnumSource(
+        value = ImagePreviewFetcherSource::class,
+        names = ["FOLDER_LINK", "FOLDER_LINK_MEDIA_DISCOVERY"],
+    )
+    fun `test that launchVideoScreen streams with the folder link view type when the source is a folder link`(
+        source: ImagePreviewFetcherSource,
+    ) = runTest {
+        whenever(contentUriResolver.getLocalFile(imageNode, source)).thenReturn(null)
+        whenever(addImageTypeUseCase(imageNode)).thenReturn(typedNode)
+        whenever(contentUriResolver.getRemoteContentUri(imageNode, source, typedNode))
+            .thenReturn(remoteUri)
+
+        underTest.launchVideoScreen(context = context, imageNode = imageNode, source = source)
+
+        verifyOpenedByFileNode(
+            viewType = Constants.FOLDER_LINK_ADAPTER,
+            isMediaQueueAvailable = true,
+            isFolderLink = true,
+        )
+    }
+
     @Test
     fun `test that launchVideoScreen does not open the player when resolving the content fails`() =
         runTest {
@@ -156,14 +180,18 @@ class ImagePreviewVideoLauncherTest {
             )
         }
 
-    private fun verifyOpenedByFileNode(viewType: Int, isMediaQueueAvailable: Boolean) {
+    private fun verifyOpenedByFileNode(
+        viewType: Int,
+        isMediaQueueAvailable: Boolean,
+        isFolderLink: Boolean = false,
+    ) {
         verify(megaNavigator).openMediaPlayerActivityByFileNode(
             context = eq(context),
             contentUri = eq(remoteUri),
             fileNode = eq(typedNode),
             viewType = eq(viewType),
             sortOrder = any(),
-            isFolderLink = any(),
+            isFolderLink = eq(isFolderLink),
             isMediaQueueAvailable = eq(isMediaQueueAvailable),
             searchedItems = anyOrNull(),
             mediaQueueTitle = anyOrNull(),
