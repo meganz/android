@@ -36,6 +36,7 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import de.palm.composestateevents.EventEffect
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import kotlinx.collections.immutable.persistentListOf
 import mega.android.core.ui.R as coreUiR
@@ -194,6 +195,8 @@ internal fun SyncNewFolderScreenScaffold(
                 )
 
                 val context = LocalContext.current
+                val coroutineScope = rememberCoroutineScope()
+                var snackbarJob by remember { mutableStateOf<Job?>(null) }
                 EventEffect(
                     event = state.showSnackbar,
                     onConsumed = { onShowSnackbarConsumed() },
@@ -202,7 +205,19 @@ internal fun SyncNewFolderScreenScaffold(
                     // button must be usable again for a new attempt.
                     proceedButtonClicked = false
                     message?.let {
-                        snackBarHostState?.showAutoDurationSnackbar(it.get(context))
+                        // Cancel the previous snackbar of this screen so that the new snackbar
+                        // replaces it, because `SnackbarHostState` shows a second snackbar only
+                        // after the first one is dismissed. `snackbarJob` shows only the snackbar
+                        // of this screen, so a snackbar of another component stays displayed.
+                        snackbarJob?.cancel()
+                        // `showAutoDurationSnackbar` must not suspend this effect, because the
+                        // event stays triggered until the effect returns. While the event is
+                        // triggered, the event of a second refusal with the same message is equal
+                        // to the event in the state, so this effect does not run again and the
+                        // button stays disabled.
+                        snackbarJob = coroutineScope.launch {
+                            snackBarHostState?.showAutoDurationSnackbar(it.get(context))
+                        }
                     }
                 }
             }

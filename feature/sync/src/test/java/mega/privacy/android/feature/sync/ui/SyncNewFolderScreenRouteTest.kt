@@ -7,9 +7,12 @@ import de.palm.composestateevents.triggered
 import de.palm.composestateevents.consumed
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsEnabled
-import androidx.compose.runtime.setValue
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.material3.SnackbarDuration
+import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.getValue
+import mega.android.core.ui.components.LocalSnackBarHostState
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
@@ -19,8 +22,12 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.google.common.truth.Truth.assertThat
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.emptyFlow
+import kotlinx.coroutines.launch
 import mega.privacy.android.analytics.test.AnalyticsTestRule
 import mega.privacy.android.domain.entity.node.NodeId
 import mega.privacy.android.domain.entity.sync.SyncType
@@ -466,46 +473,109 @@ internal class SyncNewFolderScreenRouteTest {
 
     @Test
     fun `test that the sync button can be used again after the sync is refused with a snackbar`() {
-        whenever(syncPermissionsManager.isManageExternalStoragePermissionGranted()).thenReturn(true)
-        var screenState by mutableStateOf(
-            SyncNewFolderState(
-                syncType = SyncType.TYPE_TWOWAY,
-                deviceName = "Device Name",
-            )
-        )
-        composeTestRule.setContent {
-            SyncNewFolderScreenScaffold(
-                state = screenState,
-                selectedLocalFolder = "Photos",
-                selectedLocalFolderUri = "content://photos",
-                selectedMegaFolder = RemoteFolder(id = NodeId(1L), name = "mega_folder"),
-                onSelectFolder = {},
-                selectMegaFolderClicked = {},
-                syncClicked = {},
-                syncPermissionsManager = syncPermissionsManager,
-                onBackClicked = {},
-                showStorageOverQuota = false,
-                onDismissStorageOverQuota = {},
-                onDismissRenameAndCreateBackupDialog = {},
-                onRenameAndCreateBackupSucceeded = {},
-                onOpenUpgradeAccount = {},
-                onShowSnackbarConsumed = {
-                    screenState = screenState.copy(showSnackbar = consumed())
-                },
-                showExclusionsRow = false,
-                onManageExclusionsClicked = {},
-            )
-        }
+        val screenState = setTwoWaySyncScaffold()
         val syncLabel = composeTestRule.activity.getString(R.string.sync_button_label)
         val syncingLabel = composeTestRule.activity.getString(R.string.sync_list_sync_state_syncing)
 
         composeTestRule.onNodeWithText(syncLabel).performScrollTo().performClick()
         composeTestRule.onNodeWithText(syncingLabel).assertIsNotEnabled()
 
-        screenState = screenState.copy(showSnackbar = triggered(LocalizedText.Literal("Refused")))
+        screenState.value =
+            screenState.value.copy(showSnackbar = triggered(LocalizedText.Literal("Refused")))
         composeTestRule.waitForIdle()
 
         composeTestRule.onNodeWithText(syncLabel).assertIsEnabled()
+    }
+
+    @Test
+    fun `test that the sync button can be used again when the sync is refused again while the first snackbar is displayed`() {
+        val snackbarHostState = SnackbarHostState()
+        val screenState = setTwoWaySyncScaffold(snackbarHostState)
+        val syncLabel = composeTestRule.activity.getString(R.string.sync_button_label)
+        val syncingLabel = composeTestRule.activity.getString(R.string.sync_list_sync_state_syncing)
+
+        composeTestRule.onNodeWithText(syncLabel).performScrollTo().performClick()
+        screenState.value =
+            screenState.value.copy(showSnackbar = triggered(LocalizedText.Literal("Refused")))
+        composeTestRule.waitForIdle()
+        // The test clock does not advance by the duration of the snackbar, so the first snackbar
+        // is still displayed during the second attempt.
+        val firstSnackbar = snackbarHostState.currentSnackbarData
+        assertThat(firstSnackbar?.visuals?.message).isEqualTo("Refused")
+
+        composeTestRule.onNodeWithText(syncLabel).performScrollTo().performClick()
+        composeTestRule.onNodeWithText(syncingLabel).assertIsNotEnabled()
+        screenState.value =
+            screenState.value.copy(showSnackbar = triggered(LocalizedText.Literal("Refused")))
+        composeTestRule.waitForIdle()
+
+        composeTestRule.onNodeWithText(syncLabel).assertIsEnabled()
+        val secondSnackbar = snackbarHostState.currentSnackbarData
+        assertThat(secondSnackbar?.visuals?.message).isEqualTo("Refused")
+        assertThat(secondSnackbar).isNotSameInstanceAs(firstSnackbar)
+    }
+
+    @Test
+    fun `test that the snackbar of another component stays displayed when the sync is refused`() {
+        val snackbarHostState = SnackbarHostState()
+        val screenState = setTwoWaySyncScaffold(snackbarHostState)
+        val otherComponentScope = CoroutineScope(Dispatchers.Unconfined)
+        otherComponentScope.launch {
+            snackbarHostState.showSnackbar(
+                message = "Other component",
+                duration = SnackbarDuration.Indefinite,
+            )
+        }
+        composeTestRule.waitForIdle()
+        val syncLabel = composeTestRule.activity.getString(R.string.sync_button_label)
+
+        composeTestRule.onNodeWithText(syncLabel).performScrollTo().performClick()
+        screenState.value =
+            screenState.value.copy(showSnackbar = triggered(LocalizedText.Literal("Refused")))
+        composeTestRule.waitForIdle()
+
+        composeTestRule.onNodeWithText(syncLabel).assertIsEnabled()
+        assertThat(snackbarHostState.currentSnackbarData?.visuals?.message)
+            .isEqualTo("Other component")
+        otherComponentScope.cancel()
+    }
+
+    private fun setTwoWaySyncScaffold(
+        snackbarHostState: SnackbarHostState? = null,
+    ): MutableState<SyncNewFolderState> {
+        whenever(syncPermissionsManager.isManageExternalStoragePermissionGranted()).thenReturn(true)
+        val screenState = mutableStateOf(
+            SyncNewFolderState(
+                syncType = SyncType.TYPE_TWOWAY,
+                deviceName = "Device Name",
+            )
+        )
+        composeTestRule.setContent {
+            CompositionLocalProvider(LocalSnackBarHostState provides snackbarHostState) {
+                SyncNewFolderScreenScaffold(
+                    state = screenState.value,
+                    selectedLocalFolder = "Photos",
+                    selectedLocalFolderUri = "content://photos",
+                    selectedMegaFolder = RemoteFolder(id = NodeId(1L), name = "mega_folder"),
+                    onSelectFolder = {},
+                    selectMegaFolderClicked = {},
+                    syncClicked = {},
+                    syncPermissionsManager = syncPermissionsManager,
+                    onBackClicked = {},
+                    showStorageOverQuota = false,
+                    onDismissStorageOverQuota = {},
+                    onDismissRenameAndCreateBackupDialog = {},
+                    onRenameAndCreateBackupSucceeded = {},
+                    onOpenUpgradeAccount = {},
+                    onShowSnackbarConsumed = {
+                        screenState.value = screenState.value.copy(showSnackbar = consumed())
+                    },
+                    showExclusionsRow = false,
+                    onManageExclusionsClicked = {},
+                )
+            }
+        }
+        return screenState
     }
 }
 
