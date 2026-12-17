@@ -6,11 +6,7 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.google.common.truth.Truth
 import com.google.common.truth.Truth.assertThat
-import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.asStateFlow
-import mega.privacy.android.app.presentation.meeting.chat.model.ChatUiState
 import mega.privacy.android.app.presentation.meeting.chat.model.ChatViewModel
-import mega.privacy.android.app.presentation.meeting.chat.view.CHAT_LOCATION_VIEW_TAG
 import mega.privacy.android.domain.entity.chat.messages.meta.LocationMessage
 import mega.privacy.android.domain.entity.chat.messages.normal.NormalMessage
 import mega.privacy.mobile.analytics.event.ChatConversationEditActionMenuItemEvent
@@ -21,7 +17,7 @@ import org.junit.rules.RuleChain
 import org.junit.runner.RunWith
 import org.mockito.kotlin.doReturn
 import org.mockito.kotlin.mock
-import org.mockito.kotlin.whenever
+import org.mockito.kotlin.verify
 import mega.privacy.android.analytics.test.AnalyticsTestRule
 
 @RunWith(AndroidJUnit4::class)
@@ -80,19 +76,18 @@ class EditLocationMessageActionTest {
     }
 
     @Test
-    fun `test that clicking the menu option shows the location view`() {
-        val state = mock<ChatUiState> {
-            on { isGeolocationEnabled } doReturn true
-        }
+    fun `test that the trigger requests the edit of the message and is handled`() {
         val message = mock<LocationMessage> {
             on { msgId } doReturn 123L
         }
-        val messages = setOf(message)
-        whenever(chatViewModel.state).thenReturn(MutableStateFlow(state).asStateFlow())
+        val onHandled = mock<() -> Unit>()
         composeTestRule.setContent {
-            underTest.OnTrigger(messages) {}
+            underTest.OnTrigger(setOf(message), onHandled)
         }
-        composeTestRule.onNodeWithTag(CHAT_LOCATION_VIEW_TAG).assertExists()
+        composeTestRule.waitForIdle()
+
+        verify(chatViewModel).onEditLocation(123L)
+        verify(onHandled).invoke()
         assertThat(analyticsRule.events)
             .contains(ChatConversationEditActionMenuItemEvent)
     }

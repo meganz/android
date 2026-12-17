@@ -3142,6 +3142,16 @@ internal class ChatViewModelTest {
     }
 
     @Test
+    fun `test that onEditLocation triggers the edit of the location message`() = runTest {
+        val msgId = 123L
+        underTest.onEditLocation(msgId)
+        underTest.state.test {
+            val event = awaitItem().actionToManageEvent as StateEventWithContentTriggered
+            assertThat(event.content).isEqualTo(ActionToManage.EditLocation(msgId))
+        }
+    }
+
+    @Test
     fun `test that onOpenContactInfo updates correctly`() = runTest {
         val email = "email"
         with(underTest) {

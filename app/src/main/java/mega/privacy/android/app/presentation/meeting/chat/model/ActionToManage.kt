@@ -25,6 +25,13 @@ sealed class ActionToManage {
     data class OpenContactInfo(val email: String) : ActionToManage()
 
     /**
+     * Opens the location picker to edit a location message.
+     *
+     * @property msgId Id of the location message.
+     */
+    data class EditLocation(val msgId: Long) : ActionToManage()
+
+    /**
      * Close chat
      *
      */

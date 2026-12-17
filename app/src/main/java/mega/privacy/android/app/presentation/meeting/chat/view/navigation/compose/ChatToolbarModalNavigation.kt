@@ -17,6 +17,7 @@ internal fun NavGraphBuilder.chatToolbarModal(
     navController: NavHostController,
     scaffoldState: ScaffoldState,
     onCameraPermissionDenied: () -> Unit,
+    onLocationPermissionDenied: () -> Unit,
     onNavigate: (NavKey) -> Unit,
     closeBottomSheets: () -> Unit,
 ) {
@@ -47,6 +48,7 @@ internal fun NavGraphBuilder.chatToolbarModal(
             navigateToFileModal = navController::navigateChatFileModal,
             isVisible = true,
             onCameraPermissionDenied = onCameraPermissionDenied,
+            onLocationPermissionDenied = onLocationPermissionDenied,
             onAttachScan = viewModel::onAttachScan,
             onDocumentScannerInitializationFailed = {
                 navController.navigateToDocumentScanningErrorDialog(

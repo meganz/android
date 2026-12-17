@@ -132,6 +132,7 @@ import mega.privacy.mobile.analytics.event.ChatMessageLongPressedEvent
  * @param onForwardMessages
  * @param consumeDownloadEvent
  * @param onActionToManageEventConsumed
+ * @param navigateToEditLocation
  * @param onVoiceClipRecordEvent
  * @param onConsumeShouldUpgradeToProPlan
  * @param navigateToFreePlanLimitParticipants
@@ -215,6 +216,7 @@ internal fun ChatView(
     onForwardMessages: (Set<TypedMessage>, List<Long>?, List<Long>?) -> Unit = { _, _, _ -> },
     consumeDownloadEvent: () -> Unit = {},
     onActionToManageEventConsumed: () -> Unit = {},
+    navigateToEditLocation: (Long) -> Unit = {},
     onNavigationEventConsumed: () -> Unit = {},
     onNavigate: (NavKey) -> Unit = {},
     onVoiceClipRecordEvent: (VoiceClipRecordEvent) -> Unit = {},
@@ -583,6 +585,7 @@ internal fun ChatView(
                     is ActionToManage.OpenChat -> navigateToChat(action.chatId)
                     is ActionToManage.EnableSelectMode -> setSelectMode(true)
                     is ActionToManage.OpenContactInfo -> navigateToContactInfo(action.email)
+                    is ActionToManage.EditLocation -> navigateToEditLocation(action.msgId)
                     is ActionToManage.CloseChat -> onBackPressed()
                 }
             }

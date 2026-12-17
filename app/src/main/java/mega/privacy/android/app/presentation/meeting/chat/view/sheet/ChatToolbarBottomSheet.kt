@@ -41,7 +41,6 @@ import mega.privacy.android.app.camera.InAppCameraLauncher
 import mega.privacy.android.app.objects.GifData
 import mega.privacy.android.app.presentation.documentscanner.SaveScannedDocumentsActivity
 import mega.privacy.android.app.presentation.meeting.chat.model.ChatUiState
-import mega.privacy.android.app.presentation.meeting.chat.view.showPermissionNotAllowedSnackbar
 import mega.privacy.android.app.presentation.qrcode.findActivity
 import mega.privacy.android.app.utils.permission.PermissionUtils
 import mega.privacy.android.app.utils.permission.canRequestPreciseLocation
@@ -86,6 +85,7 @@ fun ChatToolbarBottomSheet(
     onAttachFiles: (List<UriPath>, PitagTrigger) -> Unit = { _, _ -> },
     onGalleryFilesPicked: (List<UriPath>) -> Unit = {},
     onCameraPermissionDenied: () -> Unit = {},
+    onLocationPermissionDenied: () -> Unit = {},
     onAttachScan: () -> Unit = {},
     onDocumentScannerInitializationFailed: () -> Unit = {},
     onDocumentScannerFailedToOpen: () -> Unit = {},
@@ -306,12 +306,9 @@ fun ChatToolbarBottomSheet(
                         if (isGranted) {
                             onPickLocation()
                         } else {
-                            showPermissionNotAllowedSnackbar(
-                                context,
-                                coroutineScope,
-                                scaffoldState.snackbarHostState,
-                                R.string.chat_attach_location_deny_permission
-                            )
+                            // The sheet covers the snackbar, so the sheet must close first.
+                            hideSheet()
+                            onLocationPermissionDenied()
                         }
                     },
                     modifier = Modifier.testTag(TEST_TAG_ATTACH_FROM_LOCATION)

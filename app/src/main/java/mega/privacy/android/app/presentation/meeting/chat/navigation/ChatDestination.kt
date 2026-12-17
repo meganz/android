@@ -15,6 +15,7 @@ import androidx.navigation.navOptions
 import androidx.navigation3.runtime.EntryProviderScope
 import androidx.navigation3.runtime.NavKey
 import mega.privacy.android.analytics.Analytics
+import mega.privacy.android.app.R
 import mega.privacy.android.app.appstate.global.call.startMeetingActivity
 import mega.privacy.android.app.components.ChatManagement
 import mega.privacy.android.app.components.chatsession.ChatSessionContainer
@@ -129,6 +130,14 @@ internal fun EntryProviderScope<NavKey>.chatDestination(
                             coroutineScope,
                             scaffoldState.snackbarHostState,
                             SharedR.string.camera_denied_info_message,
+                        )
+                    },
+                    onLocationPermissionDenied = {
+                        showPermissionNotAllowedSnackbar(
+                            context,
+                            coroutineScope,
+                            scaffoldState.snackbarHostState,
+                            R.string.chat_attach_location_deny_permission,
                         )
                     },
                     enablePasscodeCheck = {},

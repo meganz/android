@@ -4,10 +4,12 @@ import static mega.privacy.android.app.extensions.EdgeToEdgeExtensionsKt.enableE
 import static mega.privacy.android.app.utils.Util.dp2px;
 import static mega.privacy.android.app.utils.Util.mutateIconSecondary;
 
+import android.Manifest;
 import android.animation.LayoutTransition;
 import android.annotation.SuppressLint;
 import android.content.Context;
 import android.content.Intent;
+import android.content.pm.PackageManager;
 import android.content.res.Configuration;
 import android.graphics.Bitmap;
 import android.graphics.Canvas;
@@ -79,7 +81,7 @@ public class MapsActivity extends PasscodeActivity implements ActivityCompat.OnR
     private boolean isFullScreenEnabled;
     private MapHandler mapHandler;
 
-    private boolean isGPSEnabled;
+    private boolean isCurrentLocationAvailable;
     private int screenOrientation;
 
     @Override
@@ -139,7 +141,7 @@ public class MapsActivity extends PasscodeActivity implements ActivityCompat.OnR
 
         mapHandler = new MapHandlerImpl(this, icon);
 
-        isGPSEnabled = isGPSEnabled();
+        isCurrentLocationAvailable = isCurrentLocationAvailable();
     }
 
     @Override
@@ -152,7 +154,7 @@ public class MapsActivity extends PasscodeActivity implements ActivityCompat.OnR
 
         screenOrientation = newConfig.orientation;
 
-        if (isGPSEnabled()) {
+        if (isCurrentLocationAvailable()) {
             setCurrentLocationVisibility();
         }
     }
@@ -239,7 +241,7 @@ public class MapsActivity extends PasscodeActivity implements ActivityCompat.OnR
     public void setCurrentLocationVisibility() {
         RelativeLayout.LayoutParams params = (RelativeLayout.LayoutParams) mapLayout.getLayoutParams();
 
-        if (!isGPSEnabled()) {
+        if (!isCurrentLocationAvailable()) {
             sendCurrentLocationLayout.setVisibility(View.GONE);
             sendCurrentLocationLandscapeLayout.setVisibility(View.GONE);
             params.bottomMargin = 0;
@@ -274,14 +276,14 @@ public class MapsActivity extends PasscodeActivity implements ActivityCompat.OnR
 
         enableLocationUpdates();
 
-        if (isGPSEnabled == isGPSEnabled()) {
+        if (isCurrentLocationAvailable == isCurrentLocationAvailable()) {
             //Same state than before pause, no need to update.
             return;
         }
 
-        isGPSEnabled = !isGPSEnabled;
+        isCurrentLocationAvailable = !isCurrentLocationAvailable;
 
-        if (isGPSEnabled) {
+        if (isCurrentLocationAvailable) {
             providerEnabled();
         } else {
             providerDisabled();
@@ -311,6 +313,10 @@ public class MapsActivity extends PasscodeActivity implements ActivityCompat.OnR
     public void enableLocationUpdates() {
         if (locationManager == null) {
             locationManager = (LocationManager) getSystemService(Context.LOCATION_SERVICE);
+        }
+
+        if (!isPreciseLocationGranted()) {
+            return;
         }
 
         locationManager.requestLocationUpdates(LocationManager.GPS_PROVIDER, 0, 0, this);
@@ -345,8 +351,26 @@ public class MapsActivity extends PasscodeActivity implements ActivityCompat.OnR
                 && locationManager.isProviderEnabled(LocationManager.GPS_PROVIDER);
     }
 
+    /**
+     * Returns true if precise location is granted. The system can revoke the one-time grant of the
+     * location button while the app is in the background, and then restore this screen without the
+     * grant.
+     */
+    public boolean isPreciseLocationGranted() {
+        return ContextCompat.checkSelfPermission(this, Manifest.permission.ACCESS_FINE_LOCATION)
+                == PackageManager.PERMISSION_GRANTED;
+    }
+
+    /**
+     * Returns true if the map can show and send the current location. Otherwise, the user can only
+     * send a location that they select on the map.
+     */
+    private boolean isCurrentLocationAvailable() {
+        return isGPSEnabled() && isPreciseLocationGranted();
+    }
+
     public boolean onInit() {
-        if (isGPSEnabled()) {
+        if (isCurrentLocationAvailable()) {
             if (myLocationFab.getVisibility() != View.VISIBLE) {
                 myLocationFab.setVisibility(View.VISIBLE);
             }
@@ -371,7 +395,7 @@ public class MapsActivity extends PasscodeActivity implements ActivityCompat.OnR
     }
 
     public void setMyLocationAnimateCamera() {
-        if (isGPSEnabled()) {
+        if (isCurrentLocationAvailable()) {
             setMyLocation(!isFullScreenEnabled);
         }
     }

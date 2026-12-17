@@ -192,7 +192,7 @@ public class MapHandlerImpl extends AbstractMapHandler implements OnMapReadyCall
         mMap = googleMap;
         enableLocationUpdates();
 
-        if (!isGPSEnabled()) {
+        if (isPreciseLocationGranted() && !isGPSEnabled()) {
             askForGPS();
         } else {
             initMap();
@@ -255,8 +255,10 @@ public class MapHandlerImpl extends AbstractMapHandler implements OnMapReadyCall
             return;
         }
 
-        dismissProgress();
+        // getInitResult() can enable the full screen mode, and dismissProgress() hides the progress
+        // bar only in that mode.
         mMap.setMyLocationEnabled(getInitResult());
+        dismissProgress();
 
         mMap.setOnCameraIdleListener(this);
         mMap.setOnCameraMoveStartedListener(this);

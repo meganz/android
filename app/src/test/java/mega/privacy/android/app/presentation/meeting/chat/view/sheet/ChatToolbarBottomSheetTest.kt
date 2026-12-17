@@ -1,6 +1,7 @@
 package mega.privacy.android.app.presentation.meeting.chat.view.sheet
 
 import android.Manifest
+import android.content.pm.PackageManager
 import androidx.activity.ComponentActivity
 import androidx.compose.material.rememberScaffoldState
 import androidx.compose.runtime.CompositionLocalProvider
@@ -30,7 +31,9 @@ import org.junit.rules.RuleChain
 import org.junit.runner.RunWith
 import org.mockito.kotlin.argThat
 import org.mockito.kotlin.doReturn
+import org.mockito.kotlin.inOrder
 import org.mockito.kotlin.mock
+import org.mockito.kotlin.never
 import org.mockito.kotlin.verify
 import org.robolectric.Shadows.shadowOf
 
@@ -48,6 +51,8 @@ internal class ChatToolbarBottomSheetTest {
     private val onAttachFileClicked: (List<UriPath>, PitagTrigger) -> Unit = mock()
     private val onPickLocation: () -> Unit = mock()
     private val onAttachScan: () -> Unit = mock()
+    private val hideSheet: () -> Unit = mock()
+    private val onLocationPermissionDenied: () -> Unit = mock()
 
     private val chatGalleryViewModel = mock<ChatGalleryViewModel> {
         on { state } doReturn MutableStateFlow(ChatGalleryState())
@@ -120,6 +125,30 @@ internal class ChatToolbarBottomSheetTest {
     }
 
     @Test
+    fun `test that the sheet is hidden before the denial is reported when precise location is denied`() {
+        shadowOf(composeTestRule.activity.application)
+            .denyPermissions(Manifest.permission.ACCESS_FINE_LOCATION)
+        initComposeRuleContent()
+        composeTestRule.onNodeWithTag(TEST_TAG_ATTACH_FROM_LOCATION).performClick()
+
+        val request = shadowOf(composeTestRule.activity).lastRequestedPermission
+        composeTestRule.runOnUiThread {
+            composeTestRule.activity.onRequestPermissionsResult(
+                request.requestCode,
+                request.requestedPermissions,
+                IntArray(request.requestedPermissions.size) { PackageManager.PERMISSION_DENIED },
+            )
+        }
+        composeTestRule.waitForIdle()
+
+        inOrder(hideSheet, onLocationPermissionDenied) {
+            verify(hideSheet).invoke()
+            verify(onLocationPermissionDenied).invoke()
+        }
+        verify(onPickLocation, never()).invoke()
+    }
+
+    @Test
     fun `test that location cell opens the location picker without the location button when precise location can be requested`() {
         initComposeRuleContent(isPreciseLocationRequestable = true)
         composeTestRule.onNodeWithTag(TEST_TAG_LOCATION_CELL_BUTTON).assertDoesNotExist()
@@ -165,7 +194,7 @@ internal class ChatToolbarBottomSheetTest {
                 ChatToolbarBottomSheet(
                     onPickLocation = onPickLocation,
                     onSendGiphyMessage = { },
-                    hideSheet = {},
+                    hideSheet = hideSheet,
                     isVisible = true,
                     closeModal = {},
                     uiState = ChatUiState(),
@@ -174,6 +203,7 @@ internal class ChatToolbarBottomSheetTest {
                     onNavigateToAddContacts = {},
                     onAttachFiles = onAttachFileClicked,
                     onAttachScan = onAttachScan,
+                    onLocationPermissionDenied = onLocationPermissionDenied,
                     isPreciseLocationRequestable = isPreciseLocationRequestable,
                 )
             }

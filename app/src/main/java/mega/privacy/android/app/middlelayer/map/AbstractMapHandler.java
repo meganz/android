@@ -41,6 +41,10 @@ public abstract class AbstractMapHandler implements MapHandler {
         return activity.isGPSEnabled();
     }
 
+    protected boolean isPreciseLocationGranted() {
+        return activity.isPreciseLocationGranted();
+    }
+
     protected void askForGPS() {
         activity.showEnableLocationDialog();
     }

@@ -15,6 +15,7 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.google.common.truth.Truth.assertThat
 import kotlinx.coroutines.test.runTest
 import mega.privacy.android.app.R
+import mega.privacy.android.app.main.megachat.MapsActivity
 import mega.privacy.android.app.presentation.meeting.chat.view.dialog.TEST_TAG_ENABLE_GEOLOCATION_DIALOG
 import mega.privacy.android.app.presentation.meeting.chat.view.navigation.INVALID_LOCATION_MESSAGE_ID
 import org.junit.Rule
@@ -99,6 +100,18 @@ class ChatLocationViewTest {
     }
 
     @Test
+    fun `test that view opens the location picker to edit the message when a message id is set`() {
+        val msgId = 123L
+        initComposeRule(msgId = msgId)
+        composeRule.waitForIdle()
+
+        val intent = shadowOf(composeRule.activity).nextStartedActivityForResult.intent
+        assertThat(intent.getBooleanExtra(MapsActivity.EDITING_MESSAGE, false)).isTrue()
+        assertThat(intent.getLongExtra(MapsActivity.MSG_ID, INVALID_LOCATION_MESSAGE_ID))
+            .isEqualTo(msgId)
+    }
+
+    @Test
     fun `test that view reports the missing permission and is dismissed when the location request is denied`() {
         initComposeRule(isLocationPermissionGranted = false, isPreciseLocationRequestable = true)
         composeRule.waitForIdle()
@@ -176,6 +189,7 @@ class ChatLocationViewTest {
         isGeolocationEnabled: Boolean = true,
         isLocationPermissionGranted: Boolean = true,
         isPreciseLocationRequestable: Boolean = false,
+        msgId: Long = INVALID_LOCATION_MESSAGE_ID,
     ) {
         val application = shadowOf(composeRule.activity.application)
         if (isLocationPermissionGranted) {
@@ -190,7 +204,7 @@ class ChatLocationViewTest {
                 onSendLocationMessage = onSendLocationMessage,
                 onDismissView = onDismissView,
                 onLocationPermissionMissing = onLocationPermissionMissing,
-                msgId = INVALID_LOCATION_MESSAGE_ID,
+                msgId = msgId,
                 isPreciseLocationRequestable = isPreciseLocationRequestable,
             )
         }

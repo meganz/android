@@ -1,13 +1,11 @@
 package mega.privacy.android.app.presentation.meeting.chat.view.actions
 
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.compose.runtime.LaunchedEffect
 import mega.privacy.android.analytics.Analytics
 import mega.privacy.android.app.R
 import mega.privacy.android.app.presentation.meeting.chat.model.ChatViewModel
 import mega.privacy.android.app.presentation.meeting.chat.model.messages.actions.MessageActionGroup
-import mega.privacy.android.app.presentation.meeting.chat.view.ChatLocationView
 import mega.privacy.android.domain.entity.chat.messages.TypedMessage
 import mega.privacy.android.domain.entity.chat.messages.meta.LocationMessage
 import mega.privacy.mobile.analytics.event.ChatConversationEditActionMenuItemEvent
@@ -26,15 +24,10 @@ internal class EditLocationMessageAction(
 
     @Composable
     override fun OnTrigger(messages: Set<TypedMessage>, onHandled: () -> Unit) {
-        Analytics.tracker.trackEvent(ChatConversationEditActionMenuItemEvent)
-        val uiState by chatViewModel.state.collectAsStateWithLifecycle()
-        ChatLocationView(
-            isGeolocationEnabled = uiState.isGeolocationEnabled,
-            onEnableGeolocation = { chatViewModel.onEnableGeolocation() },
-            onSendLocationMessage = { chatViewModel.sendLocationMessage(it) },
-            onDismissView = onHandled,
-            onLocationPermissionMissing = { chatViewModel.onLocationPermissionMissing() },
-            msgId = messages.first().msgId
-        )
+        LaunchedEffect(Unit) {
+            Analytics.tracker.trackEvent(ChatConversationEditActionMenuItemEvent)
+            chatViewModel.onEditLocation(messages.first().msgId)
+            onHandled()
+        }
     }
 }

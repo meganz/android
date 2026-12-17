@@ -46,6 +46,7 @@ internal fun NavGraphBuilder.chatViewNavigationGraph(
     navigateToWaitingRoom: (Long) -> Unit,
     onBackPress: () -> Unit,
     onCameraPermissionDenied: () -> Unit,
+    onLocationPermissionDenied: () -> Unit,
     enablePasscodeCheck: () -> Unit,
     navigateToWebSite: (String) -> Unit,
     onNavigate: (NavKey) -> Unit = {},
@@ -95,6 +96,7 @@ internal fun NavGraphBuilder.chatViewNavigationGraph(
             navigateToReactionInfo = navController::navigateToReactionInfoModal,
             navigateToNotSentModal = navController::navigateToMessageNotSentModal,
             navigateToConversation = navController::navigateToChatViewGraph,
+            navigateToEditLocation = { navController.navigateChatLocationDialog(msgId = it) },
             onBackPress = onBackPress,
             enablePasscodeCheck = enablePasscodeCheck,
             navigateToWebSite = navigateToWebSite,
@@ -150,6 +152,7 @@ internal fun NavGraphBuilder.chatViewNavigationGraph(
             navController = navController,
             scaffoldState = scaffoldState,
             onCameraPermissionDenied = onCameraPermissionDenied,
+            onLocationPermissionDenied = onLocationPermissionDenied,
             onNavigate = onNavigate,
         ) {
             navController.popBackStack(

@@ -1776,6 +1776,17 @@ class ChatViewModel @Inject constructor(
     }
 
     /**
+     * Opens the location picker to edit a location message.
+     *
+     * @param msgId Id of the location message.
+     */
+    fun onEditLocation(msgId: Long) {
+        _state.update { state ->
+            state.copy(actionToManageEvent = triggered(ActionToManage.EditLocation(msgId)))
+        }
+    }
+
+    /**
      * Open contact info.
      */
     fun onOpenContactInfo(contactEmail: String) {
