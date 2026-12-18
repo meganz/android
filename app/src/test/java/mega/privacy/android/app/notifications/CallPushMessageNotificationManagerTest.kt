@@ -30,6 +30,7 @@ import org.mockito.kotlin.doReturn
 import org.mockito.kotlin.eq
 import org.mockito.kotlin.mock
 import org.mockito.kotlin.never
+import org.mockito.kotlin.times
 import org.mockito.kotlin.verify
 import org.mockito.kotlin.whenever
 import org.robolectric.Shadows.shadowOf
@@ -136,6 +137,41 @@ class CallPushMessageNotificationManagerTest {
             verifyCustomNotificationShown()
         }
 
+    @SuppressLint("MissingPermission")
+    @Test
+    fun `test that remove cancels the notification that update posted when show was not called`() =
+        runTest {
+            whenever(callStyleNotificationFactory.shouldUseCallStyle()).thenReturn(true)
+
+            withBase64HandleStubbed {
+                underTest.update(context, chatRoom(isGroup = false))
+                underTest.remove(CHAT_ID)
+            }
+
+            val notificationId = argumentCaptor<Int>()
+            verify(notificationManagerCompat).notify(notificationId.capture(), any<Notification>())
+            verify(notificationManagerCompat).cancel(notificationId.firstValue)
+            verify(stopIncomingCallAlertUseCase).invoke(CHAT_ID)
+        }
+
+    @Test
+    fun `test that hide cancels only the notification of the given chat when two calls were shown`() =
+        runTest {
+            whenever(callStyleNotificationFactory.shouldUseCallStyle()).thenReturn(true)
+
+            withBase64HandleStubbed {
+                underTest.show(context, CHAT_ID)
+                underTest.show(context, OTHER_CHAT_ID)
+                underTest.hide(CHAT_ID)
+            }
+
+            val notificationIds = argumentCaptor<Int>()
+            verify(notificationManagerCompat, times(2))
+                .notify(notificationIds.capture(), any<Notification>())
+            verify(notificationManagerCompat).cancel(notificationIds.firstValue)
+            verify(notificationManagerCompat, never()).cancel(notificationIds.secondValue)
+        }
+
     private fun captureCallStyleActions(): Pair<PendingIntent, PendingIntent> {
         val answerIntent = argumentCaptor<PendingIntent>()
         val declineIntent = argumentCaptor<PendingIntent>()
@@ -185,6 +221,7 @@ class CallPushMessageNotificationManagerTest {
 
     private companion object {
         const val CHAT_ID = 123L
+        const val OTHER_CHAT_ID = 456L
         const val CHAT_TITLE = "Chat"
     }
 }

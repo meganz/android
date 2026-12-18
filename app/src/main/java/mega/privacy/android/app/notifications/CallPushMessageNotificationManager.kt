@@ -44,7 +44,6 @@ class CallPushMessageNotificationManager @Inject constructor(
     private val callStyleNotificationFactory: CallStyleNotificationFactory,
 ) {
     private val channelId = NOTIFICATION_CHANNEL_CHAT_SUMMARY_ID_V2
-    private var callPushMessageChatId: Long? = null
 
     /**
      * Show Notification given a [CallPushMessage]
@@ -54,7 +53,6 @@ class CallPushMessageNotificationManager @Inject constructor(
      */
     suspend fun show(context: Context, chatId: Long) {
         Timber.d("Show call push message notification")
-        callPushMessageChatId = chatId
         val title = context.getString(R.string.title_mega_info_empty_screen)
         val id = getNotificationId(chatId)
 
@@ -257,15 +255,15 @@ class CallPushMessageNotificationManager @Inject constructor(
     }
 
     /**
-     * Hide Notification
+     * Hides the notification of [chatId]. The notification is cancelled even when [show] was not
+     * called for [chatId], because [update] also posts the notification, and because [show] can
+     * be called for another chat while the notification of [chatId] is still shown.
      *
      * @param chatId    Chat id
      */
     fun hide(chatId: Long) {
-        if (callPushMessageChatId == chatId) {
-            Timber.d("Cancel call push message notification")
-            notificationManagerCompat.cancel(getNotificationId(chatId))
-        }
+        Timber.d("Cancel call push message notification")
+        notificationManagerCompat.cancel(getNotificationId(chatId))
     }
 
     private fun getMeetingIntent(

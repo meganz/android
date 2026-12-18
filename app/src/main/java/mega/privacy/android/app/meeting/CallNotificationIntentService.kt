@@ -208,12 +208,26 @@ class CallNotificationIntentService : Service() {
             when (action) {
                 ANSWER, END_ANSWER, END_JOIN -> if (chatIdCurrentCall == MegaChatApiJava.MEGACHAT_INVALID_HANDLE) {
                     val call = megaChatApi.getChatCall(chatIdIncomingCall)
-                    if (call != null && call.status == MegaChatCall.CALL_STATUS_USER_NO_PRESENT) {
-                        Timber.d("Answering incoming call ...")
-                        answerCall(chatIdIncomingCall)
-                    } else {
-                        Timber.d("Hanging up current call ... ")
-                        hangChatCall(call.callId)
+                    when {
+                        call == null -> {
+                            Timber.w("The incoming call of chat $chatIdIncomingCall no longer exists")
+                            rtcAudioManagerGateway.stopIncomingCallAlert(chatIdIncomingCall)
+                            setFakeIncomingCall(
+                                chatId = chatIdIncomingCall,
+                                type = FakeIncomingCallState.Remove,
+                            )
+                            stopSelf()
+                        }
+
+                        call.status == MegaChatCall.CALL_STATUS_USER_NO_PRESENT -> {
+                            Timber.d("Answering incoming call ...")
+                            answerCall(chatIdIncomingCall)
+                        }
+
+                        else -> {
+                            Timber.d("Hanging up current call ... ")
+                            hangChatCall(call.callId)
+                        }
                     }
                 } else {
                     if (currentCall == null) {
