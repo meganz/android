@@ -99,7 +99,7 @@ class MonitorNodeUpdatesByIdUseCase @Inject constructor(
                             || node.id == effectiveNodeId
                             || update.isChangesInOutgoingShares(node, nodeSourceType)
                             || isChangesInLinks(nodeSourceType, effectiveNodeId)
-                } || update.isVersionRemovedInFolder(effectiveNodeId)
+                } || update.changesRowOfChildIn(effectiveNodeId)
             }
             .map {
                 val isNodeRemoved = it.changes.keys.any { node ->
@@ -127,15 +127,23 @@ class MonitorNodeUpdatesByIdUseCase @Inject constructor(
     }
 
     /**
-     * An older version of a file is a child of the newer version, not of the folder. When older
-     * versions are removed, the SDK reports only the removed versions, so the folder must be
-     * refreshed for the file to show that it has no versions. Each parent is looked up only once,
-     * because a bulk removal can report thousands of files that share a small number of parents.
+     * Two changes to a grandchild of the folder change the row of a child, but the SDK reports
+     * only the grandchild:
+     * - An older version of a file is a child of the newer version, not of the folder. When older
+     * versions are removed, the folder must be refreshed for the file to show that it has no
+     * versions.
+     * - The row of a child folder counts its children that are not sensitive. When a node in the
+     * child folder is marked or unmarked as sensitive ([NodeChanges.Sensitive]), the folder must
+     * be refreshed for the count to change.
+     *
+     * Each parent is looked up only once, because a bulk change can report thousands of nodes
+     * that share a small number of parents.
      */
-    private suspend fun NodeUpdate.isVersionRemovedInFolder(folderId: NodeId): Boolean =
+    private suspend fun NodeUpdate.changesRowOfChildIn(folderId: NodeId): Boolean =
         changes
             .filter { (node, nodeChanges) ->
-                node is FileNode && NodeChanges.Remove in nodeChanges && node.parentId != folderId
+                node.parentId != folderId && (NodeChanges.Sensitive in nodeChanges
+                        || (node is FileNode && NodeChanges.Remove in nodeChanges))
             }
             .keys
             .mapTo(mutableSetOf()) { it.parentId }

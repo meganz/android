@@ -201,6 +201,77 @@ class MonitorNodeUpdatesByIdUseCaseTest {
         }
 
     @Test
+    fun `test that invoke emits Attributes when a node in a child folder changes its sensitivity`() =
+        runTest {
+            val folderId = NodeId(1L)
+            val childFolderId = NodeId(2L)
+            val hiddenFile = mock<FileNode> {
+                on { id } doReturn NodeId(3L)
+                on { parentId } doReturn childFolderId
+            }
+            whenever(nodeRepository.monitorNodeUpdates()).thenReturn(
+                flowOf(NodeUpdate(mapOf(hiddenFile to listOf(NodeChanges.Sensitive))))
+            )
+            wheneverBlocking { nodeRepository.getParentNodeId(childFolderId) }
+                .thenReturn(folderId)
+            whenever(monitorRefreshSessionUseCase()).thenReturn(emptyFlow())
+            whenever(monitorContactNameUpdatesUseCase(updateContactCache = true))
+                .thenReturn(emptyFlow())
+
+            underTest(folderId).test {
+                assertThat(awaitItem()).isEqualTo(NodeChanges.Attributes)
+                cancelAndConsumeRemainingEvents()
+            }
+        }
+
+    @Test
+    fun `test that invoke emits Attributes when a folder in a child folder changes its sensitivity`() =
+        runTest {
+            val folderId = NodeId(1L)
+            val childFolderId = NodeId(2L)
+            val hiddenFolder = mock<FolderNode> {
+                on { id } doReturn NodeId(3L)
+                on { parentId } doReturn childFolderId
+            }
+            whenever(nodeRepository.monitorNodeUpdates()).thenReturn(
+                flowOf(NodeUpdate(mapOf(hiddenFolder to listOf(NodeChanges.Sensitive))))
+            )
+            wheneverBlocking { nodeRepository.getParentNodeId(childFolderId) }
+                .thenReturn(folderId)
+            whenever(monitorRefreshSessionUseCase()).thenReturn(emptyFlow())
+            whenever(monitorContactNameUpdatesUseCase(updateContactCache = true))
+                .thenReturn(emptyFlow())
+
+            underTest(folderId).test {
+                assertThat(awaitItem()).isEqualTo(NodeChanges.Attributes)
+                cancelAndConsumeRemainingEvents()
+            }
+        }
+
+    @Test
+    fun `test that invoke ignores a sensitivity change when the node is not in a child folder`() =
+        runTest {
+            val folderId = NodeId(1L)
+            val otherFolderId = NodeId(2L)
+            val hiddenFolder = mock<FolderNode> {
+                on { id } doReturn NodeId(3L)
+                on { parentId } doReturn otherFolderId
+            }
+            whenever(nodeRepository.monitorNodeUpdates()).thenReturn(
+                flowOf(NodeUpdate(mapOf(hiddenFolder to listOf(NodeChanges.Sensitive))))
+            )
+            wheneverBlocking { nodeRepository.getParentNodeId(otherFolderId) }
+                .thenReturn(NodeId(9L))
+            whenever(monitorRefreshSessionUseCase()).thenReturn(emptyFlow())
+            whenever(monitorContactNameUpdatesUseCase(updateContactCache = true))
+                .thenReturn(emptyFlow())
+
+            underTest(folderId).test {
+                awaitComplete()
+            }
+        }
+
+    @Test
     fun `test that invoke emits updates from unrelated nodes when acceptAllUpdates is true`() =
         runTest {
             val nodeId = NodeId(1L)
