@@ -7,13 +7,21 @@ import androidx.activity.compose.LocalActivity
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.material.SnackbarHostState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.key as composeKey
 import androidx.compose.ui.platform.LocalContext
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.DEFAULT_ARGS_KEY
 import androidx.lifecycle.HasDefaultViewModelProviderFactory
+import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.ViewModelStoreOwner
+import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.viewmodel.CreationExtras
 import androidx.lifecycle.viewmodel.MutableCreationExtras
 import androidx.lifecycle.viewmodel.compose.LocalViewModelStoreOwner
@@ -71,38 +79,58 @@ private fun ExternalImageViewerRoute(
 
     BackHandler(onBack = closeViewer)
 
+    // A chat that the user sends the image to opens in ChatActivity, and the chat destination
+    // leaves the back stack at once. The viewer is then composed again while this activity is
+    // stopped, and the fade-in of the image stops after its first frame, so the image stays at
+    // about 10% opacity. The viewer is composed again after a restart, so that the fade-in runs.
+    var restartCount by rememberSaveable { mutableIntStateOf(0) }
+    var isStopped by remember { mutableStateOf(false) }
+    LifecycleEventEffect(Lifecycle.Event.ON_STOP) { isStopped = true }
+    LifecycleEventEffect(Lifecycle.Event.ON_START) {
+        if (isStopped) {
+            isStopped = false
+            restartCount++
+        }
+    }
+
     OriginalTheme(isDark = isSystemInDarkTheme()) {
-        ImagePreviewScreen(
-            viewModel = viewModel,
-            snackbarHostState = snackbarHostState,
-            onClickBack = closeViewer,
-            // The external source shows one image, so there is no video to play and no
-            // node to edit or to show information for.
-            onClickVideoPlay = {},
-            onClickEdit = {},
-            onClickInfo = {},
-            onClickSlideshow = {
-                Analytics.tracker.trackEvent(PlaySlideshowMenuToolbarEvent)
-                context.startActivity(
-                    Intent(context, SlideshowActivity::class.java)
-                        .putExtras(externalImageViewModel.imagePreviewArgs)
-                        .putExtra(
-                            PARAMS_CURRENT_IMAGE_NODE_ID_VALUE,
-                            viewModel.state.value.currentImageNode?.id?.longValue,
-                        )
-                )
-            },
-            onUploadToCloudDrive = {
-                // The upload reads the copy, because the read grant of the original uri can be
-                // removed before the upload completes.
-                externalImageViewModel.onSaveToCloudDrive()
-                navigationHandler.navigate(ShareFilesToMegaNavKey(listOf(UriPath(key.copyUri))))
-                // The navigation handler queues the upload while the user is logged out, but it
-                // shows login only when the back stack is empty. Login must be pushed here, so
-                // that Back from login returns to the image.
-                if (!viewModel.state.value.isLoggedIn) navigationHandler.navigate(LoginNavKey())
-            },
-        )
+        composeKey(restartCount) {
+            ImagePreviewScreen(
+                viewModel = viewModel,
+                snackbarHostState = snackbarHostState,
+                onClickBack = closeViewer,
+                // The external source shows one image, so there is no video to play and no
+                // node to edit or to show information for.
+                onClickVideoPlay = {},
+                onClickEdit = {},
+                onClickInfo = {},
+                onClickSlideshow = {
+                    Analytics.tracker.trackEvent(PlaySlideshowMenuToolbarEvent)
+                    context.startActivity(
+                        Intent(context, SlideshowActivity::class.java)
+                            .putExtras(externalImageViewModel.imagePreviewArgs)
+                            .putExtra(
+                                PARAMS_CURRENT_IMAGE_NODE_ID_VALUE,
+                                viewModel.state.value.currentImageNode?.id?.longValue,
+                            )
+                    )
+                },
+                onUploadToCloudDrive = {
+                    // The upload reads the copy, because the read grant of the original uri can
+                    // be removed before the upload completes.
+                    externalImageViewModel.onSaveToCloudDrive()
+                    navigationHandler.navigate(
+                        ShareFilesToMegaNavKey(listOf(UriPath(key.copyUri)))
+                    )
+                    // The navigation handler queues the upload while the user is logged out, but
+                    // it shows login only when the back stack is empty. Login must be pushed
+                    // here, so that Back from login returns to the image.
+                    if (!viewModel.state.value.isLoggedIn) {
+                        navigationHandler.navigate(LoginNavKey())
+                    }
+                },
+            )
+        }
     }
 }
 
