@@ -11,7 +11,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.key as composeKey
 import androidx.compose.ui.platform.LocalContext
@@ -22,6 +21,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.ViewModelStoreOwner
 import androidx.lifecycle.compose.LifecycleEventEffect
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.viewmodel.CreationExtras
 import androidx.lifecycle.viewmodel.MutableCreationExtras
 import androidx.lifecycle.viewmodel.compose.LocalViewModelStoreOwner
@@ -82,13 +82,16 @@ private fun ExternalImageViewerRoute(
     // A chat that the user sends the image to opens in ChatActivity, and the chat destination
     // leaves the back stack at once. The viewer is then composed again while this activity is
     // stopped, and the fade-in of the image stops after its first frame, so the image stays at
-    // about 10% opacity. The viewer is composed again after a restart, so that the fade-in runs.
-    var restartCount by rememberSaveable { mutableIntStateOf(0) }
-    var isStopped by remember { mutableStateOf(false) }
-    LifecycleEventEffect(Lifecycle.Event.ON_STOP) { isStopped = true }
+    // about 10% opacity. In this case only, the viewer is composed again when the activity
+    // starts, so that the fade-in runs. A viewer composed while started keeps its zoom.
+    val lifecycle = LocalLifecycleOwner.current.lifecycle
+    var restartCount by remember { mutableIntStateOf(0) }
+    var isComposedWhileStopped by remember {
+        mutableStateOf(!lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED))
+    }
     LifecycleEventEffect(Lifecycle.Event.ON_START) {
-        if (isStopped) {
-            isStopped = false
+        if (isComposedWhileStopped) {
+            isComposedWhileStopped = false
             restartCount++
         }
     }
